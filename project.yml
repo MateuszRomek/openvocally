@@ -4,6 +4,14 @@ options:
   deploymentTarget:
     macOS: "15.0"
   createIntermediateGroups: true
+  # Without its own Package.resolved, Xcode writes the app's pins, Sparkle included, into
+  # OpenVocallyKit/Package.resolved, which `swift test` writes without Sparkle, so every build
+  # left that file modified. Seeding the project's own copy from the package's pins keeps the two
+  # apart: SwiftPM owns OpenVocallyKit/Package.resolved, and Xcode adds Sparkle (an exact version
+  # below) to this generated, uncommitted copy.
+  postGenCommand: >-
+    mkdir -p OpenVocally.xcodeproj/project.xcworkspace/xcshareddata/swiftpm &&
+    cp OpenVocallyKit/Package.resolved OpenVocally.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 settings:
   base:
     SWIFT_VERSION: "6.0"
