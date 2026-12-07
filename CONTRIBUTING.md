@@ -62,19 +62,14 @@ Builds from source have no updater. Only release builds check for updates.
 
 ## Follow the code rules
 
-Every change to OpenVocally follows these rules. `make check` enforces most of them.
+`make check` runs the lints, the tests and the build, and CI runs it on every pull request. Each lint failure names its fix. The checks cannot catch these rules:
 
-- `make check` passes. Warnings are errors in both the app and the package. Fix the cause instead of silencing the warning. When a lint script fails, its message names the fix.
-- Project settings change in `project.yml`, never in the generated Xcode project.
-- UI uses native macOS controls first, then the `DesignSystem` components and tokens described in [docs/design.md](docs/design.md). A new component gets an entry in the Design Gallery (`App/Sources/Debug/DesignGallery.swift`) and a row in `docs/design.md`.
-- An unfinished feature lands behind a `FEATURE_<NAME>` compile-time flag that is defined for Debug only. App code adds the flag to the Debug `SWIFT_ACTIVE_COMPILATION_CONDITIONS` in `project.yml`. Package code uses `.define("FEATURE_<NAME>", .when(configuration: .debug))` in `OpenVocallyKit/Package.swift`. Wrap only the entry points in `#if`, and remove the flag when the feature ships. Release binaries then carry no dormant code.
-- User content stays out of logs. Log transcripts, audio and clipboard contents only with `privacy: .private`, and never log their text.
-- Secrets go in the Keychain.
+- UI uses native macOS controls first, then the `DesignSystem` components and tokens described in [docs/design.md](docs/design.md).
+- An unfinished feature lands behind a Debug-only `FEATURE_<NAME>` flag. Wrap only its entry points in `#if`, and remove the flag when the feature ships. `scripts/check-feature-flags.sh --help` says where to define it.
 - A new entitlement or permission is listed in the change description, with the reason the feature needs it.
 - A change to the audio or transcription path keeps that work off the main actor, and reports latency before and after, measured as [docs/latency-budgets.md](docs/latency-budgets.md) describes.
 - After a change to a scene or a menu, `make smoke-idle` passes. It opens the Debug app and fails when the app is busy while idle.
-- Comments stand on their own. Do not cite issue numbers or private notes in code comments.
 
 ## Work with a coding agent
 
-Instructions for coding agents live in [AGENTS.md](AGENTS.md). The rules there are the same rules as above, with more detail.
+[AGENTS.md](AGENTS.md) holds the same unchecked rules in short form for coding agents.

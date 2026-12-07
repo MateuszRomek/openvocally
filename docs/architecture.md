@@ -99,13 +99,3 @@ Preferences, such as the overlay style and the sound volume, live in `UserDefaul
 Every build links Sparkle, but only a build whose `Info.plist` names a feed creates an updater (`App/Sources/App/Updates.swift`). Release builds made by `scripts/release.sh` set the feed. The script sets the feed URL and the EdDSA public key in `Info.plist`, signs and notarizes the app, adds the update to `appcast.xml`, and creates the GitHub release. Installed apps read `appcast.xml` from `main`.
 
 A build without a feed URL has no updater. That covers every build from source. A scheduled check never opens a window, because a window that takes focus during dictation would receive the paste. The app shows a found update in its menu instead.
-
-## Rules the build enforces
-
-`make lint` runs scripts that turn project rules into errors. Each failure message names the fix.
-
-- `scripts/check-banned-apis.sh` rejects `print`, `fatalError`, secrets in `UserDefaults`, and concurrency escape hatches without a stated reason.
-- `scripts/check-design-tokens.sh` rejects literal fonts, spacing, colors and animation curves outside `DesignSystem`.
-- `scripts/check-public-api.py` rejects a `public` symbol that no other module uses.
-- `scripts/check-references.sh` rejects comments that cite a private tracker.
-- `scripts/attributions/generate.py --check` keeps the third-party credits in the README, the About panel and the license files in sync with `scripts/attributions/components.json`.
