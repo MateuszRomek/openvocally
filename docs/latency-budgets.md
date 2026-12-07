@@ -12,7 +12,7 @@ Local dictation must feel instant. These budgets set what "instant" means in mil
 
 ### Model tiers
 
-Each local model gets a tier from its release-to-text p95 over the whole flow on the reference M1 Pro. The tier tells the user how fast a model is. It does not change LB-02, which every default model must meet.
+Each local model gets a tier from its release-to-text p95 over the whole flow on the reference M1 Pro. The whole flow includes the text step between transcription and paste (`TextProcessor`). Measure a tier with every text feature turned on, such as the vocabulary, replacements, and cleanup. A model's tier then shows the speed the user gets, not the speed of the model alone. The tier does not change LB-02, which every default model must meet.
 
 | Tier | Release-to-text p95 | Meaning |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ Each local model gets a tier from its release-to-text p95 over the whole flow on
 | 2 | under 500 ms | Usable, but noticeably slower. |
 | 3 | 500 ms or more | Slow. |
 
-`scripts/latency/model-bench` reports a tier from engine time only. `make dictation-harness MODEL=all HARNESS_RUNS=10` measures the whole flow for every installed model. Add the text drawn in the target app before assigning a model its tier.
+`scripts/latency/model-bench` reports a tier from engine time only. `make dictation-harness MODEL=all HARNESS_RUNS=10` measures the whole flow for every installed model. Add the text drawn in the target app before assigning a model its tier. A text feature that adds time can move a model to a slower tier, so measure the tiers again when a text feature ships.
 
 ### Transcripts and Home
 
