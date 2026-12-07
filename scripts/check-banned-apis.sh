@@ -10,7 +10,8 @@ UserDefaults. Fails on a concurrency escape hatch (@preconcurrency, nonisolated(
 @unchecked Sendable) unless the line ends with "// allowed: <reason>". Fails on a shell
 script that resets permissions or matches processes by name unless the line ends with
 "# allowed: <reason>". Fails on MenuBarExtra(isInserted:) bound to a projected value.
-Fails on composedMessage, and on OSLogStore or import OSLog outside
+Fails on a log interpolation of a transcript, text, clipboard, pasteboard or audio samples
+marked privacy: .public. Fails on composedMessage, and on OSLogStore or import OSLog outside
 OpenVocallyKit/Sources/Diagnostics/LogArchive.swift.
 EOF
   exit 0
@@ -56,6 +57,15 @@ if find App/Sources OpenVocallyKit/Sources -name '*.swift' -exec perl -0ne 'prin
   exit 1
 fi
 
+public_content='\\\([^)]*\b(transcript|text|clipboard|pasteboard|samples|audio)\b[^)]*,[[:space:]]*privacy:[[:space:]]*\.public'
+if ! printf '%s\n' 'logger.notice("Pasted \(result.text, privacy: .public)")' | grep -qE "$public_content"; then
+  echo "check-banned-apis: the user-content privacy rule no longer catches its planted line." >&2
+  exit 1
+fi
+if grep -rnE "$public_content" --include='*.swift' App/Sources OpenVocallyKit/Sources; then
+  echo "User content logged as public. Drop privacy: .public (dynamic values are private by default), and log a count or length instead of the text." >&2
+  exit 1
+fi
 if grep -rn 'composedMessage' --include='*.swift' App/Sources OpenVocallyKit/Sources OpenVocallyKit/Tests; then
   echo "composedMessage reveals default-private log values in process. Rebuild the line with LogRedactor.redact." >&2
   exit 1

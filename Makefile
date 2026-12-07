@@ -15,6 +15,9 @@ lint:
 	./scripts/check-references.sh
 	./scripts/check-design-tokens.sh
 	./scripts/check-overlay-motion.sh
+	./scripts/check-design-coverage.sh
+	./scripts/check-feature-flags.sh
+	./scripts/check-repo-layout.sh
 	./scripts/attributions/generate.py --check
 	./scripts/lint-scripts.sh
 	./scripts/latency/check-dictation-latency.sh

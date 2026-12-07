@@ -6,7 +6,7 @@ if [[ "${1:-}" == "--help" ]]; then
 Usage: scripts/check-design-tokens.sh [path ...]
 
 Fails when UI code outside the DesignSystem module writes a font, spacing, padding,
-corner radius, system color, material, Liquid Glass, animation curve, switch or button
+corner radius, system color, fractional opacity, line width, material, Liquid Glass, animation curve, switch or button
 style as a literal
 instead of a design token (docs/design.md). Scans App/Sources and OpenVocallyKit/Sources
 by default. A line ending in // allowed: <reason> is allowed.
@@ -31,6 +31,8 @@ cornerRadius: *[0-9]	RoundedRectangle(cornerRadius: 12)	Use Radius, for example 
 (duration|response|dampingFraction|bounce|blendDuration): *[0-9]	.animation(.smooth(duration: 0.18), value: x)	Use a Motion token.
 (withAnimation|\.animation)\( *\.[a-z]	withAnimation(.spring) { x = 1 }	Use a Motion token.
 (^|[^A-Za-z])Animation\.[a-z]	let a = Animation.easeOut	Use a Motion token.
+\.opacity\( *0?\.[0-9]	.stroke(SemanticColor.accent.color.opacity(0.35))	Use a SemanticColor such as .separator, or add a token.
+lineWidth: *[0-9]	.stroke(.token(.separator), lineWidth: 1)	Use the default hairline, or add a token.
 toggleStyle\(\.switch\)	Toggle("On", isOn: $on).toggleStyle(.switch)	Use .switchStyle(), which tints the switch green.
 \.buttonStyle\( *\.(bordered|borderedProminent|borderless|plain|link|glass|glassProminent)([^A-Za-z]|$)	Button("Go") {}.buttonStyle(.borderedProminent)	Use .appButton(_:size:) with a ButtonVariant and ControlScale.
 RULES
