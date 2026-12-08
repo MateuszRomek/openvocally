@@ -199,9 +199,17 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     #endif
     pipelineRun = Task.detached { await pipeline.run() }
 
+    #if FEATURE_CAPTURE
+      var lastShown: DictationUpdate?
+    #endif
     for await update in pipeline.updates {
       #if FEATURE_CAPTURE
         captureKey.didUpdate(update)
+        // A capture saved mid-dictation changes nothing the overlay or menus show.
+        var shown = update
+        shown.captures = []
+        if shown == lastShown { continue }
+        lastShown = shown
       #endif
       if shortcuts.absorb(update) { continue }
       feedback.show(update)
@@ -368,6 +376,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
       guard let database = history.database else { return services }
       let captures = CaptureStore(root: AppData.directory, database: database)
       await captures.prepare()
+      captureKey.capturesFolder = captures.folder
       captureWatch = Task.detached { await captures.watchTrash() }
       var services = services
       services.screenCaptures = captures.sink

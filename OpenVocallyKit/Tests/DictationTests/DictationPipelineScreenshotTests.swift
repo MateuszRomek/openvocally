@@ -52,8 +52,10 @@
     ) async -> DictationPhase? {
       pipeline.send(.toggle)
       var last: DictationPhase?
+      var acted = false
       for await update in pipeline.updates {
-        if update.phase == .recording(.toggle), let session = update.session {
+        if !acted, update.phase == .recording(.toggle), let session = update.session {
+          acted = true
           pipeline.send(await whileRecording(session))
         }
         if case .failed = update.phase { last = update.phase }

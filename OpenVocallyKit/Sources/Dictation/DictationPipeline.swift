@@ -17,6 +17,10 @@ public struct DictationUpdate: Sendable, Equatable {
   /// nil for a chord, toggle or menu session.
   public let hold: Hold?
   public let trialResult: TrialResult?
+  #if FEATURE_CAPTURE
+    /// The session's saved captures in pick order; empty once the session ends.
+    public var captures: [ScreenCapture] = []
+  #endif
 }
 
 private let logger = Logger(subsystem: "com.openvocally.app", category: "pipeline")
@@ -108,21 +112,31 @@ public final class DictationPipeline: Sendable {
       var machine = DictationMachine()
       for await event in self.inbox {
         let before = (machine.phase, machine.currentSession, machine.hold, machine.trialResult)
+        #if FEATURE_CAPTURE
+          let capturesBefore = machine.sessionCaptures
+        #endif
         let effects = machine.handle(event)
         #if FEATURE_CAPTURE
           if case .captureWaitExpired = event, !effects.isEmpty {
             logger.error("Pasting without screenshots still pending after the capture wait")
           }
         #endif
-        if (machine.phase, machine.currentSession, machine.hold, machine.trialResult) != before {
+        var changed = (machine.phase, machine.currentSession, machine.hold, machine.trialResult) != before
+        #if FEATURE_CAPTURE
+          changed = changed || machine.sessionCaptures != capturesBefore
+        #endif
+        if changed {
           if (machine.phase, machine.currentSession) != (before.0, before.1) {
             logger.notice("Phase \(String(describing: machine.phase), privacy: .public)")
             services.phaseDidChange(machine.phase)
           }
-          updatesContinuation.yield(
-            DictationUpdate(
-              phase: machine.phase, session: machine.currentSession, pressedAt: machine.pressedAt,
-              hold: machine.hold, trialResult: machine.trialResult))
+          var update = DictationUpdate(
+            phase: machine.phase, session: machine.currentSession, pressedAt: machine.pressedAt,
+            hold: machine.hold, trialResult: machine.trialResult)
+          #if FEATURE_CAPTURE
+            update.captures = machine.sessionCaptures
+          #endif
+          updatesContinuation.yield(update)
         }
         for effect in effects {
           switch route(effect) {

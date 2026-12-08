@@ -90,6 +90,14 @@ public struct DictationMachine: Sendable {
     }
   }
 
+  #if FEATURE_CAPTURE
+    /// The saved captures of the recording or processing session, in pick order.
+    public var sessionCaptures: [ScreenCapture] {
+      guard case .active(let session) = state else { return [] }
+      return session.captures
+    }
+  #endif
+
   public var currentSession: SessionID? {
     switch state {
     case .idle: nil

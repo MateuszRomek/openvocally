@@ -1,5 +1,6 @@
 #if FEATURE_CAPTURE
   import Dictation
+  import Foundation
   import DictationCore
   import Hotkeys
   import Overlay
@@ -12,6 +13,8 @@
   @MainActor final class CaptureKey {
     let overlay = CaptureOverlay()
     var pipeline: DictationPipeline?
+    /// The captures folder, for the pill's thumbnail. nil without a capture store.
+    var capturesFolder: URL?
     private lazy var cycle = CaptureCycle { [overlay] in Self.advance(overlay, pressedAt: $0) }
     private lazy var pill = CapturePillPanel(cycle: cycle)
     private var session: SessionID?
@@ -41,6 +44,7 @@
       session = update.session
       cycle.gate.phaseDidChange(to: update.phase)
       if !cycle.gate.admitsPress { endCycle() }
+      capturesDidChange(CaptureTally(update.captures, in: capturesFolder))
     }
 
     /// What the dictation has captured so far, from the screenshot and video work.

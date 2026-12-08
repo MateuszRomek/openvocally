@@ -12,7 +12,7 @@
     static let orphanAge: TimeInterval = 24 * 60 * 60
     static let partialSuffix = ".partial"
 
-    let folder: URL
+    public nonisolated let folder: URL
     private let database: AppDatabase
     private let now: @Sendable () -> Date
     private let mintName: @Sendable (Date, String) -> String
