@@ -91,6 +91,9 @@
     case panels
     case motion
     case language
+    #if FEATURE_CAPTURE
+      case capturePill = "capture-pill"
+    #endif
   }
 
   /// Hosts content in its own NSHostingView so system colors, materials and glass resolve
@@ -162,6 +165,9 @@
           case .panels: PanelsSection()
           case .motion, .notch, .notchReduceMotion: EmptyView()
           case .language: LanguageSection()
+          #if FEATURE_CAPTURE
+            case .capturePill: CapturePillSection()
+          #endif
           }
         }
       }
@@ -378,6 +384,37 @@
       }
     }
   }
+
+  #if FEATURE_CAPTURE
+    private struct CapturePillSection: View {
+      /// A stand-in screenshot for the thumbnail: a window on a desktop.
+      private static let sampleShot = NSImage(size: CGSize(width: 64, height: 40), flipped: false) { rect in
+        NSColor.systemTeal.setFill()
+        rect.fill()
+        NSColor.windowBackgroundColor.setFill()
+        NSBezierPath(roundedRect: rect.insetBy(dx: 10, dy: 8), xRadius: 4, yRadius: 4).fill()
+        return true
+      }
+
+      var body: some View {
+        VStack(alignment: .leading, spacing: Space.l.points) {
+          SectionTitle(text: "Capture pill")
+          SectionHeader(title: "No captures", detail: "The pill is hidden")
+          ForEach([false, true], id: \.self) { reduceMotion in
+            SectionHeader(
+              title: reduceMotion ? "Reduce Motion" : "Captures",
+              detail: "1, 2 and 12 screenshots, then a video recording")
+            HStack(spacing: Space.m.points) {
+              CapturePill(.screenshots(count: 1, last: Self.sampleShot), reduceMotion: reduceMotion)
+              CapturePill(.screenshots(count: 2, last: Self.sampleShot), reduceMotion: reduceMotion)
+              CapturePill(.screenshots(count: 12, last: nil), reduceMotion: reduceMotion)
+              CapturePill(.recording(since: .now, elapsed: .seconds(83)), reduceMotion: reduceMotion)
+            }
+          }
+        }
+      }
+    }
+  #endif
 
   private struct ComponentsSection: View {
     var body: some View {
