@@ -9,7 +9,8 @@ Builds the Debug app with scripts/build-debug.sh, quits a running copy of that e
 opens it. The build signs it with the "OpenVocally Local Signing" identity, and a stable
 signature keeps the Accessibility and Microphone grants across rebuilds. Without the identity
 the app stays ad-hoc signed, and macOS may ask for both grants again after each build.
-Create the identity with scripts/setup-signing.sh.
+Create the identity with scripts/setup-signing.sh. Refuses to start while another checkout's
+Dev app runs (scripts/dev-instances.sh guard).
 
 RUN_DEBUG_BACKGROUND=1 opens the app without bringing it to the front.
 
@@ -33,6 +34,7 @@ cd "$(dirname "$0")/.."
 app="$PWD/.build/DerivedData/Build/Products/Debug/OpenVocally Dev.app"
 executable="$app/Contents/MacOS/OpenVocally"
 
+scripts/dev-instances.sh guard "$executable"
 scripts/whisper/build-xcframework.sh
 xcodegen generate --quiet
 scripts/build-debug.sh -quiet

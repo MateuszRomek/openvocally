@@ -3,10 +3,12 @@ set -euo pipefail
 
 usage() {
   cat <<'HELP'
-Usage: scripts/dev-instances.sh status|clean|prune
+Usage: scripts/dev-instances.sh status|clean|prune|guard <executable>
 
 Manages the running OpenVocally Dev apps of every checkout of this repository, the main one
-and its worktrees, so several checkouts can build and verify side by side.
+and its worktrees. Checkouts build and test in parallel, but only one Dev app runs at a time:
+every Debug build shares the bundle id com.openvocally.app.debug, and the app prohibits a
+second instance (LSMultipleInstancesProhibited).
 
   status  lists each running Dev app: its pid, the checkout it was built in, whether that
           checkout still exists, and who holds that checkout's Debug app lock.
@@ -14,6 +16,9 @@ and its worktrees, so several checkouts can build and verify side by side.
   prune   quits the Dev apps whose checkout is a worktree (.claude/worktrees/* or
           .orchestrate/*/worktrees/*) that was deleted or is no longer registered with git.
           Never touches the main checkout's app, a live worktree's app or any other process.
+  guard   exits 1 and names the holder when a Dev app other than <executable> runs. Every
+          script that launches the Dev app calls it first, because macOS would otherwise
+          start nothing and the script would drive the other checkout's build.
 HELP
 }
 
@@ -23,6 +28,10 @@ case "${1:-}" in
     exit 0
     ;;
   status | clean | prune) command="$1" ;;
+  guard)
+    command=guard
+    own="${2:?guard needs the executable the caller launches}"
+    ;;
   *)
     usage >&2
     exit 64
@@ -88,6 +97,20 @@ quit() {
 }
 
 list="$(instances)"
+if [[ "$command" == guard ]]; then
+  while IFS=$'\t' read -r pid checkout executable; do
+    [[ -n "$pid" && "$executable" != "$own" ]] || continue
+    echo "Another OpenVocally Dev app is running (pid $pid), built in $checkout:" >&2
+    echo "  $executable" >&2
+    if is_orphan "$checkout"; then
+      echo "Its checkout was removed; free it with: make dev-prune" >&2
+    else
+      echo "Free it with: (cd '$checkout' && make dev-clean)" >&2
+    fi
+    exit 1
+  done <<<"$list"
+  exit 0
+fi
 if [[ "$command" == status ]]; then
   if [[ -z "$list" ]]; then
     echo "No OpenVocally Dev app is running."
