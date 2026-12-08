@@ -27,7 +27,8 @@ vm_die() {
 
 # One VM at a time on this Mac, across every checkout: a VM takes 6 GB of RAM and 4 cores.
 # Waits up to WAIT seconds (default 0, refuse at once). A lock whose holder is gone is taken
-# over. The caller must call vm_unlock on exit.
+# over. The caller must call vm_unlock on exit. With a second argument, running VMs whose
+# names match that glob do not count, so vm-clean can stop the clones a killed check left.
 vm_lock() {
   local holder deadline=$((SECONDS + ${WAIT:-0}))
   mkdir -p "$(dirname "$VM_LOCK")"
@@ -47,7 +48,7 @@ vm_lock() {
   echo "$1" >"$VM_LOCK/what"
   VM_LOCK_HELD=1
   local running
-  running="$(vm_running)"
+  running="$(vm_running "${2:-}")"
   if [[ -n "$running" ]]; then
     vm_unlock
     vm_die "A Tart VM is already running outside this lock: $running. Stop it with tart stop <name>."
@@ -61,10 +62,14 @@ vm_unlock() {
   VM_LOCK_HELD=""
 }
 
+# Names of the running VMs, except local ones matching the optional glob.
 vm_running() {
   tart list --format json | python3 -I -c '
-import json, sys
-print(" ".join(vm["Name"] for vm in json.load(sys.stdin) if vm.get("Running") or vm.get("State") == "running"))'
+import fnmatch, json, sys
+ignore = sys.argv[1]
+print(" ".join(vm["Name"] for vm in json.load(sys.stdin)
+  if (vm.get("Running") or vm.get("State") == "running")
+  and not (ignore and vm.get("Source") == "local" and fnmatch.fnmatchcase(vm["Name"], ignore))))' "${1:-}"
 }
 
 vm_exists() {
@@ -123,7 +128,7 @@ vm_ssh_setup() {
   chmod 700 "$VM_SSH_DIR/askpass"
   VM_SSH_OPTS=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR
     -o PubkeyAuthentication=no -o PreferredAuthentications=password,keyboard-interactive
-    -o ConnectTimeout=5 -o ControlMaster=auto -o "ControlPath=$VM_SSH_DIR/control"
+    -o ConnectTimeout=5 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 -o ControlMaster=auto -o "ControlPath=$VM_SSH_DIR/control"
     -o ControlPersist=600)
   for _ in $(seq 1 60); do
     vm_ssh true 2>/dev/null && return 0

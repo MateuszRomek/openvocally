@@ -29,9 +29,10 @@ Evidence is in `.build/vm-check/<timestamp>-<scenario>/`: `verdict.txt`, `pasted
 
 ## Gotchas
 
-- The app runs the dictation harness with `-pasteReceiver <target pid>`: the WAV fixture stands in for the microphone and a scripted press for the shortcut. The paste itself is the app's real one. The real hotkey and microphone are not exercised.
+- The app runs the dictation harness with `-pasteMode session`: the WAV fixture stands in for the microphone and a scripted press for the shortcut. The paste is the shipping `Paster()`: the Accessibility and focus checks, the clipboard write, a Cmd+V posted to the guest's session event tap and the clipboard restore 900 ms later. The target app is brought frontmost in the guest first. The real hotkey and microphone are not exercised. On the host, `make dictation-harness` keeps `-pasteReceiver <pid>`, which posts to one process instead.
 - Transcription runs in the guest on the paravirtual GPU without a Neural Engine. Never quote latency from a VM run.
 - The guest's screenshot comes from the VM's own VNC server, not `screencapture`, so this Mac's Screen Recording is not needed.
 - The grants name the signing certificate. An ad hoc build loses them; rebuild the golden image after `scripts/setup-signing.sh` makes a new identity.
-- `safari-paste` fails on a Safari that launched for the check: Safari reads the clipboard after the app has already restored it, so the textarea gets the sentinel the check put on the clipboard (`clipboard before the paste`). Terminal reads it in time. Treat that failure as a finding about the restore delay, not as a broken check.
+- `safari-paste` fails through the session tap (3 of 3 runs): the textarea gets the sentinel the check put on the clipboard (`clipboard before the paste`), so Safari reads the clipboard after the app restored it. This is a finding about the app's restore delay, not a broken check. Terminal reads it in time.
+- After a check is killed (SIGKILL, a closed terminal), its clone keeps running and `make vm-check` refuses. `make vm-clean` stops and deletes it.
 - The guest has no repository, no git and no credentials. Scenarios use only apps macOS ships.

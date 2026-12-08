@@ -10,21 +10,24 @@ keyboard, focus or clipboard. Clones the golden image (make vm-golden) copy on w
 it with no window, shares the model folder read-only, copies the Debug build and the
 fixture into the guest over SSH, and runs the scenario. The app runs
 the dictation harness on the en-short WAV fixture (the guest has no microphone and no human
-to hold the shortcut) with the parakeet v3 model, and pastes with a real Cmd+V into the
-scenario's target app. The clone is stopped and deleted at the end, on failure too.
+to hold the shortcut) with the parakeet v3 model, and pastes with the shipping paste path:
+the Accessibility and focus checks, then a Cmd+V posted to the guest's session event tap,
+which lands in the scenario's target app, brought frontmost first. The clone is stopped and
+deleted at the end, on failure too.
 
 Scenarios (scripts/vm/scenarios/<name>.sh):
   terminal-paste  pastes into a Terminal.app window and reads what the shell received
   safari-paste    pastes into a textarea on a local page in Safari
 
-Evidence goes to .build/vm-check/<timestamp>/: pasted.txt, results.jsonl, screen.png (the
-guest screen after the paste), app.log (the app's unified log in the guest) and verdict.txt.
+Evidence goes to .build/vm-check/<timestamp>-<scenario>/: pasted.txt, results.jsonl,
+screen.png (the guest screen after the paste), app.log (the app's unified log in the guest) and verdict.txt.
 Exits 0 when the pasted text matches the fixture's reference.
 
 Never use it for latency: the guest has no Neural Engine and a paravirtual GPU.
 
-  WAIT   seconds to wait for another VM run to finish (default 0: refuse at once)
-  MODEL  model id for the harness (default parakeet-tdt-0.6b-v3-coreml)
+  WAIT     seconds to wait for another VM run to finish (default 0: refuse at once)
+  TIMEOUT  seconds to wait for the harness to finish in the guest (default 300)
+  MODEL    model id for the harness (default parakeet-tdt-0.6b-v3-coreml)
 EOF
 }
 
@@ -101,7 +104,7 @@ guest_front="$(vm_ssh 'lsappinfo info -only bundleid "$(lsappinfo front)"' | sed
 
 vm_ssh "open -n -g '/Applications/OpenVocally Dev.app' --args -dictationHarness /tmp/ov/scenario.json \
   -harnessOutput /tmp/ov/results.jsonl -dataFolder /tmp/ov/data -modelFolder '/Volumes/My Shared Files/models' \
-  -pasteReceiver $target_pid -ApplePersistenceIgnoreState YES"
+  -pasteMode session -ApplePersistenceIgnoreState YES"
 deadline=$((SECONDS + ${TIMEOUT:-300}))
 until vm_ssh "grep -q '\"summary\":true' /tmp/ov/results.jsonl 2>/dev/null"; do
   ((SECONDS < deadline)) || vm_die "No harness summary in the guest after ${TIMEOUT:-300} s."
