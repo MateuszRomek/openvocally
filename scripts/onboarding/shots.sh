@@ -40,12 +40,16 @@ quit_app() {
   done
 }
 
+display=()
+chosen="$(scripts/lib/dev-display.sh)"
+[[ -n "$chosen" ]] && display=(-devDisplay "$chosen")
+
 for step in "${steps[@]}"; do
   if [[ "$step" == "${steps[0]}" ]]; then
-    RUN_DEBUG_BACKGROUND=1 scripts/run-debug.sh -onboarding YES -onboardingStep "$step" -ApplePersistenceIgnoreState YES
+    RUN_DEBUG_BACKGROUND=1 scripts/run-debug.sh ${display[@]+"${display[@]}"} -onboarding YES -onboardingStep "$step" -ApplePersistenceIgnoreState YES
   else
     quit_app
-    open -g "$app" --args -onboarding YES -onboardingStep "$step" -ApplePersistenceIgnoreState YES
+    open -g "$app" --args ${display[@]+"${display[@]}"} -onboarding YES -onboardingStep "$step" -ApplePersistenceIgnoreState YES
   fi
   sleep 2.5
   pid="$(running | head -n 1)"

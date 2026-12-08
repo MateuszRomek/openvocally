@@ -11,7 +11,8 @@ to .build/design-gallery/<section>.png. Each shot shows the Light, Dark and both
 Contrast columns. Posts no clicks or keys and never takes focus. Captures the window itself,
 so other windows on top don't matter. Sections default to type spacing radius color
 surface notch notch-reduce-motion components sidebar panels motion language. The notch
-sections open the window over the main display's visible area and shrink to fit it. Needs
+sections open the window over the visible area of the display the window opens on
+(scripts/lib/dev-display.sh) and shrink to fit it. Needs
 Screen Recording for the terminal.
 HELP
   exit 0
@@ -32,9 +33,15 @@ window_id="$PWD/.build/window-id"
 swiftc -O scripts/lib/window-id.swift -o "$window_id"
 screens="$PWD/.build/screens"
 swiftc -O scripts/lib/screens.swift -o "$screens"
-# The notch sections shrink to fit the window, so they open it over the main display's
-# visible area to stay legible. The argument domain is read before the saved frame.
-read -r _ _ _ _ _ vx vy vw vh _ < <("$screens" | head -n 1)
+display=()
+chosen="$(scripts/lib/dev-display.sh)"
+[[ -n "$chosen" ]] && display=(-devDisplay "$chosen")
+# The notch sections shrink to fit the window, so they open it over the visible area of the
+# display it opens on to stay legible. The argument domain is read before the saved frame.
+read -r _ _ _ _ _ vx vy vw vh _ < <("$screens" | awk -v chosen="$chosen" '
+  NR == 1 { first = $0 }
+  (chosen == "secondary" && NR == 2) || $1 == chosen { print; found = 1; exit }
+  END { if (!found) print first }')
 
 frame_args=()
 
@@ -56,11 +63,11 @@ quit_app() {
 # -ApplePersistenceIgnoreState: windows saved by a hand-run session would open instead of the gallery.
 open_section() {
   for _ in $(seq 1 10); do
-    open -g "$app" --args -designGallery YES -designGallerySection "$1" -ApplePersistenceIgnoreState YES \
+    open -g "$app" --args ${display[@]+"${display[@]}"} -designGallery YES -designGallerySection "$1" -ApplePersistenceIgnoreState YES \
       ${frame_args[@]+"${frame_args[@]}"} 2>/dev/null && return 0
     sleep 0.5
   done
-  open -g "$app" --args -designGallery YES -designGallerySection "$1" -ApplePersistenceIgnoreState YES \
+  open -g "$app" --args ${display[@]+"${display[@]}"} -designGallery YES -designGallerySection "$1" -ApplePersistenceIgnoreState YES \
     ${frame_args[@]+"${frame_args[@]}"}
 }
 
@@ -68,7 +75,7 @@ for section in "${sections[@]}"; do
   frame_args=()
   [[ "$section" == notch* ]] && frame_args=(-"NSWindow Frame design-gallery" "$vx $vy $vw $vh")
   if [[ "$section" == "${sections[0]}" ]]; then
-    RUN_DEBUG_BACKGROUND=1 scripts/run-debug.sh -designGallery YES -designGallerySection "$section" \
+    RUN_DEBUG_BACKGROUND=1 scripts/run-debug.sh ${display[@]+"${display[@]}"} -designGallery YES -designGallerySection "$section" \
       -ApplePersistenceIgnoreState YES ${frame_args[@]+"${frame_args[@]}"}
   else
     quit_app

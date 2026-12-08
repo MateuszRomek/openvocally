@@ -28,6 +28,7 @@ Preconditions:
 - **Toggle.** Run `scripts/latency/dictation-harness.sh --runs 3 --mode toggle`. Same result.
 - **One model or every model.** Run `scripts/latency/dictation-harness.sh --runs 10 --model all`, or `--model large-v3-turbo` for one. The ids are the `ModelID` raw values in `OpenVocallyKit/Sources/Models/ModelCatalog.swift`. The app loads each model in its own launch and keeps its active model. A model that isn't installed prints `Skipped:` and does not fail the run. The closing table has one row per model with the median and max of LB-01, LB-02 and the word error rate. `make dictation-harness MODEL=all HARNESS_RUNS=10` does the same.
 - **Apple models.** Run `scripts/latency/dictation-harness.sh --runs 5 --model apple-dictation-transcriber`, then the same with `apple-speech-transcriber`. macOS keeps speech languages per app, so the harness installs the model's language for the Debug app first, which can download it when macOS lacks it. The run uses the language of the fixture's voice through launch arguments, so the language stored in the app never changes. Apple Speech doesn't support Polish, so run the `pl-` fixtures on Apple Dictation only. Before macOS 26 the model prints `Skipped:`. An install that takes longer than 180 s fails the run.
+- **Real paste.** Run `scripts/latency/dictation-harness.sh --runs 3 --paste receiver`. The app runs its real paste and posts Cmd+V with `CGEvent.postToPid` to a windowless helper, so focus never moves. Each run prints `receiver: 3 pastes arrived for 3 runs` and `receiver: frontmost app unchanged`; `received.jsonl` in the evidence folder lists the pasteboard types that arrived. The paste borrows the clipboard for 420 ms.
 - **Another language.** Run `scripts/latency/dictation-harness.sh --runs 3 --fixture pl-short`. Fixtures are listed in `scripts/fixtures/fixtures.tsv`.
 - **Latency.** Read `latency.txt` in the evidence folder. The `LB-01` and `LB-02` rows each have n equal to the run count and give median, p95 and max in ms. Report the p95 against the budgets above. The stage rows split LB-02 into transcribe, process and other.
 - **History.** Each run saves to the scratch data folder, which is deleted afterwards. The real database must keep its modification time: run `stat -f %m "$HOME/Library/Application Support/com.openvocally.app.debug/openvocally.sqlite"` before and after.
@@ -35,7 +36,7 @@ Preconditions:
 
 ## Gotchas
 
-- The harness replaces the microphone with the fixture, the key press with a scripted press and the paste with a recorder. A change to the real hotkey tap, the microphone capture or the paste needs the user to check it by hand; say so instead of calling it verified.
+- The harness replaces the microphone with the fixture, the key press with a scripted press and the paste with a recorder, unless `--paste receiver` runs the real paste into the helper. A change to the real hotkey tap, the microphone capture or the paste needs the user to check it by hand; say so instead of calling it verified.
 - The fixture plays in real time from the press, so the recording tail stage is empty and no sound cue plays.
 - LB-02 depends on the model. Report the model with the number.
 - The Apple models stream: they transcribe while the fixture plays, so their LB-02 is mostly the final pass after the release.

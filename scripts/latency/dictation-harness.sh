@@ -4,6 +4,7 @@ set -euo pipefail
 usage() {
   cat <<'EOF'
 Usage: scripts/latency/dictation-harness.sh [--runs N] [--fixture ID] [--mode ptt|toggle] [--model ID|all]
+                                           [--paste recorder|receiver]
 
 Proves the real dictation pipeline, overlay and speech model without a human, a microphone,
 Accessibility or a real paste. Builds the Debug app and launches it with -dictationHarness:
@@ -18,6 +19,12 @@ the fixture's reference. The overlay shows briefly on screen; no key event is po
              for every model one after another (default: the active model). The app loads the
              model for the runs and keeps its active model. A model that isn't installed is
              reported as skipped.
+  --paste    recorder (default) records the text in place of the paste. receiver runs the
+             real paste: the app writes the clipboard, posts Cmd+V to a windowless helper
+             (scripts/latency/paste-receiver.swift) with CGEvent.postToPid and restores the
+             clipboard 420 ms later. The helper records what arrived per pasteboard type, and
+             the run fails unless each run's text arrived and the frontmost app never changed.
+             The real paste briefly replaces your clipboard; don't copy during the runs.
   TIMEOUT    seconds to wait for the app to finish (default 300)
 
 The app writes history to a scratch data folder under TMPDIR, never the real one, and reads
@@ -35,13 +42,14 @@ runs=5
 fixture_id="en-short"
 mode="ptt"
 model=""
+paste="recorder"
 while (($# > 0)); do
   case "$1" in
     --help | -h)
       usage
       exit 0
       ;;
-    --runs | --fixture | --mode | --model)
+    --runs | --fixture | --mode | --model | --paste)
       (($# >= 2)) || {
         echo "Missing value for $1" >&2
         exit 64
@@ -51,6 +59,7 @@ while (($# > 0)); do
         --fixture) fixture_id="$2" ;;
         --mode) mode="$2" ;;
         --model) model="$2" ;;
+        --paste) paste="$2" ;;
       esac
       shift 2
       ;;
@@ -66,6 +75,13 @@ done
   echo "--runs must be 1 to 10." >&2
   exit 64
 }
+case "$paste" in
+  recorder | receiver) ;;
+  *)
+    echo "--paste must be recorder or receiver." >&2
+    exit 64
+    ;;
+esac
 case "$mode" in
   ptt) app_mode="pushToTalk" ;;
   toggle) app_mode="toggle" ;;
@@ -96,7 +112,7 @@ esac
 
 if [[ "${DEBUG_APP_LOCK_HELD:-}" != 1 ]]; then
   exec scripts/with-debug-app.sh scripts/latency/dictation-harness.sh --runs "$runs" --fixture "$fixture_id" \
-    --mode "$mode" ${model:+--model "$model"}
+    --mode "$mode" --paste "$paste" ${model:+--model "$model"}
 fi
 
 row="$(awk -F'\t' -v id="$fixture_id" 'NR > 1 && $1 == id' scripts/fixtures/fixtures.tsv)"
@@ -127,6 +143,20 @@ cp "$fixture" "$scratch_root/"
 fixture="$scratch_root/$(basename "$fixture")"
 executable="$PWD/.build/DerivedData/Build/Products/Debug/OpenVocally Dev.app/Contents/MacOS/OpenVocally"
 rows="$scratch_root/rows.tsv"
+receiver_pid=""
+if [[ "$paste" == receiver ]]; then
+  swiftc -O scripts/latency/paste-receiver.swift -o .build/paste-receiver
+  received="$scratch_root/received.jsonl"
+  .build/paste-receiver "$received" &
+  receiver_pid=$!
+  disown "$receiver_pid"
+  trap 'kill "$receiver_pid" 2>/dev/null || true; rm -rf "$scratch_root"' EXIT
+fi
+front() {
+  local asn
+  asn="$(lsappinfo front 2>/dev/null || true)"
+  printf '%s %s\n' "$asn" "$(lsappinfo info -only bundleid "$asn" 2>/dev/null | sed -n 's/.*bundleID="\([^"]*\)".*/\1/p')"
+}
 : >"$rows"
 
 app_pid() {
@@ -156,7 +186,14 @@ json.dump(scenario, sys.stdout, ensure_ascii=False)
   cp "$scenario" "$evidence/"
 
   start="$(date '+%Y-%m-%d %H:%M:%S')"
-  RUN_DEBUG_BACKGROUND=1 scripts/run-debug.sh -dictationHarness "$scenario" -harnessOutput "$results" \
+  local front_before="" receiver_args=()
+  if [[ -n "$receiver_pid" ]]; then
+    : >"$received"
+    front_before="$(front)"
+    receiver_args=(-pasteReceiver "$receiver_pid")
+  fi
+  RUN_DEBUG_BACKGROUND=1 scripts/run-debug.sh ${receiver_args[@]+"${receiver_args[@]}"} \
+    -dictationHarness "$scenario" -harnessOutput "$results" \
     -dataFolder "$scratch/data" -ApplePersistenceIgnoreState YES ${language[@]+"${language[@]}"} || {
     echo "scripts/run-debug.sh failed." >&2
     printf '%s\tfailed\n' "${id:-active}" >>"$rows"
@@ -229,6 +266,32 @@ if len(runs) != int(sys.argv[2]):
     ok = False
 sys.exit(0 if ok else 1)
 ' "$results" "$runs" || status=1
+
+  if [[ -n "$receiver_pid" ]]; then
+    cp "$received" "$evidence/received.jsonl"
+    python3 -I -c '
+import json, sys
+results = [json.loads(line) for line in open(sys.argv[1], encoding="utf-8") if line.strip()]
+received = [json.loads(line) for line in open(sys.argv[2], encoding="utf-8") if line.strip()]
+runs = [line for line in results if "run" in line]
+summary = results[-1]
+print("receiver: %d pastes arrived for %d runs; app Accessibility granted: %s" % (
+    len(received), len(runs), summary.get("accessibilityTrusted")))
+ok = len(received) == len(runs) and all(
+    paste.get("text") == run["text"] for paste, run in zip(received, runs))
+for paste in received:
+    print("  arrived types: %s" % ", ".join(paste.get("types", [])))
+if not ok:
+    print("receiver: the text that arrived differs from the text of the runs, or a paste is missing")
+sys.exit(0 if ok else 1)
+' "$results" "$received" || status=1
+    if [[ "$(front)" != "$front_before" ]]; then
+      echo "receiver: the frontmost app changed from $front_before to $(front)." >&2
+      status=1
+    else
+      echo "receiver: frontmost app unchanged ($front_before)"
+    fi
+  fi
 
   scripts/latency/dictation-latency.sh --start "$start" --end "$end" --runs "$runs" --pid "$pid" | tee "$latency" || status=1
   local mark n

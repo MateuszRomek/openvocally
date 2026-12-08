@@ -150,16 +150,6 @@ app_pid() {
   ps -axo pid=,comm= | awk -v exe="$executable" '{ pid = $1; sub(/^[ \t]*[0-9]+[ \t]+/, ""); if ($0 == exe) print pid }'
 }
 
-other_debug_app() {
-  local path
-  ps -axo comm= | awk -v exe="$executable" '$0 ~ /OpenVocally\.app\/Contents\/MacOS\/OpenVocally$/ && $0 != exe' |
-    while read -r path; do
-      if [[ "$(defaults read "${path%/MacOS/OpenVocally}/Info" CFBundleIdentifier 2>/dev/null)" == com.openvocally.app.debug ]]; then
-        echo "$path"
-      fi
-    done
-}
-
 summarize() {
   awk -F '\t' '
     $1 == "done" { done++; if ($2 != 1) failed++; next }
@@ -211,13 +201,7 @@ if ((${#report_files[@]} > 0)); then
   exit $?
 fi
 
-other="$(other_debug_app)"
-if [[ -n "$other" ]]; then
-  echo "Another OpenVocally Debug build is running and shares this bundle id:" >&2
-  echo "  $other" >&2
-  echo "Quit it first." >&2
-  exit 1
-fi
+scripts/dev-instances.sh guard "$executable"
 mkdir -p "$out"
 
 scripts/whisper/build-xcframework.sh
@@ -258,7 +242,9 @@ launch() {
   local rows="$1" result="$2"
   shift 2
   rm -f "$result" "$result.state"
-  open "$app" --args -transcriptsHarness YES -seedTranscripts "$rows" -harnessOutput "$result" \
+  local display
+  display="$(scripts/lib/dev-display.sh)"
+  open ${display:+-g} "$app" --args ${display:+-devDisplay "$display"} -transcriptsHarness YES -seedTranscripts "$rows" -harnessOutput "$result" \
     -ApplePersistenceIgnoreState YES "$@" >&2
   local pid=""
   for _ in $(seq 1 50); do

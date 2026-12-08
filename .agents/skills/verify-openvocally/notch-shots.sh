@@ -46,6 +46,10 @@ scenes=(hidden connecting starting recording stopping transcribing pasting compl
 
 app="$PWD/.build/DerivedData/Build/Products/Debug/OpenVocally Dev.app"
 executable="$app/Contents/MacOS/OpenVocally"
+scripts/dev-instances.sh guard "$executable"
+display=()
+chosen="$(scripts/lib/dev-display.sh)"
+[[ -z "$chosen" ]] || display=(-devDisplay "$chosen")
 out="$PWD/.build/notch-shots"
 mkdir -p "$out"
 swiftc -O scripts/lib/screens.swift -o "$PWD/.build/screens"
@@ -129,7 +133,7 @@ for variant in "${variants[@]}"; do
   sleep 1
   read -r _ x y w h _ < <("$PWD/.build/screens" | head -n 1)
   echo "$((x + w / 2)) $((y + h - 1)) none" >"$probe"
-  open -g "$app" --args -notchProbe "$probe" -ApplePersistenceIgnoreState YES ${extra[@]+"${extra[@]}"}
+  open -g "$app" --args ${display[@]+"${display[@]}"} -notchProbe "$probe" -ApplePersistenceIgnoreState YES ${extra[@]+"${extra[@]}"}
   if ! wait_for "notch probe ready" 0 >/dev/null; then
     echo "notch-shots: the Debug app never logged notch probe ready for $variant" >&2
     exit 1

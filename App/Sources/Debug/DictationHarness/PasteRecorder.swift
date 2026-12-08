@@ -15,8 +15,13 @@
 
     func paste(_ transcript: Transcript) -> PasteOutcome {
       let now = HostTime.now()
-      last.withLock { $0 = Paste(text: transcript.text, at: now) }
+      record(transcript.text, at: now)
       return .pasted(target: nil, at: now)
+    }
+
+    /// Keeps a paste that really ran, with the moment its Cmd+V was posted.
+    func record(_ text: String, at: HostTime) {
+      last.withLock { $0 = Paste(text: text, at: at) }
     }
 
     /// The paste since the last call, if any.

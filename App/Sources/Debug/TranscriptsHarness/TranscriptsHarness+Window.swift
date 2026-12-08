@@ -131,7 +131,7 @@
         {
           // The same screen and size every run: frame rates differ between displays, and the
           // window's size sets how many rows are on screen and how many columns Home lays out.
-          if let screen = NSScreen.screens.first {
+          if let screen = DevDisplay.screen ?? NSScreen.screens.first {
             let size = NSSize(width: 900, height: 670)
             let visible = screen.visibleFrame
             window.setFrame(
@@ -141,7 +141,8 @@
               display: true)
           }
           // An occluded window draws no frames, so the frame and layout rows need it in front.
-          NSApplication.shared.activate()
+          // On a dev display nothing covers it, and activating would take focus from the user.
+          if DevDisplay.screen == nil { NSApplication.shared.activate() }
           window.orderFrontRegardless()
           return window
         }
