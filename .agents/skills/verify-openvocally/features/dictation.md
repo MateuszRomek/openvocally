@@ -36,6 +36,7 @@ Preconditions:
 
 ## Gotchas
 
+- The Capture key never runs in the harness: it drives no key. Its overlay is checked through `-captureProbe` (`overlay.md`), and LB-01 and LB-03 should not move with it.
 - The harness replaces the microphone with the fixture, the key press with a scripted press and the paste with a recorder, unless `--paste receiver` runs the real paste into the helper. A change to the real hotkey tap, the microphone capture or the paste needs the user to check it by hand; say so instead of calling it verified.
 - The fixture plays in real time from the press, so the recording tail stage is empty and no sound cue plays.
 - LB-02 depends on the model. Report the model with the number.

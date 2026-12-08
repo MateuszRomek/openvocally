@@ -25,6 +25,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
   let updates = Updates()
   #if FEATURE_CAPTURE
     let screenCapture = ScreenCapture()
+    @ObservationIgnored private let captureKey = CaptureKey()
   #endif
   /// The add-ons this build ships.
   let extensions: AppExtensions
@@ -159,6 +160,12 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
         await feedback.runProbe()
         return
       }
+      #if FEATURE_CAPTURE
+        if CaptureProbe.isRequested {
+          await CaptureProbe.run(captureKey.overlay)
+          return
+        }
+      #endif
       if DiagnosticsHarness.isRequested {
         await DiagnosticsHarness.run(self)
         return
@@ -169,6 +176,9 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     await history.open()
     guard let hotkeys = await shortcuts.start() else { return }
     systemWatch = Task { await watchSystem(hotkeys) }
+    #if FEATURE_CAPTURE
+      Task { [captureKey, screenCapture] in await captureKey.run(hotkeys, switch: screenCapture) }
+    #endif
     Task { await warmFocusProbe() }
     await archiveReady
 
@@ -184,6 +194,9 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     pipelineRun = Task.detached { await pipeline.run() }
 
     for await update in pipeline.updates {
+      #if FEATURE_CAPTURE
+        captureKey.phaseDidChange(to: update.phase)
+      #endif
       if shortcuts.absorb(update) { continue }
       feedback.show(update)
     }

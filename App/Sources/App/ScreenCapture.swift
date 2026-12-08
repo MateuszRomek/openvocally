@@ -26,8 +26,12 @@
       Task { await refreshOnActivation() }
     }
 
+    /// Arms or disarms the Capture key.
+    @ObservationIgnored var onEnabledChange: (Bool) -> Void = { _ in }
+
     func setEnabled(_ on: Bool) {
       enabled = on
+      onEnabledChange(on)
       UserDefaults.standard.set(on, forKey: Self.enabledKey)
       guard on else { return }
       granted = CGPreflightScreenCaptureAccess()

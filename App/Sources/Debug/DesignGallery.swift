@@ -436,6 +436,17 @@
         SectionHeader(title: "Countdown bar", detail: "Restarts a 10 s window each time the gallery opens")
         CountdownBar(until: .now.addingTimeInterval(10), total: .seconds(10))
           .frame(width: 190)
+        #if FEATURE_CAPTURE
+          SectionHeader(title: "Capture scrim", detail: "A ringed window, then nothing ringed")
+          HStack(spacing: Space.s.points) {
+            CaptureScrim(highlight: CGRect(x: 24, y: 18, width: 92, height: 60))
+              .frame(width: 140, height: 96)
+              .background(.token(.contentBackground))
+            CaptureScrim(highlight: nil)
+              .frame(width: 140, height: 96)
+              .background(.token(.contentBackground))
+          }
+        #endif
       }
     }
 
