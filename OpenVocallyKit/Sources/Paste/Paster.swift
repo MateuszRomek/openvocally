@@ -78,6 +78,16 @@ public actor Paster {
     )
   }
 
+  #if DEBUG
+    /// Harnesses only: pastes into one process by its pid, whatever app is frontmost, and
+    /// skips the Accessibility and focus checks, which read the frontmost app.
+    public init(postingTo pid: pid_t) {
+      self.init(
+        pasteboard: SystemPasteboard(), keystroke: CGPasteKeystroke(target: pid), isTrusted: { true },
+        frontmostApp: { nil }, sleep: { try? await Task.sleep(for: $0) })
+    }
+  #endif
+
   init(
     pasteboard: some Pasteboard, keystroke: some PasteKeystroke,
     isTrusted: @escaping @Sendable () -> Bool,

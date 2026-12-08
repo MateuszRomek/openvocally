@@ -15,9 +15,10 @@
   /// model on WAV fixtures instead of the microphone. A scenario that names a model loads that one
   /// without changing the active model, and skips the runs when it isn't installed. Each run
   /// presses the shortcut, holds it for the fixture's length and releases it; the paste is
-  /// recorded instead of posted. One JSON line per run and a summary line go to PATH, then the app
-  /// quits. The hotkeys never start, so no Accessibility grant is needed, and no key event is
-  /// posted.
+  /// recorded instead of posted. With `-pasteReceiver PID` the real paste runs instead and posts
+  /// its Cmd+V to that process alone, so focus never moves. One JSON line per run and a summary
+  /// line go to PATH, then the app quits. The hotkeys never start, so no Accessibility grant is
+  /// needed, and without `-pasteReceiver` no key event is posted.
   /// Resumes a continuation with the first answer only.
   @MainActor private final class FirstAnswer {
     private var continuation: CheckedContinuation<Provisioner.Preparation?, Never>?
@@ -79,7 +80,9 @@
       append(
         DictationHarnessSummary(
           model: model?.rawValue, runs: results.count, withText: results.filter { !$0.text.isEmpty }.count,
-          matched: results.filter(\.match).count, skipped: skipped, failure: failure))
+          matched: results.filter(\.match).count, accessibilityTrusted: AXIsProcessTrusted(),
+          skipped: skipped,
+          failure: failure))
       logger.notice("Dictation harness finished")
       // From a main-actor job, terminate's nested event loop never runs the main-actor shutdown
       // task that answers terminateLater, so the app would never quit. A run loop timer is not one.
@@ -296,7 +299,17 @@
         await runtime.coolDown()
         fixture.cancel()
       }
-      services.paste = { transcript, _ in recorder.paste(transcript) }
+      let receiver = UserDefaults.standard.integer(forKey: "pasteReceiver")
+      if receiver > 0 {
+        let paster = Paster(postingTo: pid_t(receiver))
+        services.paste = { transcript, _ in
+          let outcome = await paster.paste(transcript)
+          if case .pasted(_, let at) = outcome { recorder.record(transcript.text, at: at) }
+          return outcome
+        }
+      } else {
+        services.paste = { transcript, _ in recorder.paste(transcript) }
+      }
       services.completeManualPaste = { .ended }
       services.abandonManualPaste = {}
       return services

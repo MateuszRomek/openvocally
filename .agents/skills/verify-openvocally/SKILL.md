@@ -9,6 +9,8 @@ OpenVocally is a SwiftUI menu bar and window app for macOS 26 on Apple Silicon. 
 
 There is one Debug app per checkout. All its builds share the bundle ID, preferences and Application Support folder, so two scripts cannot drive it at once. Every launch script holds `.build/debug-app.lock` through `scripts/with-debug-app.sh` and waits up to 900 s for the previous holder. Don't launch the app outside these scripts while another one runs.
 
+Other checkouts and worktrees run their own Dev apps. `make dev-status` lists them all with their checkout and lock holder; `make dev-prune` quits the ones whose worktree was removed and never touches a live checkout's app. With two or more displays attached, every launch script passes `-devDisplay secondary` and opens the app in the background, so its windows land on the secondary display and the main display keeps its focus. Set `DEV_DISPLAY=main`, `secondary` or a display id to choose; one display behaves as before.
+
 ## Doctor
 
 Run this first, and again whenever a script fails in a way you don't understand:
@@ -44,7 +46,8 @@ Each script builds the app, launches it in the background with the arguments its
 
 The app has no automation API. It is driven by launch arguments, read in the Debug build only:
 
-- `-dictationHarness <scenario.json> -harnessOutput <path> -dataFolder <dir>` runs the dictation pipeline on WAV fixtures. `scripts/latency/dictation-harness.sh` writes the scenario.
+- `-dictationHarness <scenario.json> -harnessOutput <path> -dataFolder <dir>` runs the dictation pipeline on WAV fixtures. `scripts/latency/dictation-harness.sh` writes the scenario. `-pasteReceiver <pid>` runs the real paste into that process instead of the recorder.
+- `-devDisplay main|secondary|<display id>` opens every window on that display.
 - `-designGallery YES -designGallerySection <section>` opens the Design Gallery on one section.
 - `-onboarding YES -onboardingStep <step>` opens onboarding on one step. `-modelFolder <dir>` swaps in an empty model folder.
 - `-overlayDemo YES` loops the notch through every state. Add `-overlayDemoScenario paste` to loop only a pasted dictation (starting, recording with the meter, transcribing, pasting, complete, hidden), `manualPaste` to loop only a manual paste whose countdown runs out on screen, or `pasteThenManualPaste` to alternate the two.
@@ -91,7 +94,8 @@ It waits for the lock, quits only the Debug builds of this checkout and leaves e
 ## Helpers
 
 - `.agents/skills/verify-openvocally/doctor.sh` checks the instance. Its `--help` lists what it reads.
-- `.agents/skills/verify-openvocally/cleanup.sh` quits the Debug builds.
+- `.agents/skills/verify-openvocally/cleanup.sh` quits the Debug builds. `make dev-clean` runs it.
+- `scripts/dev-instances.sh status|clean|prune` manages the Dev apps of every checkout (`make dev-status`, `make dev-clean`, `make dev-prune`).
 - `.agents/skills/verify-openvocally/overlay-fullscreen.sh` checks the overlay over full-screen apps. It builds two helper apps from `fullscreen-window.swift` into `.build/overlay-fullscreen/helpers`.
 - `scripts/with-debug-app.sh <command>` runs any command under the Debug app lock.
 - `scripts/lib/window-id.swift` prints a process's window number, so `screencapture -l` captures that window even when others cover it. The screenshot scripts compile it to `.build/window-id`.

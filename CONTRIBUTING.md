@@ -42,7 +42,8 @@ Run these commands from the repo root:
 | `make generate` | Builds the patched whisper.cpp framework if needed and generates `OpenVocally.xcodeproj`. Run it after you pull or add a file to `App/`. |
 | `make test` | Runs the package tests. |
 | `make build` | Builds a Debug app into `.build/DerivedData`. |
-| `make run` | Builds and opens the Debug app. |
+| `make run` | Builds and opens the Debug app. With two displays attached, its windows open on the secondary one and it opens in the background; `DEV_DISPLAY=main make run` keeps them on the main display. |
+| `make dev-status` | Lists the running Dev apps of every checkout and worktree. `make dev-clean` quits this checkout's, and `make dev-prune` quits those of removed worktrees. |
 | `make check` | Runs the lint checks, the tests and the build. CI runs the same target. |
 | `make install` | Builds a signed Release app, installs it in `/Applications` and opens it. |
 

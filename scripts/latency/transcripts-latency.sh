@@ -258,7 +258,9 @@ launch() {
   local rows="$1" result="$2"
   shift 2
   rm -f "$result" "$result.state"
-  open "$app" --args -transcriptsHarness YES -seedTranscripts "$rows" -harnessOutput "$result" \
+  local display
+  display="$(scripts/lib/dev-display.sh)"
+  open ${display:+-g} "$app" --args ${display:+-devDisplay "$display"} -transcriptsHarness YES -seedTranscripts "$rows" -harnessOutput "$result" \
     -ApplePersistenceIgnoreState YES "$@" >&2
   local pid=""
   for _ in $(seq 1 50); do
