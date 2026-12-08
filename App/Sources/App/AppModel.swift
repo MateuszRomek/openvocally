@@ -146,7 +146,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     RetiredOverlayDefaults.remove(from: .standard)
     feedback.prepare()
     #if FEATURE_CAPTURE
-      feedback.overlay?.onAnchorChange = { [captureKey] in captureKey.notchDidMove(to: $0) }
+      feedback.onNotchAnchorChange { [captureKey] in captureKey.notchDidMove(to: $0) }
     #endif
     Task {
       for await levels in capture.levels {

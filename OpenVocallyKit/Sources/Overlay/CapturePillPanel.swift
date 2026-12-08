@@ -49,14 +49,17 @@
       let panel = panel ?? makePanel()
       guard let hosting, let anchor = anchor ?? Self.primaryAnchor() else { return }
       let frame = anchor.frame(below: hosting.fittingSize, gap: Space.xs.points)
+      guard frame != panel.frame || !panel.isVisible else { return }
       panel.setFrame(frame, display: false)
       panel.orderFrontRegardless()
     }
 
     private func loadThumbnail(_ url: URL?) {
-      model.thumbnail = nil
-      guard let url else { return }
-      let scale = NSScreen.main?.backingScaleFactor ?? 2
+      guard let url else {
+        model.thumbnail = nil
+        return
+      }
+      let scale = displayScale()
       let side = max(IconSize.row.points, Space.l.points) * scale * 2
       Task {
         guard let image = await Self.thumbnail(of: url, maxPixels: side),
@@ -65,6 +68,14 @@
         let size = CGSize(width: CGFloat(image.width) / scale, height: CGFloat(image.height) / scale)
         model.thumbnail = NSImage(cgImage: image, size: size)
       }
+    }
+
+    private func displayScale() -> CGFloat {
+      let anchor = anchor ?? Self.primaryAnchor()
+      let screen = anchor.flatMap { anchor in
+        NSScreen.screens.first { $0.frame.minX <= anchor.notch.midX && anchor.notch.midX < $0.frame.maxX }
+      }
+      return (screen ?? NSScreen.main)?.backingScaleFactor ?? 2
     }
 
     @concurrent private static func thumbnail(of url: URL, maxPixels: CGFloat) async -> CGImage? {
