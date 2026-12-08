@@ -7,7 +7,7 @@
   private let display = CGRect(x: 0, y: 0, width: 1000, height: 800)
   private let width: CGFloat = 4
 
-  private func ring(_ highlight: CGRect) -> CGRect {
+  private func ring(_ highlight: CGRect) -> CGRect? {
     CaptureScrim.ringRect(around: highlight, in: display, ringWidth: width)
   }
 
@@ -33,5 +33,21 @@
   @Test func `a highlight partly off the display rings only the visible part`() {
     let r = ring(CGRect(x: -200, y: 600, width: 500, height: 400))
     #expect(r == CGRect(x: 2, y: 598, width: 300, height: 200))
+  }
+
+  @Test func `a highlight off the left edge draws no ring`() {
+    #expect(ring(CGRect(x: -1500, y: 100, width: 300, height: 200)) == nil)
+  }
+
+  @Test func `a highlight off the top edge draws no ring`() {
+    #expect(ring(CGRect(x: 100, y: -600, width: 300, height: 200)) == nil)
+  }
+
+  @Test func `a highlight off the right edge draws no ring`() {
+    #expect(ring(CGRect(x: 1000, y: 100, width: 300, height: 200)) == nil)
+  }
+
+  @Test func `a highlight off the bottom edge draws no ring`() {
+    #expect(ring(CGRect(x: 100, y: 800, width: 300, height: 200)) == nil)
   }
 #endif
