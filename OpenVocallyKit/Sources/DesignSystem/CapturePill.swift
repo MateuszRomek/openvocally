@@ -13,52 +13,61 @@
     }
 
     let content: Content
+    private let action: (() -> Void)?
     private let reduceMotionOverride: Bool?
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     /// `reduceMotion` forces the Reduce Motion variant on or off; nil follows the system.
-    public init(_ content: Content, reduceMotion: Bool? = nil) {
+    /// `action` is what VoiceOver's press runs, the same as a click on the pill's panel.
+    public init(_ content: Content, reduceMotion: Bool? = nil, action: (() -> Void)? = nil) {
       self.content = content
+      self.action = action
       reduceMotionOverride = reduceMotion
     }
 
     private var reduceMotion: Bool { reduceMotionOverride ?? systemReduceMotion }
 
     public var body: some View {
-      HStack(spacing: Space.xs.points) {
-        switch content {
-        case .screenshots(let count, let last):
+      switch content {
+      case .screenshots(let count, let last):
+        pill(label: count == 1 ? "1 screenshot" : "\(count) screenshots") {
           Thumbnail(image: last)
           Text(count, format: .number)
             .textStyle(.overlayLabel)
             .monospacedDigit()
-        case .recording(let since, let elapsed):
-          Circle()
-            .fill(.token(.recording))
-            .frame(width: Space.s.points, height: Space.s.points)
-          if let elapsed {
-            Clock(elapsed: elapsed, reduceMotion: reduceMotion)
-          } else {
-            TimelineView(.periodic(from: since, by: 1)) { context in
-              Clock(elapsed: .seconds(context.date.timeIntervalSince(since)), reduceMotion: reduceMotion)
-            }
-          }
+        }
+      case .recording(_, let elapsed?):
+        recording(elapsed)
+      case .recording(let since, nil):
+        TimelineView(.periodic(from: since, by: 1)) { context in
+          recording(.seconds(context.date.timeIntervalSince(since)))
         }
       }
-      .padding(.horizontal, Space.s)
-      .padding(.vertical, Space.xs)
-      .surface(.notch, in: Capsule())
-      .environment(\.colorScheme, .dark)
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel(accessibilityLabel)
-      .accessibilityAddTraits(.isButton)
     }
 
-    private var accessibilityLabel: String {
-      switch content {
-      case .screenshots(let count, _): count == 1 ? "1 screenshot" : "\(count) screenshots"
-      case .recording: "Recording video"
+    private func recording(_ elapsed: Duration) -> some View {
+      let time = elapsed.formatted(.time(pattern: .minuteSecond))
+      return pill(label: "Recording video, \(time)") {
+        Circle()
+          .fill(.token(.recording))
+          .frame(width: Space.s.points, height: Space.s.points)
+        Text(time)
+          .textStyle(.overlayLabel)
+          .monospacedDigit()
+          .contentTransition(reduceMotion ? .identity : .numericText(countsDown: false))
       }
+    }
+
+    private func pill(label: String, @ViewBuilder content: () -> some View) -> some View {
+      HStack(spacing: Space.xs.points, content: content)
+        .padding(.horizontal, Space.s)
+        .padding(.vertical, Space.xs)
+        .surface(.notch, in: Capsule())
+        .environment(\.colorScheme, .dark)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { action?() }
     }
   }
 
@@ -75,18 +84,6 @@
       }
       .frame(width: IconSize.row.points, height: Space.l.points)
       .clipShape(RoundedRectangle(cornerRadius: Space.xs.points, style: .continuous))
-    }
-  }
-
-  private struct Clock: View {
-    let elapsed: Duration
-    let reduceMotion: Bool
-
-    var body: some View {
-      Text(elapsed.formatted(.time(pattern: .minuteSecond)))
-        .textStyle(.overlayLabel)
-        .monospacedDigit()
-        .contentTransition(reduceMotion ? .identity : .numericText(countsDown: false))
     }
   }
 #endif

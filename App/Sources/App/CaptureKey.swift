@@ -37,6 +37,10 @@
       pill.update(tally)
     }
 
+    func notchDidMove(to anchor: NotchAnchor?) {
+      pill.follow(anchor)
+    }
+
     private func endCycle() {
       overlay.dismiss()
       pill.update(.empty)
