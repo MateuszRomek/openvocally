@@ -51,6 +51,9 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
   @ObservationIgnored private var launchTask: Task<Void, Never>?
   @ObservationIgnored private var pipeline: DictationPipeline?
   @ObservationIgnored private var pipelineRun: Task<Void, Never>?
+  #if FEATURE_CAPTURE
+    @ObservationIgnored private var captureWatch: Task<Void, Never>?
+  #endif
   @ObservationIgnored private var systemWatch: Task<Void, Never>?
   @ObservationIgnored private var shutdown: Task<Void, Never>?
 
@@ -154,12 +157,13 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     await archiveReady
 
     let pipeline = DictationPipeline(
-      services: .live(
-        commands: hotkeys.events, phaseDidChange: { hotkeys.phaseDidChange(to: $0) },
-        capture: capture, runtime: transcription, paster: paster,
-        playCue: { cues.play($0) },
-        save: { [history] in await history.save($0) },
-        recordings: archive.sink))
+      services: await withScreenCaptures(
+        .live(
+          commands: hotkeys.events, phaseDidChange: { hotkeys.phaseDidChange(to: $0) },
+          capture: capture, runtime: transcription, paster: paster,
+          playCue: { cues.play($0) },
+          save: { [history] in await history.save($0) },
+          recordings: archive.sink)))
     self.pipeline = pipeline
     pipelineRun = Task.detached { await pipeline.run() }
 
@@ -250,6 +254,9 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     launchTask?.cancel()
     systemWatch?.cancel()
     pipelineRun?.cancel()
+    #if FEATURE_CAPTURE
+      captureWatch?.cancel()
+    #endif
     if let pipelineRun { _ = await withDeadline(.seconds(1.5)) { await pipelineRun.value } }
     await input.capture.cancel()
     let transcription = transcription
@@ -317,6 +324,20 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
       let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
       await Self.warmFocus(of: app?.processIdentifier)
     }
+  }
+
+  /// Captures need the database: without history there is nowhere to keep them, so the
+  /// pipeline gets no capture store.
+  private func withScreenCaptures(_ services: DictationServices) async -> DictationServices {
+    #if FEATURE_CAPTURE
+      guard let database = history.database else { return services }
+      let captures = CaptureStore(root: AppData.directory, database: database)
+      await captures.prepare()
+      captureWatch = Task.detached { await captures.watchTrash() }
+      var services = services
+      services.screenCaptures = captures.sink
+    #endif
+    return services
   }
 
   @concurrent private nonisolated static func warmFocus(of processIdentifier: pid_t?) async {

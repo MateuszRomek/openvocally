@@ -21,6 +21,10 @@ public enum DictationEffect: Sendable, Equatable {
   case failRecording(SessionID, DictationFailureReason)
   /// Reports `.holdConfirmed` at `at`, the press plus `Hold.confirmDelay`.
   case confirmHold(SessionID, at: HostTime)
+  #if FEATURE_CAPTURE
+    /// The dictation ended without a transcript, so nothing will ever own these files.
+    case discardCaptures([ScreenCapture])
+  #endif
 }
 
 public enum LatencyMark: Sendable, Equatable {

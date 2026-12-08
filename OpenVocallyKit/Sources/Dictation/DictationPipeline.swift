@@ -203,6 +203,10 @@ public final class DictationPipeline: Sendable {
       return .recording { await services.recordings.discard(id) }
     case .failRecording(let id, let reason):
       return .recording { await services.recordings.fail(id, reason) }
+    #if FEATURE_CAPTURE
+      case .discardCaptures(let captures):
+        return .recording { await services.screenCaptures.discard(captures) }
+    #endif
     }
   }
 

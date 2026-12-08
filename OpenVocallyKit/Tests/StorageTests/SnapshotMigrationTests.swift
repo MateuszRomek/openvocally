@@ -85,6 +85,9 @@ struct SnapshotMigrationTests {
     #expect(try value("SELECT word_count FROM session_metrics WHERE session_id = 2", as: Int.self) == 5)
     #expect(try value("SELECT key_code FROM shortcut_bindings WHERE action = 'toggle'", as: Int.self) == 40)
     #expect(try queue.read { try !$0.tableExists("settings") })
+    let hasCaptureRows = snapshot.name.localizedStandardCompare("v3") != .orderedAscending
+    #expect(try value("SELECT COUNT(*) FROM captures", as: Int.self) == (hasCaptureRows ? 2 : 0))
+    #expect(try value("SELECT COUNT(*) FROM capture_trash", as: Int.self) == 0)
   }
 
   @Test(arguments: snapshots())
@@ -104,7 +107,15 @@ struct SnapshotMigrationTests {
     try await database.save(
       try entry("Hello from Notes", pressedAt: now.advanced(by: .seconds(-3))), savedAt: base, hostNow: now)
     try await database.save(
-      try entry("Zażółć gęślą jaźń\nsecond line", session: 2, mode: .pushToTalk, pressedAt: now, target: nil),
+      DictationEntry(
+        session: SessionID(raw: 2), mode: .pushToTalk, pressedAt: now, recordingDuration: .seconds(2),
+        transcript: try #require(Transcript("Zażółć gęślą jaźń\nsecond line")), target: nil,
+        captures: [
+          screenshot("20231114-221420-000-000000000001.png", at: 1_700_000_060_000),
+          ScreenCapture(
+            fileName: "20231114-221421-000-000000000002.mp4", kind: .video(duration: .seconds(3)),
+            createdAt: 1_700_000_061_000),
+        ]),
       savedAt: base.addingTimeInterval(60), hostNow: now)
     try await database.writer.write { db in
       try db.execute(
