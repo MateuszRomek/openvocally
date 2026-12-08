@@ -47,7 +47,8 @@
     }
 
     /// `-diagnosticsSettings YES` shows Settings in a window as tall as the screen, without
-    /// activating the app, so a script can capture the Support section.
+    /// activating the app, so a script can capture the Support section. `-settingsTop YES` keeps
+    /// it at the top instead, for the sections there.
     private static func showSettings(_ model: AppModel) async {
       model.screen = .settings
       for _ in 0..<100 {
@@ -59,7 +60,8 @@
           window.setFrame(
             NSRect(x: visible.minX, y: visible.minY, width: 760, height: visible.height), display: true)
           try? await Task.sleep(for: .seconds(1))
-          if let scroll = scrollViews(in: window.contentView).max(by: { $0.frame.height < $1.frame.height }),
+          if !UserDefaults.standard.bool(forKey: "settingsTop"),
+            let scroll = scrollViews(in: window.contentView).max(by: { $0.frame.height < $1.frame.height }),
             let document = scroll.documentView
           {
             document.scroll(NSPoint(x: 0, y: document.isFlipped ? document.bounds.maxY : 0))

@@ -173,7 +173,10 @@ struct SetupStep {
 
   @MainActor init?(_ model: AppModel) {
     guard model.needsSetup else { return nil }
-    let canDictate = model.shortcuts.accessibilityGranted && model.input.access != .denied
+    var canDictate = model.shortcuts.accessibilityGranted && model.input.access != .denied
+    #if FEATURE_CAPTURE
+      canDictate = canDictate && !model.screenCapture.needsPermission
+    #endif
     action = canDictate ? "Open Models" : "Open Settings"
     screen = canDictate ? .models : .settings
     message =
@@ -181,11 +184,21 @@ struct SetupStep {
         "OpenVocally needs Accessibility to paste into other apps."
       } else if model.input.access == .denied {
         "OpenVocally needs the microphone to hear you."
+      } else if Self.needsScreenRecording(model) {
+        "Screen capture needs Screen Recording permission."
       } else if model.models.runtime == .failed {
         "The speech model couldn't load. Open Models to check it."
       } else {
         "Download a speech model to start dictating."
       }
+  }
+
+  @MainActor private static func needsScreenRecording(_ model: AppModel) -> Bool {
+    #if FEATURE_CAPTURE
+      model.screenCapture.needsPermission
+    #else
+      false
+    #endif
   }
 }
 

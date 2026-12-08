@@ -23,6 +23,9 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
   let history: History
   let feedback = DictationFeedback()
   let updates = Updates()
+  #if FEATURE_CAPTURE
+    let screenCapture = ScreenCapture()
+  #endif
   /// The add-ons this build ships.
   let extensions: AppExtensions
 
@@ -43,7 +46,11 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
 
   /// The sidebar badge and the Home banner.
   var needsSetup: Bool {
-    !shortcuts.accessibilityGranted || input.access == .denied || models.needsModel
+    var missing = !shortcuts.accessibilityGranted || input.access == .denied || models.needsModel
+    #if FEATURE_CAPTURE
+      missing = missing || screenCapture.needsPermission
+    #endif
+    return missing
   }
 
   @ObservationIgnored private var paster: Paster?
