@@ -66,6 +66,11 @@ public struct HotkeyMatcher: Sendable {
   public private(set) var bindings: HotkeyBindings
   public private(set) var mode: ListenMode = .live
   private var cancelArmed = false
+  #if FEATURE_CAPTURE
+    /// The screen capture switch is on. The Capture key also needs a toggle dictation.
+    private var captureEnabled = false
+    private var captureArmed = false
+  #endif
   /// The ⌘V watcher. Armed only while the manual paste window is open, so every way
   /// out of that phase removes it.
   private var manualPasteArmed = false
@@ -178,6 +183,10 @@ public struct HotkeyMatcher: Sendable {
       return .toggle
     case .pasteLast:
       return .pasteLast
+    #if FEATURE_CAPTURE
+      case .capture:
+        return captureArmed && captureEnabled ? .capture : nil
+    #endif
     }
   }
 
@@ -235,6 +244,12 @@ public struct HotkeyMatcher: Sendable {
       return Verdict(.consume, emit: .toggle)
     case .pasteLast:
       return Verdict(.consume, emit: .pasteLast)
+    #if FEATURE_CAPTURE
+      case .capture where !(captureArmed && captureEnabled):
+        return .pass
+      case .capture:
+        return Verdict(.consume, emit: .capture)
+    #endif
     }
   }
 
@@ -269,7 +284,16 @@ public struct HotkeyMatcher: Sendable {
   public mutating func phaseDidChange(to phase: DictationPhase) {
     cancelArmed = phase.intent(for: .cancel) != .ignore
     manualPasteArmed = phase.intent(for: .manualPaste) != .ignore
+    #if FEATURE_CAPTURE
+      captureArmed = phase == .starting(.toggle) || phase == .recording(.toggle)
+    #endif
   }
+
+  #if FEATURE_CAPTURE
+    public mutating func setCaptureEnabled(_ enabled: Bool) {
+      captureEnabled = enabled
+    }
+  #endif
 
   /// Ends in `.none`, never `.spent`: the release that would clear `.spent` may be the event
   /// that was lost. `held` still blocks a restart while the key stays down.

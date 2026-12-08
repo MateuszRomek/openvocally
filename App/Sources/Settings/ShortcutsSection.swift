@@ -19,7 +19,13 @@ struct ShortcutsSection: View {
   @State private var keys = KeyMonitor()
   @Environment(\.controlActiveState) private var windowState
 
-  static let order: [HotkeyAction] = [.toggle, .pushToTalk, .cancel, .pasteLast]
+  static let order: [HotkeyAction] = {
+    #if FEATURE_CAPTURE
+      [.toggle, .capture, .pushToTalk, .cancel, .pasteLast]
+    #else
+      [.toggle, .pushToTalk, .cancel, .pasteLast]
+    #endif
+  }()
 
   init(shortcuts: Shortcuts, actions: [HotkeyAction] = order) {
     self.shortcuts = shortcuts
@@ -253,6 +259,9 @@ extension HotkeyAction {
     case .pushToTalk: "Push to talk"
     case .cancel: "Cancel"
     case .pasteLast: "Paste last transcript"
+    #if FEATURE_CAPTURE
+      case .capture: "Capture"
+    #endif
     }
   }
 
@@ -262,6 +271,9 @@ extension HotkeyAction {
     case .pushToTalk: "Hold to record, release to stop."
     case .cancel: "Stops a recording or a transcription in progress."
     case .pasteLast: "Pastes your latest transcript where you're typing."
+    #if FEATURE_CAPTURE
+      case .capture: "While dictating, picks a window, an area or the screen."
+    #endif
     }
   }
 
@@ -272,6 +284,9 @@ extension HotkeyAction {
     case .cancel: "Press a shortcut or double-tap a modifier. Click again to stop."
     case .pushToTalk: "Press and hold a key, or press a shortcut."
     case .toggle, .pasteLast: "Press a shortcut or double-tap a modifier. Esc stops."
+    #if FEATURE_CAPTURE
+      case .capture: "Press a shortcut or double-tap a modifier. Esc stops."
+    #endif
     }
   }
 }

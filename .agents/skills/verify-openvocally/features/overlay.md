@@ -5,6 +5,7 @@ While the user dictates, the dictation notch shows at the top edge of the displa
 ## Sub-features
 
 - `overlay-full-screen` the notch shows over full-screen apps, also after another full-screen Space opened and closed while it was hidden.
+- `capture-overlay` (Debug, `FEATURE_CAPTURE`) the Capture key (default ⌥S) during a toggle dictation with the Settings screen capture switch on: Screenshot, Video, hidden. One dimming panel per display rings the window under the pointer; a click takes the window, a click on the desktop the display, a drag an area. Esc, a stop or a failure hides it. Push-to-talk never shows it.
 
 ## How to get to it (user POV)
 
@@ -19,9 +20,12 @@ Preconditions:
 - **Every scene.** See `notch.md`.
 - **During real dictation.** The dictation harness shows the real notch for each run, and LB-01 is measured when it first shows recording.
 - **Full screen.** Run `.agents/skills/verify-openvocally/overlay-fullscreen.sh`. It closes a full-screen app while the notch is hidden, then shows the notch on another full-screen app's Space. It prints `PASS` (exit 0) when the log's check reads `unoccluded true` and `on active Space true`, `FAIL` (exit 1) when it doesn't, and `NOT REPRODUCED` (exit 2) when the full-screen sequence or the app didn't get ready, so the run proved nothing. Open `.build/overlay-fullscreen/shot.png`; it shows the notch over an empty full-screen window. Run it after any change to how `NotchHost` shows or hides its panels.
+- **Capture overlay.** Launch `RUN_DEBUG_BACKGROUND=1 scripts/run-debug.sh -captureProbe <file>` and append lines to the file: `key` presses the Capture key, `move x y`, `down x y` and `up x y` act as the pointer in global top-left points without moving the real cursor, `hide` dismisses. `scripts/show-logs.sh capture-probe` logs each step with its displays and panel window numbers, and each pick as `CaptureSelection(...)`. The `CAP-01` signpost in category `latency` (`log show --signpost`) is key to drawn, budget 100 ms (CAP-01 in `docs/latency-budgets.md`; the probe stamps the press itself, so confirm with a real key press); read the `screenshot` steps, since `video` only restyles a shown overlay. `screencapture -l <panel window>` fails with "could not create image from window": that proves the panels are left out of captures. Add `-captureProbeShareable YES` to screenshot a panel by its window number.
 - **Motion.** Run `scripts/design/gallery-shots.sh motion` for the list of named animations. Judging motion needs a recording or the user's eye; a still proves only that the entries exist.
 
 ## Gotchas
+
+- A real ⌥S press and the hotkey gate need a real key event; the probe calls the overlay directly. The gate itself is covered by `CaptureKeyTests`.
 
 - `run-debug.sh` returns once the app is open, and the lock goes with it. Keep a live loop inside `scripts/with-debug-app.sh` and quit the app with the cleanup script before the next check.
 - The full-screen check takes over the main display for about 25 s. Warn the user before running it.

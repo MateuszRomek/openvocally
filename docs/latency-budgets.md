@@ -9,6 +9,9 @@ Local dictation must feel instant. These budgets set what "instant" means in mil
 | LB-01 | Push-to-talk press to visible recording feedback (overlay shows recording) | p95 under 100 ms, cold and warm mic | About 100 ms is where a response reads as instant. |
 | LB-02 | Push-to-talk release to pasted text, for the 5 s `en-short` fixture | p95 under 250 ms | In-process Parakeet transcribes `en-short` in about 157 ms median, which leaves about 90 ms for stop, paste and focus. |
 | LB-03 | Speech that starts at the press | The first word is in the transcript | A clipped first word is the failure users notice most. |
+| CAP-01 | Capture key-down to the selection overlay drawn on every display | Under 100 ms | The same instant-response limit as LB-01. |
+
+CAP-01 is the `CAP-01` signpost in category `latency`, emitted after the panels are presented. It starts at the key-down timestamp that the `Hotkeys` event tap receives. The Debug capture probe stamps the press at the probe instead, so it leaves out the event tap; take the real number from a real key press.
 
 ### Model tiers
 

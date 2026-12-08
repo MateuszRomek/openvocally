@@ -32,6 +32,11 @@ enum TapSlot {
 /// while the process lacks the grants an active tap needs.
 public final class Hotkeys: Sendable {
   public let events: AsyncStream<StampedCommand>
+  #if FEATURE_CAPTURE
+    /// Capture key presses, apart from `events` so the dictation path never waits on them.
+    public let captureKeys: AsyncStream<HostTime>
+    private let captureContinuation: AsyncStream<HostTime>.Continuation
+  #endif
   private let matcher: Mutex<HotkeyMatcher>
   /// `CFMachPort` is not Sendable; the lock lets `ensureEnabled` reach it from any thread.
   /// Lock order: tapPort, then matcher.
@@ -49,6 +54,9 @@ public final class Hotkeys: Sendable {
     install: @escaping @Sendable (Hotkeys) async -> Bool = Hotkeys.spawnTap
   ) {
     (events, continuation) = AsyncStream<StampedCommand>.makeStream()
+    #if FEATURE_CAPTURE
+      (captureKeys, captureContinuation) = AsyncStream<HostTime>.makeStream()
+    #endif
     matcher = Mutex(HotkeyMatcher(bindings: bindings))
     self.isTrusted = isTrusted
     self.install = install
@@ -84,6 +92,13 @@ public final class Hotkeys: Sendable {
   public func phaseDidChange(to phase: DictationPhase) {
     matcher.withLock { $0.phaseDidChange(to: phase) }
   }
+
+  #if FEATURE_CAPTURE
+    /// The screen capture switch. Off, the Capture key reaches the focused app.
+    public func setCaptureEnabled(_ enabled: Bool) {
+      matcher.withLock { $0.setCaptureEnabled(enabled) }
+    }
+  #endif
 
   public var bindings: HotkeyBindings {
     matcher.withLock { $0.bindings }
@@ -190,6 +205,9 @@ public final class Hotkeys: Sendable {
       slot = .stopped
     }
     continuation.finish()
+    #if FEATURE_CAPTURE
+      captureContinuation.finish()
+    #endif
   }
 
   /// Removes the tap, which ends its thread, and releases any hold. Callers hold `tapPort`.
@@ -265,7 +283,15 @@ public final class Hotkeys: Sendable {
   ) -> Result {
     matcher.withLock { matcher in
       let (result, emitted) = body(&matcher)
-      for command in emitted { continuation.yield(StampedCommand(command: command, at: stamp)) }
+      for command in emitted {
+        #if FEATURE_CAPTURE
+          if command == .capture {
+            captureContinuation.yield(stamp)
+            continue
+          }
+        #endif
+        continuation.yield(StampedCommand(command: command, at: stamp))
+      }
       return result
     }
   }
