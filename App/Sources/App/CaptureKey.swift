@@ -17,6 +17,7 @@
     private var session: SessionID?
 
     init() {
+      overlay.onDismiss = { Screenshotter.discard() }
       overlay.onSelect = { [weak self] selection in
         guard let self, let pipeline, let session else { return }
         Self.shoot(selection, overlay: overlay, into: pipeline, session: session)

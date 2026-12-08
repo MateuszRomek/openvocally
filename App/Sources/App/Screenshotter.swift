@@ -38,22 +38,45 @@
         content: try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true))
     }
 
-    /// The prefetched content, queried again when it misses the target or a window to leave out.
+    /// Drops the overlay session's content, so the next session lists the screen afresh.
+    static func discard() {
+      cached.withLock { $0 = nil }
+    }
+
+    /// The prefetched content, queried again when it misses the target or a window to leave out,
+    /// or when a picked window moved or resized since.
     private static func content(for target: CaptureSelection.Target, excluding: Set<CGWindowID>)
       async throws -> SCShareableContent
     {
       if let content = try? await cached.withLock({ $0 })?.value.content {
-        let windows = Set(content.windows.map(\.windowID))
-        let found =
-          switch target {
-          case .window(let id): windows.contains(id)
-          case .display(let id), .area(_, let id): content.displays.contains { $0.displayID == id }
-          }
-        if found, excluding.isSubset(of: windows) { return content }
+        let live = liveWindows(target)
+        let served = target.isServed(
+          byWindows: Dictionary(content.windows.map { ($0.windowID, $0.frame) }) { first, _ in first },
+          displays: Set(content.displays.map(\.displayID)), liveFrame: live.frame,
+          leavingOut: excluding.union(live.own))
+        if served { return content }
       }
       let task = Task.detached { try await query() }
       cached.withLock { $0 = task }
       return try await task.value.content
+    }
+
+    /// This app's on-screen windows now, and the frame of a window target now.
+    private static func liveWindows(_ target: CaptureSelection.Target)
+      -> (own: Set<CGWindowID>, frame: CGRect?)
+    {
+      let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[CFString: Any]] ?? []
+      let pid = ProcessInfo.processInfo.processIdentifier
+      var own: Set<CGWindowID> = []
+      var frame: CGRect?
+      for info in list {
+        guard let id = info[kCGWindowNumber] as? CGWindowID else { continue }
+        if info[kCGWindowOwnerPID] as? pid_t == pid { own.insert(id) }
+        if case .window(id) = target, let bounds = info[kCGWindowBounds] as? NSDictionary {
+          frame = CGRect(dictionaryRepresentation: bounds as CFDictionary)
+        }
+      }
+      return (own, frame)
     }
 
     /// `excluding` lists window numbers to leave out on top of this app's own windows, such as

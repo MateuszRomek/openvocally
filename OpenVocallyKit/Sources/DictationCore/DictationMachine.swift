@@ -18,9 +18,11 @@ public struct DictationMachine: Sendable {
   /// How long the user has to press ⌘V after a failed auto-paste.
   public static let manualPasteWindow: Duration = .seconds(10)
 
-  /// The longest a paste waits for screenshots picked before it. CAP-02 is about 120 ms at worst,
-  /// so only a stuck capture reaches this.
-  static let captureWait: Duration = .seconds(1)
+  #if FEATURE_CAPTURE
+    /// The longest a paste waits for screenshots picked before it. CAP-02 is about 120 ms at worst,
+    /// so only a stuck capture reaches this.
+    static let captureWait: Duration = .seconds(1)
+  #endif
 
   struct Session: Sendable, Equatable {
     let id: SessionID
@@ -31,14 +33,18 @@ public struct DictationMachine: Sendable {
     var transcript: Transcript?
     /// Set for a session started by holding one key alone.
     var hold: Hold?
-    /// Saved captures by pick order.
-    var picked: [UInt64: ScreenCapture] = [:]
-    /// Picks still being taken or saved. The paste waits for them.
-    var pending: Set<UInt64> = []
-    /// The processed text, held while `pending` is not empty.
-    var held: Transcript?
+    #if FEATURE_CAPTURE
+      /// Saved captures by pick order.
+      var picked: [UInt64: ScreenCapture] = [:]
+      /// Picks still being taken or saved. The paste waits for them.
+      var pending: Set<UInt64> = []
+      /// The processed text, held while `pending` is not empty.
+      var held: Transcript?
 
-    var captures: [ScreenCapture] { picked.keys.sorted().compactMap { picked[$0] } }
+      var captures: [ScreenCapture] { picked.keys.sorted().compactMap { picked[$0] } }
+    #else
+      var captures: [ScreenCapture] { [] }
+    #endif
 
     var isTrial: Bool { hold?.isTrial == true }
     /// A ⌘ shortcut must never beep, so a one-key hold plays its start cue only once confirmed.
@@ -233,8 +239,10 @@ public struct DictationMachine: Sendable {
     var session = session
     session.stage = .pasting
     session.transcript = transcript
-    session.held = nil
-    session.pending = []
+    #if FEATURE_CAPTURE
+      session.held = nil
+      session.pending = []
+    #endif
     state = .active(session)
     lastTranscript = transcript
     return [.paste(session.id, transcript)]

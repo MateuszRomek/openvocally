@@ -18,6 +18,8 @@
     /// Each pick in the overlay. The overlay stays up after a pick so one dictation can take
     /// several screenshots.
     public var onSelect: (CaptureSelection) -> Void = { _ in }
+    /// Called when a shown overlay goes away.
+    public var onDismiss: () -> Void = {}
     /// Off only for a Debug probe that screenshots the overlay itself.
     public var excludedFromCapture = true
 
@@ -52,6 +54,7 @@
 
     /// Hides the overlay and resets the cycle. Safe to call when it is already hidden.
     public func dismiss() {
+      if !panels.isEmpty { onDismiss() }
       step = .hidden
       press = nil
       windowLoad?.cancel()
