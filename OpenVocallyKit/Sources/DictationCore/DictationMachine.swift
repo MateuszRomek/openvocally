@@ -27,6 +27,7 @@ public struct DictationMachine: Sendable {
     var transcript: Transcript?
     /// Set for a session started by holding one key alone.
     var hold: Hold?
+    var captures: [ScreenCapture] = []
 
     var isTrial: Bool { hold?.isTrial == true }
     /// A ⌘ shortcut must never beep, so a one-key hold plays its start cue only once confirmed.
@@ -182,6 +183,16 @@ public struct DictationMachine: Sendable {
       }
       guard case .active(let session) = state, session.id == id else { return [] }
       return finish(session, .failed(reason, hasMessage: reason != .aborted), target: nil)
+    #if FEATURE_CAPTURE
+      case .screenCaptured(let id, let capture):
+        // Captures join the text only until its paste starts; a late one has no owner.
+        guard case .active(var session) = state, session.id == id, session.transcript == nil else {
+          return [.discardCaptures([capture])]
+        }
+        session.captures.append(capture)
+        state = .active(session)
+        return []
+    #endif
     case .terminalDisplayEnded(let id):
       switch state {
       case .terminal(let record) where record.id == id: state = .idle
@@ -294,6 +305,12 @@ public struct DictationMachine: Sendable {
         id: session.id, mode: session.mode, pressedAt: session.pressedAt, outcome: outcome, target: target,
         hold: session.hold, trialTranscript: trialTranscript))
     var effects: [DictationEffect] = []
+    #if FEATURE_CAPTURE
+      // Only a saved transcript owns captures. Esc after the paste started saves the text, so
+      // it keeps them too.
+      let saves = !session.isTrial && session.transcript != nil && session.releasedAt != nil
+      if !saves, !session.captures.isEmpty { effects.append(.discardCaptures(session.captures)) }
+    #endif
     if session.isTrial {
       if case .failed(let reason, _) = outcome, reason.isError { effects.append(.playCue(.error)) }
       effects.append(.endTerminalDisplay(session.id, after: outcome.displayDuration))
@@ -309,7 +326,7 @@ public struct DictationMachine: Sendable {
           DictationEntry(
             session: session.id, mode: session.mode, pressedAt: session.pressedAt,
             recordingDuration: releasedAt.duration(since: session.pressedAt), transcript: transcript,
-            target: target)))
+            target: target, captures: session.captures)))
     }
     if case .failed(let reason, _) = outcome, reason.isError { effects.append(.playCue(.error)) }
     effects.append(.endTerminalDisplay(session.id, after: outcome.displayDuration))

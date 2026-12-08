@@ -12,4 +12,8 @@ public enum DictationEvent: Sendable, Equatable {
   case terminalDisplayEnded(SessionID)
   /// `Hold.confirmDelay` passed since a one-key hold started.
   case holdConfirmed(SessionID)
+  #if FEATURE_CAPTURE
+    /// A capture finished writing during the session.
+    case screenCaptured(SessionID, ScreenCapture)
+  #endif
 }

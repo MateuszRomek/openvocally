@@ -5,9 +5,12 @@ import GRDB
 /// The app's SQLite database. One writer; a file database is a WAL `DatabasePool`.
 public final class AppDatabase: Sendable {
   let writer: any DatabaseWriter
+  /// True when this open created the schema, so the database holds no history yet.
+  let wasCreated: Bool
 
   init(_ writer: any DatabaseWriter) throws {
     self.writer = writer
+    wasCreated = try writer.read { try Self.migrator.appliedMigrations($0).isEmpty }
     try Self.migrator.migrate(writer)
   }
 
@@ -96,10 +99,31 @@ public final class AppDatabase: Sendable {
     migrator.registerMigration("v2") { db in
       try db.execute(sql: "DROP TABLE settings")
     }
+    // Deleting a capture row, directly or through the sessions cascade, queues its file name
+    // in capture_trash. The capture store deletes the file, then the trash row.
+    migrator.registerMigration("v3") { db in
+      try db.execute(
+        sql: """
+          CREATE TABLE captures (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            transcript_id INTEGER NOT NULL REFERENCES transcripts(id) ON DELETE CASCADE,
+            ordinal INTEGER NOT NULL,
+            kind TEXT NOT NULL CHECK (kind IN ('screenshot','video')),
+            file_name TEXT NOT NULL UNIQUE,
+            created_at INTEGER NOT NULL,
+            duration_ms INTEGER CHECK ((kind = 'video') = (duration_ms IS NOT NULL)),
+            UNIQUE (transcript_id, ordinal)
+          );
+          CREATE INDEX captures_transcript_id ON captures(transcript_id);
+          CREATE TABLE capture_trash (file_name TEXT PRIMARY KEY);
+          CREATE TRIGGER captures_to_trash AFTER DELETE ON captures
+          BEGIN INSERT OR IGNORE INTO capture_trash(file_name) VALUES (old.file_name); END;
+          """)
+    }
     return migrator
   }
 
-  /// Saves the session, its transcript and its metrics in one transaction.
+  /// Saves the session, its transcript, its metrics and its captures in one transaction.
   public func save(_ entry: DictationEntry, savedAt: Date = .now, hostNow: HostTime = .now()) async throws {
     let savedMs = unixMilliseconds(savedAt)
     let startedMs = savedMs - Int64(hostNow.milliseconds(since: entry.pressedAt).rounded())
@@ -118,6 +142,18 @@ public final class AppDatabase: Sendable {
       try db.execute(
         sql: "INSERT INTO transcripts (session_id, created_at, text) VALUES (?, ?, ?)",
         arguments: [sessionID, savedMs, text])
+      let transcriptID = db.lastInsertedRowID
+      for (ordinal, capture) in entry.captures.enumerated() {
+        try db.execute(
+          sql: """
+            INSERT INTO captures (transcript_id, ordinal, kind, file_name, created_at, duration_ms)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+          arguments: [
+            transcriptID, ordinal, capture.kind.storedName, capture.fileName, capture.createdAt,
+            capture.kind.durationMilliseconds,
+          ])
+      }
       // Parakeet reports no transcript duration, so effective time falls back to recording time.
       try db.execute(
         sql:
@@ -211,6 +247,19 @@ public final class AppDatabase: Sendable {
         isTruncated: row[6])
     }
     return TranscriptPage(items: items, hasMore: rows.count > limit)
+  }
+}
+
+extension ScreenCapture.Kind {
+  var storedName: String {
+    switch self {
+    case .screenshot: "screenshot"
+    case .video: "video"
+    }
+  }
+
+  var durationMilliseconds: Int64? {
+    if case .video(let duration) = self { milliseconds(duration) } else { nil }
   }
 }
 

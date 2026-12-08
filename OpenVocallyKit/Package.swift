@@ -5,6 +5,7 @@ let strict: [SwiftSetting] = [
   .treatAllWarnings(as: .error),
   .enableUpcomingFeature("ExistentialAny"),
   .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+  .define("FEATURE_CAPTURE", .when(configuration: .debug)),
 ]
 
 let package = Package(

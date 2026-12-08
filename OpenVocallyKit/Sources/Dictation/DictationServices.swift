@@ -21,6 +21,9 @@ public struct DictationServices: Sendable {
   public var playCue: @Sendable (SoundCue) -> Void
   public var save: @Sendable (DictationEntry) async -> Void
   var recordings: RecordingSink
+  #if FEATURE_CAPTURE
+    public var screenCaptures: ScreenCaptureSink = .none
+  #endif
 
   public init(
     commands: AsyncStream<StampedCommand>,
