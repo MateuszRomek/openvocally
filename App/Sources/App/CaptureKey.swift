@@ -1,4 +1,5 @@
 #if FEATURE_CAPTURE
+  import Dictation
   import DictationCore
   import Hotkeys
   import Overlay
@@ -10,8 +11,17 @@
   /// Esc or failed.
   @MainActor final class CaptureKey {
     let overlay = CaptureOverlay()
+    var pipeline: DictationPipeline?
     private lazy var cycle = CaptureCycle { [overlay] in overlay.advance(pressedAt: $0) }
     private lazy var pill = CapturePillPanel(cycle: cycle)
+    private var session: SessionID?
+
+    init() {
+      overlay.onSelect = { [weak self] selection in
+        guard let self, let pipeline, let session else { return }
+        Self.shoot(selection, overlay: overlay, into: pipeline, session: session)
+      }
+    }
 
     func run(_ hotkeys: Hotkeys, switch screenCapture: ScreenCapture) async {
       cycle.gate.enabled = screenCapture.enabled
@@ -26,8 +36,9 @@
       }
     }
 
-    func phaseDidChange(to phase: DictationPhase) {
-      cycle.gate.phaseDidChange(to: phase)
+    func didUpdate(_ update: DictationUpdate) {
+      session = update.session
+      cycle.gate.phaseDidChange(to: update.phase)
       if !cycle.gate.admitsPress { endCycle() }
     }
 
@@ -44,6 +55,21 @@
     private func endCycle() {
       overlay.dismiss()
       pill.update(.empty)
+    }
+
+    /// A Screenshot-mode pick: the still is taken and shown frozen in the overlay, then saved
+    /// to the session. Video picks belong to the recorder.
+    static func shoot(
+      _ selection: CaptureSelection, overlay: CaptureOverlay, into pipeline: DictationPipeline,
+      session: SessionID
+    ) {
+      guard selection.mode == .screenshot else { return }
+      let excluded = overlay.windowNumbers
+      pipeline.addScreenshot(to: session, selectedAt: .now()) {
+        let shot = try await Screenshotter.take(selection, excluding: excluded)
+        await overlay.freeze(shot.image, in: shot.frame)
+        return try await Screenshotter.png(shot.image)
+      }
     }
   }
 #endif

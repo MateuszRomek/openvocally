@@ -21,14 +21,26 @@ public struct ScreenCapture: Sendable, Equatable {
 }
 
 #if FEATURE_CAPTURE
-  /// Where the pipeline sends captures whose dictation ended without a transcript.
+  import Foundation
+
+  /// Where the pipeline saves screenshots, and sends captures whose dictation ended without a
+  /// transcript.
   public struct ScreenCaptureSink: Sendable {
+    public enum Unavailable: Error { case noStore }
+
+    /// Writes PNG data under a new capture name and returns it once it is on disk.
+    public var saveScreenshot: @Sendable (Data) async throws -> ScreenCapture
     public var discard: @Sendable ([ScreenCapture]) async -> Void
 
-    public init(discard: @escaping @Sendable ([ScreenCapture]) async -> Void) {
+    public init(
+      saveScreenshot: @escaping @Sendable (Data) async throws -> ScreenCapture,
+      discard: @escaping @Sendable ([ScreenCapture]) async -> Void
+    ) {
+      self.saveScreenshot = saveScreenshot
       self.discard = discard
     }
 
-    public static let none = ScreenCaptureSink(discard: { _ in })
+    public static let none = ScreenCaptureSink(
+      saveScreenshot: { _ in throw Unavailable.noStore }, discard: { _ in })
   }
 #endif

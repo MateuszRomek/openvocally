@@ -82,6 +82,18 @@
       pointerMoved(to: point)
     }
 
+    /// Shows a taken screenshot in place, above the dim, so what is drawn on it stays put while
+    /// the screen underneath changes. `frame` is in global top-left points. The next pick
+    /// replaces it.
+    public func freeze(_ image: CGImage, in frame: CGRect) {
+      for (id, entry) in panels {
+        let bounds = CGDisplayBounds(id)
+        entry.model.frozen =
+          frame.intersects(bounds)
+          ? FrozenShot(image: image, frame: frame.offsetBy(dx: -bounds.minX, dy: -bounds.minY)) : nil
+      }
+    }
+
     private func present() {
       let primaryHeight = NSScreen.screens.first?.frame.maxY ?? 0
       var displays: [(id: CGDirectDisplayID, frame: CGRect)] = []
@@ -173,13 +185,31 @@
     }
   }
 
+  private struct FrozenShot {
+    let image: CGImage
+    let frame: CGRect
+  }
+
   @MainActor @Observable private final class ScrimModel {
     var highlight: CGRect?
+    var frozen: FrozenShot?
   }
 
   private struct ScrimHost: View {
     let model: ScrimModel
-    var body: some View { CaptureScrim(highlight: model.highlight) }
+    var body: some View {
+      ZStack(alignment: .topLeading) {
+        CaptureScrim(highlight: model.highlight)
+        if let frozen = model.frozen {
+          Image(decorative: frozen.image, scale: 1)
+            .resizable()
+            .frame(width: frozen.frame.width, height: frozen.frame.height)
+            .offset(x: frozen.frame.minX, y: frozen.frame.minY)
+            .allowsHitTesting(false)
+        }
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
   }
 
   /// Takes the pointer for one display's panel and reports it in global top-left points.

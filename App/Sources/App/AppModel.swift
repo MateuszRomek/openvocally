@@ -194,11 +194,14 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
           save: { [history] in await history.save($0) },
           recordings: archive.sink)))
     self.pipeline = pipeline
+    #if FEATURE_CAPTURE
+      captureKey.pipeline = pipeline
+    #endif
     pipelineRun = Task.detached { await pipeline.run() }
 
     for await update in pipeline.updates {
       #if FEATURE_CAPTURE
-        captureKey.phaseDidChange(to: update.phase)
+        captureKey.didUpdate(update)
       #endif
       if shortcuts.absorb(update) { continue }
       feedback.show(update)

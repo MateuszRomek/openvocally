@@ -35,7 +35,8 @@
     }
 
     public nonisolated var sink: ScreenCaptureSink {
-      ScreenCaptureSink(discard: { await self.discard($0) })
+      ScreenCaptureSink(
+        saveScreenshot: { try await self.saveScreenshot($0) }, discard: { await self.discard($0) })
     }
 
     /// Writes a PNG and returns it once it is flushed and under its final name.
@@ -83,14 +84,16 @@
     }
 
     /// Deletes the files of deleted capture rows, then their trash entries. A crash between the
-    /// two leaves the entry, and the next reap finds the file already gone.
+    /// two leaves the entry, and the next reap finds the file already gone. A file that could
+    /// not be deleted keeps its entry, and the reap stops there so the next one retries it.
     func reap() async {
       do {
         while true {
           let names = try await database.captureTrash(limit: 256)
           if names.isEmpty { return }
-          for name in names { remove(name) }
-          try await database.emptyCaptureTrash(names)
+          let removed = names.filter { remove($0) }
+          try await database.emptyCaptureTrash(removed)
+          if removed.count < names.count { return }
         }
       } catch {
         logger.error("Reaping deleted captures failed: \(String(describing: error), privacy: .private)")
@@ -183,17 +186,20 @@
 
     /// Names come from the database, so only the store's own format is ever joined to the folder:
     /// a name with a slash or `..` can never reach a file outside it.
-    private func remove(_ name: String) {
+    /// True when the file is gone, whether this call deleted it or it was already missing.
+    @discardableResult private func remove(_ name: String) -> Bool {
       guard Self.isCaptureName(name) else {
         logger.fault("Refused to delete a capture with a malformed name")
-        return
+        return true
       }
       do {
         try fileManager.removeItem(at: folder.appending(path: name))
       } catch CocoaError.fileNoSuchFile {
       } catch {
         logger.error("Deleting a capture failed: \(String(describing: error), privacy: .private)")
+        return false
       }
+      return true
     }
 
     nonisolated static func isCaptureName(_ name: String) -> Bool {

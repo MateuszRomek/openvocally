@@ -4,7 +4,7 @@ set -euo pipefail
 usage() {
   cat <<'EOF'
 Usage: scripts/latency/dictation-harness.sh [--runs N] [--fixture ID] [--mode ptt|toggle] [--model ID|all]
-                                           [--paste recorder|receiver]
+                                           [--paste recorder|receiver] [--screenshots N]
 
 Proves the real dictation pipeline, overlay and speech model without a human, a microphone,
 Accessibility or a real paste. Builds the Debug app and launches it with -dictationHarness:
@@ -25,6 +25,14 @@ the fixture's reference. The overlay shows briefly on screen; no key event is po
              clipboard 420 ms later. The helper records what arrived per pasteboard type, and
              the run fails unless each run's text arrived and the frontmost app never changed.
              The real paste briefly replaces your clipboard; don't copy during the runs.
+  --screenshots  Debug FEATURE_CAPTURE, toggle only: during each run, pick an area of the main
+             display N times (1 to 5) in the capture overlay's Screenshot mode. Each pick is
+             taken, frozen in the overlay and saved with the run's transcript. Needs Screen
+             Recording for the Dev app. captures.txt in the evidence lists the files in the
+             scratch Captures folder and the captures rows with their transcript id, and the
+             latency table adds CAP-02, pick to saved file. CAP-02 adds the Screen Recording
+             check and ScreenCaptureKit setup to each pick. CAPTURE_SHAREABLE=1 saves
+             the overlay into frozen-N.png, the main display after each pick.
   TIMEOUT    seconds to wait for the app to finish (default 300)
 
 The app writes history to a scratch data folder under TMPDIR, never the real one, and reads
@@ -43,13 +51,14 @@ fixture_id="en-short"
 mode="ptt"
 model=""
 paste="recorder"
+screenshots=0
 while (($# > 0)); do
   case "$1" in
     --help | -h)
       usage
       exit 0
       ;;
-    --runs | --fixture | --mode | --model | --paste)
+    --runs | --fixture | --mode | --model | --paste | --screenshots)
       (($# >= 2)) || {
         echo "Missing value for $1" >&2
         exit 64
@@ -60,6 +69,7 @@ while (($# > 0)); do
         --mode) mode="$2" ;;
         --model) model="$2" ;;
         --paste) paste="$2" ;;
+        --screenshots) screenshots="$2" ;;
       esac
       shift 2
       ;;
@@ -75,6 +85,14 @@ done
   echo "--runs must be 1 to 10." >&2
   exit 64
 }
+[[ "$screenshots" =~ ^[0-5]$ ]] || {
+  echo "--screenshots must be 0 to 5." >&2
+  exit 64
+}
+if ((screenshots > 0)) && [[ "$mode" != toggle ]]; then
+  echo "--screenshots needs --mode toggle: the Capture key works only in a toggle dictation." >&2
+  exit 64
+fi
 case "$paste" in
   recorder | receiver) ;;
   *)
@@ -112,7 +130,7 @@ esac
 
 if [[ "${DEBUG_APP_LOCK_HELD:-}" != 1 ]]; then
   exec scripts/with-debug-app.sh scripts/latency/dictation-harness.sh --runs "$runs" --fixture "$fixture_id" \
-    --mode "$mode" --paste "$paste" ${model:+--model "$model"}
+    --mode "$mode" --paste "$paste" --screenshots "$screenshots" ${model:+--model "$model"}
 fi
 
 row="$(awk -F'\t' -v id="$fixture_id" 'NR > 1 && $1 == id' scripts/fixtures/fixtures.tsv)"
@@ -191,6 +209,14 @@ json.dump(scenario, sys.stdout, ensure_ascii=False)
     : >"$received"
     front_before="$(front)"
     receiver_args=(-pasteReceiver "$receiver_pid")
+  fi
+  if ((screenshots > 0)); then
+    receiver_args+=(-harnessScreenshots "$screenshots")
+    # CAPTURE_SHAREABLE=1 saves the display with the overlay on it after each pick.
+    if [[ "${CAPTURE_SHAREABLE:-}" == 1 ]]; then
+      mkdir -p "$scratch/overlay"
+      receiver_args+=(-captureProbeShareable YES -harnessOverlayShots "$scratch/overlay")
+    fi
   fi
   RUN_DEBUG_BACKGROUND=1 scripts/run-debug.sh ${receiver_args[@]+"${receiver_args[@]}"} \
     -dictationHarness "$scenario" -harnessOutput "$results" \
@@ -293,6 +319,17 @@ sys.exit(0 if ok else 1)
     fi
   fi
 
+  if ((screenshots > 0)); then
+    {
+      echo "files:"
+      ls "$scratch/data/Captures"
+      echo "rows (transcript_id|ordinal|kind|file_name):"
+      sqlite3 "$scratch/data/openvocally.sqlite" \
+        'SELECT transcript_id, ordinal, kind, file_name FROM captures ORDER BY transcript_id, ordinal'
+    } | tee "$evidence/captures.txt"
+    cp "$scratch/data/Captures/"*.png "$evidence/" 2>/dev/null || true
+    cp "$scratch/overlay/"*.png "$evidence/" 2>/dev/null || true
+  fi
   scripts/latency/dictation-latency.sh --start "$start" --end "$end" --runs "$runs" --pid "$pid" | tee "$latency" || status=1
   local mark n
   for mark in LB-01 LB-02; do

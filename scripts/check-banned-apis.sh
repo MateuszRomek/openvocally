@@ -57,13 +57,17 @@ if find App/Sources OpenVocallyKit/Sources -name '*.swift' -exec perl -0ne 'prin
   exit 1
 fi
 
-public_content='\\\([^)]*\b(transcript|text|clipboard|pasteboard|samples|audio|capture|fileName)\b[^)]*,[[:space:]]*privacy:[[:space:]]*\.public'
+public_content='\\\([^)]*\b(transcript|text|clipboard|pasteboard|samples|audio|capture|fileName|name|url|partial)\b[^)]*,[[:space:]]*privacy:[[:space:]]*\.public'
 if ! printf '%s\n' 'logger.notice("Pasted \(result.text, privacy: .public)")' | grep -qE "$public_content"; then
   echo "check-banned-apis: the user-content privacy rule no longer catches its planted line." >&2
   exit 1
 fi
 if ! printf '%s\n' 'logger.error("Deleting \(capture.fileName, privacy: .public) failed")' | grep -qE "$public_content"; then
   echo "check-banned-apis: the user-content privacy rule no longer catches its planted capture line." >&2
+  exit 1
+fi
+if ! printf '%s\n' 'logger.error("Sealing \(partial.lastPathComponent, privacy: .public) as \(name, privacy: .public) at \(url, privacy: .public)")' | grep -qE "$public_content"; then
+  echo "check-banned-apis: the user-content privacy rule no longer catches its planted file-name line." >&2
   exit 1
 fi
 if grep -rnE "$public_content" --include='*.swift' App/Sources OpenVocallyKit/Sources; then

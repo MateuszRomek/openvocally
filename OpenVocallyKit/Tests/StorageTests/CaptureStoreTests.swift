@@ -117,6 +117,31 @@
       #expect(try await trash(database).isEmpty)
     }
 
+    @Test func twoScreenshotsThroughTheSinkAreSavedWithTheirTranscript() async throws {
+      let database = try AppDatabase.inMemory()
+      let sink = CaptureStore(folder: folder, database: database).sink
+      let captures = [try await sink.saveScreenshot(png), try await sink.saveScreenshot(png)]
+      try await save(captures, to: database)
+      #expect(try await database.captures(transcriptID: try await onlyTranscriptID(database)) == captures)
+      #expect(try files() == Set(captures.map(\.fileName)))
+    }
+
+    @Test func aFileThatCannotBeDeletedKeepsItsTrashRow() async throws {
+      let database = try AppDatabase.inMemory()
+      let store = CaptureStore(folder: folder, database: database)
+      let capture = try await store.saveScreenshot(png)
+      try await save([capture], to: database)
+      try await database.deleteAllTranscripts()
+      try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
+      defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) }
+      await store.reap()
+      #expect(try await trash(database) == [capture.fileName])
+      try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+      await store.reap()
+      #expect(try await trash(database).isEmpty)
+      #expect(try files().isEmpty)
+    }
+
     @Test func discardDeletesTheFiles() async throws {
       let store = CaptureStore(folder: folder, database: try AppDatabase.inMemory())
       let captures = [try await store.saveScreenshot(png), try await store.saveScreenshot(png)]

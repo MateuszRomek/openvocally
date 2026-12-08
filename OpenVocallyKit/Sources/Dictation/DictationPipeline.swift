@@ -5,6 +5,10 @@ import Synchronization
 import Transcription
 import os
 
+#if FEATURE_CAPTURE
+  import Foundation
+#endif
+
 /// Published after any change of phase, session, hold or trial result.
 public struct DictationUpdate: Sendable, Equatable {
   public let phase: DictationPhase
@@ -41,6 +45,28 @@ public final class DictationPipeline: Sendable {
   public func send(_ command: DictationCommand) {
     inboxContinuation.yield(.command(command, at: .now()))
   }
+
+  #if FEATURE_CAPTURE
+    /// Takes a screenshot for `session` and saves it, off the caller's actor. The capture joins
+    /// the session only if it is still recording or transcribing when the file is on disk;
+    /// otherwise the machine discards it, so an Esc during the save still deletes the file.
+    /// `selectedAt` is the pick in the overlay, the start of CAP-02.
+    @discardableResult public func addScreenshot(
+      to session: SessionID, selectedAt: HostTime, take: @escaping @Sendable () async throws -> Data
+    ) -> Task<Void, Never> {
+      let inbox = inboxContinuation
+      let sink = services.screenCaptures
+      return Task.detached {
+        do {
+          let capture = try await sink.saveScreenshot(try await take())
+          Latency.screenshotSaved(selectedAt: selectedAt)
+          inbox.yield(.screenCaptured(session, capture))
+        } catch {
+          logger.error("Screenshot failed: \(String(describing: error), privacy: .private)")
+        }
+      }
+    }
+  #endif
 
   /// Runs until the calling task is cancelled. Call once.
   @concurrent public func run() async {
