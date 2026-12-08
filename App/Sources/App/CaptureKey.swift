@@ -2,30 +2,44 @@
   import DictationCore
   import Hotkeys
   import Overlay
+  import OverlayCore
 
-  /// Connects the Capture key to its overlay. The key is armed by the hotkey matcher only during
-  /// a toggle dictation with the switch on; the overlay goes away as soon as that dictation
-  /// leaves recording, whether it stopped, was canceled with Esc or failed.
+  /// Connects the Capture key and the capture pill to the overlay. The key is armed by the
+  /// hotkey matcher only during a toggle dictation with the switch on; the overlay and the pill
+  /// go away as soon as that dictation leaves recording, whether it stopped, was canceled with
+  /// Esc or failed.
   @MainActor final class CaptureKey {
     let overlay = CaptureOverlay()
-    private var gate = CaptureGate(enabled: false)
+    private lazy var cycle = CaptureCycle { [overlay] in overlay.advance(pressedAt: $0) }
+    private lazy var pill = CapturePillPanel(cycle: cycle)
 
     func run(_ hotkeys: Hotkeys, switch screenCapture: ScreenCapture) async {
-      gate.enabled = screenCapture.enabled
+      cycle.gate.enabled = screenCapture.enabled
       hotkeys.setCaptureEnabled(screenCapture.enabled)
       screenCapture.onEnabledChange = { [weak self] on in
         hotkeys.setCaptureEnabled(on)
-        self?.gate.enabled = on
-        if !on { self?.overlay.dismiss() }
+        self?.cycle.gate.enabled = on
+        if !on { self?.endCycle() }
       }
-      for await pressedAt in hotkeys.captureKeys where gate.admitsPress {
-        overlay.advance(pressedAt: pressedAt)
+      for await pressedAt in hotkeys.captureKeys {
+        cycle.press(at: pressedAt)
       }
     }
 
     func phaseDidChange(to phase: DictationPhase) {
-      gate.phaseDidChange(to: phase)
-      if !gate.admitsPress { overlay.dismiss() }
+      cycle.gate.phaseDidChange(to: phase)
+      if !cycle.gate.admitsPress { endCycle() }
+    }
+
+    /// What the dictation has captured so far, from the screenshot and video work.
+    func capturesDidChange(_ tally: CaptureTally) {
+      guard cycle.gate.admitsPress else { return }
+      pill.update(tally)
+    }
+
+    private func endCycle() {
+      overlay.dismiss()
+      pill.update(.empty)
     }
   }
 #endif
