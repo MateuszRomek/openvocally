@@ -12,7 +12,7 @@
   @MainActor final class CaptureKey {
     let overlay = CaptureOverlay()
     var pipeline: DictationPipeline?
-    private lazy var cycle = CaptureCycle { [overlay] in overlay.advance(pressedAt: $0) }
+    private lazy var cycle = CaptureCycle { [overlay] in Self.advance(overlay, pressedAt: $0) }
     private lazy var pill = CapturePillPanel(cycle: cycle)
     private var session: SessionID?
 
@@ -57,6 +57,17 @@
       pill.update(.empty)
     }
 
+    /// A Capture key press or a pill click. Opening the overlay queries the shareable content once for the
+    /// session's picks, after the panels are up so the query sees them.
+    static func advance(_ overlay: CaptureOverlay, pressedAt: HostTime) {
+      let wasShown = !overlay.shownDisplays.isEmpty
+      overlay.advance(pressedAt: pressedAt)
+      if !wasShown, !overlay.shownDisplays.isEmpty { Screenshotter.prefetch() }
+    }
+
+    /// The pick whose still the overlay shows. An older pick that finishes later leaves it.
+    private static var frozenPick: UInt64 = 0
+
     /// A Screenshot-mode pick: the still is taken and shown frozen in the overlay, then saved
     /// to the session. Video picks belong to the recorder.
     static func shoot(
@@ -65,11 +76,17 @@
     ) {
       guard selection.mode == .screenshot else { return }
       let excluded = overlay.windowNumbers
-      pipeline.addScreenshot(to: session, selectedAt: .now()) {
+      pipeline.addScreenshot(to: session, selectedAt: .now()) { pick in
         let shot = try await Screenshotter.take(selection, excluding: excluded)
-        await overlay.freeze(shot.image, in: shot.frame)
+        await freeze(shot, of: pick, in: overlay)
         return try await Screenshotter.png(shot.image)
       }
+    }
+
+    private static func freeze(_ shot: Screenshotter.Shot, of pick: UInt64, in overlay: CaptureOverlay) {
+      guard pick > frozenPick else { return }
+      frozenPick = pick
+      overlay.freeze(shot.image, in: shot.frame)
     }
   }
 #endif

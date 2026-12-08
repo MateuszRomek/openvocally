@@ -6,7 +6,7 @@ While the user dictates, the dictation notch shows at the top edge of the displa
 
 - `overlay-full-screen` the notch shows over full-screen apps, also after another full-screen Space opened and closed while it was hidden.
 - `capture-overlay` (Debug, `FEATURE_CAPTURE`) the Capture key (default ⌥S) during a toggle dictation with the Settings screen capture switch on: Screenshot, Video, hidden. One dimming panel per display rings the window under the pointer; a click takes the window, a click on the desktop the display, a drag an area. Esc, a stop or a failure hides it. Push-to-talk never shows it.
-- `capture-screenshot` (Debug, `FEATURE_CAPTURE`) each Screenshot-mode pick is taken with ScreenCaptureKit at native pixels, without the cursor or the app's windows, shown frozen in place in the overlay, and saved to `Captures/` with the dictation's transcript. Esc before the paste deletes the files.
+- `capture-screenshot` (Debug, `FEATURE_CAPTURE`) each Screenshot-mode pick is taken with ScreenCaptureKit at native pixels, without the cursor or the app's windows, shown frozen in place in the overlay, and saved to `Captures/` with the dictation's transcript in pick order. The paste waits for picks still being saved, up to 1 s; a file saved after that is deleted. The overlay shows the newest pick's still. Esc before the paste deletes the files.
 
 ## How to get to it (user POV)
 

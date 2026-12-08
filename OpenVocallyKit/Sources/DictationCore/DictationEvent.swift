@@ -13,7 +13,11 @@ public enum DictationEvent: Sendable, Equatable {
   /// `Hold.confirmDelay` passed since a one-key hold started.
   case holdConfirmed(SessionID)
   #if FEATURE_CAPTURE
-    /// A capture finished writing during the session.
-    case screenCaptured(SessionID, ScreenCapture)
+    /// A screenshot was picked; `pick` numbers picks in order. Its paste waits for it.
+    case screenshotPending(SessionID, pick: UInt64)
+    /// A pick finished: saved with its capture, or failed with nil.
+    case screenCaptured(SessionID, pick: UInt64, ScreenCapture?)
+    /// `DictationMachine.captureWait` passed with picks still pending.
+    case captureWaitExpired(SessionID)
   #endif
 }

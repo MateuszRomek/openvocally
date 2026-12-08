@@ -92,6 +92,7 @@
           let names = try await database.captureTrash(limit: 256)
           if names.isEmpty { return }
           let removed = names.filter { remove($0) }
+          if removed.isEmpty { return }
           try await database.emptyCaptureTrash(removed)
           if removed.count < names.count { return }
         }

@@ -18,8 +18,9 @@
       _ = machine.handle(.command(.pushToTalkStart, at: press))
       let id = try #require(machine.currentSession)
       _ = machine.handle(.captureStarted(id))
-      #expect(machine.handle(.screenCaptured(id, shot)) == [])
-      #expect(machine.handle(.screenCaptured(id, clip)) == [])
+      #expect(machine.handle(.screenshotPending(id, pick: 1)) == [])
+      #expect(machine.handle(.screenCaptured(id, pick: 1, shot)) == [])
+      #expect(machine.handle(.screenCaptured(id, pick: 2, clip)) == [])
       return (machine, id)
     }
 
@@ -83,21 +84,84 @@
       var (machine, id) = try pasting()
       let late = ScreenCapture(
         fileName: "20231114-221322-000-000000000003.png", kind: .screenshot, createdAt: 3)
-      #expect(machine.handle(.screenCaptured(id, late)) == [.discardCaptures([late])])
+      #expect(machine.handle(.screenCaptured(id, pick: 3, late)) == [.discardCaptures([late])])
     }
 
     @Test func aCaptureForAnEndedSessionIsDiscardedAtOnce() throws {
       var machine = DictationMachine()
-      #expect(machine.handle(.screenCaptured(SessionID(raw: 9), shot)) == [.discardCaptures([shot])])
+      #expect(machine.handle(.screenCaptured(SessionID(raw: 9), pick: 1, shot)) == [.discardCaptures([shot])])
     }
 
     @Test func aDiscardedHoldDiscardsItsCaptures() throws {
       var machine = DictationMachine()
       _ = machine.handle(.command(.holdStart(trial: false), at: press))
       let id = try #require(machine.currentSession)
-      _ = machine.handle(.screenCaptured(id, shot))
+      _ = machine.handle(.screenCaptured(id, pick: 1, shot))
       #expect(
         machine.handle(.command(.holdAbort, at: release)) == [.cancelCapture(id), .discardCaptures([shot])])
+    }
+
+    /// Recording, then one pick in flight when the text is ready to paste.
+    private func heldForAPick() throws -> (DictationMachine, SessionID) {
+      var machine = DictationMachine()
+      _ = machine.handle(.command(.toggle, at: press))
+      let id = try #require(machine.currentSession)
+      _ = machine.handle(.captureStarted(id))
+      _ = machine.handle(.screenshotPending(id, pick: 1))
+      _ = machine.handle(.command(.toggle, at: release))
+      _ = machine.handle(.captureStopped(id, samples: [0.5]))
+      _ = machine.handle(.transcribed(id, try hello()))
+      #expect(
+        machine.handle(.processed(id, try hello())) == [
+          .expireCaptureWait(id, after: DictationMachine.captureWait)
+        ])
+      return (machine, id)
+    }
+
+    @Test func aPickJustBeforeTheStopHoldsThePasteUntilItIsSaved() throws {
+      var (machine, id) = try heldForAPick()
+      #expect(machine.handle(.screenCaptured(id, pick: 1, shot)) == [.paste(id, try hello())])
+      #expect(machine.handle(.captureWaitExpired(id)) == [])
+      let effects = machine.handle(.pasted(id, target: nil, at: release.advanced(by: .milliseconds(200))))
+      #expect(savedCaptures(effects) == [shot])
+    }
+
+    @Test func aFailedPickReleasesThePasteWithoutIt() throws {
+      var (machine, id) = try heldForAPick()
+      #expect(machine.handle(.screenCaptured(id, pick: 1, nil)) == [.paste(id, try hello())])
+    }
+
+    @Test func aStuckPickPastesAtTheTimeoutAndItsLateFileIsDeleted() throws {
+      var (machine, id) = try heldForAPick()
+      #expect(machine.handle(.captureWaitExpired(id)) == [.paste(id, try hello())])
+      #expect(machine.handle(.screenCaptured(id, pick: 1, shot)) == [.discardCaptures([shot])])
+      let effects = machine.handle(.pasted(id, target: nil, at: release.advanced(by: .seconds(2))))
+      #expect(savedCaptures(effects) == [])
+    }
+
+    @Test func escWithAPendingPickDeletesItWhenItLands() throws {
+      var (machine, id) = try heldForAPick()
+      let effects = machine.handle(.command(.cancel, at: release.advanced(by: .milliseconds(50))))
+      #expect(savedCaptures(effects) == nil)
+      #expect(!effects.contains { if case .paste = $0 { true } else { false } })
+      #expect(machine.handle(.screenCaptured(id, pick: 1, shot)) == [.discardCaptures([shot])])
+    }
+
+    @Test func capturesKeepPickOrderWhenTheyFinishInReverse() throws {
+      var machine = DictationMachine()
+      _ = machine.handle(.command(.toggle, at: press))
+      let id = try #require(machine.currentSession)
+      _ = machine.handle(.captureStarted(id))
+      _ = machine.handle(.screenshotPending(id, pick: 1))
+      _ = machine.handle(.screenshotPending(id, pick: 2))
+      _ = machine.handle(.screenCaptured(id, pick: 2, clip))
+      _ = machine.handle(.screenCaptured(id, pick: 1, shot))
+      _ = machine.handle(.command(.toggle, at: release))
+      _ = machine.handle(.captureStopped(id, samples: [0.5]))
+      _ = machine.handle(.transcribed(id, try hello()))
+      #expect(machine.handle(.processed(id, try hello())) == [.paste(id, try hello())])
+      let effects = machine.handle(.pasted(id, target: nil, at: release.advanced(by: .milliseconds(100))))
+      #expect(savedCaptures(effects) == [shot, clip])
     }
   }
 #endif

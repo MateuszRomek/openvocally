@@ -47,22 +47,30 @@ public final class DictationPipeline: Sendable {
   }
 
   #if FEATURE_CAPTURE
-    /// Takes a screenshot for `session` and saves it, off the caller's actor. The capture joins
-    /// the session only if it is still recording or transcribing when the file is on disk;
-    /// otherwise the machine discards it, so an Esc during the save still deletes the file.
-    /// `selectedAt` is the pick in the overlay, the start of CAP-02.
+    private let lastPick = Mutex<UInt64>(0)
+
+    /// Takes a screenshot for `session` and saves it, off the caller's actor. The pick is sent
+    /// first, so the paste waits for its file up to `DictationMachine.captureWait`. A file saved
+    /// after the paste started, or after Esc, is discarded. `take` gets the pick number, which
+    /// grows in pick order. `selectedAt` is the pick in the overlay, the start of CAP-02.
     @discardableResult public func addScreenshot(
-      to session: SessionID, selectedAt: HostTime, take: @escaping @Sendable () async throws -> Data
+      to session: SessionID, selectedAt: HostTime, take: @escaping @Sendable (UInt64) async throws -> Data
     ) -> Task<Void, Never> {
+      let pick = lastPick.withLock { last in
+        last += 1
+        return last
+      }
       let inbox = inboxContinuation
+      inbox.yield(.screenshotPending(session, pick: pick))
       let sink = services.screenCaptures
       return Task.detached {
         do {
-          let capture = try await sink.saveScreenshot(try await take())
+          let capture = try await sink.saveScreenshot(try await take(pick))
           Latency.screenshotSaved(selectedAt: selectedAt)
-          inbox.yield(.screenCaptured(session, capture))
+          inbox.yield(.screenCaptured(session, pick: pick, capture))
         } catch {
           logger.error("Screenshot failed: \(String(describing: error), privacy: .private)")
+          inbox.yield(.screenCaptured(session, pick: pick, nil))
         }
       }
     }
@@ -101,6 +109,11 @@ public final class DictationPipeline: Sendable {
       for await event in self.inbox {
         let before = (machine.phase, machine.currentSession, machine.hold, machine.trialResult)
         let effects = machine.handle(event)
+        #if FEATURE_CAPTURE
+          if case .captureWaitExpired = event, !effects.isEmpty {
+            logger.error("Pasting without screenshots still pending after the capture wait")
+          }
+        #endif
         if (machine.phase, machine.currentSession, machine.hold, machine.trialResult) != before {
           if (machine.phase, machine.currentSession) != (before.0, before.1) {
             logger.notice("Phase \(String(describing: machine.phase), privacy: .public)")
@@ -232,6 +245,11 @@ public final class DictationPipeline: Sendable {
     #if FEATURE_CAPTURE
       case .discardCaptures(let captures):
         return .recording { await services.screenCaptures.discard(captures) }
+      case .expireCaptureWait(let id, let after):
+        return .concurrent {
+          await services.sleep(after)
+          inbox.yield(.captureWaitExpired(id))
+        }
     #endif
     }
   }

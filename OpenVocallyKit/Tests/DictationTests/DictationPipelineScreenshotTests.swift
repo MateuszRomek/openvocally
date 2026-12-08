@@ -32,13 +32,15 @@
   }
 
   struct DictationPipelineScreenshotTests {
-    private func pipeline(_ store: FakeCaptureStore) -> DictationPipeline {
+    private func pipeline(
+      _ store: FakeCaptureStore, sleep: @escaping @Sendable (Duration) async -> Void = { _ in }
+    ) -> DictationPipeline {
       let (commands, _) = AsyncStream<StampedCommand>.makeStream()
       var services = DictationServices(
         commands: commands, phaseDidChange: { _ in }, startCapture: { _, _ in },
         stopCapture: { _ in [0.1, 0.2] }, cancelCapture: {}, transcribe: { _ in "hi" },
         processor: .passThrough, paste: { _, _ in .pasted(target: nil, at: HostTime(ticks: 300)) },
-        sleep: { _ in }, save: { store.record($0) })
+        sleep: sleep, save: { store.record($0) })
       services.screenCaptures = store.sink
       return DictationPipeline(services: services)
     }
@@ -67,8 +69,8 @@
       let runner = Task { await pipeline.run() }
       defer { runner.cancel() }
       let phase = await dictate(pipeline) { session in
-        await pipeline.addScreenshot(to: session, selectedAt: .now()) { Data([1]) }.value
-        await pipeline.addScreenshot(to: session, selectedAt: .now()) { Data([2]) }.value
+        await pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in Data([1]) }.value
+        await pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in Data([2]) }.value
         return .toggle
       }
       #expect(phase == .complete)
@@ -83,8 +85,8 @@
       let runner = Task { await pipeline.run() }
       defer { runner.cancel() }
       _ = await dictate(pipeline) { session in
-        await pipeline.addScreenshot(to: session, selectedAt: .now()) { Data([1]) }.value
-        await pipeline.addScreenshot(to: session, selectedAt: .now()) { Data([2]) }.value
+        await pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in Data([1]) }.value
+        await pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in Data([2]) }.value
         return .cancel
       }
       #expect(store.entries.isEmpty)
@@ -101,7 +103,7 @@
       let gate = Gate()
       _ = await dictate(pipeline) { session in
         taking.withLock {
-          $0 = pipeline.addScreenshot(to: session, selectedAt: .now()) {
+          $0 = pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in
             await gate.wait()
             return Data([1])
           }
@@ -123,11 +125,29 @@
       let runner = Task { await pipeline.run() }
       defer { runner.cancel() }
       let phase = await dictate(pipeline) { session in
-        await pipeline.addScreenshot(to: session, selectedAt: .now()) { throw Denied() }.value
+        await pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in throw Denied() }.value
         return .toggle
       }
       #expect(phase == .complete)
       #expect(store.entries.map(\.captures) == [[]])
+    }
+
+    @Test func `a screenshot picked right before the stop is saved with the transcript`() async {
+      let store = FakeCaptureStore()
+      let pipeline = pipeline(store) { try? await Task.sleep(for: $0) }
+      let runner = Task { await pipeline.run() }
+      defer { runner.cancel() }
+      let phase = await dictate(pipeline) { session in
+        pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in
+          try? await Task.sleep(for: .milliseconds(150))
+          return Data([1])
+        }
+        return .toggle
+      }
+      #expect(phase == .complete)
+      #expect(store.saved.count == 1)
+      #expect(store.entries.map(\.captures) == [store.saved])
+      #expect(store.discarded.isEmpty)
     }
   }
 #endif

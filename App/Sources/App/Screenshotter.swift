@@ -4,6 +4,7 @@
   import Foundation
   import ImageIO
   import ScreenCaptureKit
+  import Synchronization
   import UniformTypeIdentifiers
 
   /// Takes one still of a capture overlay pick with ScreenCaptureKit, at the display's native
@@ -20,10 +21,46 @@
       case encodingFailed
     }
 
+    private static let cached = Mutex<Task<Snapshot, any Error>?>(nil)
+
+    /// Starts the one shareable content query of an overlay session, so a pick does not wait
+    /// for it.
+    static func prefetch() {
+      cached.withLock { $0 = Task.detached { try await query() } }
+    }
+
+    private struct Snapshot: @unchecked Sendable {  // allowed: SCShareableContent is an immutable snapshot
+      let content: SCShareableContent
+    }
+
+    private static func query() async throws -> Snapshot {
+      Snapshot(
+        content: try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true))
+    }
+
+    /// The prefetched content, queried again when it misses the target or a window to leave out.
+    private static func content(for target: CaptureSelection.Target, excluding: Set<CGWindowID>)
+      async throws -> SCShareableContent
+    {
+      if let content = try? await cached.withLock({ $0 })?.value.content {
+        let windows = Set(content.windows.map(\.windowID))
+        let found =
+          switch target {
+          case .window(let id): windows.contains(id)
+          case .display(let id), .area(_, let id): content.displays.contains { $0.displayID == id }
+          }
+        if found, excluding.isSubset(of: windows) { return content }
+      }
+      let task = Task.detached { try await query() }
+      cached.withLock { $0 = task }
+      return try await task.value.content
+    }
+
     /// `excluding` lists window numbers to leave out on top of this app's own windows, such as
     /// the overlay panels.
     @concurrent static func take(_ selection: CaptureSelection, excluding: [Int]) async throws -> Shot {
-      let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+      let content = try await content(
+        for: selection.target, excluding: Set(excluding.map(CGWindowID.init)))
       let pid = ProcessInfo.processInfo.processIdentifier
       let excluded = Set(excluding.map(CGWindowID.init))
       let own = content.windows.filter {

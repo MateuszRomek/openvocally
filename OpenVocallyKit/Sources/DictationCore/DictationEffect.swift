@@ -24,6 +24,8 @@ public enum DictationEffect: Sendable, Equatable {
   #if FEATURE_CAPTURE
     /// The dictation ended without a transcript, so nothing will ever own these files.
     case discardCaptures([ScreenCapture])
+    /// Reports `.captureWaitExpired` after the duration unless the paste already started.
+    case expireCaptureWait(SessionID, after: Duration)
   #endif
 }
 

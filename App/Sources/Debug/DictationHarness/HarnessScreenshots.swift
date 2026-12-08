@@ -44,7 +44,7 @@
       overlay.onSelect = { [overlay, pipeline] selection in
         CaptureKey.shoot(selection, overlay: overlay, into: pipeline, session: session)
       }
-      overlay.advance(pressedAt: .now())
+      CaptureKey.advance(overlay, pressedAt: .now())
       let bounds = CGDisplayBounds(CGMainDisplayID())
       let area = CGPoint(x: bounds.midX - bounds.width / 4, y: bounds.midY - bounds.height / 4)
       let end = CGPoint(x: bounds.midX + bounds.width / 4, y: bounds.midY + bounds.height / 4)
