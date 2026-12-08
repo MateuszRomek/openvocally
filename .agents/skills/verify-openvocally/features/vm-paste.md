@@ -29,7 +29,7 @@ Evidence is in `.build/vm-check/<timestamp>-<scenario>/`: `verdict.txt`, `pasted
 
 ## Gotchas
 
-- The app runs the dictation harness with `-pasteMode session`: the WAV fixture stands in for the microphone and a scripted press for the shortcut. The paste is the shipping `Paster()`: the Accessibility and focus checks, the clipboard write, a Cmd+V posted to the guest's session event tap and the clipboard restore 900 ms later. The target app is brought frontmost in the guest first. The real hotkey and microphone are not exercised. On the host, `make dictation-harness` keeps `-pasteReceiver <pid>`, which posts to one process instead.
+- The app runs the dictation harness with `-pasteMode session`: the WAV fixture stands in for the microphone and a scripted press for the shortcut. The paste is the shipping `Paster()`: the Accessibility and focus checks, the clipboard write, a Cmd+V posted to the guest's session event tap and the clipboard restore 420 ms later, the `PasteKind.dictation` delay. The target app is brought frontmost in the guest first. The real hotkey and microphone are not exercised. On the host, `make dictation-harness` keeps `-pasteReceiver <pid>`, which posts to one process instead.
 - Transcription runs in the guest on the paravirtual GPU without a Neural Engine. Never quote latency from a VM run.
 - The guest's screenshot comes from the VM's own VNC server, not `screencapture`, so this Mac's Screen Recording is not needed.
 - The grants name the signing certificate. An ad hoc build loses them; rebuild the golden image after `scripts/setup-signing.sh` makes a new identity.
