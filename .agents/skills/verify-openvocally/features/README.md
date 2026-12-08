@@ -35,3 +35,4 @@ Each feature file starts with an H1 title and one paragraph on the user-visible 
 - [Onboarding](./onboarding.md) covers each first-run step.
 - [Design Gallery](./design-gallery.md) covers the design tokens and components in light, dark and Increase Contrast.
 - [Idle health](./idle-health.md) covers CPU use while the app sits idle.
+- [Paste in a VM](./vm-paste.md) covers the real paste into Terminal and Safari inside a throwaway macOS VM.

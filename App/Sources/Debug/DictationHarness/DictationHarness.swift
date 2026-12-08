@@ -16,9 +16,11 @@
   /// without changing the active model, and skips the runs when it isn't installed. Each run
   /// presses the shortcut, holds it for the fixture's length and releases it; the paste is
   /// recorded instead of posted. With `-pasteReceiver PID` the real paste runs instead and posts
-  /// its Cmd+V to that process alone, so focus never moves. One JSON line per run and a summary
+  /// its Cmd+V to that process alone, so focus never moves. With `-pasteMode session` the
+  /// shipping paste runs: Accessibility and focus checks, then a Cmd+V to the session event tap,
+  /// which lands in the frontmost app. Use it only inside a VM. One JSON line per run and a summary
   /// line go to PATH, then the app quits. The hotkeys never start, so no Accessibility grant is
-  /// needed, and without `-pasteReceiver` no key event is posted.
+  /// needed, and without `-pasteReceiver` or `-pasteMode session` no key event is posted.
   /// Resumes a continuation with the first answer only.
   @MainActor private final class FirstAnswer {
     private var continuation: CheckedContinuation<Provisioner.Preparation?, Never>?
@@ -300,8 +302,9 @@
         fixture.cancel()
       }
       let receiver = UserDefaults.standard.integer(forKey: "pasteReceiver")
-      if receiver > 0 {
-        let paster = Paster(postingTo: pid_t(receiver))
+      let sessionPaste = UserDefaults.standard.string(forKey: "pasteMode") == "session"
+      if sessionPaste || receiver > 0 {
+        let paster = sessionPaste ? Paster() : Paster(postingTo: pid_t(receiver))
         services.paste = { transcript, _ in
           let outcome = await paster.paste(transcript)
           if case .pasted(_, let at) = outcome { recorder.record(transcript.text, at: at) }

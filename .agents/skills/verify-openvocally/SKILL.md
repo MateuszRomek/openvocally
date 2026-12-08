@@ -38,6 +38,7 @@ Each script builds the app, launches it in the background with the arguments its
 | Notch on every display | `.agents/skills/verify-openvocally/notch-shots.sh` | the script prints each contact sheet path |
 | Overlay over full-screen apps | `.agents/skills/verify-openvocally/overlay-fullscreen.sh` | the script prints `PASS`, `FAIL` or `NOT REPRODUCED` |
 | Diagnostics export | `make diagnostics-export` | the script prints `PASS`, the log scope line and the build time |
+| Real paste into another app, in a VM | `make vm-check SCENARIO=terminal-paste` (after `make vm-golden`) | the script prints `PASS` or `FAIL` and the evidence path |
 | A manual look | `RUN_DEBUG_BACKGROUND=1 scripts/run-debug.sh <app arguments>` | `scripts/show-logs.sh app 2m` shows the launch |
 
 `scripts/run-debug.sh` alone does not hold the lock after it returns. Wrap a manual session in `scripts/with-debug-app.sh <command>` when other agents may run checks.
@@ -71,6 +72,7 @@ Every script writes its proof under `.build`, and the proof outlives cleanup:
 | `diagnostics-export.sh` | `.build/diagnostics-export/diagnostics.txt` |
 | `smoke-idle.sh` | its output only, so copy the last lines into your report |
 | `notch-shots.sh` | `.build/notch-shots/<display>-<variant>.png` contact sheets and `<display>-<variant>/<scene>.png` |
+| `scripts/vm/check.sh` | `.build/vm-check/<timestamp>-<scenario>/` with `verdict.txt`, `pasted.txt`, `results.jsonl`, `screen.png` (the guest screen) and `app.log` |
 | `overlay-fullscreen.sh` | `.build/overlay-fullscreen/log.txt` (the overlay log for the last press) and `shot.png` |
 
 Read the app's own log with `scripts/show-logs.sh <category> [duration]`. Categories are app, capture, dictation-harness, hotkeys, latency, models, overlay, overlay-demo, paste, pipeline, screens, sound, storage, transcription, transcripts and transcripts-harness. In zsh, a bare `log` is a builtin, so always use the script.
