@@ -44,6 +44,7 @@ Run these commands from the repo root:
 | `make build` | Builds a Debug app into `.build/DerivedData`. |
 | `make run` | Builds and opens the Debug app. With two displays attached, its windows open on the secondary one and it opens in the background; `DEV_DISPLAY=main make run` keeps them on the main display. |
 | `make dev-status` | Lists the running Dev apps of every checkout and worktree. `make dev-clean` quits this checkout's, and `make dev-prune` quits those of removed worktrees. |
+| `make vm-check SCENARIO=terminal-paste` | Checks a real paste inside a throwaway macOS VM with Tart. `make vm-golden` builds its image first; `scripts/vm/check.sh --help` lists the requirements. |
 | `make check` | Runs the lint checks, the tests and the build. CI runs the same target. |
 | `make install` | Builds a signed Release app, installs it in `/Applications` and opens it. |
 
