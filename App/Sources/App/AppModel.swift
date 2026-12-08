@@ -23,6 +23,9 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
   let history: History
   let feedback = DictationFeedback()
   let updates = Updates()
+  #if FEATURE_CAPTURE
+    let screenCapture = ScreenCapture()
+  #endif
   /// The add-ons this build ships.
   let extensions: AppExtensions
 
@@ -41,9 +44,22 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
   /// The main window's sidebar selection. Command-comma sets it to Settings.
   var screen: Screen = .home
 
-  /// The sidebar badge and the Home banner.
-  var needsSetup: Bool {
+  /// The Settings badge: anything the user still has to grant or download.
+  var needsSetup: Bool { needsDictationSetup || captureNeedsPermission }
+
+  /// Dictation can't work yet. Only this dims the Home shortcut and says setup isn't finished.
+  var needsDictationSetup: Bool {
     !shortcuts.accessibilityGranted || input.access == .denied || models.needsModel
+  }
+
+  /// Screen capture is on without Screen Recording. Dictation still works, so Home shows it as
+  /// its own notice rather than as unfinished setup.
+  var captureNeedsPermission: Bool {
+    #if FEATURE_CAPTURE
+      screenCapture.needsPermission
+    #else
+      false
+    #endif
   }
 
   @ObservationIgnored private var paster: Paster?

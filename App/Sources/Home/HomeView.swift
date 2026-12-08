@@ -102,10 +102,14 @@ struct HomeView: View {
         }
       }
     case .loaded(let report) where report.lifetime.sessions == 0:
-      Welcome(
-        shortcut: toggle ?? pushToTalk, setup: SetupStep(model),
-        isRecording: model.feedback.phase.showsRecording
-      ) { model.screen = $0 }
+      let setup = SetupStep(model)
+      VStack(spacing: Space.xl.points) {
+        if setup == nil { SetupBanner(model: model) }
+        Welcome(
+          shortcut: toggle ?? pushToTalk, setup: setup,
+          isRecording: model.feedback.phase.showsRecording
+        ) { model.screen = $0 }
+      }
       .padding(Space.xl)
     case .loaded(let report):
       ScrollView {
@@ -172,7 +176,7 @@ struct SetupStep {
   let screen: Screen
 
   @MainActor init?(_ model: AppModel) {
-    guard model.needsSetup else { return nil }
+    guard model.needsDictationSetup else { return nil }
     let canDictate = model.shortcuts.accessibilityGranted && model.input.access != .denied
     action = canDictate ? "Open Models" : "Open Settings"
     screen = canDictate ? .models : .settings
@@ -198,6 +202,10 @@ private struct SetupBanner: View {
         Button(step.action) { model.screen = step.screen }
           .appButton(.primary, size: .small)
       }
+    } else {
+      #if FEATURE_CAPTURE
+        CaptureNotice(model: model)
+      #endif
     }
   }
 }
