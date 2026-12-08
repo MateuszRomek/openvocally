@@ -15,15 +15,31 @@
 
     public var body: some View {
       Canvas { context, size in
-        var dim = Path(CGRect(origin: .zero, size: size))
-        if let highlight { dim.addPath(Path(highlight)) }
+        let bounds = CGRect(origin: .zero, size: size)
+        let ring = highlight.map { Self.ringRect(around: $0, in: bounds, ringWidth: ringWidth) }
+        var dim = Path(bounds)
+        if let ring { dim.addPath(Path(ring.insetBy(dx: ringWidth / 2, dy: ringWidth / 2))) }
         context.fill(dim, with: .color(.black.opacity(dimming)), style: FillStyle(eoFill: true))
-        guard let highlight else { return }
-        let ring = Path(highlight.insetBy(dx: -ringWidth / 2, dy: -ringWidth / 2))
-        context.stroke(ring, with: .color(.white), lineWidth: ringWidth)
+        guard let ring else { return }
+        context.stroke(Path(ring), with: .color(.white), lineWidth: ringWidth)
       }
       .allowsHitTesting(false)
       .accessibilityHidden(true)
+    }
+
+    /// The path the ring's stroke centers on: just outside `highlight`, but pulled inside
+    /// `bounds` on any side where the outside would be clipped by the display edge. The cutout
+    /// is this rect inset by half the ring, so it meets the ring's inner edge.
+    nonisolated static func ringRect(
+      around highlight: CGRect, in bounds: CGRect, ringWidth: CGFloat
+    ) -> CGRect {
+      let outer = highlight.insetBy(dx: -ringWidth / 2, dy: -ringWidth / 2)
+      let limit = bounds.insetBy(dx: ringWidth / 2, dy: ringWidth / 2)
+      let minX = max(outer.minX, limit.minX)
+      let minY = max(outer.minY, limit.minY)
+      let maxX = max(min(outer.maxX, limit.maxX), minX)
+      let maxY = max(min(outer.maxY, limit.maxY), minY)
+      return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     }
 
     private var dimming: Double { contrast == .increased ? 0.5 : 0.3 }
