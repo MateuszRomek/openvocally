@@ -102,10 +102,14 @@ struct HomeView: View {
         }
       }
     case .loaded(let report) where report.lifetime.sessions == 0:
-      Welcome(
-        shortcut: toggle ?? pushToTalk, setup: SetupStep(model),
-        isRecording: model.feedback.phase.showsRecording
-      ) { model.screen = $0 }
+      let setup = SetupStep(model)
+      VStack(spacing: Space.xl.points) {
+        if setup == nil { CaptureNotice(model: model) }
+        Welcome(
+          shortcut: toggle ?? pushToTalk, setup: setup,
+          isRecording: model.feedback.phase.showsRecording
+        ) { model.screen = $0 }
+      }
       .padding(Space.xl)
     case .loaded(let report):
       ScrollView {
@@ -172,11 +176,8 @@ struct SetupStep {
   let screen: Screen
 
   @MainActor init?(_ model: AppModel) {
-    guard model.needsSetup else { return nil }
-    var canDictate = model.shortcuts.accessibilityGranted && model.input.access != .denied
-    #if FEATURE_CAPTURE
-      canDictate = canDictate && !model.screenCapture.needsPermission
-    #endif
+    guard model.needsDictationSetup else { return nil }
+    let canDictate = model.shortcuts.accessibilityGranted && model.input.access != .denied
     action = canDictate ? "Open Models" : "Open Settings"
     screen = canDictate ? .models : .settings
     message =
@@ -184,21 +185,11 @@ struct SetupStep {
         "OpenVocally needs Accessibility to paste into other apps."
       } else if model.input.access == .denied {
         "OpenVocally needs the microphone to hear you."
-      } else if Self.needsScreenRecording(model) {
-        "Screen capture needs Screen Recording permission."
       } else if model.models.runtime == .failed {
         "The speech model couldn't load. Open Models to check it."
       } else {
         "Download a speech model to start dictating."
       }
-  }
-
-  @MainActor private static func needsScreenRecording(_ model: AppModel) -> Bool {
-    #if FEATURE_CAPTURE
-      model.screenCapture.needsPermission
-    #else
-      false
-    #endif
   }
 }
 
@@ -209,6 +200,24 @@ private struct SetupBanner: View {
     if let step = SetupStep(model) {
       Banner(tone: .attention, title: "Finish setting up", message: step.message) {
         Button(step.action) { model.screen = step.screen }
+          .appButton(.primary, size: .small)
+      }
+    } else {
+      CaptureNotice(model: model)
+    }
+  }
+}
+
+private struct CaptureNotice: View {
+  let model: AppModel
+
+  var body: some View {
+    if model.captureNeedsPermission {
+      Banner(
+        tone: .attention, title: "Screen capture needs permission",
+        message: "Turn on Screen Recording for OpenVocally."
+      ) {
+        Button("Open Settings") { model.screen = .settings }
           .appButton(.primary, size: .small)
       }
     }
