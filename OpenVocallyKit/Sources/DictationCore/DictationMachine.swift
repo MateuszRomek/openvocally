@@ -261,6 +261,11 @@ public struct DictationMachine: Sendable {
       session.stage == .starting || session.stage == .recording
     else { return [] }
     state = .idle
+    #if FEATURE_CAPTURE
+      if !session.captures.isEmpty {
+        return [.cancelCapture(session.id), .discardCaptures(session.captures)]
+      }
+    #endif
     return [.cancelCapture(session.id)]
   }
 

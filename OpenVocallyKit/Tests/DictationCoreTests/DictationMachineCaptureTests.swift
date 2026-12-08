@@ -90,5 +90,14 @@
       var machine = DictationMachine()
       #expect(machine.handle(.screenCaptured(SessionID(raw: 9), shot)) == [.discardCaptures([shot])])
     }
+
+    @Test func aDiscardedHoldDiscardsItsCaptures() throws {
+      var machine = DictationMachine()
+      _ = machine.handle(.command(.holdStart(trial: false), at: press))
+      let id = try #require(machine.currentSession)
+      _ = machine.handle(.screenCaptured(id, shot))
+      #expect(
+        machine.handle(.command(.holdAbort, at: release)) == [.cancelCapture(id), .discardCaptures([shot])])
+    }
   }
 #endif
