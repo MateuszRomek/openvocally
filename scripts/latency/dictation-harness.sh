@@ -25,6 +25,8 @@ the fixture's reference. The overlay shows briefly on screen; no key event is po
              (scripts/latency/paste-receiver.swift) with CGEvent.postToPid and restores the
              clipboard 420 ms later. The helper records what arrived per pasteboard type, and
              the run fails unless each run's text arrived and the frontmost app never changed.
+             With --screenshots, each run's screenshots must arrive first, one paste each
+             with the PNG and the file URL, and LB-02 ends at the text's Cmd+V.
              The real paste briefly replaces your clipboard; don't copy during the runs.
   --screenshots  Debug FEATURE_CAPTURE, toggle only: during each run, pick an area of the main
              display N times (1 to 5) in the capture overlay's Screenshot mode. Each pick is
@@ -322,14 +324,21 @@ runs = [line for line in results if "run" in line]
 summary = results[-1]
 print("receiver: %d pastes arrived for %d runs; app Accessibility granted: %s" % (
     len(received), len(runs), summary.get("accessibilityTrusted")))
-ok = len(received) == len(runs) and all(
-    paste.get("text") == run["text"] for paste, run in zip(received, runs))
+shots = int(sys.argv[3])
+texts = [paste for paste in received if "text" in paste]
+ok = len(texts) == len(runs) and all(paste.get("text") == run["text"] for paste, run in zip(texts, runs))
+if shots > 0:
+    images = [paste for paste in received if "text" not in paste]
+    ok = ok and len(received) == len(runs) * (shots + 1) and all(
+        "text" in paste for paste in received[shots::shots + 1]) and all(
+        paste.get("imageBytes") and paste.get("fileURLs") for paste in images)
+    print("receiver: %d screenshot pastes, each before the text of its run" % len(images))
 for paste in received:
     print("  arrived types: %s" % ", ".join(paste.get("types", [])))
 if not ok:
     print("receiver: the text that arrived differs from the text of the runs, or a paste is missing")
 sys.exit(0 if ok else 1)
-' "$results" "$received" || status=1
+' "$results" "$received" "$screenshots" || status=1
     if [[ "$(front)" != "$front_before" ]]; then
       echo "receiver: the frontmost app changed from $front_before to $(front)." >&2
       status=1

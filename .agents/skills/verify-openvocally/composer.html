@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>composer paste target</title>
+<style>
+  body { font: 18px -apple-system, sans-serif; margin: 24px; }
+  #composer { min-height: 30vh; border: 1px solid #888; border-radius: 12px; padding: 12px; }
+  #composer img, #strip img { max-height: 120px; margin: 4px; }
+  #log { font: 13px ui-monospace, monospace; white-space: pre-wrap; }
+</style>
+<p>A chat composer like an AI agent's input. Each paste lists every clipboard item.</p>
+<div id="composer" contenteditable="true"></div>
+<div id="strip"></div>
+<div id="log"></div>
+<script>
+  const composer = document.getElementById("composer");
+  composer.focus();
+  composer.addEventListener("paste", (event) => {
+    const data = event.clipboardData;
+    const files = [...data.files].map((file) => {
+      if (file.type.startsWith("image/")) {
+        const image = document.createElement("img");
+        image.src = URL.createObjectURL(file);
+        document.getElementById("strip").append(image);
+      }
+      return { name: file.name, type: file.type, size: file.size };
+    });
+    const line = JSON.stringify({ types: [...data.types], files, text: data.getData("text/plain") });
+    document.getElementById("log").textContent += line + "\n";
+    fetch("/paste", { method: "POST", body: line });
+  });
+</script>

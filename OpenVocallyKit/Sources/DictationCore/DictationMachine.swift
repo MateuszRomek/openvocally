@@ -262,6 +262,9 @@ public struct DictationMachine: Sendable {
     #endif
     state = .active(session)
     lastTranscript = transcript
+    #if FEATURE_CAPTURE
+      if !session.captures.isEmpty { return [.pasteCaptures(session.id, transcript, session.captures)] }
+    #endif
     return [.paste(session.id, transcript)]
   }
 

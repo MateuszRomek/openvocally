@@ -6,6 +6,8 @@ The text a dictation produces lands in the app the user is typing in. This file 
 
 - `vm-terminal-paste` the dictated text arrives in a Terminal.app window.
 - `vm-safari-paste` the dictated text arrives in a textarea of a web page in Safari.
+- `vm-composer-paste` (Debug, FEATURE_CAPTURE) screenshots and text arrive in a chat composer that takes images, like an AI agent's input.
+- `vm-capture-paste` (Debug, FEATURE_CAPTURE) with `SHOTS=N`, each screenshot arrives before the text: as an image file in the composer, as its escaped path in Terminal.
 
 ## How to get to it (user POV)
 
@@ -23,6 +25,8 @@ Preconditions:
 - **Golden image.** Run `make vm-golden` once, and again after the signing identity changes. Exit code 0 and `Golden image openvocally-base is ready`. It turns SIP off in the guest and writes the Debug app's TCC grants. Its screenshots are in `.build/vm-golden/`.
 - **Terminal.** Run `make vm-check SCENARIO=terminal-paste`. Exit code 0, and `verdict.txt` starts with `PASS` and shows the same text on its `expected`, `transcribed` and `pasted` lines.
 - **Safari.** Run `make vm-check SCENARIO=safari-paste`. Same result.
+- **Composer.** Run `make vm-check SCENARIO=composer-paste`. The page is `.agents/skills/verify-openvocally/composer.html`: a contenteditable composer whose paste handler logs one JSON line per paste with every clipboard type, each file's name, type and size, and the text, and shows image thumbnails. `pasted.txt` holds those lines.
+- **Screenshots.** Add `SHOTS=3` to any scenario. The run becomes a toggle dictation that saves 3 generated PNGs through the capture pipeline, because ScreenCaptureKit in the guest asks for a picker bypass no one can allow. `verdict.txt` starts with `PASS` when each screenshot arrived in order before the text: 4 lines in the composer's `pasted.txt`, the first 3 with one `image/png` file each; the 3 escaped paths, then the text, in Terminal's. `app.log` has one `Paste N read after X ms: <types>` line per paste.
 - **Cleanup.** The check deletes its clone, on failure too. After an interrupted run, `make vm-clean` deletes the leftovers. `tart list` then shows no `openvocally-check-*` VM.
 
 Evidence is in `.build/vm-check/<timestamp>-<scenario>/`: `verdict.txt`, `pasted.txt` (what the target app received), `results.jsonl`, `screen.png` (the guest screen after the paste) and `app.log`.
@@ -33,6 +37,8 @@ Evidence is in `.build/vm-check/<timestamp>-<scenario>/`: `verdict.txt`, `pasted
 - Transcription runs in the guest on the paravirtual GPU without a Neural Engine. Never quote latency from a VM run.
 - The guest's screenshot comes from the VM's own VNC server, not `screencapture`, so this Mac's Screen Recording is not needed.
 - The grants name the signing certificate. An ad hoc build loses them; rebuild the golden image after `scripts/setup-signing.sh` makes a new identity.
-- `safari-paste` fails through the session tap (3 of 3 runs): the textarea gets the sentinel the check put on the clipboard (`clipboard before the paste`), so Safari reads the clipboard after the app restored it. This is a finding about the app's restore delay, not a broken check. Terminal reads it in time.
+- With screenshots, a plain Safari textarea inserts each screenshot's path, with no separator, and once in 2 runs dropped one path it had read. A textarea cannot hold an image, so the composer is the check for images in a browser.
+- Measured first reads after Cmd+V in the guest: Safari 736 to 828 ms for the first paste of a run, then 20 to 340 ms; Terminal 187 ms, then about 10 ms. Safari reads only `public.file-url` of a screenshot item and pastes it as an image file.
+- Text-only `safari-paste` fails through the session tap (3 of 3 runs): the textarea gets the sentinel the check put on the clipboard (`clipboard before the paste`), so Safari reads the clipboard after the app restored it. This is a finding about the app's restore delay, not a broken check. Terminal reads it in time. A dictation with screenshots does not race: each paste, the text included, waits for Safari's read before the clipboard moves on.
 - After a check is killed (SIGKILL, a closed terminal), its clone keeps running and `make vm-check` refuses. `make vm-clean` stops and deletes it.
 - The guest has no repository, no git and no credentials. Scenarios use only apps macOS ships.

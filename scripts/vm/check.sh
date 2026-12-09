@@ -18,6 +18,7 @@ deleted at the end, on failure too.
 Scenarios (scripts/vm/scenarios/<name>.sh):
   terminal-paste  pastes into a Terminal.app window and reads what the shell received
   safari-paste    pastes into a textarea on a local page in Safari
+  composer-paste  pastes into a chat composer page in Safari that lists every clipboard item
 
 Evidence goes to .build/vm-check/<timestamp>-<scenario>/: pasted.txt, results.jsonl,
 screen.png (the guest screen after the paste), app.log (the app's unified log in the guest) and verdict.txt.
@@ -28,6 +29,12 @@ Never use it for latency: the guest has no Neural Engine and a paravirtual GPU.
   WAIT     seconds to wait for another VM run to finish (default 0: refuse at once)
   TIMEOUT  seconds to wait for the harness to finish in the guest (default 300)
   MODEL    model id for the harness (default parakeet-tdt-0.6b-v3-coreml)
+  SHOTS    Debug FEATURE_CAPTURE: screenshots to take during the dictation (default 0). The
+           run becomes a toggle dictation, and the check passes only when every screenshot
+           arrived before the text: each file name in order in Terminal, and each image file
+           in its own paste in the composer. captures.txt lists the guest's Captures folder.
+           The screenshots are generated PNGs saved through the capture pipeline: in the guest,
+           ScreenCaptureKit asks for a picker bypass that no one is there to allow.
 EOF
 }
 
@@ -85,11 +92,18 @@ echo "Guest $VM_IP is up after $((SECONDS - started)) s."
 vm_ssh "rm -rf /tmp/ov '/Applications/OpenVocally Dev.app' && mkdir -p /tmp/ov/data"
 tar -C "$(dirname "$app")" -cf - "OpenVocally Dev.app" | vm_ssh_in "tar -C /Applications -xf -"
 vm_ssh_in "cat >/tmp/ov/en-short.wav" <scripts/fixtures/en-short.wav
+shots="${SHOTS:-0}"
+shot_args=""
+mode=pushToTalk
+if ((shots > 0)); then
+  mode=toggle
+  shot_args="-harnessScreenshots $shots -harnessSyntheticShots YES"
+fi
 python3 -I -c '
 import json, sys
-run = {"fixture": "/tmp/ov/en-short.wav", "mode": "pushToTalk", "expected": sys.argv[1]}
+run = {"fixture": "/tmp/ov/en-short.wav", "mode": sys.argv[3], "expected": sys.argv[1]}
 json.dump({"maxWordErrorRate": 0.1, "model": sys.argv[2], "runs": [run]}, sys.stdout)
-' "$expected" "$model" | vm_ssh_in "cat >/tmp/ov/scenario.json"
+' "$expected" "$model" "$mode" | vm_ssh_in "cat >/tmp/ov/scenario.json"
 
 target_pid="$(scenario_open)"
 [[ "$target_pid" =~ ^[0-9]+$ ]] || vm_die "The scenario's target app did not start: $target_pid"
@@ -104,7 +118,7 @@ guest_front="$(vm_ssh 'lsappinfo info -only bundleid "$(lsappinfo front)"' | sed
 
 vm_ssh "open -n -g '/Applications/OpenVocally Dev.app' --args -dictationHarness /tmp/ov/scenario.json \
   -harnessOutput /tmp/ov/results.jsonl -dataFolder /tmp/ov/data -modelFolder '/Volumes/My Shared Files/models' \
-  -pasteMode session -ApplePersistenceIgnoreState YES"
+  -pasteMode session -ApplePersistenceIgnoreState YES $shot_args"
 deadline=$((SECONDS + ${TIMEOUT:-300}))
 until vm_ssh "grep -q '\"summary\":true' /tmp/ov/results.jsonl 2>/dev/null"; do
   ((SECONDS < deadline)) || vm_die "No harness summary in the guest after ${TIMEOUT:-300} s."
@@ -115,6 +129,7 @@ sleep 2
 vm_screenshot "$evidence/screen.png"
 scenario_read >"$evidence/pasted.txt" || true
 vm_ssh cat /tmp/ov/results.jsonl >"$evidence/results.jsonl"
+vm_ssh "ls /tmp/ov/data/Captures 2>/dev/null" >"$evidence/captures.txt" || true
 vm_ssh "/usr/bin/log show --last 10m --style compact --predicate 'subsystem == \"com.openvocally.app\"'" >"$evidence/app.log" || true
 
 verdict="$(python3 -I -c '
@@ -124,15 +139,31 @@ pasted = open(sys.argv[2], encoding="utf-8").read().strip()
 runs = [r for r in results if "run" in r]
 summary = results[-1]
 text = runs[0]["text"].strip() if runs else ""
-ok = bool(runs) and runs[0]["match"] and pasted == text and not summary.get("failure")
+shots = int(sys.argv[4])
+names = open(sys.argv[5], encoding="utf-8").read().split()
+if sys.argv[6] == "composer-paste":
+    pastes = [json.loads(line) for line in pasted.splitlines() if line.strip()]
+    images = [p for p in pastes[:-1] if any(f["type"].startswith("image/") for f in p["files"])]
+    arrived = bool(pastes) and pastes[-1]["text"].strip() == text and len(images) == shots == len(pastes) - 1
+    notes = ["pastes: %d, image pastes before the text: %d" % (len(pastes), len(images))]
+else:
+    notes, rest, arrived = [], pasted, True
+    for name in names:
+        at = rest.find(name)
+        arrived = arrived and at >= 0
+        rest = rest[at + len(name):] if at >= 0 else rest
+    arrived = arrived and len(names) == shots and rest.strip() == text
+ok = bool(runs) and runs[0]["match"] and arrived and not summary.get("failure")
 print("PASS" if ok else "FAIL")
+print("screenshots asked, saved: %d, %d" % (shots, len(names)))
+print("\n".join(notes)) if notes else None
 print("expected: %s" % sys.argv[3])
 print("transcribed: %s" % text)
 print("pasted: %s" % pasted)
 print("word error rate: %s" % (runs[0].get("wordErrorRate") if runs else None))
 print("harness failure: %s" % summary.get("failure"))
 print("app Accessibility granted: %s" % summary.get("accessibilityTrusted"))
-' "$evidence/results.jsonl" "$evidence/pasted.txt" "$expected")"
+' "$evidence/results.jsonl" "$evidence/pasted.txt" "$expected" "$shots" "$evidence/captures.txt" "$scenario")"
 front_after="$(front)"
 if [[ "$front_after" != "$front_before" ]]; then
   verdict="FAIL${verdict:4}"

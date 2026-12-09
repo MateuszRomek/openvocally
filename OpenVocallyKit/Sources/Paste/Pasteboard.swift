@@ -17,6 +17,11 @@ protocol Pasteboard: Sendable {
   /// Clears the board, writes `items` as separate items and returns the new change count.
   /// `currentHostOnly` keeps the write off Universal Clipboard.
   func replace(with items: [PasteboardItemSnapshot], currentHostOnly: Bool) -> Int
+  #if FEATURE_CAPTURE
+    /// Writes `item` on this host only and serves its data on demand, recording each read the
+    /// target makes in `reads`. Returns the new change count.
+    func replaceObserved(with item: PasteboardItemSnapshot, reads: PasteboardReads) -> Int
+  #endif
 }
 
 enum PasteboardMarker {
@@ -74,6 +79,13 @@ struct ClipboardTransaction: Sendable {
       item.representations.contains { $0.type == PasteboardMarker.concealed }
     }
   }
+
+  #if FEATURE_CAPTURE
+    /// A transaction over items the caller already wrote, owning the change count of the last.
+    static func written(saved: [PasteboardItemSnapshot], ownedChangeCount: Int) -> ClipboardTransaction {
+      ClipboardTransaction(saved: saved, ownedChangeCount: ownedChangeCount, text: "")
+    }
+  #endif
 
   static func ownedItem(_ text: String) -> PasteboardItemSnapshot {
     PasteboardItemSnapshot(representations: [

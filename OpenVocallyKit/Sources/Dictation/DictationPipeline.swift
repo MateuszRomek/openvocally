@@ -281,6 +281,16 @@ public final class DictationPipeline: Sendable {
     #if FEATURE_CAPTURE
       case .discardCaptures(let captures):
         return .recording { await services.screenCaptures.discard(captures) }
+      case .pasteCaptures(let id, let transcript, let captures):
+        return .concurrent {
+          let outcome =
+            if let pasteCaptures = services.pasteCaptures {
+              await pasteCaptures(transcript, captures)
+            } else {
+              await services.paste(transcript, .dictation)
+            }
+          inbox.yield(Self.event(for: outcome, id))
+        }
       case .expireCaptureWait(let id, let after):
         return .concurrent {
           await services.sleep(after)

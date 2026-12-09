@@ -149,6 +149,89 @@ public actor Paster {
     return .failed(.keystrokeFailed)
   }
 
+  #if FEATURE_CAPTURE
+    /// Without a read the next paste goes ahead after this long, so an app that takes no image
+    /// costs at most this per capture.
+    static let readTimeout: Duration = .milliseconds(1500)
+    static let readTick: Duration = .milliseconds(10)
+    /// After the first read, how long the target may go without reading another type before the
+    /// paste counts as consumed. Apps read several types of one item.
+    static let readSettle: Duration = .milliseconds(100)
+
+    /// Pastes every capture in its own paste, then the text. Each item stays on the clipboard
+    /// until the target read it, and the clipboard is restored once the text was read. With no
+    /// text field focused only the text goes through the manual paste window.
+    public func paste(_ attachments: [PasteAttachment], then transcript: Transcript) async -> PasteOutcome {
+      guard !attachments.isEmpty else { return await paste(transcript) }
+      guard isTrusted() else { return .failed(.accessibilityNotGranted) }
+      if focusedField() == .noTextField { return await paste(transcript) }
+      flushPendingRestore()
+      let target = frontmostApp()
+      let items = PastePlan.items(
+        attachments, then: transcript.text, for: PasteTarget(bundleIdentifier: target?.bundleIdentifier))
+      let saved = pasteboard.readItems()
+      for (index, item) in items.enumerated() {
+        let reads = PasteboardReads()
+        guard let at = await post(item, reads: reads, saved: saved), let transaction = open else {
+          flushPendingRestore()
+          return .failed(.keystrokeFailed)
+        }
+        if index == items.count - 1 {
+          restoreTimer = Task {
+            await self.awaitRead(reads, step: index, since: at)
+            guard !Task.isCancelled else { return }
+            self.restoreIfOpen(transaction)
+          }
+          return .pasted(target: target, at: at)
+        }
+        await awaitRead(reads, step: index, since: at)
+        guard transaction.isCurrent(on: pasteboard) else {
+          logger.notice("Clipboard changed during the capture paste; the rest is dropped")
+          open = nil
+          return .failed(.keystrokeFailed)
+        }
+      }
+      return .failed(.keystrokeFailed)
+    }
+
+    private func post(_ item: PasteboardItemSnapshot, reads: PasteboardReads, saved: [PasteboardItemSnapshot])
+      async -> HostTime?
+    {
+      for attempt in 1...2 {
+        if attempt == 2 {
+          await sleep(Self.retryDelay)
+          if let open, !open.isCurrent(on: pasteboard) { return nil }
+        }
+        open = ClipboardTransaction.written(
+          saved: saved, ownedChangeCount: pasteboard.replaceObserved(with: item, reads: reads))
+        if let at = await keystroke.postCommandV() { return at }
+        logger.error("Cmd+V attempt \(attempt, privacy: .public) failed")
+      }
+      return nil
+    }
+
+    private func awaitRead(_ reads: PasteboardReads, step: Int, since posted: HostTime) async {
+      var waited = Duration.zero
+      while reads.read.isEmpty {
+        guard waited < Self.readTimeout else {
+          logger.notice("Paste \(step, privacy: .public) unread after \(Self.readTimeout, privacy: .public)")
+          return
+        }
+        await sleep(Self.readTick)
+        waited += Self.readTick
+      }
+      let ms = HostTime.now().milliseconds(since: posted)
+      var seen = 0
+      repeat {
+        seen = reads.read.count
+        await sleep(Self.readSettle)
+      } while reads.read.count != seen
+      logger.notice(
+        "Paste \(step, privacy: .public) read after \(ms, format: .fixed(precision: 0), privacy: .public) ms: \(reads.read.joined(separator: ","), privacy: .public)"
+      )
+    }
+  #endif
+
   /// The user pressed ⌘V in the manual paste window. The keystroke already reached the app.
   public func completeManualPaste() -> ManualPasteResult {
     guard awaitingManualPaste, let transaction = open else { return .ended }

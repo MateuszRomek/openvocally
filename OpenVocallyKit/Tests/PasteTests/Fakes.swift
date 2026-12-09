@@ -37,6 +37,23 @@ final class FakePasteboard: Pasteboard {
     }
   }
 
+  #if FEATURE_CAPTURE
+    private let observed = Mutex<PasteboardReads?>(nil)
+
+    func replaceObserved(with item: PasteboardItemSnapshot, reads: PasteboardReads) -> Int {
+      observed.withLock { $0 = reads }
+      return replace(with: [item], currentHostOnly: true)
+    }
+
+    /// The target app reads the types of the item on the board.
+    func targetReads() {
+      guard let reads = observed.withLock({ $0 }) else { return }
+      for representation in items.first?.representations ?? [] where !representation.data.isEmpty {
+        reads.record(representation.type)
+      }
+    }
+  #endif
+
   func userCopies(_ text: String) {
     state.withLock {
       $0.items = [item((PasteboardMarker.plainText, text))]
@@ -48,9 +65,11 @@ final class FakePasteboard: Pasteboard {
 final class FakeKeystroke: PasteKeystroke {
   private let results: Mutex<[Bool]>
   private let posted = Mutex(0)
+  private let onPost: @Sendable () -> Void
 
-  init(results: [Bool]) {
+  init(results: [Bool], onPost: @escaping @Sendable () -> Void = {}) {
     self.results = Mutex(results)
+    self.onPost = onPost
   }
 
   var attempts: Int { posted.withLock { $0 } }
@@ -58,6 +77,7 @@ final class FakeKeystroke: PasteKeystroke {
   func postCommandV() async -> HostTime? {
     posted.withLock { $0 += 1 }
     let succeeded = results.withLock { $0.isEmpty ? true : $0.removeFirst() }
+    if succeeded { onPost() }
     return succeeded ? HostTime(ticks: 42) : nil
   }
 }

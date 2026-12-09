@@ -1,0 +1,134 @@
+#if FEATURE_CAPTURE
+  import DictationCore
+  import Foundation
+  import Testing
+
+  @testable import Paste
+
+  struct PastePlanTests {
+    private let shot = PasteAttachment(
+      file: URL(filePath: "/Users/a/Library/Application Support/C/1.png"), kind: .image)
+    private let clip = PasteAttachment(file: URL(filePath: "/c/2.mov"), kind: .video)
+    private let png = Data([0x89, 0x50])
+
+    private func text(_ item: PasteboardItemSnapshot) -> String? {
+      item.representations.first { $0.type == PasteboardMarker.plainText }.map {
+        String(decoding: $0.data, as: UTF8.self)
+      }
+    }
+
+    @Test func `a GUI app gets each image as PNG and file URL, then the text`() {
+      let items = PastePlan.items([shot, shot], then: "hi", for: .gui, read: { _ in png })
+      #expect(items.count == 3)
+      for item in items.prefix(2) {
+        #expect(item.representations.map(\.type).prefix(2) == ["public.png", "public.file-url"])
+        #expect(item.representations[0].data == png)
+        #expect(text(item) == nil)
+      }
+      #expect(text(items[2]) == "hi")
+    }
+
+    @Test func `a GUI app gets a video as its file URL alone`() {
+      let items = PastePlan.items([clip], then: "hi", for: .gui, read: { _ in png })
+      #expect(items[0].representations.first?.type == "public.file-url")
+      #expect(!items[0].representations.contains { $0.type == "public.png" })
+    }
+
+    @Test func `a terminal gets each escaped path alone, then the text`() {
+      let items = PastePlan.items([shot, clip], then: "hi", for: .terminal, read: { _ in nil })
+      #expect(
+        items.compactMap(text) == [
+          #"/Users/a/Library/Application\ Support/C/1.png"#, " /c/2.mov", " hi",
+        ])
+    }
+
+    @Test func `an unreadable image is left out`() {
+      #expect(PastePlan.items([shot], then: "hi", for: .gui, read: { _ in nil }).count == 1)
+    }
+
+    @Test func `terminals are told apart by bundle id and the rest are GUI apps`() {
+      #expect(PasteTarget(bundleIdentifier: "com.apple.Terminal") == .terminal)
+      #expect(PasteTarget(bundleIdentifier: "com.mitchellh.ghostty") == .terminal)
+      #expect(PasteTarget(bundleIdentifier: "com.microsoft.VSCode") == .gui)
+      #expect(PasteTarget(bundleIdentifier: nil) == .gui)
+    }
+  }
+
+  struct CapturePasteTests {
+    private let previous = item(("public.utf8-plain-text", "before"))
+
+    private func files(_ count: Int) throws -> [PasteAttachment] {
+      let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      return try (1...count).map { index in
+        let url = folder.appending(path: "\(index).png")
+        try Data([UInt8(index)]).write(to: url)
+        return PasteAttachment(file: url, kind: .image)
+      }
+    }
+
+    private func paster(_ board: FakePasteboard, _ keys: FakeKeystroke, bundle: String, log: SleepLog)
+      -> Paster
+    {
+      Paster(
+        pasteboard: board, keystroke: keys, isTrusted: { true },
+        frontmostApp: { TargetApp(name: "T", bundleIdentifier: bundle) }, sleep: log.instant)
+    }
+
+    @Test func `captures go first, one paste each, then the text, and the clipboard is restored`()
+      async throws
+    {
+      let board = FakePasteboard(items: [previous])
+      let keys = FakeKeystroke(results: [], onPost: { board.targetReads() })
+      let paster = paster(board, keys, bundle: "com.apple.Safari", log: SleepLog())
+      let outcome = await paster.paste(try files(3), then: try #require(Transcript("hello")))
+      guard case .pasted = outcome else {
+        Issue.record("expected a paste, got \(outcome)")
+        return
+      }
+      await paster.waitForPendingRestore()
+      #expect(keys.attempts == 4)
+      let writes = board.writes.map(\.items)
+      #expect(writes.count == 5)
+      #expect(writes.prefix(3).allSatisfy { $0.count == 1 && $0[0].representations[0].type == "public.png" })
+      #expect(writes[0][0].representations[0].data == Data([1]))
+      #expect(writes[2][0].representations[0].data == Data([3]))
+      #expect(writes[3] == [ClipboardTransaction.ownedItem("hello")])
+      #expect(board.items == [previous])
+    }
+
+    @Test func `each paste waits for the target to read before the next write`() async throws {
+      let board = FakePasteboard(items: [previous])
+      let log = SleepLog()
+      let keys = FakeKeystroke(results: [])
+      let paster = paster(board, keys, bundle: "com.apple.Terminal", log: log)
+      _ = await paster.paste(try files(1), then: try #require(Transcript("hello")))
+      await paster.waitForPendingRestore()
+      let ticks = log.recorded.filter { $0 == Paster.readTick }.count
+      #expect(ticks == 2 * Int(Paster.readTimeout / Paster.readTick))
+      #expect(board.items == [previous])
+    }
+
+    @Test func `the restore waits until the text was read`() async throws {
+      let board = FakePasteboard(items: [previous])
+      let log = SleepLog()
+      let keys = FakeKeystroke(results: [], onPost: { board.targetReads() })
+      let paster = paster(board, keys, bundle: "com.apple.Terminal", log: log)
+      _ = await paster.paste(try files(2), then: try #require(Transcript("hello")))
+      await paster.waitForPendingRestore()
+      #expect(log.recorded.filter { $0 == Paster.readSettle }.count == 3)
+      #expect(!log.recorded.contains(Paster.readTick))
+      #expect(board.items == [previous])
+    }
+
+    @Test func `a copy during the captures stops the paste and keeps the copy`() async throws {
+      let board = FakePasteboard(items: [previous])
+      let keys = FakeKeystroke(results: [], onPost: { board.userCopies("mine") })
+      let paster = paster(board, keys, bundle: "com.apple.Safari", log: SleepLog())
+      let outcome = await paster.paste(try files(2), then: try #require(Transcript("hello")))
+      #expect(outcome == .failed(.keystrokeFailed))
+      #expect(keys.attempts == 1)
+      #expect(board.items == [item((PasteboardMarker.plainText, "mine"))])
+    }
+  }
+#endif

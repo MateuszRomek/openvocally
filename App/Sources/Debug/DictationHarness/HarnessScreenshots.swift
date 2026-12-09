@@ -47,7 +47,21 @@
       picking = Task { await pick(in: id) }
     }
 
+    /// `-harnessSyntheticShots YES`: each pick saves a generated PNG through the same pipeline
+    /// path instead of taking the screen. A VM guest has no one to answer the ScreenCaptureKit
+    /// prompt, and the paste needs only sealed files.
+    private static var synthetic: Bool { UserDefaults.standard.bool(forKey: "harnessSyntheticShots") }
+
     private func pick(in session: SessionID) async {
+      if Self.synthetic {
+        for index in 0..<Self.count {
+          try? await Task.sleep(for: Self.spacing)
+          guard !Task.isCancelled else { return }
+          logger.notice("harness synthetic screenshot \(index + 1, privacy: .public)")
+          pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in try Self.syntheticPNG(index) }
+        }
+        return
+      }
       let bounds = CGDisplayBounds(CGMainDisplayID())
       overlay.onSelect = { [weak self, overlay, pipeline] selection in
         guard selection.mode == .video else {
@@ -85,6 +99,25 @@
           await Self.shootScreen(to: URL(filePath: folder).appending(path: "after-\(index + 1).png"))
         }
       }
+    }
+
+    private nonisolated static func syntheticPNG(_ index: Int) throws -> Data {
+      let side = 160
+      guard
+        let bitmap = NSBitmapImageRep(
+          bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4,
+          hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+      else { throw CocoaError(.fileWriteUnknown) }
+      let hue = Double(index) / 5
+      for x in 0..<side {
+        for y in 0..<side {
+          bitmap.setColor(NSColor(hue: hue, saturation: 0.7, brightness: 0.9, alpha: 1), atX: x, y: y)
+        }
+      }
+      guard let data = bitmap.representation(using: .png, properties: [:]) else {
+        throw CocoaError(.fileWriteUnknown)
+      }
+      return data
     }
 
     /// `-harnessOverlayShots <folder>` with `-captureProbeShareable YES`: the main display with

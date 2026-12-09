@@ -26,6 +26,8 @@ public enum DictationEffect: Sendable, Equatable {
     case discardCaptures([ScreenCapture])
     /// Reports `.captureWaitExpired` after the duration unless the paste already started.
     case expireCaptureWait(SessionID, after: Duration)
+    /// `.paste` for a session with captures: each capture in its own paste, then the text.
+    case pasteCaptures(SessionID, Transcript, [ScreenCapture])
   #endif
 }
 

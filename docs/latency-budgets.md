@@ -13,12 +13,15 @@ Local dictation must feel instant. These budgets set what "instant" means in mil
 | CAP-02 | Screenshot-mode pick to the screenshot saved under its final name | Under 250 ms | The paste waits for a pick still being saved, up to 1 s, so a pick just before the release adds up to its CAP-02 to the paste. |
 | CAP-03 | Video-mode pick to the first recorded frame | Under 250 ms | The pill's elapsed time starts at the first frame; motion in the gap is not recorded. |
 | CAP-04 | Video stop request to the MP4 sealed under its final name | Under 500 ms | The paste waits for the sealed video from the text being ready, so it starts max(0, CAP-04 − (release to processed)) later than without a video. The wait is bounded at 5 s (`DictationMachine.videoWait`, 1 s for screenshots); a video sealed after it is deleted and the text pastes without it. |
+| CAP-05 | Release to the text's Cmd+V for a dictation with screenshots (LB-02 with captures) | LB-02 plus 150 ms per screenshot | Each screenshot is its own paste and stays on the clipboard until the target reads it, then 100 ms with no further read. On the M1 Pro into the paste receiver: 190 ms median and 404 ms max with 1 screenshot, 446 ms median and 520 ms max with 3 (10 runs each, Apple dictation model). |
 
 CAP-01 is the `CAP-01` signpost in category `latency`, emitted after the panels are presented. It starts at the key-down timestamp that the `Hotkeys` event tap receives. The Debug capture probe stamps the press at the probe instead, so it leaves out the event tap; take the real number from a real key press.
 
 CAP-02 is the `CAP-02` signpost in category `latency`, emitted when `CaptureStore` returns the saved file. It covers the capture (the ScreenCaptureKit content query runs once when the overlay opens), the PNG encode and the flushed write. `scripts/latency/dictation-harness.sh --mode toggle --screenshots 2` measures it during real dictations.
 
 CAP-03 and CAP-04 are the `CAP-03` and `CAP-04` signposts in category `latency`, emitted by the video recorder. CAP-03 ends when ScreenCaptureKit reports the recording started. CAP-04 starts when the app asks the recorder to stop, one main-actor hop after the release, and ends when `CaptureStore` returns the sealed file. `scripts/latency/dictation-harness.sh --mode toggle --video 300` measures both.
+
+CAP-05 is the LB-02 number of `scripts/latency/dictation-harness.sh --mode toggle --paste receiver --screenshots N`: with captures, LB-02 ends at the text's Cmd+V, after every screenshot's paste was read. The `paste` log category says when each paste was read and which types the target took.
 
 ### Model tiers
 
