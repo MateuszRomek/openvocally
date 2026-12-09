@@ -23,7 +23,10 @@ let rowMaxWidth: CGFloat = 267
 let rowMinWidth: CGFloat = 64
 /// Spacing that cuts the last visible tile near its middle in the 9-item row at the 360 pt pane.
 let rowSpacing: CGFloat = 14
-let rowFade: CGFloat = 40
+/// Wide enough to read as "more to the right" rather than a cut.
+let rowFade: CGFloat = 48
+/// Below this a caption has no room for a name, so it shows only the number.
+let captionNameMinWidth: CGFloat = 80
 let hoverAnimation = Animation.easeOut(duration: 0.12)
 
 enum Variant: String, CaseIterable, Identifiable {
@@ -241,14 +244,18 @@ struct FadingRow<Content: View>: View {
     } action: { _, new in
       edges = new
     }
-    .mask {
+    .overlay {
+      let pane = Color(nsColor: .windowBackgroundColor)
       HStack(spacing: 0) {
-        LinearGradient(colors: [edges.leading ? .clear : .black, .black], startPoint: .leading, endPoint: .trailing)
+        LinearGradient(colors: [pane, pane.opacity(0)], startPoint: .leading, endPoint: .trailing)
           .frame(width: rowFade)
-        Color.black
-        LinearGradient(colors: [.black, edges.trailing ? .clear : .black], startPoint: .leading, endPoint: .trailing)
+          .opacity(edges.leading ? 1 : 0)
+        Spacer(minLength: 0)
+        LinearGradient(colors: [pane.opacity(0), pane], startPoint: .leading, endPoint: .trailing)
           .frame(width: rowFade)
+          .opacity(edges.trailing ? 1 : 0)
       }
+      .allowsHitTesting(false)
     }
   }
 }
@@ -291,7 +298,27 @@ struct Tile: View {
     item.missing ? rowHeight * 1.4 : min(max(rowHeight * item.aspect, rowMinWidth), rowMaxWidth)
   }
 
+  private var caption: String {
+    let number = "\(index + 1)"
+    guard rowWidth >= captionNameMinWidth else { return number }
+    return "\(number) · \(item.kind == .video ? "Recording" : item.name)"
+  }
+
   var body: some View {
+    VStack(alignment: .leading, spacing: Space.xs) {
+      image
+      Text(caption)
+        .font(.system(size: 11))
+        .monospacedDigit()
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+        .truncationMode(.middle)
+        .frame(width: rowWidth, alignment: .leading)
+        .accessibilityHidden(true)
+    }
+  }
+
+  private var image: some View {
     framed
       .clipShape(shape)
       .overlay { shape.fill(.white.opacity(lifted ? 0.1 : 0)) }
@@ -301,7 +328,6 @@ struct Tile: View {
           Badge(text: "▶ \(item.duration ?? "")", size: 11)
         }
       }
-      .overlay(alignment: .topLeading) { Badge(text: "\(index + 1)", size: 10) }
       .shadow(color: .black.opacity(lifted ? 0.28 : 0), radius: lifted ? 6 : 0, y: lifted ? 2 : 0)
       .offset(y: lifted ? -1 : 0)
       .animation(hoverAnimation, value: lifted)
