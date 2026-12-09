@@ -22,7 +22,6 @@
     static let finishDeadline: Duration = .seconds(3)
 
     enum Failure: Error {
-      case targetGone
       case stoppedBeforeFirstFrame
     }
 
@@ -119,37 +118,14 @@
     }
 
     private func setUp() async throws -> (SCContentFilter, SCStreamConfiguration) {
-      let content = try await Screenshotter.content(for: selection.target, excluding: [])
-      let pid = ProcessInfo.processInfo.processIdentifier
-      let own = content.applications.filter { $0.processID == pid }
+      let content = try await CaptureSource.content(for: selection.target, excluding: [])
+      let (filter, frame, sourceRect) = try CaptureSource.resolve(
+        selection.target, in: content, excluding: .app)
       let configuration = SCStreamConfiguration()
       configuration.showsCursor = true
       configuration.capturesAudio = false
       configuration.minimumFrameInterval = CMTime(value: 1, timescale: 60)
-
-      let filter: SCContentFilter
-      let frame: CGRect
-      switch selection.target {
-      case .window(let id):
-        guard let window = content.windows.first(where: { $0.windowID == id }) else {
-          throw Failure.targetGone
-        }
-        filter = SCContentFilter(desktopIndependentWindow: window)
-        frame = window.frame
-      case .display(let id):
-        guard let display = content.displays.first(where: { $0.displayID == id }) else {
-          throw Failure.targetGone
-        }
-        filter = SCContentFilter(display: display, excludingApplications: own, exceptingWindows: [])
-        frame = display.frame
-      case .area(let rect, let id):
-        guard let display = content.displays.first(where: { $0.displayID == id }) else {
-          throw Failure.targetGone
-        }
-        filter = SCContentFilter(display: display, excludingApplications: own, exceptingWindows: [])
-        frame = rect.intersection(display.frame)
-        configuration.sourceRect = frame.offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)
-      }
+      if let sourceRect { configuration.sourceRect = sourceRect }
       let size = CaptureVideo.pixelSize(points: frame.size, scale: CGFloat(filter.pointPixelScale))
       configuration.width = size.width
       configuration.height = size.height

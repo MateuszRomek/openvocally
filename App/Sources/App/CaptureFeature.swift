@@ -35,7 +35,7 @@
     @ObservationIgnored private var shown = CapturePillState()
 
     init() {
-      overlay.onDismiss = { Screenshotter.discard() }
+      overlay.onDismiss = { CaptureSource.discard() }
       overlay.onSelect = { [weak self] selection in
         guard let self, let pipeline, let session else { return }
         switch selection.mode {
@@ -176,7 +176,7 @@
     static func advance(_ overlay: CaptureOverlay, pressedAt: HostTime) {
       let wasShown = !overlay.shownDisplays.isEmpty
       overlay.advance(pressedAt: pressedAt)
-      if !wasShown, !overlay.shownDisplays.isEmpty { Screenshotter.prefetch() }
+      if !wasShown, !overlay.shownDisplays.isEmpty { CaptureSource.prefetch() }
     }
 
     /// A Screenshot-mode pick: the still is taken and saved to the session. Video picks belong to the recorder.
