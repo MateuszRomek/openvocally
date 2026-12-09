@@ -12,7 +12,16 @@
   /// Esc or failed.
   @MainActor final class CaptureKey {
     let overlay = CaptureOverlay()
-    var pipeline: DictationPipeline?
+    var pipeline: DictationPipeline? {
+      didSet {
+        capturesTask?.cancel()
+        guard let captures = pipeline?.sessionCaptures else { return }
+        capturesTask = Task { [weak self] in
+          for await saved in captures { self?.capturesChanged(saved) }
+        }
+      }
+    }
+    private var capturesTask: Task<Void, Never>?
     /// The captures folder, for the pill's thumbnail. nil without a capture store.
     var capturesFolder: URL?
     private lazy var cycle = CaptureCycle { [weak self, overlay] pressedAt in
@@ -72,7 +81,10 @@
       session = update.session
       cycle.gate.phaseDidChange(to: update.phase)
       if !cycle.gate.admitsPress { endCycle() }
-      shown.screenshotsChanged(CaptureTally(update.captures, in: capturesFolder))
+    }
+
+    private func capturesChanged(_ captures: [DictationCore.ScreenCapture]) {
+      shown.screenshotsChanged(CaptureTally(captures, in: capturesFolder))
       capturesDidChange(shown.tally)
     }
 
