@@ -23,6 +23,8 @@
 
     enum Failure: Error {
       case stoppedBeforeFirstFrame
+      /// The user discarded it from the Stop wing; the capture store deletes the file.
+      case discarded
     }
 
     private enum Event {
@@ -39,6 +41,7 @@
     private let events: AsyncStream<Event>
     private let feed: AsyncStream<Event>.Continuation
     private let stopRequestedAt = Mutex<HostTime?>(nil)
+    private let discarded = Mutex(false)
 
     /// `onStart` gets the time of the first frame, for the pill's elapsed time. `onEnd` runs
     /// once the recording ends for any reason: the stop, the cap or a failure.
@@ -57,6 +60,13 @@
     func stop() {
       stopRequestedAt.withLock { $0 = $0 ?? .now() }
       feed.yield(.stop)
+    }
+
+    /// Ends the recording and throws it away: `record` fails, so the file is deleted and the
+    /// dictation pastes without it.
+    func discard() {
+      discarded.withLock { $0 = true }
+      stop()
     }
 
     /// When `stop()` was first called, for the CAP-04 mark.
@@ -113,6 +123,7 @@
         }
         throw CancellationError()
       }
+      guard !discarded.withLock({ $0 }) else { throw Failure.discarded }
       guard started else { throw Failure.stoppedBeforeFirstFrame }
       return .seconds(output.recordedDuration.seconds)
     }

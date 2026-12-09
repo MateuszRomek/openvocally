@@ -7,7 +7,7 @@ Dictation draws through a black notch at the top edge of the display under the p
 - `notch-scenes` each scene has its own look: hidden, connecting, starting, recording, stopping, transcribing, pasting, complete, manual paste and one notice per failure reason.
 - `notch-appearance` light, dark and both Increase Contrast appearances.
 - `notch-reduce-motion` the Reduce Motion variant crossfades instead of resizing and freezes the meter.
-- `notch-capture-pill` (`FEATURE_CAPTURE`) during a toggle dictation with captures, a pill under the notch shows the last screenshot's thumbnail and the count, or a red dot and elapsed time while a video records. Its panel sits one level above the capture overlay, and a click steps the same gated cycle as the Capture key (`CaptureCycle`, `CaptureCycleTests`). Still look: `scripts/design/gallery-shots.sh capture-pill`. It shows once the screenshot and video work feed `CaptureFeature.capturesDidChange`.
+- `notch-capture-pill` (`FEATURE_CAPTURE`) during a toggle dictation with captures, a pill under the notch shows the last screenshot's thumbnail and the count; a click acts as the Capture key. While a video records it is the Stop wing: red square and timer, on hover "Stop recording", the Capture key and a trash that asks before it discards (deletes the in-progress video). The wing's panel is fixed at its widest and takes clicks only on the shape. Its panel sits one level above the capture overlay. Still look: `scripts/design/gallery-shots.sh capture-pill capture-stop-wing`. It shows once the screenshot and video work feed `CaptureFeature.capturesDidChange`.
 - `notch-displays` the notch follows the pointer to any display, with or without a hardware notch.
 
 ## How to get to it (user POV)

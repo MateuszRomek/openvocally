@@ -2,7 +2,7 @@
   import CoreGraphics
 
   /// What the Capture key's overlay takes: a still image or a recording.
-  public enum CaptureMode: Sendable, Equatable {
+  public enum CaptureMode: String, Sendable, Equatable, CaseIterable {
     case screenshot
     case video
   }

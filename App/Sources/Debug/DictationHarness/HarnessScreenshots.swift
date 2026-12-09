@@ -9,19 +9,20 @@
 
   private let logger = Logger(subsystem: "com.openvocally.app", category: "dictation-harness")
 
-  /// `-harnessScreenshots N` with a toggle scenario: once each run records, the harness shows
-  /// the capture overlay in Screenshot mode and picks the main display N times through the same
-  /// path as the Capture key, so each pick flashes in the overlay and the screenshots are saved
-  /// with the run's transcript. The pointer is simulated; the real cursor never moves.
-  /// `-harnessVideo YES` first picks the whole main display in Video mode and records it until
-  /// the run stops; `-captureVideoCap S` shortens the cap.
+  /// `-harnessScreenshots N` with a toggle scenario: once each run records, the harness opens
+  /// the capture toolbar N times in Screenshot and Area, as the Capture key does, and drags an
+  /// area of the main display each time, so each pick flashes and closes the bar and the
+  /// screenshots are saved with the run's transcript. The pointer is simulated; the real cursor
+  /// never moves. `-harnessVideo YES` first opens it in Video and Display, clicks the main display
+  /// and records it until the run stops; `-captureVideoCap S` shortens the cap.
   @MainActor final class HarnessScreenshots {
     static var count: Int { UserDefaults.standard.integer(forKey: "harnessScreenshots") }
     static var video: Bool { UserDefaults.standard.bool(forKey: "harnessVideo") }
     static var isRequested: Bool { count > 0 || video }
     private static let spacing = Duration.milliseconds(600)
 
-    private let overlay = CaptureOverlay()
+    private let toolbar = CaptureToolbar(mode: .screenshot, target: .area)
+    private var overlay: CaptureOverlay { toolbar.overlay }
     private let pipeline: DictationPipeline
     private var session: SessionID?
     private var picking: Task<Void, Never>?
@@ -37,7 +38,8 @@
       guard case .recording(.toggle) = update.phase else {
         if update.phase != .starting(.toggle) {
           picking?.cancel()
-          overlay.dismiss()
+          overlay.endRecording()
+          toolbar.close()
           recorder?.stop()
           recorder = nil
         }
@@ -69,12 +71,12 @@
         return
       }
       let bounds = CGDisplayBounds(CGMainDisplayID())
-      overlay.onSelect = { [weak self, overlay, pipeline] selection in
+      toolbar.onSelect = { [weak self, overlay, pipeline] selection in
         guard selection.mode == .video else {
           CaptureFeature.shoot(selection, overlay: overlay, into: pipeline, session: session)
           return
         }
-        overlay.dismiss()
+        overlay.holdRecording()
         logger.notice("harness video picked")
         self?.recorder = CaptureFeature.record(
           selection, into: pipeline, session: session,
@@ -82,21 +84,27 @@
           onEnd: { logger.notice("harness video ended") })
       }
       if Self.video {
-        CaptureFeature.advance(overlay, pressedAt: .now())
-        CaptureFeature.advance(overlay, pressedAt: .now())
+        toolbar.open(pressedAt: .now())
+        toolbar.handle(.mode(.video))
+        toolbar.handle(.target(.display))
         try? await Task.sleep(for: Self.spacing)
         guard !Task.isCancelled else { return }
-        overlay.pointerDown(at: CGPoint(x: bounds.minX, y: bounds.minY))
-        overlay.pointerUp(at: CGPoint(x: bounds.maxX, y: bounds.maxY))
+        let center = CGPoint(x: bounds.midX, y: bounds.midY)
+        overlay.pointerDown(at: center)
+        overlay.pointerUp(at: center)
+        try? await Task.sleep(for: Self.spacing)
+        toolbar.offersVideo = false
       }
       guard Self.count > 0 else { return }
-      CaptureFeature.advance(overlay, pressedAt: .now())
       let area = CGPoint(x: bounds.midX - bounds.width / 4, y: bounds.midY - bounds.height / 4)
       let end = CGPoint(x: bounds.midX + bounds.width / 4, y: bounds.midY + bounds.height / 4)
       for index in 0..<Self.count {
         try? await Task.sleep(for: Self.spacing)
         guard !Task.isCancelled else { return }
         logger.notice("harness screenshot \(index + 1, privacy: .public)")
+        toolbar.open(pressedAt: .now())
+        toolbar.handle(.mode(.screenshot))
+        toolbar.handle(.target(.area))
         overlay.pointerDown(at: area)
         overlay.pointerUp(at: end)
         if let folder = UserDefaults.standard.string(forKey: "harnessOverlayShots") {

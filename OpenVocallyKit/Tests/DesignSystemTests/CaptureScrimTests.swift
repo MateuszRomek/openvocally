@@ -40,15 +40,6 @@
     #expect(r == display.insetBy(dx: 3, dy: 3))
   }
 
-  @Test func `the mode chip names the bound key`() {
-    #expect(CaptureModeChip(edge: .screenshot, next: "Video", key: "⌥S").hint == "⌥S Video")
-    #expect(CaptureModeChip(edge: .video, next: "Off", key: "⌥S").hint == "⌥S Off")
-  }
-
-  @Test func `the mode chip says Next without a bound key`() {
-    #expect(CaptureModeChip(edge: .screenshot, next: "Video").hint == "Next: Video")
-  }
-
   private let chip = CGSize(width: 60, height: 22)
 
   @Test func `an area chip sits outside the dragged corner`() {

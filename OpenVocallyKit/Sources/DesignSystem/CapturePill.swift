@@ -3,29 +3,21 @@
   import SwiftUI
 
   /// The pill under the notch that says what a dictation will paste besides its text: the last
-  /// screenshot and how many there are, or a red dot and the time while a video records. One
-  /// line, drawn on the notch's black so it reads as part of it in every appearance.
+  /// screenshot and how many there are. While a video records, `CaptureStopWing` takes its place.
+  /// One line, drawn on the notch's black so it reads as part of it in every appearance.
   public struct CapturePill: View {
     public enum Content: Equatable {
       case screenshots(count: Int, last: NSImage?)
-      /// `elapsed` freezes the time for the Design Gallery; nil counts from `since`.
-      case recording(since: Date, elapsed: Duration? = nil)
     }
 
     let content: Content
     private let action: (() -> Void)?
-    private let reduceMotionOverride: Bool?
-    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
-    /// `reduceMotion` forces the Reduce Motion variant on or off; nil follows the system.
     /// `action` is what VoiceOver's press runs, the same as a click on the pill's panel.
-    public init(_ content: Content, reduceMotion: Bool? = nil, action: (() -> Void)? = nil) {
+    public init(_ content: Content, action: (() -> Void)? = nil) {
       self.content = content
       self.action = action
-      reduceMotionOverride = reduceMotion
     }
-
-    private var reduceMotion: Bool { reduceMotionOverride ?? systemReduceMotion }
 
     public var body: some View {
       switch content {
@@ -36,25 +28,6 @@
             .textStyle(.overlayLabel)
             .monospacedDigit()
         }
-      case .recording(_, let elapsed?):
-        recording(elapsed)
-      case .recording(let since, nil):
-        TimelineView(.periodic(from: since, by: 1)) { context in
-          recording(.seconds(context.date.timeIntervalSince(since)))
-        }
-      }
-    }
-
-    private func recording(_ elapsed: Duration) -> some View {
-      let time = elapsed.formatted(.time(pattern: .minuteSecond))
-      return pill(label: "Recording video, \(time)") {
-        Circle()
-          .fill(.token(.recording))
-          .frame(width: Space.s.points, height: Space.s.points)
-        Text(time)
-          .textStyle(.overlayLabel)
-          .monospacedDigit()
-          .contentTransition(reduceMotion ? .identity : .numericText(countsDown: false))
       }
     }
 

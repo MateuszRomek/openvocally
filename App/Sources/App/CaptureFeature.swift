@@ -13,30 +13,36 @@
   private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
 
   /// Everything screen capture adds to the app: the switch, the capture store and its folder, the
-  /// Capture key and the capture pill. The key is armed by the hotkey matcher only during a toggle
-  /// dictation with the switch on; the overlay and the pill go away as soon as that dictation
-  /// leaves recording, whether it stopped, was canceled with Esc or failed.
+  /// Capture key, its toolbar and the capture pill. The key is armed by the hotkey matcher only
+  /// during a toggle dictation with the switch on; it opens the toolbar armed with the last mode and
+  /// target, and while a video records it stops it. The toolbar and the pill go away as soon as
+  /// that dictation leaves recording, whether it stopped, was canceled with Esc or failed.
   @MainActor @Observable final class CaptureFeature {
     let screenCapture = ScreenCapture()
     /// The one captures folder, injected into the views that show captures. nil without a store.
     private(set) var folder: URL?
-    @ObservationIgnored let overlay = CaptureOverlay()
+    @ObservationIgnored let toolbar: CaptureToolbar
+    private var overlay: CaptureOverlay { toolbar.overlay }
     @ObservationIgnored private var pipeline: DictationPipeline?
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
-    @ObservationIgnored private lazy var cycle = CaptureCycle { [weak self, overlay] pressedAt in
-      overlay.keyHint = self?.hotkeys?.bindings.trigger(for: .capture)?.label
-      Self.advance(overlay, pressedAt: pressedAt)
-    }
+    @ObservationIgnored private var gate = CaptureGate(enabled: false)
     @ObservationIgnored private var hotkeys: Hotkeys?
-    @ObservationIgnored private lazy var pill = CapturePillPanel(cycle: cycle)
+    @ObservationIgnored private lazy var pill = CapturePillPanel(
+      press: { [weak self] in self?.press(at: .now()) },
+      stop: { [weak self] in self?.stopVideo() },
+      discard: { [weak self] in self?.discardVideo() })
     @ObservationIgnored private var session: SessionID?
     /// The dictation's one video, from its pick until the dictation leaves recording.
     @ObservationIgnored private var video: VideoRecorder?
     @ObservationIgnored private var shown = CapturePillState()
 
     init() {
-      overlay.onDismiss = { CaptureSource.discard() }
-      overlay.onSelect = { [weak self] selection in
+      toolbar = CaptureToolbar(
+        mode: ScreenCapture.barMemory.mode, target: ScreenCapture.barMemory.target,
+        positions: ScreenCapture.barPositions)
+      toolbar.onChoice = { ScreenCapture.barMemory.save(mode: $0, target: $1) }
+      toolbar.overlay.onDismiss = { CaptureSource.discard() }
+      toolbar.onSelect = { [weak self] selection in
         guard let self, let pipeline, let session else { return }
         switch selection.mode {
         case .screenshot:
@@ -44,7 +50,7 @@
         case .video:
           guard video == nil else { return }
           overlay.holdRecording()
-          overlay.offersVideo = false
+          toolbar.offersVideo = false
           shown.videoPicked()
           video = Self.record(
             selection, into: pipeline, session: session,
@@ -105,9 +111,17 @@
         self?.setEnabled(on)
         if !on { self?.endCycle() }
       }
+      toolbar.onShownChange = { [weak hotkeys] up in hotkeys?.setCaptureBarUp(up) }
       tasks.append(
         Task { [weak self] in
-          for await pressedAt in hotkeys.captureKeys { self?.cycle.press(at: pressedAt) }
+          for await pressedAt in hotkeys.captureKeys { self?.press(at: pressedAt) }
+        })
+      tasks.append(
+        Task { [weak self] in
+          for await press in hotkeys.barKeys {
+            guard let self, gate.admitsPress else { continue }
+            toolbar.handle(press.key)
+          }
         })
       tasks.append(
         Task { [weak self] in
@@ -123,13 +137,37 @@
     /// The one owner of the switch: the matcher arms on the tap thread, the gate on the main actor.
     private func setEnabled(_ on: Bool) {
       hotkeys?.setCaptureEnabled(on)
-      cycle.gate.enabled = on
+      gate.enabled = on
     }
 
     func didUpdate(_ update: DictationUpdate) {
       session = update.session
-      cycle.gate.phaseDidChange(to: update.phase)
-      if !cycle.gate.admitsPress { endCycle() }
+      gate.phaseDidChange(to: update.phase)
+      if !gate.admitsPress { endCycle() }
+    }
+
+    /// A Capture key press or a click on the screenshots pill.
+    private func press(at pressedAt: HostTime) {
+      guard gate.admitsPress else { return }
+      switch toolbar.state.press(recordingVideo: video != nil) {
+      case .stopVideo: stopVideo()
+      case .close: toolbar.close()
+      case .open:
+        pill.keyLabel = hotkeys?.bindings.trigger(for: .capture)?.label
+        let wasShown = overlay.isShown
+        toolbar.open(pressedAt: pressedAt)
+        if !wasShown { CaptureSource.prefetch() }
+      }
+    }
+
+    /// The Stop wing or the Capture key: the video ends and is pasted with the dictation.
+    private func stopVideo() {
+      video?.stop()
+    }
+
+    /// The Stop wing's trash, confirmed: the video ends and its file is deleted.
+    private func discardVideo() {
+      video?.discard()
     }
 
     private func capturesChanged(_ captures: [DictationCore.ScreenCapture]) {
@@ -153,7 +191,7 @@
 
     /// What the dictation has captured so far, from the screenshot and video work.
     func capturesDidChange(_ tally: CaptureTally) {
-      guard cycle.gate.admitsPress else { return }
+      guard gate.admitsPress else { return }
       pill.update(tally)
     }
 
@@ -163,20 +201,12 @@
 
     private func endCycle() {
       overlay.endRecording()
-      overlay.dismiss()
-      overlay.offersVideo = true
+      toolbar.close()
+      toolbar.offersVideo = true
       video?.stop()
       video = nil
       shown = CapturePillState()
       pill.update(.empty)
-    }
-
-    /// A Capture key press or a pill click. Opening the overlay queries the shareable content once for the
-    /// session's picks, after the panels are up so the query sees them.
-    static func advance(_ overlay: CaptureOverlay, pressedAt: HostTime) {
-      let wasShown = !overlay.shownDisplays.isEmpty
-      overlay.advance(pressedAt: pressedAt)
-      if !wasShown, !overlay.shownDisplays.isEmpty { CaptureSource.prefetch() }
     }
 
     /// A Screenshot-mode pick: the still is taken and saved to the session. Video picks belong to the recorder.

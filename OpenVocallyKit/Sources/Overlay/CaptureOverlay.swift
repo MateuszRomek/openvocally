@@ -7,25 +7,20 @@
   import os
 
   private let logger = Logger(subsystem: "com.openvocally.app", category: "capture")
-  private let signposter = OSSignposter(subsystem: "com.openvocally.app", category: "latency")
 
-  /// The Capture key's overlay: one dimming panel per display that rings the window under the
-  /// pointer and takes a click or a drag. The panels never become key, so the focused app and
+  /// The capture bar's overlay: one dimming panel per display that rings what the bar's target
+  /// takes under the pointer: a dragged area, the window or the display. The panels never become key, so the focused app and
   /// the dictation keep the keyboard, and Esc still reaches the cancel shortcut. They are left
   /// out of screen sharing so no capture ever contains them.
   @MainActor public final class CaptureOverlay {
-    public private(set) var step = CaptureStep.hidden
-    /// Each pick in the overlay. The overlay stays up after a pick so one dictation can take
-    /// several screenshots.
+    /// Each pick in the overlay.
     public var onSelect: (CaptureSelection) -> Void = { _ in }
     /// Called when a shown overlay goes away.
     public var onDismiss: () -> Void = {}
     /// Off only for a Debug probe that screenshots the overlay itself.
     public var excludedFromCapture = true
-    /// Off once the dictation has its one video, so the key steps Screenshot and hidden only.
-    public var offersVideo = true
-    /// The Capture key's label, such as "⌥S", for the mode chip; nil when none is bound.
-    public var keyHint: String?
+    public private(set) var mode = CaptureMode.screenshot
+    public private(set) var target = CaptureTarget.area
 
     /// What the panels show. The one record of whether the overlay is up.
     private enum OverlayState {
@@ -61,24 +56,29 @@
     /// The displays a panel covers now.
     public var shownDisplays: [CGDirectDisplayID] { panels.keys.sorted() }
 
-    /// One Capture key press. `pressedAt` is when the key went down, for the CAP-01 mark.
-    public func advance(pressedAt: HostTime) {
-      step = step.next(offeringVideo: offersVideo)
-      switch step {
-      case .hidden:
-        dismiss()
-      case .shown(let mode):
-        if !isPicking {
-          teardown()
-          present()
-        }
-        state = .picking(mode)
-        for entry in panels.values { entry.model.edge = mode == .video ? .video : .screenshot }
-        pointerMoved(to: Self.pointer())
-        let ms = HostTime.now().milliseconds(since: pressedAt)
-        signposter.emitEvent("CAP-01", "ms=\(ms, format: .fixed(precision: 2), privacy: .public)")
-        logger.notice("Capture overlay \(String(describing: mode), privacy: .public)")
+    public var isShown: Bool { isPicking }
+
+    /// Shows the overlay armed for `mode` and `target`, or rearms it when it is already up.
+    public func show(mode: CaptureMode, target: CaptureTarget) {
+      if !isPicking {
+        teardown()
+        present()
       }
+      state = .picking(mode)
+      self.mode = mode
+      self.target = target
+      press = nil
+      for entry in panels.values { entry.model.edge = mode == .video ? .video : .screenshot }
+      pointerMoved(to: Self.pointer())
+      logger.notice("Capture overlay \(mode.rawValue, privacy: .public) \(target.rawValue, privacy: .public)")
+    }
+
+    /// Return on the bar: takes the window or display under the pointer. An area needs a drag.
+    public func confirm() {
+      guard isPicking, let point = last ?? Optional(Self.pointer()),
+        let selection = targeting.selection(at: point, mode: mode, target: target)
+      else { return }
+      pick(selection)
     }
 
     /// Hides the overlay and resets the cycle. Safe to call when it is already hidden.
@@ -88,7 +88,6 @@
         onDismiss()
         NSCursor.arrow.set()
       }
-      step = .hidden
       press = nil
       teardown()
       if let recording { showRecording(recording) }
@@ -123,61 +122,69 @@
         entry.panel.ignoresMouseEvents = true
         entry.model.dimmed = false
         entry.model.edge = .video
-        entry.model.modeChip = nil
         entry.model.recording = nil
         entry.model.highlight = region.local(on: id)
       }
     }
 
     public func pointerMoved(to point: CGPoint) {
-      guard case .shown(let mode) = step else { return }
-      let display = targeting.display(at: point)
-      var target: CaptureHighlight?
-      if let press {
-        let area = CaptureTargeting.area(from: press, to: point)
-        let small = CaptureTargeting.isTooSmall(from: press, to: point)
-        target = CaptureHighlight(
-          rect: area, kind: .area, chip: CaptureChipText.area(area.size, tooSmall: small), tooSmall: small,
-          anchor: point)
-      } else if let window = targeting.window(at: point) {
-        target = CaptureHighlight(
-          rect: window.frame, kind: .window, chip: CaptureChipText.window(window.frame.size, app: window.app))
-      } else if let display {
-        target = CaptureHighlight(
-          rect: display.frame, kind: .display, chip: CaptureChipText.display(display.frame.size))
-      }
-      let next: String? = mode == .screenshot ? (offersVideo ? "Video" : "Off") : "Off"
+      guard isPicking else { return }
+      let highlight = highlight(at: point)
       for (id, entry) in panels {
-        entry.model.highlight = target.map {
+        entry.model.highlight = highlight.map {
           var local = $0.local(on: id)
           local.chip = entry.model.confirm ?? $0.chip
           return local
         }
-        entry.model.modeChip =
-          display?.id == id
-          ? CaptureModeChip(edge: mode == .video ? .video : .screenshot, next: next, key: keyHint) : nil
       }
       NSCursor.crosshair.set()
       last = point
     }
 
+    /// What the target rings under the pointer: the drag in progress, the window or the display.
+    private func highlight(at point: CGPoint) -> CaptureHighlight? {
+      switch target {
+      case .area:
+        guard let press else { return nil }
+        let area = CaptureTargeting.area(from: press, to: point)
+        let small = CaptureTargeting.isTooSmall(from: press, to: point)
+        return CaptureHighlight(
+          rect: area, kind: .area, chip: CaptureChipText.area(area.size, tooSmall: small), tooSmall: small,
+          anchor: point)
+      case .window:
+        return targeting.window(at: point).map {
+          CaptureHighlight(
+            rect: $0.frame, kind: .window, chip: CaptureChipText.window($0.frame.size, app: $0.app))
+        }
+      case .display:
+        return targeting.display(at: point).map {
+          CaptureHighlight(rect: $0.frame, kind: .display, chip: CaptureChipText.display($0.frame.size))
+        }
+      }
+    }
+
     public func pointerDown(at point: CGPoint) {
+      guard isPicking else { return }
       press = point
     }
 
     public func pointerUp(at point: CGPoint) {
-      guard let start = press, case .shown(let mode) = step else { return }
+      guard let start = press, isPicking else { return }
       press = nil
-      if let selection = targeting.selection(from: start, to: point, mode: mode) {
-        logger.notice("Capture picked: \(Self.logName(of: selection), privacy: .public)")
-        picked = targeting.frame(of: selection).map {
-          CaptureHighlight(rect: $0, kind: Self.highlightKind(of: selection))
-        }
-        flash(picked)
-        if mode == .screenshot { confirm() }
-        onSelect(selection)
+      if let selection = targeting.selection(from: start, to: point, mode: mode, target: target) {
+        pick(selection)
       }
       pointerMoved(to: point)
+    }
+
+    private func pick(_ selection: CaptureSelection) {
+      logger.notice("Capture picked: \(Self.logName(of: selection), privacy: .public)")
+      picked = targeting.frame(of: selection).map {
+        CaptureHighlight(rect: $0, kind: Self.highlightKind(of: selection))
+      }
+      flash(picked)
+      if selection.mode == .screenshot { confirmAdded() }
+      onSelect(selection)
     }
 
     private func present(loadingWindows: Bool = true) {
@@ -228,8 +235,9 @@
 
     /// A display came or went: the panels follow the new layout and keep the mode.
     private func rebuild() {
+      let wasPicking = isPicking
       teardown()
-      if case .shown(let mode) = step {
+      if wasPicking {
         present()
         state = .picking(mode)
       } else if let recording {
@@ -238,7 +246,7 @@
     }
 
     /// The target's chip reads `✓ Added` for `confirmDuration`, then reverts.
-    private func confirm() {
+    private func confirmAdded() {
       picks += 1
       let text = CaptureChipText.added(picks)
       for entry in panels.values { entry.model.confirm = text }
@@ -310,7 +318,6 @@
     var highlight: CaptureHighlight?
     var edge = CaptureStyle.Edge.screenshot
     var dimmed = true
-    var modeChip: CaptureModeChip?
     var insets = EdgeInsets()
     var confirm: String?
     var recording: CaptureHighlight?
@@ -322,7 +329,7 @@
     let model: ScrimModel
     var body: some View {
       CaptureScrim(
-        highlight: model.highlight, edge: model.edge, dimmed: model.dimmed, modeChip: model.modeChip,
+        highlight: model.highlight, edge: model.edge, dimmed: model.dimmed,
         insets: model.insets, recording: model.recording, flash: model.flash, flashes: model.flashes,
         increasedContrast: NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? true : nil)
     }
@@ -373,7 +380,7 @@
   }
 
   extension NSScreen {
-    fileprivate var displayID: CGDirectDisplayID? {
+    var displayID: CGDirectDisplayID? {
       deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
     }
   }

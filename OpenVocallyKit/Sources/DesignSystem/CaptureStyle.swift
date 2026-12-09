@@ -49,8 +49,6 @@
     static let chipOffset: CGFloat = 8
     /// The gap between the menu bar or the Dock and a display's chip.
     static let chipInset: CGFloat = 24
-    /// The secondary text in the mode chip.
-    static let chipHintOpacity = 0.6
     static let flashFade: TimeInterval = 0.14
     /// A strong ease-out: the flash drops fast, then lingers.
     static let flashCurve = UnitCurve.bezier(
@@ -58,6 +56,8 @@
     static let flashHoldReduced: TimeInterval = 0.1
     /// How long `✓ Added` replaces a chip after a pick.
     public static let confirmDuration: Duration = .milliseconds(900)
+    /// After a pick the bar and overlay stay this long, so the pick's flash is seen.
+    public static let pickCloseDelay: Duration = .milliseconds(140)
   }
 
   /// The text of the chip beside a capture target. Sizes are in points.

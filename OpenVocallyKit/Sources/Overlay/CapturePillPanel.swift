@@ -7,17 +7,27 @@
 
   /// Shows the capture pill just under the dictation notch, on the display that shows it. Its
   /// panel sits one level above the capture overlay's panels, so the pill stays clickable while
-  /// the overlay dims the screen. A click steps the same cycle as the Capture key.
+  /// the overlay dims the screen. A click on the screenshots pill acts as the Capture key; while a
+  /// video records the pill is the Stop wing, in a panel sized for its widest state so its hover
+  /// never moves the panel, taking clicks only on its shape.
   @MainActor public final class CapturePillPanel {
-    private let cycle: CaptureCycle
     private var panel: NSPanel?
     private var hosting: ClickHostingView?
     private let model = CapturePillModel()
     private var anchor: NotchAnchor?
     private(set) var tally = CaptureTally.empty
 
-    public init(cycle: CaptureCycle) {
-      self.cycle = cycle
+    /// `press` is a click on the screenshots pill; `stop` and `discard` come from the Stop wing.
+    public init(press: @escaping () -> Void, stop: @escaping () -> Void, discard: @escaping () -> Void) {
+      model.press = press
+      model.stop = stop
+      model.discard = discard
+    }
+
+    /// The Capture key's label, shown on the Stop wing's hover.
+    public var keyLabel: String? {
+      get { model.keyLabel }
+      set { model.keyLabel = newValue }
     }
 
     public func update(_ tally: CaptureTally) {
@@ -41,14 +51,13 @@
       if tally.shown != nil { present() }
     }
 
-    func click() {
-      cycle.press(at: .now())
-    }
-
     private func present() {
       let panel = panel ?? makePanel()
       guard let hosting, let anchor = anchor ?? Self.primaryAnchor() else { return }
-      let frame = anchor.frame(below: hosting.fittingSize, gap: Space.xs.points)
+      let recording = if case .recording = model.shown { true } else { false }
+      hosting.takesClicks = !recording
+      let size = recording ? Self.wingSize(keyLabel: model.keyLabel) : hosting.fittingSize
+      let frame = anchor.frame(below: size, gap: Space.xs.points)
       guard frame != panel.frame || !panel.isVisible else { return }
       panel.setFrame(frame, display: false)
       panel.orderFrontRegardless()
@@ -94,16 +103,28 @@
       panel.ignoresMouseEvents = false
       panel.sharingType = .none
       let hosting = ClickHostingView(rootView: CapturePillRoot(model: model))
-      hosting.onClick = { [weak self] in self?.click() }
+      hosting.onClick = { [model] in model.press() }
+      hosting.hitRect = { [model] in model.wingFrame }
       hosting.onResize = { [weak self] in
         guard let self, self.tally.shown != nil else { return }
         self.present()
       }
-      model.press = { [weak self] in self?.click() }
       panel.contentView = hosting
       self.panel = panel
       self.hosting = hosting
       return panel
+    }
+
+    /// The Stop wing at its widest, hovered, so the panel never resizes under the pointer.
+    private static func wingSize(keyLabel: String?) -> CGSize {
+      let probe = NSHostingView(
+        rootView: CaptureStopWing(since: .now, elapsed: .seconds(599), keyLabel: keyLabel, forcesHover: true))
+      let hovered = probe.fittingSize
+      probe.rootView = CaptureStopWing(
+        since: .now, elapsed: .seconds(599), keyLabel: keyLabel, forcesConfirm: true)
+      let confirming = probe.fittingSize
+      return CGSize(
+        width: max(hovered.width, confirming.width), height: max(hovered.height, confirming.height))
     }
 
     private static func primaryAnchor() -> NotchAnchor? {
@@ -117,7 +138,12 @@
   @MainActor @Observable private final class CapturePillModel {
     var shown = CaptureTally.Shown.screenshots(count: 0, last: nil)
     var thumbnail: NSImage?
-    var press: () -> Void = {}
+    var keyLabel: String?
+    /// The Stop wing's shape in the hosting view; the panel takes clicks only there.
+    var wingFrame = CGRect.zero
+    @ObservationIgnored var press: () -> Void = {}
+    @ObservationIgnored var stop: () -> Void = {}
+    @ObservationIgnored var discard: () -> Void = {}
   }
 
   private struct CapturePillRoot: View {
@@ -127,21 +153,35 @@
       switch model.shown {
       case .screenshots(let count, _):
         CapturePill(.screenshots(count: count, last: model.thumbnail), action: model.press)
-      case .recording(let since): CapturePill(.recording(since: since), action: model.press)
+      case .recording(let since):
+        CaptureStopWing(
+          since: since, keyLabel: model.keyLabel, stop: model.stop, discard: model.discard,
+          shapeFrame: { model.wingFrame = $0 }
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
       }
     }
   }
 
-  /// Takes the click itself: the panel never becomes key, so a SwiftUI button would need a first
-  /// click to focus it.
+  /// Takes the screenshots pill's click itself: the panel never becomes key. The Stop wing's
+  /// buttons take their own clicks, and only on the wing's shape.
   private final class ClickHostingView: NSHostingView<CapturePillRoot> {
     var onClick: () -> Void = {}
+    var takesClicks = true
+    var hitRect: () -> CGRect = { .zero }
     /// The label can widen while the pill shows, such as a clock passing 9:59.
     var onResize: () -> Void = {}
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override func mouseDown(with event: NSEvent) {}
+    override func hitTest(_ point: NSPoint) -> NSView? {
+      if !takesClicks, !hitRect().contains(convert(point, from: superview)) { return nil }
+      return super.hitTest(point)
+    }
+    override func mouseDown(with event: NSEvent) {
+      if !takesClicks { super.mouseDown(with: event) }
+    }
     override func mouseUp(with event: NSEvent) {
+      guard takesClicks else { return super.mouseUp(with: event) }
       guard bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
       onClick()
     }
