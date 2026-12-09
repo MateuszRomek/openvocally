@@ -5,7 +5,7 @@ if [[ "${1:-}" == "--help" ]]; then
   cat <<'HELP'
 Usage: scripts/build-debug.sh [xcodebuild arguments...]
 
-Builds the Debug app into .build/DerivedData, signed with the "OpenVocally Local Signing"
+Builds the Debug app into .build/DerivedData (or $DERIVED_DATA), signed with the "OpenVocally Local Signing"
 identity when the keychain has it, else ad hoc. Expects a generated project (make generate).
 make build and scripts/run-debug.sh both build through it, so every build of the bundle keeps
 the signature its Accessibility grant names.
@@ -32,4 +32,4 @@ fi
 
 # A separate debug dylib signed by a certificate with no Team ID fails library validation.
 xcodebuild -project OpenVocally.xcodeproj -scheme OpenVocally -configuration Debug \
-  -derivedDataPath .build/DerivedData ENABLE_DEBUG_DYLIB=NO ${signing[@]+"${signing[@]}"} build "$@"
+  -derivedDataPath "${DERIVED_DATA:-.build/DerivedData}" ENABLE_DEBUG_DYLIB=NO ${signing[@]+"${signing[@]}"} build "$@"
