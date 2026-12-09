@@ -59,7 +59,7 @@ The chrome is monochrome, like the app icon: black ink on white in light mode, w
 | `windowBackground` | window background color | Window and pane backgrounds | Things and Bear keep the content pane plain (rule 7). |
 | `contentBackground` | control background color | Behind lists and scrolling content | Quiet content layer (rule 7). |
 
-Text never takes a color token. It uses the hierarchical styles `.primary`, `.secondary` and `.tertiary`, which stay vibrant on materials. Hierarchy comes from weight and grey level, not extra color (rule 4).
+Text never takes a color token. It uses the hierarchical styles `.primary`, `.secondary` and `.tertiary`, which stay vibrant on materials. Hierarchy comes from weight and grey level, not extra color (rule 4). One exception: the capture bar's Record label, the Stop wing's timer and its Discard button are red text, from `CaptureBarStyle`, not a token. They are the recording signal and the destructive action on the notch's black, as approved in the capture bar's design review.
 
 Every value is a dynamic system color, so each one follows light, dark and Increase Contrast with no code. The app tints its windows with `accent`, so standard controls (prominent buttons, selection) are monochrome too. This overrides the user's system accent color on purpose. AppKit draws sidebar selection and sidebar icons from the app accent and ignores `.tint`, so the app also ships a graphite `AccentColor` asset and sidebar rows are `SidebarRow`s that draw their own `selection` pill, so AppKit's accent selection never shows.
 
@@ -177,6 +177,7 @@ Use `.motion(.content, value: phase)`. It plays the token's Reduce Motion varian
 | `onboardingIntro` | spring, response 0.45, damping 0.86, each element `Motion.introStagger` (0.07 s) after the last | 0.2 s crossfade, no scale, offset or blur | The onboarding welcome: icon from 0.9 scale with a 4 pt blur, then title, tagline and button. Rare and first-time, so it may delight. |
 | `onboardingStep` | spring, response 0.42, damping 0.9 | 0.2 s crossfade | An onboarding step entering from the trailing side by `Motion.stepTravel` (20 pt) with a blur, through `Motion.stepTransition(_:reduceMotion:)`; going Back mirrors it (`StepDirection.backward`, from the leading side); also step dots and in-step swaps such as "You're all set" (`.blurReplace`). Interruptible (apple-design). |
 | `onboardingExit` | ease-out curve (0.23, 1, 0.32, 1), 0.18 s | 0.15 s fade | The onboarding step leaving (to the leading side, or the trailing side going Back), faster than the next one enters (emil-design-eng, asymmetric timing). |
+| `hoverExpand` | spring, response 0.3, damping 1.0 | 0.15 s fade; the Stop wing widens with no animation | A control widening in place on hover to show more, such as the capture Stop wing showing "Stop recording" and its trash. No bounce, so the shape never overshoots the fixed panel (capture bar design review). |
 
 Under Reduce Motion, views that move or resize switch to an opacity transition, and the meter bars freeze. A test fails if a token other than the decoration and `keyboard` has no Reduce Motion variant.
 
@@ -239,6 +240,25 @@ Ready-made views in the `DesignSystem` module, built only from the tokens on thi
 | `IconButton(_:systemImage:action:)` | Quiet icon-only actions beside a `CopyButton`, such as Delete and Close in a detail header | A secondary symbol with the title as its help tag and label; shrinks under `press`, or dims under Reduce Motion, like the copy button. |
 | `SidebarRow(_:systemImage:isSelected:action:)`, `SidebarFooter { }`, `SidebarFooter(notice:content:)` | Every sidebar row; rows pinned to the bottom of a sidebar, such as Settings | A secondary icon and a label. Selected, the row sits on a `selection` pill and keeps its text color. The footer adds a hairline above its rows, and puts a notice above the hairline. |
 | `SidebarNotice(_:detail:systemImage:action:)` | A calm notice in a `SidebarFooter`'s `notice` slot, above its divider, such as Restart to Update | An `accent` icon, a label and a secondary caption under it, such as "Version 1.4.0", on a `selection` pill. Both lines wrap rather than truncate. Enters with `SidebarNotice.entrance(reduceMotion:)` on `windowReveal`. Never `attention`: it is news, not a problem. |
+
+### Capture bar values
+
+`CaptureBarStyle` in `CaptureBar.swift` holds every literal of `CaptureBar` and `CaptureStopWing`, as approved in the capture bar's design review. Text uses the type scale above: `body` medium for labels, `title3` for item symbols, `callout` semibold for Close, `code` for keycap badges and `caption` semibold for the wing's key label.
+
+| Values | Value | Reason |
+| --- | --- | --- |
+| `surface` | #161618 | The bar's solid fill, owner-approved: a near-black that sits apart from the notch's pure black and from dark windows behind it. |
+| `badgeFill` | #2A2A2E | The keycap badge fill, owner-approved: one step lighter than `surface` so the badge reads as a key. |
+| `red`, `redText`, `recordText` | system-red family (#FF3B30, #FF453A, #FF4766) | The recording signal: the Stop square, the timer, Record and Discard. Fixed because the bar is always dark. |
+| `radius`, `inset`, `itemHeight`, `itemRadius`, `itemPadding`, `itemSpacing`, `closeMinWidth`, `separatorHeight`, `separatorPadding` | 14, 5, 32, 8, 10, 4, 28, 20, 2 pt | The bar's fixed geometry: 32 pt targets inside a 5 pt inset keep the outer radius concentric with the items. |
+| `hoverFill`, `pressFill`, `selectedFill`, `separatorOpacity` | 6, 10, 12, 12 % white | The ghost buttons' states, each step visible on `surface`. |
+| `innerBorder`, `outerHairline`, `borderWidth`, `outerHairlineWidth` | 14 % (35 % IC) white at 1 pt; 60 % (90 % IC) black at 0.5 pt | The bar's edge on dark and on light content; Increase Contrast strengthens both. |
+| `shadowOpacity`, `shadowRadius`, `shadowY`, `contactShadowOpacity`, `contactShadowRadius` | 35 %, 12, 8; 20 %, 1.5 | A soft lift plus a contact shadow, so the bar floats over any window. |
+| `badgeSize`, `badgeRadius`, `badgePadding`, `badgeBorder`, `hintGap`, `hintStrip`, `margin` | 16, 4, 3 pt, 15 %, 6 pt, 30 pt, 24 pt | The ⌘ keycap strip reserved under the bar, and the panel margin that keeps the shadow unclipped, so the bar never changes size. |
+| `wingHeight`, `wingRadius`, `wingMinWidth`, `confirmHeight`, `trashWidth` | 32, 10, 64, 26, 28 pt | The Stop wing's geometry, sized for its widest state. |
+| `wingFillHover`, `wingFillPress`, `stopHalo`, `stopHaloSize`, `stopSquare`, `stopSquareRadius`, `keycapFill` | 16 %, 24 %, 18 % red; 20, 10, 2.5 pt; 14 % white | The wing's red states and the Stop glyph: a red square in a faint red halo. |
+
+The press uses `Motion.press` and `Motion.pressScale`, and the wing's widening uses `hoverExpand`.
 
 ### Adding a component
 
