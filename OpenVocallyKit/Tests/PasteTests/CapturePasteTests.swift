@@ -158,7 +158,58 @@
         return
       }
       #expect(keys.attempts == 2)
-      #expect(log.elapsed == Paster.readTimeout * 2)
+      #expect(log.elapsed == Paster.readTimeout + Paster.lateReadTimeout * 2)
+      #expect(board.items == [previous])
+    }
+
+    @Test func `after an unread capture a late Cmd+V takes the rest and no second one is posted`()
+      async throws
+    {
+      let board = FakePasteboard(items: [previous])
+      let log = SleepLog()
+      let keys = FakeKeystroke(results: [])
+      let paster = Paster(
+        pasteboard: board, keystroke: keys, isTrusted: { true },
+        frontmostApp: { TargetApp(name: "T", bundleIdentifier: "com.apple.Safari") }, frontmostProcess: { 7 },
+        sleep: { duration in
+          await log.instant(duration)
+          if log.elapsed == Paster.readTimeout + .seconds(2) { board.targetReads() }
+        }, now: log.now)
+      let attachments = try files(2)
+      let outcome = await paster.paste(attachments, then: try #require(Transcript("hello")))
+      await paster.waitForPendingRestore()
+      guard case .pasted = outcome else {
+        Issue.record("expected a paste, got \(outcome)")
+        return
+      }
+      #expect(keys.attempts == 1)
+      let paths = attachments.map { PastePlan.shellEscaped($0.file.path) }
+      #expect(
+        board.writes.map(\.items).dropLast().last == [
+          ClipboardTransaction.ownedItem(paths.joined(separator: " ") + " hello")
+        ])
+      #expect(board.items == [previous])
+    }
+
+    @Test func `after an unread capture the clipboard is kept until a late read of the rest`() async throws {
+      let board = FakePasteboard(items: [previous])
+      let log = SleepLog()
+      let restoredEarly = Mutex(false)
+      let keys = FakeKeystroke(results: [])
+      let lateRead = Paster.readTimeout + Paster.lateReadTimeout + .seconds(2)
+      let paster = Paster(
+        pasteboard: board, keystroke: keys, isTrusted: { true },
+        frontmostApp: { TargetApp(name: "T", bundleIdentifier: "com.apple.Safari") }, frontmostProcess: { 7 },
+        sleep: { duration in
+          await log.instant(duration)
+          if log.elapsed < lateRead, board.items == [previous] { restoredEarly.withLock { $0 = true } }
+          if log.elapsed == lateRead { board.targetReads() }
+        }, now: log.now)
+      _ = await paster.paste(try files(1), then: try #require(Transcript("hello")))
+      await paster.waitForPendingRestore()
+      #expect(keys.attempts == 2)
+      #expect(!restoredEarly.withLock { $0 })
+      #expect(log.elapsed == lateRead + Paster.readSettle)
       #expect(board.items == [previous])
     }
 
@@ -191,8 +242,8 @@
       let paster = paster(board, keys, bundle: "com.apple.Terminal", log: log)
       _ = await paster.paste(try files(1), then: try #require(Transcript("hello")))
       await paster.waitForPendingRestore()
-      let ticksPerPaste = Int(Paster.readTimeout / (Paster.readTick * 25))
-      #expect(log.recorded.filter { $0 == Paster.readTick }.count == 2 * ticksPerPaste)
+      let ticks = Int((Paster.readTimeout + Paster.lateReadTimeout * 2) / (Paster.readTick * 25))
+      #expect(log.recorded.filter { $0 == Paster.readTick }.count == ticks)
     }
 
     @Test func `a late second read restarts the settle from that read`() async throws {

@@ -146,13 +146,15 @@ pasted = open(sys.argv[2], encoding="utf-8").read().strip()
 runs = [r for r in results if "run" in r]
 summary = results[-1]
 text = runs[0]["text"].strip() if runs else ""
-shots = int(sys.argv[4]) + int(sys.argv[8])
+shots = int(sys.argv[4]) + min(int(sys.argv[8]), 1)
 names = open(sys.argv[7], encoding="utf-8").read().split() or open(sys.argv[5], encoding="utf-8").read().split()
 if sys.argv[6] == "composer-paste":
     pastes = [json.loads(line) for line in pasted.splitlines() if line.strip()]
     media = ("image/", "video/")
     images = [p for p in pastes[:-1] if any(f["type"].startswith(media) for f in p["files"])]
+    videos = [p for p in pastes[:-1] if any(f["type"].startswith("video/") for f in p["files"])]
     arrived = bool(pastes) and pastes[-1]["text"].strip() == text and len(images) == shots == len(pastes) - 1
+    arrived = arrived and len(videos) == min(int(sys.argv[8]), 1)
     notes = ["pastes: %d, file pastes before the text: %d" % (len(pastes), len(images))]
     notes += ["paste %d files: %s" % (i + 1, [f["type"] for f in p["files"]]) for i, p in enumerate(pastes)]
 else:

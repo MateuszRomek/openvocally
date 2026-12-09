@@ -207,6 +207,10 @@ public actor Paster {
     /// it after the read: Safari read a screenshot's URL 85 ms after its Cmd+V, then dropped it
     /// when the next Cmd+V came 150 ms later.
     static let fileReadSettle: Duration = .milliseconds(400)
+    /// After an unread capture, how long the rest waits for the queued Cmd+V before its own, and
+    /// then stays on the clipboard: Safari ran queued Cmd+Vs into a plain textarea over 3 s
+    /// late, and a late one must not paste the restored clipboard.
+    static let lateReadTimeout: Duration = .seconds(3)
 
     /// Pastes every capture in its own paste, then the text. Each item stays on the clipboard
     /// until the target read it, and the clipboard is restored once the text was read. With no
@@ -226,19 +230,34 @@ public actor Paster {
       let plan = PastePlan(
         attachments, then: transcript.text, for: PasteTarget(bundleIdentifier: target?.bundleIdentifier))
       let saved = pasteboard.readItems()
-      for index in plan.indices {
+      var index = plan.indices.lowerBound
+      var lastPost: HostTime?
+      var unread: Int?
+      while index < plan.indices.upperBound {
         guard frontmostProcess() == process else {
           logger.notice("Frontmost app changed before paste \(index, privacy: .public); the rest is dropped")
           flushPendingRestore()
           return .failed(.targetChanged)
         }
-        guard let item = plan.item(at: index) else { continue }
+        guard let item = unread.map(plan.remainder(from:)) ?? plan.item(at: index)
+        else {
+          index += 1
+          continue
+        }
         let reads = PasteboardReads()
         let write = {
           self.open = .observed(
             saved: saved, ownedChangeCount: self.pasteboard.replaceObserved(with: item, reads: reads))
         }
         write()
+        // The unread paste's Cmd+V may still be queued in the target: Safari ran it in a plain
+        // textarea seconds late. Let that Cmd+V take the rest, so no second one duplicates it.
+        if unread != nil, let at = lastPost, let transaction = open,
+          await awaitRead(reads, step: index, since: at, timeout: Self.lateReadTimeout)
+        {
+          restoreIfOpen(transaction)
+          return .pasted(target: target, at: at)
+        }
         let posted = await postCommandV {
           guard self.open?.isCurrent(on: self.pasteboard) == true else {
             self.open = nil
@@ -255,19 +274,32 @@ public actor Paster {
           flushPendingRestore()
           return .failed(.keystrokeFailed)
         }
+        lastPost = at
         if index == plan.indices.last {
+          let timeout = unread != nil ? Self.lateReadTimeout : Self.readTimeout
           restoreTimer = Task {
-            await self.awaitRead(reads, step: index, since: at)
+            await self.awaitRead(reads, step: index, since: at, timeout: timeout)
             guard !Task.isCancelled else { return }
             self.restoreIfOpen(transaction)
           }
           return .pasted(target: target, at: at)
         }
-        await awaitRead(reads, step: index, since: at)
+        let read = await awaitRead(reads, step: index, since: at, timeout: Self.readTimeout)
         guard transaction.isCurrent(on: pasteboard) else {
           logger.notice("Clipboard changed during the capture paste; the rest is dropped")
           open = nil
           return .failed(.clipboardChanged)
+        }
+        if Task.isCancelled {
+          flushPendingRestore()
+          return .pasted(target: target, at: at)
+        }
+        if read {
+          index += 1
+        } else {
+          logger.notice("Paste \(index, privacy: .public) unread; the rest goes as paths and text")
+          unread = index
+          index = plan.indices.upperBound - 1
         }
       }
       return .failed(.keystrokeFailed)
@@ -277,13 +309,16 @@ public actor Paster {
     /// longer, so counting ticks overshot the timeout and cut the settle short. The settle ends
     /// `readTimeout` after the first read at the latest, so a target that keeps reading cannot
     /// hold the rest of the paste.
-    private func awaitRead(_ reads: PasteboardReads, step: Int, since posted: HostTime) async {
-      let deadline = now() + Self.readTimeout
+    @discardableResult
+    private func awaitRead(
+      _ reads: PasteboardReads, step: Int, since posted: HostTime, timeout: Duration
+    ) async -> Bool {
+      let deadline = now() + timeout
       while reads.read.isEmpty {
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled else { return false }
         guard now() < deadline else {
-          logger.notice("Paste \(step, privacy: .public) unread after \(Self.readTimeout, privacy: .public)")
-          return
+          logger.notice("Paste \(step, privacy: .public) unread after \(timeout, privacy: .public)")
+          return false
         }
         await sleep(Self.readTick)
       }
@@ -303,6 +338,7 @@ public actor Paster {
       logger.notice(
         "Paste \(step, privacy: .public) read after \(ms, format: .fixed(precision: 0), privacy: .public) ms: \(reads.read.joined(separator: ","), privacy: .public)"
       )
+      return true
     }
   #endif
 
