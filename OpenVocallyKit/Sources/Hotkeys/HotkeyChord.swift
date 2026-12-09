@@ -11,6 +11,9 @@ public struct KeyCode: Hashable, Sendable {
   static let d = KeyCode(rawValue: 2)
   #if FEATURE_CAPTURE
     static let s = KeyCode(rawValue: 1)
+    static let a = KeyCode(rawValue: 0)
+    static let w = KeyCode(rawValue: 13)
+    static let `return` = KeyCode(rawValue: 36)
   #endif
   public static let l = KeyCode(rawValue: 37)
   public static let v = KeyCode(rawValue: 9)

@@ -2,27 +2,6 @@
   import CoreGraphics
   import DictationCore
 
-  /// The Capture key's cycle: each press moves one step, and the step after video hides the
-  /// overlay so dictation goes on text-only.
-  public enum CaptureStep: Sendable, Equatable {
-    case hidden
-    case shown(CaptureMode)
-
-    public var next: CaptureStep {
-      switch self {
-      case .hidden: .shown(.screenshot)
-      case .shown(.screenshot): .shown(.video)
-      case .shown(.video): .hidden
-      }
-    }
-
-    /// The next step once the dictation has its one video: Video mode is skipped.
-    public func next(offeringVideo: Bool) -> CaptureStep {
-      let next = next
-      return next == .shown(.video) && !offeringVideo ? .hidden : next
-    }
-  }
-
   /// A window the overlay can ring, in global top-left points.
   public struct CaptureWindow: Sendable, Equatable {
     public let id: CGWindowID
@@ -65,17 +44,31 @@
       displays.first { $0.frame.contains(point) }
     }
 
-    /// A short press and release takes the window under it, or the display when no window is
-    /// there. A longer drag takes the dragged area, clipped to the display it started on.
-    public func selection(from start: CGPoint, to end: CGPoint, mode: CaptureMode) -> CaptureSelection? {
-      guard let display = display(at: start) else { return nil }
-      if Self.isTooSmall(from: start, to: end) {
-        if let window = window(at: start) { return CaptureSelection(mode: mode, target: .window(window.id)) }
-        return CaptureSelection(mode: mode, target: .display(display.id))
+    /// What a pick takes for the bar's target. Area: a drag, clipped to the display it started
+    /// on; a drag under the threshold takes nothing. Window: the window under the release, nil
+    /// over the desktop. Display: the display under the release.
+    public func selection(
+      from start: CGPoint, to end: CGPoint, mode: CaptureMode, target: CaptureTarget
+    ) -> CaptureSelection? {
+      switch target {
+      case .area:
+        guard let display = display(at: start), !Self.isTooSmall(from: start, to: end) else { return nil }
+        let area = Self.area(from: start, to: end).intersection(display.frame)
+        guard !area.isEmpty else { return nil }
+        return CaptureSelection(mode: mode, target: .area(area, display: display.id))
+      case .window, .display:
+        return selection(at: end, mode: mode, target: target)
       }
-      let area = Self.area(from: start, to: end).intersection(display.frame)
-      guard !area.isEmpty else { return nil }
-      return CaptureSelection(mode: mode, target: .area(area, display: display.id))
+    }
+
+    /// What Return takes with the pointer at `point`: the highlighted window or display. An area
+    /// needs a drag, so Return takes nothing there.
+    public func selection(at point: CGPoint, mode: CaptureMode, target: CaptureTarget) -> CaptureSelection? {
+      switch target {
+      case .area: nil
+      case .window: window(at: point).map { CaptureSelection(mode: mode, target: .window($0.id)) }
+      case .display: display(at: point).map { CaptureSelection(mode: mode, target: .display($0.id)) }
+      }
     }
 
     /// The region a selection takes, in global top-left points: what the overlay flashes.

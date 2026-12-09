@@ -74,3 +74,81 @@
     }
   }
 #endif
+
+#if FEATURE_CAPTURE
+  import DictationCore
+  import Testing
+
+  @testable import Hotkeys
+
+  private func liveBar(up: Bool, phase: DictationPhase = .recording(.toggle)) -> HotkeyMatcher {
+    var matcher = HotkeyMatcher(bindings: .defaults)
+    matcher.setCaptureEnabled(true)
+    matcher.phaseDidChange(to: phase)
+    matcher.setCaptureBarUp(up)
+    return matcher
+  }
+
+  struct CaptureBarKeyTests {
+    static let keys: [(KeyCode, CaptureBarKey)] = [
+      (.s, .mode(.screenshot)), (.v, .mode(.video)), (.a, .target(.area)), (.w, .target(.window)),
+      (.d, .target(.display)), (.return, .confirm), (.escape, .close),
+    ]
+
+    @Test func barKeysAreConsumedWhileTheBarIsUp() {
+      for (code, key) in Self.keys {
+        var m = liveBar(up: true)
+        #expect(m.handle(.down(code, [])) == .bar(key))
+        #expect(m.handle(.down(code, [], isAutorepeat: true)) == Verdict(.consume))
+        #expect(m.handle(.up(code, [])) == Verdict(.consume))
+      }
+    }
+
+    @Test func barKeysTypeWhileTheBarIsDown() {
+      for (code, _) in Self.keys where code != .escape {
+        var m = liveBar(up: false)
+        #expect(m.handle(.down(code, [])) == .pass)
+        #expect(m.handle(.up(code, [])) == .pass)
+      }
+    }
+
+    @Test func escCancelsTheDictationWhenTheBarIsDown() {
+      var m = liveBar(up: false)
+      #expect(m.handle(.down(.escape, [])).emits == [.cancel])
+    }
+
+    @Test func modifiedLettersReachTheAppWithTheBarUp() {
+      var m = liveBar(up: true)
+      #expect(m.handle(.down(.s, [.command])) == .pass)
+    }
+
+    @Test func aBarLeftUpAfterTheDictationEndsTakesNothing() {
+      var m = liveBar(up: true)
+      m.phaseDidChange(to: .transcribing)
+      #expect(m.handle(.down(.s, [])) == .pass)
+      m.phaseDidChange(to: .recording(.toggle))
+      #expect(m.handle(.down(.v, [])) == .pass)
+    }
+
+    @Test func commandReportsHintsOnlyWhileTheBarIsUp() {
+      var up = liveBar(up: true)
+      let down = up.handle(.modifiersChanged(HeldKeys(.leftCommand)))
+      #expect(down.bar == .commandHeld(true) && down.disposition == .pass)
+      #expect(up.handle(.modifiersChanged([])).bar == .commandHeld(false))
+      var hidden = liveBar(up: false)
+      #expect(hidden.handle(.modifiersChanged(HeldKeys(.leftCommand))).bar == nil)
+    }
+
+    @Test func barKeysGoToTheirOwnStream() async {
+      let hotkeys = Hotkeys(bindings: .defaults, isTrusted: { true }, install: { _ in true })
+      hotkeys.setCaptureEnabled(true)
+      hotkeys.phaseDidChange(to: .recording(.toggle))
+      hotkeys.setCaptureBarUp(true)
+      _ = hotkeys.handle(.down(.w, []))
+      hotkeys.stop()
+      var keys: [CaptureBarKey] = []
+      for await key in hotkeys.barKeys { keys.append(key) }
+      #expect(keys == [.target(.window)])
+    }
+  }
+#endif

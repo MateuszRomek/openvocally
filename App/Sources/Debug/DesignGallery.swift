@@ -101,6 +101,8 @@
       case capturePill = "capture-pill"
       case captureScrim = "capture-scrim"
       case captureStrip = "capture-strip"
+      case captureBar = "capture-bar"
+      case captureStopWing = "capture-stop-wing"
     #endif
   }
 
@@ -178,6 +180,8 @@
             case .capturePill: CapturePillSection()
             case .captureScrim: CaptureScrimSection(increasedContrast: increasedContrast)
             case .captureStrip: CaptureStripSection()
+            case .captureBar: CaptureBarSection(increasedContrast: increasedContrast)
+            case .captureStopWing: CaptureStopWingSection()
           #endif
           }
         }
@@ -411,16 +415,13 @@
         VStack(alignment: .leading, spacing: Space.l.points) {
           SectionTitle(text: "Capture pill")
           SectionHeader(title: "No captures", detail: "The pill is hidden")
-          ForEach([false, true], id: \.self) { reduceMotion in
-            SectionHeader(
-              title: reduceMotion ? "Reduce Motion" : "Captures",
-              detail: "1, 2 and 12 screenshots, then a video recording")
-            HStack(spacing: Space.m.points) {
-              CapturePill(.screenshots(count: 1, last: Self.sampleShot), reduceMotion: reduceMotion)
-              CapturePill(.screenshots(count: 2, last: Self.sampleShot), reduceMotion: reduceMotion)
-              CapturePill(.screenshots(count: 12, last: nil), reduceMotion: reduceMotion)
-              CapturePill(.recording(since: .now, elapsed: .seconds(83)), reduceMotion: reduceMotion)
-            }
+          SectionHeader(
+            title: "Captures",
+            detail: "1, 2 and 12 screenshots; a video shows the Stop wing (capture-stop-wing)")
+          HStack(spacing: Space.m.points) {
+            CapturePill(.screenshots(count: 1, last: Self.sampleShot))
+            CapturePill(.screenshots(count: 2, last: Self.sampleShot))
+            CapturePill(.screenshots(count: 12, last: nil))
           }
         }
       }
@@ -532,23 +533,79 @@
   }
 
   #if FEATURE_CAPTURE
+    /// The capture bar in Screenshot and Video, with the ⌘-held keycap badges, and Video off
+    /// once the dictation has its one video.
+    private struct CaptureBarSection: View {
+      let increasedContrast: Bool
+
+      var body: some View {
+        VStack(alignment: .leading, spacing: Space.s.points) {
+          SectionTitle(text: "Capture bar")
+          ForEach([false, true], id: \.self) { reduceMotion in
+            SectionHeader(
+              title: reduceMotion ? "Reduce Motion" : "Screenshot, Area",
+              detail: reduceMotion ? "No press scale" : "Armed with the last mode and target")
+            bar(video: false, target: .area, reduceMotion: reduceMotion)
+          }
+          SectionHeader(title: "Video, Window", detail: "Record in red, in Capture's slot")
+          bar(video: true, target: .window)
+          SectionHeader(title: "⌘ held", detail: "Keycap badges in the reserved strip; the bar does not move")
+          bar(video: false, target: .display, hints: true)
+          SectionHeader(title: "After the one video", detail: "Video is off")
+          bar(video: false, target: .area, offersVideo: false)
+        }
+      }
+
+      private func bar(
+        video: Bool, target: CaptureBarItem, hints: Bool = false, offersVideo: Bool = true,
+        reduceMotion: Bool = false
+      ) -> some View {
+        CaptureBar(
+          video: video, target: target, showsHints: hints, offersVideo: offersVideo,
+          increasedContrast: increasedContrast, reduceMotion: reduceMotion
+        )
+        .fixedSize()
+        .scaleEffect(0.5, anchor: .topLeading)
+        .frame(width: 320, height: 60, alignment: .topLeading)
+      }
+    }
+
+    /// The Stop wing of a recording video: at rest, hovered and confirming a discard.
+    private struct CaptureStopWingSection: View {
+      var body: some View {
+        VStack(alignment: .leading, spacing: Space.s.points) {
+          SectionTitle(text: "Capture Stop wing")
+          SectionHeader(title: "Rest", detail: "Red square and the timer")
+          CaptureStopWing(since: .now, elapsed: .seconds(83), keyLabel: "⌥S")
+          SectionHeader(title: "Hover", detail: "Stop recording, the Capture key and the trash")
+          CaptureStopWing(since: .now, elapsed: .seconds(83), keyLabel: "⌥S", forcesHover: true)
+            .fixedSize()
+          SectionHeader(title: "Hover, Reduce Motion", detail: "Widens without the spring")
+          CaptureStopWing(
+            since: .now, elapsed: .seconds(83), keyLabel: "⌥S", forcesHover: true, reduceMotion: true
+          )
+          .fixedSize()
+          SectionHeader(title: "Discard", detail: "The trash asks first")
+          CaptureStopWing(since: .now, elapsed: .seconds(83), keyLabel: "⌥S", forcesConfirm: true)
+            .fixedSize()
+        }
+      }
+    }
+
     /// Every capture overlay state, on a stand-in desktop with one window.
     private struct CaptureScrimSection: View {
       private static let window = CGRect(x: 30, y: 22, width: 90, height: 52)
-      private static let screenshot = CaptureModeChip(edge: .screenshot, next: "Video", key: "⌥S")
-      private static let video = CaptureModeChip(edge: .video, next: "Off", key: "⌥S")
       let increasedContrast: Bool
 
       var body: some View {
         VStack(alignment: .leading, spacing: Space.s.points) {
           SectionTitle(text: "Capture scrim")
           HStack(spacing: Space.s.points) {
-            sample("Idle", CaptureScrim(highlight: nil, modeChip: Self.screenshot))
+            sample("Idle", CaptureScrim(highlight: nil))
             sample(
               "Window, app known",
               CaptureScrim(
-                highlight: CaptureHighlight(rect: Self.window, kind: .window, chip: "Safari · 1440×900"),
-                modeChip: Self.screenshot))
+                highlight: CaptureHighlight(rect: Self.window, kind: .window, chip: "Safari · 1440×900")))
           }
           HStack(spacing: Space.s.points) {
             sample(
@@ -586,7 +643,7 @@
               "Video mode",
               CaptureScrim(
                 highlight: CaptureHighlight(rect: Self.window, kind: .window, chip: "Safari · 1440×900"),
-                edge: .video, modeChip: Self.video))
+                edge: .video))
             sample(
               "Video recording",
               CaptureScrim(
@@ -597,7 +654,6 @@
             CaptureScrim(
               highlight: CaptureHighlight(
                 rect: CGRect(x: 0, y: 0, width: 150, height: 110), kind: .display, chip: "Display · 1512×982"),
-              modeChip: CaptureModeChip(edge: .screenshot, next: "Off", key: "⌥S"),
               recording: CaptureHighlight(rect: Self.window, kind: .window)))
         }
       }
@@ -810,6 +866,7 @@
       case .onboardingIntro: "The welcome's icon, title and tagline arrive in turn."
       case .onboardingStep: "An onboarding step slides in from the trailing side."
       case .onboardingExit: "The step that leaves, faster than the one that arrives."
+      case .hoverExpand: "A control widens in place on hover. No bounce."
       }
     }
   }

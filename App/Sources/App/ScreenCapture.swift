@@ -1,7 +1,10 @@
 #if FEATURE_CAPTURE
   import AppKit
   import CoreGraphics
+  import Foundation
   import Observation
+  import Overlay
+  import OverlayCore
   import os
 
   private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
@@ -17,6 +20,13 @@
         guard granted != oldValue else { return }
         logger.notice("Screen Recording granted: \(self.granted, privacy: .public)")
       }
+    }
+
+    /// The capture bar's last mode and target and its place per display.
+    static let barMemory = CaptureBarMemory(.standard)
+
+    static var barPositions: CaptureBarPositions {
+      CaptureBarPositions(offset: { barMemory.offset(on: $0) }, save: { barMemory.save($0, on: $1) })
     }
 
     /// A missing permission counts only while the switch is on.

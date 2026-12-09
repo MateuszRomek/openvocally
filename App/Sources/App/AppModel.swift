@@ -154,7 +154,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
       }
       #if FEATURE_CAPTURE
         if CaptureProbe.isRequested {
-          await CaptureProbe.run(captureFeature.overlay)
+          await CaptureProbe.run(captureFeature.toolbar)
           return
         }
       #endif

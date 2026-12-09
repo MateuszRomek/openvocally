@@ -58,6 +58,9 @@
 
     public mutating func screenshotsChanged(_ tally: CaptureTally) { screenshots = tally }
 
+    /// From the Video pick until the video ends: the Capture key stops it instead of opening the bar.
+    public var isRecording: Bool { recording }
+
     public mutating func videoPicked() { recording = true }
 
     /// A start reported after the video ended is ignored.

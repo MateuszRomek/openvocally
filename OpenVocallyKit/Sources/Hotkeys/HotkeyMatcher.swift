@@ -39,6 +39,8 @@ public struct Verdict: Sendable, Equatable {
   #if FEATURE_CAPTURE
     /// The Capture key fired. Kept apart from `emits`: it never reaches the dictation machine.
     public internal(set) var capture = false
+    /// A capture bar key, taken while the bar is up. Kept apart from `emits` as `capture` is.
+    var bar: CaptureBarKey?
 
     static let capture: Verdict = {
       var verdict = Verdict(.consume)
@@ -62,9 +64,18 @@ public struct Verdict: Sendable, Equatable {
     var verdict = Verdict(disposition, emits: commands + emits)
     #if FEATURE_CAPTURE
       verdict.capture = capture
+      verdict.bar = bar
     #endif
     return verdict
   }
+
+  #if FEATURE_CAPTURE
+    static func bar(_ key: CaptureBarKey, _ disposition: Disposition = .consume) -> Verdict {
+      var verdict = Verdict(disposition)
+      verdict.bar = key
+      return verdict
+    }
+  #endif
 }
 
 /// What the tap is listening for. One owner replaces a paused flag.
@@ -88,6 +99,8 @@ public struct HotkeyMatcher: Sendable {
     /// The screen capture switch is on. The Capture key also needs a toggle dictation.
     private var captureEnabled = false
     private var captureArmed = false
+    /// The capture bar is on screen: its keys are taken before any binding.
+    private var barUp = false
   #endif
   /// The ⌘V watcher. Armed only while the manual paste window is open, so every way
   /// out of that phase removes it.
@@ -132,6 +145,9 @@ public struct HotkeyMatcher: Sendable {
   public mutating func handle(_ event: KeyEvent, at time: HostTime) -> Verdict {
     switch event {
     case .modifiersChanged(let next):
+      #if FEATURE_CAPTURE
+        let commandChanged = next.modifiers.contains(.command) != held.modifiers.contains(.command)
+      #endif
       var emits = holdFlagsChanged(next)
       var action: HotkeyAction?
       if let key = doubleTap.modifiersChanged(next.modifiers, at: time), mode == .live {
@@ -141,6 +157,9 @@ public struct HotkeyMatcher: Sendable {
       var verdict = Verdict(.pass, emits: emits)
       #if FEATURE_CAPTURE
         verdict.capture = action == .capture && captureLive
+        if barLive, commandChanged {
+          verdict.bar = .commandHeld(next.modifiers.contains(.command))
+        }
       #endif
       return verdict
     case .pointerDown:
@@ -245,6 +264,9 @@ public struct HotkeyMatcher: Sendable {
 
   private mutating func freshDown(_ key: KeyCode, _ modifiers: Modifiers) -> Verdict {
     guard mode == .live else { return .pass }
+    #if FEATURE_CAPTURE
+      if barLive, modifiers.isEmpty, let barKey = Self.barKeys[key] { return .bar(barKey) }
+    #endif
     let chord = KeyChord(key, modifiers)
     switch bindings.actionByTrigger[.chord(chord)] {
     case nil where manualPasteArmed && chord == .paste:
@@ -304,6 +326,7 @@ public struct HotkeyMatcher: Sendable {
     manualPasteArmed = phase.intent(for: .manualPaste) != .ignore
     #if FEATURE_CAPTURE
       captureArmed = phase.admitsCapture
+      if !captureArmed { barUp = false }
     #endif
   }
 
@@ -313,6 +336,20 @@ public struct HotkeyMatcher: Sendable {
     }
 
     private var captureLive: Bool { captureArmed && captureEnabled }
+
+    /// The bar went up or down. It counts only while the Capture key is live, so a stale "up"
+    /// after the dictation ended never eats a letter.
+    public mutating func setCaptureBarUp(_ up: Bool) {
+      barUp = up
+    }
+
+    private var barLive: Bool { barUp && captureLive }
+
+    /// Plain presses only: ⌘S, ⇧A and the like still reach the focused app.
+    static let barKeys: [KeyCode: CaptureBarKey] = [
+      .s: .mode(.screenshot), .v: .mode(.video), .a: .target(.area), .w: .target(.window),
+      .d: .target(.display), .return: .confirm, .escape: .close,
+    ]
   #endif
 
   /// Ends in `.none`, never `.spent`: the release that would clear `.spent` may be the event

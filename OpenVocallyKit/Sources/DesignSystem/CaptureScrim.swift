@@ -27,36 +27,13 @@
     var radius: CGFloat { kind == .window ? CaptureStyle.windowRadius : 0 }
   }
 
-  /// The chip at the top of the display under the pointer that names the mode.
-  public struct CaptureModeChip: Equatable, Sendable {
-    public var edge: CaptureStyle.Edge
-    /// The mode the next press switches to, or nil when the next press hides the overlay.
-    public var next: String?
-    /// The Capture key's label, such as "⌥S", or nil when no key is bound.
-    public var key: String?
-
-    public init(edge: CaptureStyle.Edge, next: String?, key: String? = nil) {
-      self.edge = edge
-      self.next = next
-      self.key = key
-    }
-
-    /// `⌥S Video` with a key bound, `Next: Video` without one.
-    public var hint: String? {
-      guard let next else { return nil }
-      return key.map { "\($0) \(next)" } ?? "Next: \(next)"
-    }
-  }
-
   /// The capture overlay on one display: the screen dimmed, with the target cut out and ringed
-  /// by an edge and a hairline, a chip beside it, and the mode chip. Geometry, chips and the
-  /// mode never animate: they follow the pointer or a key, so they snap per event. A pick flashes
+  /// by an edge and a hairline and a chip beside it. Geometry and chips never animate: they follow the pointer or a key, so they snap per event. A pick flashes
   /// its region once.
   public struct CaptureScrim: View {
     let highlight: CaptureHighlight?
     let edge: CaptureStyle.Edge
     let dimmed: Bool
-    let modeChip: CaptureModeChip?
     let insets: EdgeInsets
     let recording: CaptureHighlight?
     let flash: CaptureHighlight?
@@ -70,11 +47,11 @@
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-    /// `insets` are the menu bar and Dock areas, for the mode and display chips. Each change of
+    /// `insets` are the menu bar and Dock areas, for the display chip. Each change of
     /// `flashes` flashes `flash`. `recording` keeps a video's red edge while the overlay is up.
     public init(
       highlight: CaptureHighlight?, edge: CaptureStyle.Edge = .screenshot, dimmed: Bool = true,
-      modeChip: CaptureModeChip? = nil, insets: EdgeInsets = EdgeInsets(),
+      insets: EdgeInsets = EdgeInsets(),
       recording: CaptureHighlight? = nil, flash: CaptureHighlight? = nil, flashes: Int = 0,
       forcesReduceMotion: Bool = false, increasedContrast: Bool? = nil
     ) {
@@ -84,7 +61,6 @@
       self.highlight = highlight
       self.edge = edge
       self.dimmed = dimmed
-      self.modeChip = modeChip
       self.insets = insets
       self.flash = flash
       self.flashes = flashes
@@ -179,25 +155,11 @@
             drawChip(text, in: CGRect(origin: origin, size: chipSize), style: style, context: &context)
           }
         }
-        if let modeChip {
-          let text = context.resolve(chipText(modeText(modeChip)))
-          let chipSize = Self.chipSize(text.measure(in: bounds.size))
-          let origin = CGPoint(x: bounds.midX - chipSize.width / 2, y: insets.top + CaptureStyle.chipInset)
-          drawChip(text, in: CGRect(origin: origin, size: chipSize), style: style, context: &context)
-        }
       }
     }
 
     private func chipText(_ text: Text) -> Text {
       text.font(TextStyle.caption.font).fontWeight(.medium).monospacedDigit().foregroundStyle(.white)
-    }
-
-    private func modeText(_ chip: CaptureModeChip) -> Text {
-      let name = chip.edge == .video ? "Video" : "Screenshot"
-      let dot = chip.edge == .video ? Text("● ").foregroundStyle(.token(.recording)) : Text("")
-      guard let hint = chip.hint else { return Text("\(dot)\(name)") }
-      let hintText = Text(hint).foregroundStyle(.white.opacity(CaptureStyle.chipHintOpacity))
-      return Text("\(dot)\(name)  \(hintText)")
     }
 
     private func drawChip(
