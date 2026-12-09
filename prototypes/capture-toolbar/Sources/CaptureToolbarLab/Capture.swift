@@ -22,7 +22,13 @@ final class LabPanel: NSPanel {
 }
 
 final class FirstMouseHostingView<V: View>: NSHostingView<V> {
+  /// When set, clicks outside this rect (flipped view coordinates) fall through the panel.
+  var hitRect: (() -> CGRect)?
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    if let hitRect, !hitRect().contains(convert(point, from: superview)) { return nil }
+    return super.hitTest(point)
+  }
 }
 
 /// Bar origin per display, stored as an offset from that display's visibleFrame origin.
@@ -201,11 +207,15 @@ final class CaptureController {
       panel.orderFrontRegardless()
       return panel
     }
+    let probe = NSHostingView(rootView: BarView(settings: settings, capture: {}, close: {}, drag: { _ in }, resize: { _ in }))
+    probe.appearance = NSAppearance(named: .darkAqua)
+    let size = probe.fittingSize
     let host = FirstMouseHostingView(
       rootView: BarView(
         settings: settings, capture: { [weak self] in self?.commit() }, close: { [weak self] in self?.dismiss() },
-        drag: { [weak self] in self?.dragBar($0) }))
-    let bar = LabPanel(frame: NSRect(origin: .zero, size: host.fittingSize), keyable: true)
+        drag: { [weak self] in self?.dragBar($0) }, resize: { [weak self] in self?.resizeBar(to: $0) }))
+    host.sizingOptions = []
+    let bar = LabPanel(frame: NSRect(origin: .zero, size: size), keyable: true)
     bar.appearance = NSAppearance(named: .darkAqua)
     bar.level = .popUpMenu
     bar.contentView = host
@@ -218,6 +228,11 @@ final class CaptureController {
       let v = pointerScreen().visibleFrame
       print("BAR frame \(NSStringFromRect(bar.frame)) visible \(NSStringFromRect(v)) offset \(demoOffset.map { "\($0)" } ?? "none")")
       fflush(stdout)
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+        guard let bar = self?.bar else { return }
+        print("BAR settled frame \(NSStringFromRect(bar.frame)) commandHeld \(self?.settings.commandHeld ?? false)")
+        fflush(stdout)
+      }
     } else {
       bar.makeKeyAndOrderFront(nil)
       installKeys()
@@ -225,6 +240,15 @@ final class CaptureController {
     hover(at: NSEvent.mouseLocation)
     let after = NSWorkspace.shared.frontmostApplication?.localizedName ?? "?"
     settings.note("open: front \(front) → \(after)")
+  }
+
+  /// The bar only changes size when a lab setting changes its layout. It then keeps its midpoint
+  /// and bottom edge, clamped to the display, instead of growing from the left edge.
+  private func resizeBar(to size: CGSize) {
+    guard let bar, bar.frame.size != size else { return }
+    let v = (bar.screen ?? pointerScreen()).visibleFrame
+    let origin = CGPoint(x: bar.frame.midX - size.width / 2, y: bar.frame.minY)
+    bar.setFrame(NSRect(origin: BarPositions.clamp(origin, size: size, in: v), size: size), display: true)
   }
 
   private func pointerScreen() -> NSScreen {
@@ -419,10 +443,18 @@ final class CaptureController {
     let pill = LabPanel(frame: frame, keyable: false)
     pill.level = .popUpMenu
     if !demo { pill.sharingType = .none }
-    pill.contentView = FirstMouseHostingView(rootView: root)
+    let pillHost = FirstMouseHostingView(rootView: root)
+    if settings.stopPlacement == .notch { pillHost.hitRect = { [weak model] in model?.visibleRect ?? .zero } }
+    pill.contentView = pillHost
     pill.orderFrontRegardless()
     self.pill = pill
-    if demo { report("pill", pill) }
+    if demo {
+      report("pill", pill)
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+        print("PILL frame \(NSStringFromRect(pill.frame)) visible \(NSStringFromRect(model.visibleRect))")
+        fflush(stdout)
+      }
+    }
   }
 
   private func stopRecording() {

@@ -89,13 +89,26 @@ struct Keycap: View {
   }
 }
 
-/// Shortcut hint after an item's label: a plain 11 pt monospaced glyph at 45 % white, no key box.
+/// Shortcut hint after an item's label: a plain 10 pt monospaced glyph at 45 % white, no key box.
 struct HintGlyph: View {
   let text: String
   var body: some View {
     Text(text)
-      .font(.system(size: 11, design: .monospaced))
+      .font(.system(size: 10, design: .monospaced))
       .foregroundStyle(.white.opacity(0.45))
+  }
+}
+
+/// Shows one of two labels in a slot as wide as the wider one, so swapping them never moves anything.
+struct WidestOf<A: View, B: View>: View {
+  let showsFirst: Bool
+  @ViewBuilder let first: A
+  @ViewBuilder let second: B
+  var body: some View {
+    ZStack {
+      first.opacity(showsFirst ? 1 : 0)
+      second.opacity(showsFirst ? 0 : 1)
+    }
   }
 }
 
@@ -146,10 +159,12 @@ struct BarView: View {
   let capture: () -> Void
   let close: () -> Void
   let drag: (NSEvent) -> Void
+  let resize: (CGSize) -> Void
 
   var body: some View {
     let words = settings.labels == .iconWord
     let hints = settings.showsHints
+    let reserve = settings.reservesHints
     HStack(spacing: 0) {
       Button(action: close) {
         Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).frame(minWidth: 28)
@@ -159,19 +174,19 @@ struct BarView: View {
       Separator()
       HStack(spacing: 0) {
         ForEach(Mode.allCases, id: \.self) { m in
-          option(m.title, m.icon, m.key, words: words, hints: hints, selected: settings.mode == m) { settings.mode = m }
+          option(m.title, m.icon, m.key, words: words, hints: hints, reserve: reserve, selected: settings.mode == m) { settings.mode = m }
         }
       }
       Separator()
       HStack(spacing: 0) {
         ForEach(Target.allCases, id: \.self) { t in
-          option(t.title, t.icon, t.key, words: words, hints: hints, selected: settings.target == t) { settings.target = t }
+          option(t.title, t.icon, t.key, words: words, hints: hints, reserve: reserve, selected: settings.target == t) { settings.target = t }
         }
       }
       Separator()
       switch settings.primaryLook {
-      case .native: NativePrimaryButton(video: settings.mode == .video, hints: hints, action: capture).padding(.leading, 4)
-      case .plain: PlainPrimaryButton(video: settings.mode == .video, hints: hints, action: capture)
+      case .native: NativePrimaryButton(video: settings.mode == .video, hints: hints, reserve: reserve, action: capture).padding(.leading, 4)
+      case .plain: PlainPrimaryButton(video: settings.mode == .video, hints: hints, reserve: reserve, action: capture)
       case .custom: PrimaryButton(video: settings.mode == .video, action: capture).padding(.leading, 2)
       }
     }
@@ -180,6 +195,7 @@ struct BarView: View {
     .environment(\.colorScheme, .dark)
     .fixedSize()
     .padding(24)
+    .onGeometryChange(for: CGSize.self) { $0.size } action: { resize($0) }
   }
 
   @ViewBuilder private var surface: some View {
@@ -192,15 +208,15 @@ struct BarView: View {
   }
 
   private func option(
-    _ title: String, _ icon: String, _ key: String, words: Bool, hints: Bool, selected: Bool, action: @escaping () -> Void
+    _ title: String, _ icon: String, _ key: String, words: Bool, hints: Bool, reserve: Bool, selected: Bool, action: @escaping () -> Void
   ) -> some View {
     Button(action: action) {
       HStack(spacing: 4) {
         Image(systemName: icon).font(.system(size: 15))
         if words { Text(title) }
-        if hints { HintGlyph(text: key) }
+        if reserve { HintGlyph(text: key).opacity(hints ? 1 : 0) }
       }
-      .padding(.horizontal, words || hints ? 10 : 0)
+      .padding(.horizontal, words || reserve ? 10 : 0)
       .frame(minWidth: 32)
     }
     .buttonStyle(GhostStyle(selected: selected))
@@ -211,10 +227,11 @@ struct BarView: View {
 struct NativePrimaryButton: View {
   let video: Bool
   let hints: Bool
+  let reserve: Bool
   let action: () -> Void
 
   var body: some View {
-    Button(action: action) { PrimaryLabel(video: video, hints: hints) }
+    Button(action: action) { PrimaryLabel(video: video, hints: hints, reserve: reserve) }
       .prominentStyle()
       .controlSize(.large)
       .tint(video ? .red : .accentColor)
@@ -227,11 +244,12 @@ struct NativePrimaryButton: View {
 struct PlainPrimaryButton: View {
   let video: Bool
   let hints: Bool
+  let reserve: Bool
   let action: () -> Void
 
   var body: some View {
     Button(action: action) {
-      PrimaryLabel(video: video, hints: hints)
+      PrimaryLabel(video: video, hints: hints, reserve: reserve)
         .foregroundStyle(video ? Palette.recordText : .white)
         .padding(.horizontal, 10)
     }
@@ -244,10 +262,11 @@ struct PlainPrimaryButton: View {
 private struct PrimaryLabel: View {
   let video: Bool
   let hints: Bool
+  let reserve: Bool
   var body: some View {
     HStack(spacing: 6) {
-      Text(video ? "Record" : "Capture")
-      if hints { HintGlyph(text: "↩") }
+      WidestOf(showsFirst: video) { Text("Record") } second: { Text("Capture") }
+      if reserve { HintGlyph(text: "↩").opacity(hints ? 1 : 0) }
     }
   }
 }
@@ -265,8 +284,14 @@ struct PrimaryButton: View {
   var body: some View {
     Button(action: action) {
       HStack(spacing: 8) {
-        if video { Circle().fill(.white).frame(width: 8, height: 8) }
-        Text(video ? "Record" : "Capture")
+        WidestOf(showsFirst: video) {
+          HStack(spacing: 8) {
+            Circle().fill(.white).frame(width: 8, height: 8)
+            Text("Record")
+          }
+        } second: {
+          Text("Capture")
+        }
         Keycap(text: "↩", fill: video ? .white.opacity(0.2) : .black.opacity(0.1))
       }
       .font(.system(size: 13, weight: .semibold))
@@ -295,6 +320,8 @@ private struct PressOnly: ButtonStyle {
   let started: Date
   var confirmingDiscard = false
   var forceHover: Bool
+  /// The visible notch shape in the hosting view's flipped coordinates; the panel hit-tests only this.
+  var visibleRect: CGRect = .zero
   init(started: Date, forceHover: Bool) {
     self.started = started
     self.forceHover = forceHover
@@ -401,6 +428,9 @@ struct NotchStopView: View {
     }
     .frame(height: height)
     .background(UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius).fill(.black))
+    .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius))
+    .animation(Tokens.reduceMotion ? nil : .spring(duration: 0.3, bounce: 0), value: expanded)
+    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.visibleRect = $0 }
     .onHover { hovering = $0 }
     .environment(\.colorScheme, .dark)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: notchWidth == nil ? .top : .topLeading)
