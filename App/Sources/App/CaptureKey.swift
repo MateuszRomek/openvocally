@@ -31,7 +31,7 @@
           Self.shoot(selection, overlay: overlay, into: pipeline, session: session)
         case .video:
           guard video == nil else { return }
-          overlay.dismiss()
+          overlay.holdRecording()
           overlay.offersVideo = false
           shown.videoPicked()
           video = Self.record(
@@ -76,6 +76,7 @@
     /// The cap or a failure ends the video while the dictation goes on; the pill stops counting.
     private func videoDidEnd(in session: SessionID) {
       guard session == self.session else { return }
+      overlay.endRecording()
       shown.videoEnded()
       capturesDidChange(shown.tally)
     }
@@ -91,6 +92,7 @@
     }
 
     private func endCycle() {
+      overlay.endRecording()
       overlay.dismiss()
       overlay.offersVideo = true
       video?.stop()

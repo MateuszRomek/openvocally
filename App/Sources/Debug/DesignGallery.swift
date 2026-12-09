@@ -93,6 +93,7 @@
     case language
     #if FEATURE_CAPTURE
       case capturePill = "capture-pill"
+      case captureScrim = "capture-scrim"
     #endif
   }
 
@@ -167,6 +168,7 @@
           case .language: LanguageSection()
           #if FEATURE_CAPTURE
             case .capturePill: CapturePillSection()
+            case .captureScrim: CaptureScrimSection()
           #endif
           }
         }
@@ -474,20 +476,7 @@
         CountdownBar(until: .now.addingTimeInterval(10), total: .seconds(10))
           .frame(width: 190)
         #if FEATURE_CAPTURE
-          SectionHeader(
-            title: "Capture scrim",
-            detail:
-              "A ringed window, nothing ringed, and a pick's flash (click it). A still highlight under Reduce Motion"
-          )
-          HStack(spacing: Space.s.points) {
-            CaptureScrim(highlight: CGRect(x: 24, y: 18, width: 92, height: 60))
-              .frame(width: 140, height: 96)
-              .background(.token(.contentBackground))
-            CaptureScrim(highlight: nil)
-              .frame(width: 140, height: 96)
-              .background(.token(.contentBackground))
-            GalleryCaptureFlash()
-          }
+          SectionHeader(title: "Capture scrim", detail: "Every state is in the capture-scrim section")
         #endif
       }
     }
@@ -504,18 +493,110 @@
 
   #if FEATURE_CAPTURE
     /// Flashes the ringed region on each click, as a pick does.
-    private struct GalleryCaptureFlash: View {
-      @State private var flashes = 0
-      private let region = CGRect(x: 24, y: 18, width: 92, height: 60)
+    /// Every capture overlay state, on a stand-in desktop with one window.
+    private struct CaptureScrimSection: View {
+      private static let window = CGRect(x: 30, y: 22, width: 90, height: 52)
+      private static let screenshot = CaptureModeChip(edge: .screenshot, next: "Video")
+      private static let video = CaptureModeChip(edge: .video, next: "Off")
 
       var body: some View {
-        CaptureScrim(highlight: region, flash: region, flashes: flashes)
-          .frame(width: 140, height: 96)
-          .background(.token(.contentBackground))
-          .contentShape(Rectangle())
-          .onTapGesture { flashes += 1 }
-          .accessibilityAddTraits(.isButton)
-          .accessibilityLabel("Flash the capture")
+        VStack(alignment: .leading, spacing: Space.s.points) {
+          SectionTitle(text: "Capture scrim")
+          HStack(spacing: Space.s.points) {
+            sample("Idle", CaptureScrim(highlight: nil, modeChip: Self.screenshot))
+            sample(
+              "Window, app known",
+              CaptureScrim(
+                highlight: CaptureHighlight(rect: Self.window, kind: .window, chip: "Safari · 1440×900"),
+                modeChip: Self.screenshot))
+          }
+          HStack(spacing: Space.s.points) {
+            sample(
+              "Window, no app name",
+              CaptureScrim(highlight: CaptureHighlight(rect: Self.window, kind: .window, chip: "1440×900")))
+            sample(
+              "Area drag",
+              CaptureScrim(
+                highlight: CaptureHighlight(
+                  rect: CGRect(x: 20, y: 30, width: 70, height: 40), kind: .area, chip: "640×360")))
+          }
+          HStack(spacing: Space.s.points) {
+            sample(
+              "Too small",
+              CaptureScrim(
+                highlight: CaptureHighlight(
+                  rect: CGRect(x: 60, y: 40, width: 3, height: 2), kind: .area, chip: "Too small",
+                  tooSmall: true)))
+            sample(
+              "Full display",
+              CaptureScrim(
+                highlight: CaptureHighlight(
+                  rect: CGRect(x: 0, y: 0, width: 150, height: 110), kind: .display,
+                  chip: "Display · 1512×982")))
+          }
+          HStack(spacing: Space.s.points) {
+            GalleryCaptureFlash(title: "After pick (click)", reduceMotion: false)
+            GalleryCaptureFlash(title: "After pick, Reduce Motion", reduceMotion: true)
+          }
+          HStack(spacing: Space.s.points) {
+            sample(
+              "Video mode",
+              CaptureScrim(
+                highlight: CaptureHighlight(rect: Self.window, kind: .window, chip: "Safari · 1440×900"),
+                edge: .video, modeChip: Self.video))
+            sample(
+              "Video recording",
+              CaptureScrim(
+                highlight: CaptureHighlight(rect: Self.window, kind: .window), edge: .video, dimmed: false))
+          }
+        }
+      }
+
+      private func sample(_ title: String, _ scrim: CaptureScrim) -> some View {
+        VStack(alignment: .leading, spacing: Space.xs.points) {
+          Text(title).textStyle(.footnote).foregroundStyle(.secondary)
+          scrim.frame(width: 150, height: 110).background(GalleryDesktop())
+        }
+      }
+    }
+
+    /// A stand-in desktop: a tinted backdrop with one window where the samples ring it.
+    private struct GalleryDesktop: View {
+      var body: some View {
+        ZStack(alignment: .topLeading) {
+          Color(nsColor: .systemTeal)
+          RoundedRectangle(cornerRadius: CaptureStyle.windowRadius, style: .continuous)
+            .fill(.background)
+            .frame(width: 90, height: 52)
+            .offset(x: 30, y: 22)
+        }
+      }
+    }
+
+    private struct GalleryCaptureFlash: View {
+      let title: String
+      let reduceMotion: Bool
+      @State private var flashes = 0
+      private let region = CGRect(x: 30, y: 22, width: 90, height: 52)
+
+      var body: some View {
+        VStack(alignment: .leading, spacing: Space.xs.points) {
+          Text(title).textStyle(.footnote).foregroundStyle(.secondary)
+          scrim
+        }
+      }
+
+      private var scrim: some View {
+        CaptureScrim(
+          highlight: CaptureHighlight(rect: region, kind: .window, chip: CaptureChipText.added(1)),
+          flash: region, flashes: flashes, forcesReduceMotion: reduceMotion
+        )
+        .frame(width: 150, height: 110)
+        .background(GalleryDesktop())
+        .contentShape(Rectangle())
+        .onTapGesture { flashes += 1 }
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel("Flash the capture")
       }
     }
   #endif
