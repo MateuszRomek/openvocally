@@ -18,11 +18,7 @@
     }
 
     public var admitsPress: Bool {
-      guard enabled else { return false }
-      switch phase {
-      case .starting(.toggle), .recording(.toggle): return true
-      default: return false
-      }
+      enabled && phase.admitsCapture
     }
   }
 #endif

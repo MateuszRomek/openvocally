@@ -13,10 +13,6 @@ public enum DictationCommand: Sendable, Equatable {
   /// Another key, click or modifier joined a one-key hold. The session ends with no cue, no
   /// transcript, no paste and no terminal display.
   case holdAbort
-  #if FEATURE_CAPTURE
-    /// The Capture key, armed only during a toggle dictation. It never reaches the machine.
-    case capture
-  #endif
 }
 
 /// A session started by holding one key.
@@ -79,10 +75,15 @@ extension DictationPhase {
 
     case (.holdAbort, .starting(.pushToTalk)), (.holdAbort, .recording(.pushToTalk)): .discard
     case (.holdAbort, _): .ignore
-
-    #if FEATURE_CAPTURE
-      case (.capture, _): .ignore
-    #endif
     }
   }
 }
+
+#if FEATURE_CAPTURE
+  extension DictationPhase {
+    /// The Capture key works only during a toggle dictation. The one copy of the rule.
+    public var admitsCapture: Bool {
+      self == .starting(.toggle) || self == .recording(.toggle)
+    }
+  }
+#endif

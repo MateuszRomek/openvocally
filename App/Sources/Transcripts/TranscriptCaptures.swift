@@ -7,9 +7,42 @@
   import Paste
   import Storage
   import SwiftUI
+  import os
+
+  private let logger = Logger(subsystem: "com.openvocally.app", category: "transcripts")
 
   extension EnvironmentValues {
     @Entry var capturesFolder: URL?
+  }
+
+  /// A transcript's captures, read on their own so the text never waits for them. A capture
+  /// whose file is gone is left out; none show when they cannot be read.
+  struct TranscriptCaptures: View {
+    let id: TranscriptItem.ID
+    let database: AppDatabase
+    @State private var captures: [PasteAttachment] = []
+    @Environment(\.capturesFolder) private var capturesFolder
+
+    var body: some View {
+      VStack(spacing: 0) {
+        if !captures.isEmpty {
+          CaptureStrip(items: captures)
+            .padding(.horizontal, .l)
+            .padding(.bottom, .s)
+        }
+      }
+      .task(id: id) {
+        guard let folder = capturesFolder else { return }
+        do {
+          let read = try await database.captures(transcriptID: id)
+          guard !Task.isCancelled else { return }
+          captures = SavedAttachments(read, in: folder).attachments
+        } catch is CancellationError {
+        } catch {
+          logger.error("Reading captures failed: \(String(describing: error), privacy: .private)")
+        }
+      }
+    }
   }
 
   /// A transcript's captures under its text: each video as a player, then the screenshots as

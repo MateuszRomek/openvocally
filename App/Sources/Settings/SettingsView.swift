@@ -22,7 +22,7 @@ struct SettingsView: View {
       Section("Shortcuts") { ShortcutsSection(shortcuts: model.shortcuts) }
       Section("Microphone") { MicrophonePicker(input: model.input) }
       #if FEATURE_CAPTURE
-        Section("Screen capture") { ScreenCaptureRows(capture: model.screenCapture) }
+        Section("Screen capture") { ScreenCaptureRows(capture: model.captureFeature.screenCapture) }
       #endif
       Section("Sound feedback") { SoundFeedbackRows(play: model.previewSoundCue) }
       Section("Appearance") { AppearanceRows() }

@@ -17,10 +17,6 @@ public struct DictationUpdate: Sendable, Equatable {
   /// nil for a chord, toggle or menu session.
   public let hold: Hold?
   public let trialResult: TrialResult?
-  #if FEATURE_CAPTURE
-    /// The session's saved captures in pick order; empty once the session ends.
-    public var captures: [ScreenCapture] = []
-  #endif
 }
 
 private let logger = Logger(subsystem: "com.openvocally.app", category: "pipeline")
@@ -33,6 +29,11 @@ public final class DictationPipeline: Sendable {
 
   public let updates: AsyncStream<DictationUpdate>
   private let updatesContinuation: AsyncStream<DictationUpdate>.Continuation
+  #if FEATURE_CAPTURE
+    /// The session's saved captures in pick order, after each change; empty once the session ends.
+    public let sessionCaptures: AsyncStream<[ScreenCapture]>
+    private let sessionCapturesContinuation: AsyncStream<[ScreenCapture]>.Continuation
+  #endif
   private let inbox: AsyncStream<DictationEvent>
   private let inboxContinuation: AsyncStream<DictationEvent>.Continuation
   private let services: DictationServices
@@ -41,6 +42,9 @@ public final class DictationPipeline: Sendable {
 
   public init(services: DictationServices) {
     (updates, updatesContinuation) = AsyncStream.makeStream()
+    #if FEATURE_CAPTURE
+      (sessionCaptures, sessionCapturesContinuation) = AsyncStream.makeStream()
+    #endif
     (inbox, inboxContinuation) = AsyncStream.makeStream()
     self.services = services
   }
@@ -142,23 +146,19 @@ public final class DictationPipeline: Sendable {
           if case .captureWaitExpired = event, !effects.isEmpty {
             logger.error("Pasting without the captures still pending after the capture wait")
           }
+          if machine.sessionCaptures != capturesBefore {
+            sessionCapturesContinuation.yield(machine.sessionCaptures)
+          }
         #endif
-        var changed = (machine.phase, machine.currentSession, machine.hold, machine.trialResult) != before
-        #if FEATURE_CAPTURE
-          changed = changed || machine.sessionCaptures != capturesBefore
-        #endif
-        if changed {
+        if (machine.phase, machine.currentSession, machine.hold, machine.trialResult) != before {
           if (machine.phase, machine.currentSession) != (before.0, before.1) {
             logger.notice("Phase \(String(describing: machine.phase), privacy: .public)")
             services.phaseDidChange(machine.phase)
           }
-          var update = DictationUpdate(
-            phase: machine.phase, session: machine.currentSession, pressedAt: machine.pressedAt,
-            hold: machine.hold, trialResult: machine.trialResult)
-          #if FEATURE_CAPTURE
-            update.captures = machine.sessionCaptures
-          #endif
-          updatesContinuation.yield(update)
+          updatesContinuation.yield(
+            DictationUpdate(
+              phase: machine.phase, session: machine.currentSession, pressedAt: machine.pressedAt,
+              hold: machine.hold, trialResult: machine.trialResult))
         }
         for effect in effects {
           switch route(effect) {
@@ -178,6 +178,9 @@ public final class DictationPipeline: Sendable {
       group.cancelAll()
     }
     updatesContinuation.finish()
+    #if FEATURE_CAPTURE
+      sessionCapturesContinuation.finish()
+    #endif
   }
 
   private enum Route {

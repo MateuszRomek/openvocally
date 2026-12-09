@@ -120,8 +120,8 @@
     ) -> Paster {
       Paster(
         pasteboard: board, keystroke: keys, isTrusted: { true },
-        frontmostApp: { TargetApp(name: "T", bundleIdentifier: bundle) }, frontmostProcess: process,
-        focusedField: { field }, sleep: log.instant, now: log.now)
+        frontmostApp: { TargetApp(name: "T", bundleIdentifier: bundle) }, focusedField: { field },
+        sleep: log.instant, environment: Paster.Environment(frontmostProcess: process, now: log.now))
     }
 
     @Test func `captures go first, one paste each, then the text, and the clipboard is restored`()
@@ -201,11 +201,11 @@
       let keys = FakeKeystroke(results: [])
       let paster = Paster(
         pasteboard: board, keystroke: keys, isTrusted: { true },
-        frontmostApp: { TargetApp(name: "T", bundleIdentifier: "com.apple.Safari") }, frontmostProcess: { 7 },
+        frontmostApp: { TargetApp(name: "T", bundleIdentifier: "com.apple.Safari") },
         sleep: { duration in
           await log.instant(duration)
           if log.elapsed == Paster.readTimeout + .seconds(2) { board.targetReads() }
-        }, now: log.now)
+        }, environment: Paster.Environment(frontmostProcess: { 7 }, now: log.now))
       let attachments = try files(2)
       let outcome = await paster.paste(attachments, then: try #require(Transcript("hello")))
       await paster.waitForPendingRestore()
@@ -230,12 +230,12 @@
       let lateRead = Paster.readTimeout + Paster.lateReadTimeout + .seconds(2)
       let paster = Paster(
         pasteboard: board, keystroke: keys, isTrusted: { true },
-        frontmostApp: { TargetApp(name: "T", bundleIdentifier: "com.apple.Safari") }, frontmostProcess: { 7 },
+        frontmostApp: { TargetApp(name: "T", bundleIdentifier: "com.apple.Safari") },
         sleep: { duration in
           await log.instant(duration)
           if log.elapsed < lateRead, board.items == [previous] { restoredEarly.withLock { $0 = true } }
           if log.elapsed == lateRead { board.targetReads() }
-        }, now: log.now)
+        }, environment: Paster.Environment(frontmostProcess: { 7 }, now: log.now))
       _ = await paster.paste(try files(1), then: try #require(Transcript("hello")))
       await paster.waitForPendingRestore()
       #expect(keys.attempts == 2)
@@ -252,11 +252,10 @@
       return Paster(
         pasteboard: board, keystroke: keys, isTrusted: { true },
         frontmostApp: { TargetApp(name: "T", bundleIdentifier: "com.apple.Safari") },
-        frontmostProcess: process,
         sleep: { duration in
           await log.instant(duration)
           if log.elapsed == Paster.readTimeout + .seconds(1) { event() }
-        }, now: log.now)
+        }, environment: Paster.Environment(frontmostProcess: process, now: log.now))
     }
 
     @Test func `another app coming to the front during the late wait posts no Cmd+V`() async throws {
@@ -333,14 +332,14 @@
         results: [], onPost: { board.targetReads(only: ["public.file-url", PasteboardMarker.plainText]) })
       let paster = Paster(
         pasteboard: board, keystroke: keys, isTrusted: { true },
-        frontmostApp: { TargetApp(name: "T", bundleIdentifier: "com.apple.Safari") }, frontmostProcess: { 7 },
+        frontmostApp: { TargetApp(name: "T", bundleIdentifier: "com.apple.Safari") },
         sleep: { duration in
           await log.instant(duration)
           if log.elapsed == .milliseconds(350), late.withLock({ $0 == 0 }) {
             late.withLock { $0 = 1 }
             board.targetReads(only: ["public.png"])
           }
-        }, now: log.now)
+        }, environment: Paster.Environment(frontmostProcess: { 7 }, now: log.now))
       _ = await paster.paste(try files(1), then: try #require(Transcript("hello")))
       await paster.waitForPendingRestore()
       #expect(log.elapsed == .milliseconds(350) + Paster.readSettle + Paster.readSettle)
@@ -354,11 +353,11 @@
       let keys = FakeKeystroke(results: [], onPost: { board.targetReads() })
       let paster = Paster(
         pasteboard: board, keystroke: keys, isTrusted: { true },
-        frontmostApp: { TargetApp(name: "T", bundleIdentifier: "com.apple.Safari") }, frontmostProcess: { 7 },
+        frontmostApp: { TargetApp(name: "T", bundleIdentifier: "com.apple.Safari") },
         sleep: { duration in
           await log.instant(duration)
           board.targetReads(only: ["public.png"])
-        }, now: log.now)
+        }, environment: Paster.Environment(frontmostProcess: { 7 }, now: log.now))
       let outcome = await paster.paste(try files(1), then: try #require(Transcript("hello")))
       await paster.waitForPendingRestore()
       guard case .pasted = outcome else {
@@ -377,7 +376,6 @@
       let paster = Paster(
         pasteboard: board, keystroke: keys, isTrusted: { true },
         frontmostApp: { TargetApp(name: "T", bundleIdentifier: "com.apple.Terminal") },
-        frontmostProcess: { 7 },
         sleep: { duration in
           await log.instant(duration)
           let tick = ticks.withLock {
@@ -385,7 +383,7 @@
             return $0
           }
           if tick == 5 { withUnsafeCurrentTask { $0?.cancel() } }
-        }, now: log.now)
+        }, environment: Paster.Environment(frontmostProcess: { 7 }, now: log.now))
       let attachments = try files(2)
       await Task { _ = await paster.paste(attachments, then: try! #require(Transcript("hello"))) }.value
       await paster.waitForPendingRestore()

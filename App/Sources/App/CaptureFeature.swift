@@ -3,31 +3,39 @@
   import Foundation
   import DictationCore
   import Hotkeys
+  import Observation
   import Overlay
   import OverlayCore
+  import Paste
+  import Storage
+  import os
 
-  /// Connects the Capture key and the capture pill to the overlay. The key is armed by the
-  /// hotkey matcher only during a toggle dictation with the switch on; the overlay and the pill
-  /// go away as soon as that dictation leaves recording, whether it stopped, was canceled with
-  /// Esc or failed.
-  @MainActor final class CaptureKey {
-    let overlay = CaptureOverlay()
-    var pipeline: DictationPipeline?
-    /// The captures folder, for the pill's thumbnail. nil without a capture store.
-    var capturesFolder: URL?
-    private lazy var cycle = CaptureCycle { [weak self, overlay] pressedAt in
+  private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
+
+  /// Everything screen capture adds to the app: the switch, the capture store and its folder, the
+  /// Capture key and the capture pill. The key is armed by the hotkey matcher only during a toggle
+  /// dictation with the switch on; the overlay and the pill go away as soon as that dictation
+  /// leaves recording, whether it stopped, was canceled with Esc or failed.
+  @MainActor @Observable final class CaptureFeature {
+    let screenCapture = ScreenCapture()
+    /// The one captures folder, injected into the views that show captures. nil without a store.
+    private(set) var folder: URL?
+    @ObservationIgnored let overlay = CaptureOverlay()
+    @ObservationIgnored private var pipeline: DictationPipeline?
+    @ObservationIgnored private var tasks: [Task<Void, Never>] = []
+    @ObservationIgnored private lazy var cycle = CaptureCycle { [weak self, overlay] pressedAt in
       overlay.keyHint = self?.hotkeys?.bindings.trigger(for: .capture)?.label
       Self.advance(overlay, pressedAt: pressedAt)
     }
-    private var hotkeys: Hotkeys?
-    private lazy var pill = CapturePillPanel(cycle: cycle)
-    private var session: SessionID?
+    @ObservationIgnored private var hotkeys: Hotkeys?
+    @ObservationIgnored private lazy var pill = CapturePillPanel(cycle: cycle)
+    @ObservationIgnored private var session: SessionID?
     /// The dictation's one video, from its pick until the dictation leaves recording.
-    private var video: VideoRecorder?
-    private var shown = CapturePillState()
+    @ObservationIgnored private var video: VideoRecorder?
+    @ObservationIgnored private var shown = CapturePillState()
 
     init() {
-      overlay.onDismiss = { Screenshotter.discard() }
+      overlay.onDismiss = { CaptureSource.discard() }
       overlay.onSelect = { [weak self] selection in
         guard let self, let pipeline, let session else { return }
         switch selection.mode {
@@ -50,25 +58,82 @@
       }
     }
 
-    func run(_ hotkeys: Hotkeys, switch screenCapture: ScreenCapture) async {
+    /// Captures need the database: without history there is nowhere to keep them, so the
+    /// pipeline gets no capture store.
+    func services(_ services: DictationServices, database: AppDatabase?, paster: Paster?) async
+      -> DictationServices
+    {
+      guard let database else { return services }
+      var services = services
+      let store = await Self.install(into: &services, database: database, paster: paster)
+      folder = store.folder
+      tasks.append(Task.detached { await store.watchTrash() })
+      return services
+    }
+
+    /// The one wiring of the capture store into the pipeline, shared with the dictation harness.
+    /// Captures whose files are gone are pasted without, as `SavedAttachments` decides.
+    static func install(
+      into services: inout DictationServices, database: AppDatabase, paster: Paster?,
+      onPasted: @escaping @Sendable (Transcript, [DictationCore.ScreenCapture], PasteOutcome) -> Void = {
+        _, _, _ in
+      }
+    ) async -> CaptureStore {
+      let store = CaptureStore(root: AppData.directory, database: database)
+      await store.prepare()
+      services.screenCaptures = store.sink
+      guard let paster else { return store }
+      let folder = store.folder
+      services.pasteCaptures = { transcript, captures, kind in
+        let saved = SavedAttachments(captures, in: folder)
+        if saved.missing > 0 {
+          logger.notice("\(saved.missing, privacy: .public) capture files are gone; pasting without them")
+        }
+        let outcome = await paster.paste(saved.attachments, then: transcript, kind: kind)
+        onPasted(transcript, captures, outcome)
+        return outcome
+      }
+      return store
+    }
+
+    /// Starts listening to the Capture key and the session's captures.
+    func attach(hotkeys: Hotkeys, pipeline: DictationPipeline) {
       self.hotkeys = hotkeys
-      cycle.gate.enabled = screenCapture.enabled
-      hotkeys.setCaptureEnabled(screenCapture.enabled)
+      self.pipeline = pipeline
+      setEnabled(screenCapture.enabled)
       screenCapture.onEnabledChange = { [weak self] on in
-        hotkeys.setCaptureEnabled(on)
-        self?.cycle.gate.enabled = on
+        self?.setEnabled(on)
         if !on { self?.endCycle() }
       }
-      for await pressedAt in hotkeys.captureKeys {
-        cycle.press(at: pressedAt)
-      }
+      tasks.append(
+        Task { [weak self] in
+          for await pressedAt in hotkeys.captureKeys { self?.cycle.press(at: pressedAt) }
+        })
+      tasks.append(
+        Task { [weak self] in
+          for await saved in pipeline.sessionCaptures { self?.capturesChanged(saved) }
+        })
+    }
+
+    func stop() {
+      for task in tasks { task.cancel() }
+      tasks = []
+    }
+
+    /// The one owner of the switch: the matcher arms on the tap thread, the gate on the main actor.
+    private func setEnabled(_ on: Bool) {
+      hotkeys?.setCaptureEnabled(on)
+      cycle.gate.enabled = on
     }
 
     func didUpdate(_ update: DictationUpdate) {
       session = update.session
       cycle.gate.phaseDidChange(to: update.phase)
       if !cycle.gate.admitsPress { endCycle() }
-      shown.screenshotsChanged(CaptureTally(update.captures, in: capturesFolder))
+    }
+
+    private func capturesChanged(_ captures: [DictationCore.ScreenCapture]) {
+      shown.screenshotsChanged(CaptureTally(captures, in: folder))
       capturesDidChange(shown.tally)
     }
 
@@ -111,7 +176,7 @@
     static func advance(_ overlay: CaptureOverlay, pressedAt: HostTime) {
       let wasShown = !overlay.shownDisplays.isEmpty
       overlay.advance(pressedAt: pressedAt)
-      if !wasShown, !overlay.shownDisplays.isEmpty { Screenshotter.prefetch() }
+      if !wasShown, !overlay.shownDisplays.isEmpty { CaptureSource.prefetch() }
     }
 
     /// A Screenshot-mode pick: the still is taken and saved to the session. Video picks belong to the recorder.

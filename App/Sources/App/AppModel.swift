@@ -24,10 +24,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
   let feedback = DictationFeedback()
   let updates = Updates()
   #if FEATURE_CAPTURE
-    let screenCapture = ScreenCapture()
-    @ObservationIgnored private let captureKey = CaptureKey()
-    /// The one captures folder: the store's, injected into the views that show captures.
-    private(set) var capturesFolder: URL?
+    let captureFeature = CaptureFeature()
   #endif
   /// The add-ons this build ships.
   let extensions: AppExtensions
@@ -55,25 +52,15 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     !shortcuts.accessibilityGranted || input.access == .denied || models.needsModel
   }
 
-  /// Screen capture is on without Screen Recording. Dictation still works, so Home shows it as
-  /// its own notice rather than as unfinished setup.
-  var captureNeedsPermission: Bool {
-    #if FEATURE_CAPTURE
-      screenCapture.needsPermission
-    #else
-      false
-    #endif
-  }
-
-  @ObservationIgnored private var paster: Paster?
+  @ObservationIgnored private(set) var paster: Paster?
   @ObservationIgnored private let cues = SoundCuePlayer(sounds: AppModel.cueSounds())
   @ObservationIgnored private var launchTask: Task<Void, Never>?
   @ObservationIgnored private var pipeline: DictationPipeline?
   @ObservationIgnored private var pipelineRun: Task<Void, Never>?
-  #if FEATURE_CAPTURE
-    @ObservationIgnored private var captureWatch: Task<Void, Never>?
-  #endif
   @ObservationIgnored private var systemWatch: Task<Void, Never>?
+  #if FEATURE_CAPTURE
+    @ObservationIgnored private var grantWatch: Task<Void, Never>?
+  #endif
   @ObservationIgnored private var shutdown: Task<Void, Never>?
 
   @ObservationIgnored private let transcription: TranscriptionRuntime
@@ -148,7 +135,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     RetiredOverlayDefaults.remove(from: .standard)
     feedback.prepare()
     #if FEATURE_CAPTURE
-      feedback.onNotchAnchorChange { [captureKey] in captureKey.notchDidMove(to: $0) }
+      feedback.onNotchAnchorChange { [captureFeature] in captureFeature.notchDidMove(to: $0) }
     #endif
     Task {
       for await levels in capture.levels {
@@ -167,7 +154,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
       }
       #if FEATURE_CAPTURE
         if CaptureProbe.isRequested {
-          await CaptureProbe.run(captureKey.overlay)
+          await CaptureProbe.run(captureFeature.overlay)
           return
         }
       #endif
@@ -179,11 +166,20 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     let archive = RecordingArchive(root: AppData.directory.appending(path: "recordings"))
     async let archiveReady: Void = archive.prepare()
     await history.open()
+    #if FEATURE_CAPTURE
+      // Starts before the hotkeys, which wait for Accessibility, so a Screen Recording grant
+      // made meanwhile still clears the Settings badge.
+      let screenCapture = captureFeature.screenCapture
+      grantWatch = Task {
+        for await _ in NotificationCenter.default.notifications(
+          named: NSApplication.didBecomeActiveNotification)
+        {
+          screenCapture.refreshGrant()
+        }
+      }
+    #endif
     guard let hotkeys = await shortcuts.start() else { return }
     systemWatch = Task { await watchSystem(hotkeys) }
-    #if FEATURE_CAPTURE
-      Task { [captureKey, screenCapture] in await captureKey.run(hotkeys, switch: screenCapture) }
-    #endif
     Task { await warmFocusProbe() }
     await archiveReady
 
@@ -197,21 +193,13 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
           recordings: archive.sink)))
     self.pipeline = pipeline
     #if FEATURE_CAPTURE
-      captureKey.pipeline = pipeline
+      captureFeature.attach(hotkeys: hotkeys, pipeline: pipeline)
     #endif
     pipelineRun = Task.detached { await pipeline.run() }
 
-    #if FEATURE_CAPTURE
-      var lastShown: DictationUpdate?
-    #endif
     for await update in pipeline.updates {
       #if FEATURE_CAPTURE
-        captureKey.didUpdate(update)
-        // A capture saved mid-dictation changes nothing the overlay or menus show.
-        var shown = update
-        shown.captures = []
-        if shown == lastShown { continue }
-        lastShown = shown
+        captureFeature.didUpdate(update)
       #endif
       if shortcuts.absorb(update) { continue }
       feedback.show(update)
@@ -300,7 +288,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     systemWatch?.cancel()
     pipelineRun?.cancel()
     #if FEATURE_CAPTURE
-      captureWatch?.cancel()
+      grantWatch?.cancel()
+      captureFeature.stop()
     #endif
     if let pipelineRun { _ = await withDeadline(.seconds(1.5)) { await pipelineRun.value } }
     await input.capture.cancel()
@@ -369,32 +358,6 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
       let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
       await Self.warmFocus(of: app?.processIdentifier)
     }
-  }
-
-  /// Captures need the database: without history there is nowhere to keep them, so the
-  /// pipeline gets no capture store.
-  private func withScreenCaptures(_ services: DictationServices) async -> DictationServices {
-    #if FEATURE_CAPTURE
-      guard let database = history.database else { return services }
-      let captures = CaptureStore(root: AppData.directory, database: database)
-      await captures.prepare()
-      captureKey.capturesFolder = captures.folder
-      capturesFolder = captures.folder
-      captureWatch = Task.detached { await captures.watchTrash() }
-      var services = services
-      services.screenCaptures = captures.sink
-      if let paster {
-        let folder = captures.folder
-        services.pasteCaptures = { transcript, shots, kind in
-          let saved = SavedAttachments(shots, in: folder)
-          if saved.missing > 0 {
-            logger.notice("\(saved.missing, privacy: .public) capture files are gone; pasting without them")
-          }
-          return await paster.paste(saved.attachments, then: transcript, kind: kind)
-        }
-      }
-    #endif
-    return services
   }
 
   @concurrent private nonisolated static func warmFocus(of processIdentifier: pid_t?) async {

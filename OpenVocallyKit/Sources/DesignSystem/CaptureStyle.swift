@@ -1,6 +1,7 @@
 #if FEATURE_CAPTURE
   import CoreGraphics
   import Foundation
+  import SwiftUI
 
   /// The capture overlay's colours, strokes and opacities for one mode and one contrast setting.
   /// Every value is a token: the overlay itself holds no literal opacity or width.
@@ -51,6 +52,9 @@
     /// The secondary text in the mode chip.
     static let chipHintOpacity = 0.6
     static let flashFade: TimeInterval = 0.14
+    /// A strong ease-out: the flash drops fast, then lingers.
+    static let flashCurve = UnitCurve.bezier(
+      startControlPoint: UnitPoint(x: 0.23, y: 1), endControlPoint: UnitPoint(x: 0.32, y: 1))
     static let flashHoldReduced: TimeInterval = 0.1
     /// How long `✓ Added` replaces a chip after a pick.
     public static let confirmDuration: Duration = .milliseconds(900)

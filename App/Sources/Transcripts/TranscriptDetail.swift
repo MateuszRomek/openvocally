@@ -5,10 +5,6 @@ import Storage
 import SwiftUI
 import os
 
-#if FEATURE_CAPTURE
-  import Paste
-#endif
-
 private let logger = Logger(subsystem: "com.openvocally.app", category: "transcripts")
 
 /// The selected transcript in the inspector: what is stored about it, the full text, Copy and
@@ -28,10 +24,6 @@ struct TranscriptDetailPane: View {
 
   @State private var load: Load = .empty
   @State private var copied = false
-  #if FEATURE_CAPTURE
-    @State private var captures: [PasteAttachment] = []
-    @Environment(\.capturesFolder) private var capturesFolder
-  #endif
   @Environment(\.calendar) private var calendar
 
   var body: some View {
@@ -57,17 +49,8 @@ struct TranscriptDetailPane: View {
       return
     }
     do {
-      #if FEATURE_CAPTURE
-        async let shown = readCaptures(id)
-      #endif
       let detail = try await database.transcript(id: id)
-      #if FEATURE_CAPTURE
-        let read = try await shown
-        guard !Task.isCancelled else { return }
-        captures = read
-      #else
-        guard !Task.isCancelled else { return }
-      #endif
+      guard !Task.isCancelled else { return }
       load = detail.map(Load.loaded) ?? .empty
     } catch is CancellationError {
     } catch {
@@ -75,21 +58,6 @@ struct TranscriptDetailPane: View {
       load = .failed
     }
   }
-
-  #if FEATURE_CAPTURE
-    /// The transcript's captures, or none when they cannot be read: the text still shows.
-    private func readCaptures(_ id: TranscriptItem.ID) async throws(CancellationError) -> [PasteAttachment] {
-      guard let folder = capturesFolder else { return [] }
-      do {
-        return try await database.captures(transcriptID: id).compactMap { PasteAttachment($0, in: folder) }
-      } catch is CancellationError {
-        throw CancellationError()
-      } catch {
-        logger.error("Reading captures failed: \(String(describing: error), privacy: .private)")
-        return []
-      }
-    }
-  #endif
 
   /// The header, then the text filling the pane, then one quiet line of what is stored about the
   /// dictation, pinned to the bottom so the text starts right under the header.
@@ -108,11 +76,7 @@ struct TranscriptDetailPane: View {
           .padding(.horizontal, .l)
           .padding(.vertical, .s)
         #if FEATURE_CAPTURE
-          if !captures.isEmpty {
-            CaptureStrip(items: captures)
-              .padding(.horizontal, .l)
-              .padding(.bottom, .s)
-          }
+          TranscriptCaptures(id: detail.id, database: database)
         #endif
       }
       .id(detail.id)

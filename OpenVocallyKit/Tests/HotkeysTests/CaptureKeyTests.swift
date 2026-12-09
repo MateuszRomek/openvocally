@@ -21,7 +21,7 @@
     @Test(arguments: [DictationPhase.starting(.toggle), .recording(.toggle)])
     func firesDuringToggleDictation(phase: DictationPhase) {
       var m = matcher(phase: phase)
-      #expect(m.handle(optionS) == Verdict(.consume, emit: .capture))
+      #expect(m.handle(optionS) == .capture)
       #expect(m.handle(.up(.s, [.option])) == Verdict(.consume))
     }
 
@@ -48,8 +48,8 @@
       armed.phaseDidChange(to: .recording(.toggle))
       var idle = HotkeyMatcher(bindings: bindings)
       idle.setCaptureEnabled(true)
-      #expect(doubleTap(&armed).contains(.capture))
-      #expect(!doubleTap(&idle).contains(.capture))
+      #expect(doubleTap(&armed))
+      #expect(!doubleTap(&idle))
     }
 
     @Test func pressGoesToCaptureKeysNotToDictation() async {
@@ -66,11 +66,11 @@
       #expect(presses == 1)
     }
 
-    private func doubleTap(_ m: inout HotkeyMatcher) -> [DictationCommand] {
+    private func doubleTap(_ m: inout HotkeyMatcher) -> Bool {
       let t0 = HostTime(ticks: 0)
       let held = KeyEvent.flags(.control)
       let none = KeyEvent.flags([])
-      return [held, none, held].flatMap { m.handle($0, at: t0).emits } + m.handle(none, at: t0).emits
+      return [held, none, held, none].map { m.handle($0, at: t0) }.contains(where: \.capture)
     }
   }
 #endif
