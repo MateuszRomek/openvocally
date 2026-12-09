@@ -224,7 +224,7 @@
       return true
     }
 
-    nonisolated static func isCaptureName(_ name: String) -> Bool {
+    public nonisolated static func isCaptureName(_ name: String) -> Bool {
       name.wholeMatch(of: /[0-9]{8}-[0-9]{6}-[0-9]{3}-[0-9a-f]{12}\.(png|mp4)/) != nil
     }
 

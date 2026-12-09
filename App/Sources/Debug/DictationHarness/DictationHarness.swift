@@ -203,9 +203,10 @@
       /// Deletes capture files before paste-last: drop-one the first by name, drop-all every one.
       private static func dropCaptures(_ mode: String) {
         let folder = CaptureStore.folder(in: AppData.directory)
-        let files =
-          ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
-          .filter { !$0.hasDirectoryPath }
+        let listed = try? FileManager.default.contentsOfDirectory(
+          at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+        let files = (listed ?? [])
+          .filter { CaptureStore.isCaptureName($0.lastPathComponent) }
           .sorted { $0.lastPathComponent < $1.lastPathComponent }
         let doomed = mode == "drop-all" ? files : mode == "drop-one" ? Array(files.prefix(1)) : []
         for file in doomed { try? FileManager.default.removeItem(at: file) }

@@ -58,6 +58,9 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
   @ObservationIgnored private var pipeline: DictationPipeline?
   @ObservationIgnored private var pipelineRun: Task<Void, Never>?
   @ObservationIgnored private var systemWatch: Task<Void, Never>?
+  #if FEATURE_CAPTURE
+    @ObservationIgnored private var grantWatch: Task<Void, Never>?
+  #endif
   @ObservationIgnored private var shutdown: Task<Void, Never>?
 
   @ObservationIgnored private let transcription: TranscriptionRuntime
@@ -163,6 +166,18 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     let archive = RecordingArchive(root: AppData.directory.appending(path: "recordings"))
     async let archiveReady: Void = archive.prepare()
     await history.open()
+    #if FEATURE_CAPTURE
+      // Starts before the hotkeys, which wait for Accessibility, so a Screen Recording grant
+      // made meanwhile still clears the Settings badge.
+      let screenCapture = captureFeature.screenCapture
+      grantWatch = Task {
+        for await _ in NotificationCenter.default.notifications(
+          named: NSApplication.didBecomeActiveNotification)
+        {
+          screenCapture.refreshGrant()
+        }
+      }
+    #endif
     guard let hotkeys = await shortcuts.start() else { return }
     systemWatch = Task { await watchSystem(hotkeys) }
     Task { await warmFocusProbe() }
@@ -273,6 +288,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     systemWatch?.cancel()
     pipelineRun?.cancel()
     #if FEATURE_CAPTURE
+      grantWatch?.cancel()
       captureFeature.stop()
     #endif
     if let pipelineRun { _ = await withDeadline(.seconds(1.5)) { await pipelineRun.value } }
@@ -288,17 +304,11 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
   private func watchSystem(_ hotkeys: Hotkeys) async {
     let workspace = NSWorkspace.shared.notificationCenter
     let shortcuts = shortcuts
-    #if FEATURE_CAPTURE
-      let screenCapture = captureFeature.screenCapture
-    #endif
     await withDiscardingTaskGroup { group in
       group.addTask {
         for await _ in NotificationCenter.default.notifications(
           named: NSApplication.didBecomeActiveNotification)
         {
-          #if FEATURE_CAPTURE
-            await screenCapture.refreshGrant()
-          #endif
           await shortcuts.check(hotkeys, reason: "app activation")
         }
       }
