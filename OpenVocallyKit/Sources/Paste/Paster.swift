@@ -33,13 +33,6 @@ public enum ManualPasteResult: Sendable, Equatable {
 public enum PasteKind: Sendable {
   case dictation
   case pasteLast
-
-  var restoreDelay: Duration {
-    switch self {
-    case .dictation: .milliseconds(420)
-    case .pasteLast: .milliseconds(700)
-    }
-  }
 }
 
 private let logger = Logger(subsystem: "com.openvocally.app", category: "paste")
@@ -55,6 +48,12 @@ public actor Paster {
   private let frontmostApp: @Sendable () -> TargetApp?
   private let sleep: @Sendable (Duration) async -> Void
   static let manualRestoreDelay: Duration = .milliseconds(900)
+  /// The restore waits for the target to read the text, since an app can read it well after
+  /// ⌘V (Safari: up to ~830 ms). Unread, the clipboard is restored after this long.
+  static let readCap: Duration = .milliseconds(1500)
+  /// After a read, how long the target may go without reading again before the restore. Apps
+  /// read several types, and Safari reads more than once.
+  static let readSettle: Duration = .milliseconds(100)
 
   private let focusedField: @Sendable () -> FocusedField
   /// Open from our first write until its restore, so a quit mid-paste still restores.
@@ -126,7 +125,7 @@ public actor Paster {
           latencySignposter.emitEvent(
             "LB-02-keyPost", "ms=\(ms, format: .fixed(precision: 2), privacy: .public)")
         }
-        scheduleRestore(after: kind.restoreDelay)
+        scheduleRestoreAfterRead()
         return .pasted(target: target, at: at)
       }
       logger.error("Cmd+V attempt \(attempt, privacy: .public) failed")
@@ -183,6 +182,32 @@ public actor Paster {
     restoreTimer = Task {
       await sleep(delay)
       guard !Task.isCancelled else { return }
+      self.restoreIfOpen(transaction)
+    }
+  }
+
+  private func scheduleRestoreAfterRead() {
+    guard let transaction = open else { return }
+    let sleep = self.sleep
+    restoreTimer = Task {
+      let reads = transaction.reads
+      await withTaskGroup(of: Void.self) { group in
+        group.addTask { await reads.firstRead() }
+        group.addTask { await sleep(Self.readCap) }
+        await group.next()
+        group.cancelAll()
+      }
+      guard !Task.isCancelled else { return }
+      if reads.read.isEmpty {
+        logger.notice("Paste unread after \(Self.readCap, privacy: .public); restoring")
+      } else {
+        var seen = 0
+        repeat {
+          seen = reads.read.count
+          await sleep(Self.readSettle)
+          guard !Task.isCancelled else { return }
+        } while reads.read.count != seen
+      }
       self.restoreIfOpen(transaction)
     }
   }

@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 struct PasteboardRepresentation: Sendable, Equatable {
   let type: String
@@ -17,6 +18,33 @@ protocol Pasteboard: Sendable {
   /// Clears the board, writes `items` as separate items and returns the new change count.
   /// `currentHostOnly` keeps the write off Universal Clipboard.
   func replace(with items: [PasteboardItemSnapshot], currentHostOnly: Bool) -> Int
+  /// Writes `item` on this host only and serves its data on demand, recording each read the
+  /// target makes in `reads`. Returns the new change count.
+  func replaceObserved(with item: PasteboardItemSnapshot, reads: PasteboardReads) -> Int
+}
+
+/// The types a target read from our pasteboard item, in the order it read them. A read is the
+/// only cross-app signal that a paste was consumed.
+final class PasteboardReads: Sendable {
+  private let types = Mutex<[String]>([])
+  private let events: AsyncStream<Void>
+  private let continuation: AsyncStream<Void>.Continuation
+
+  init() {
+    (events, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+  }
+
+  var read: [String] { types.withLock { $0 } }
+
+  func record(_ type: String) {
+    types.withLock { $0.append(type) }
+    continuation.yield()
+  }
+
+  /// Returns at the first read, or when the task is cancelled.
+  func firstRead() async {
+    for await _ in events { return }
+  }
 }
 
 enum PasteboardMarker {
@@ -40,18 +68,22 @@ struct ClipboardTransaction: Sendable {
   let saved: [PasteboardItemSnapshot]
   private(set) var ownedChangeCount: Int
   private let text: String
+  /// Reads of our write, so the restore can wait until the target took the text.
+  let reads = PasteboardReads()
 
   static func begin(on pasteboard: some Pasteboard, writing text: String) -> ClipboardTransaction {
     let saved = pasteboard.readItems()
-    let count = pasteboard.replace(with: [ownedItem(text)], currentHostOnly: true)
-    return ClipboardTransaction(saved: saved, ownedChangeCount: count, text: text)
+    let transaction = ClipboardTransaction(saved: saved, ownedChangeCount: 0, text: text)
+    var written = transaction
+    written.ownedChangeCount = pasteboard.replaceObserved(with: ownedItem(text), reads: transaction.reads)
+    return written
   }
 
   /// Retry: writes the text again and owns the new change count. False, writing
   /// nothing, when someone copied since our write: their copy wins.
   mutating func rewrite(on pasteboard: some Pasteboard) -> Bool {
     guard isCurrent(on: pasteboard) else { return false }
-    ownedChangeCount = pasteboard.replace(with: [Self.ownedItem(text)], currentHostOnly: true)
+    ownedChangeCount = pasteboard.replaceObserved(with: Self.ownedItem(text), reads: reads)
     return true
   }
 
