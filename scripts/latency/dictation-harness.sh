@@ -166,7 +166,8 @@ esac
 
 if [[ "${DEBUG_APP_LOCK_HELD:-}" != 1 ]]; then
   exec scripts/with-debug-app.sh scripts/latency/dictation-harness.sh --runs "$runs" --fixture "$fixture_id" \
-    --mode "$mode" --paste "$paste" --screenshots "$screenshots" ${video:+--video "$video"} ${model:+--model "$model"}
+    --mode "$mode" --paste "$paste" --screenshots "$screenshots" ${video:+--video "$video"} ${model:+--model "$model"} \
+    ${paste_last:+--paste-last "$paste_last"}
 fi
 
 row="$(awk -F'\t' -v id="$fixture_id" 'NR > 1 && $1 == id' scripts/fixtures/fixtures.tsv)"
