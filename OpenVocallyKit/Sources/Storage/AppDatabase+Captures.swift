@@ -42,7 +42,7 @@ import GRDB
     }
 
     /// The saved captures of one transcript, in the order they were taken.
-    func captures(transcriptID: TranscriptItem.ID) async throws -> [ScreenCapture] {
+    public func captures(transcriptID: TranscriptItem.ID) async throws -> [ScreenCapture] {
       try await writer.read { db in
         try Row.fetchAll(
           db,

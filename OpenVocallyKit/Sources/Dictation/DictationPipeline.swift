@@ -282,15 +282,9 @@ public final class DictationPipeline: Sendable {
       case .discardCaptures(let captures):
         return .recording { await services.screenCaptures.discard(captures) }
       case .pasteCaptures(let id, let transcript, let captures):
-        return .concurrent {
-          let outcome =
-            if let pasteCaptures = services.pasteCaptures {
-              await pasteCaptures(transcript, captures)
-            } else {
-              await services.paste(transcript, .dictation)
-            }
-          inbox.yield(Self.event(for: outcome, id))
-        }
+        return pasteCaptures(id, transcript, captures, .dictation)
+      case .pasteLastCaptures(let id, let transcript, let captures):
+        return pasteCaptures(id, transcript, captures, .pasteLast)
       case .expireCaptureWait(let id, let after):
         return .concurrent {
           await services.sleep(after)
@@ -299,6 +293,24 @@ public final class DictationPipeline: Sendable {
     #endif
     }
   }
+
+  #if FEATURE_CAPTURE
+    private func pasteCaptures(
+      _ id: SessionID, _ transcript: Transcript, _ captures: [ScreenCapture], _ kind: PasteKind
+    ) -> Route {
+      let services = services
+      let inbox = inboxContinuation
+      return .concurrent {
+        let outcome =
+          if let pasteCaptures = services.pasteCaptures {
+            await pasteCaptures(transcript, captures, kind)
+          } else {
+            await services.paste(transcript, kind)
+          }
+        inbox.yield(Self.event(for: outcome, id))
+      }
+    }
+  #endif
 
   private static func event(for outcome: PasteOutcome, _ id: SessionID) -> DictationEvent {
     switch outcome {

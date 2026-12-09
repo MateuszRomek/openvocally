@@ -26,6 +26,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
   #if FEATURE_CAPTURE
     let screenCapture = ScreenCapture()
     @ObservationIgnored private let captureKey = CaptureKey()
+    /// The one captures folder: the store's, injected into the views that show captures.
+    private(set) var capturesFolder: URL?
   #endif
   /// The add-ons this build ships.
   let extensions: AppExtensions
@@ -377,13 +379,18 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
       let captures = CaptureStore(root: AppData.directory, database: database)
       await captures.prepare()
       captureKey.capturesFolder = captures.folder
+      capturesFolder = captures.folder
       captureWatch = Task.detached { await captures.watchTrash() }
       var services = services
       services.screenCaptures = captures.sink
       if let paster {
         let folder = captures.folder
-        services.pasteCaptures = { transcript, shots in
-          await paster.paste(shots.map { PasteAttachment($0, in: folder) }, then: transcript)
+        services.pasteCaptures = { transcript, shots, kind in
+          let saved = SavedAttachments(shots, in: folder)
+          if saved.missing > 0 {
+            logger.notice("\(saved.missing, privacy: .public) capture files are gone; pasting without them")
+          }
+          return await paster.paste(saved.attachments, then: transcript, kind: kind)
         }
       }
     #endif

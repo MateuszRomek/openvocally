@@ -186,10 +186,34 @@
           failure: phase.flatMap(failure(of:)) ?? (phase == nil ? "timed out" : nil))
         results.append(result)
         append(result)
+        #if FEATURE_CAPTURE
+          if let mode = UserDefaults.standard.string(forKey: "harnessPasteLast") {
+            try? await Task.sleep(for: .seconds(1))
+            dropCaptures(mode)
+            keys.yield(StampedCommand(command: .pasteLast, at: .now()))
+            try? await Task.sleep(for: .seconds(6))
+          }
+        #endif
         try? await Task.sleep(for: gap)
       }
       return (model, .played)
     }
+
+    #if FEATURE_CAPTURE
+      /// Deletes capture files before paste-last: drop-one the first by name, drop-all every one.
+      private static func dropCaptures(_ mode: String) {
+        let folder = CaptureStore.folder(in: AppData.directory)
+        let files =
+          ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
+          .filter { !$0.hasDirectoryPath }
+          .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        let doomed = mode == "drop-all" ? files : mode == "drop-one" ? Array(files.prefix(1)) : []
+        for file in doomed { try? FileManager.default.removeItem(at: file) }
+        logger.notice(
+          "Paste-last \(mode, privacy: .public): deleted \(doomed.count, privacy: .public) of \(files.count, privacy: .public) capture files"
+        )
+      }
+    #endif
 
     private static func failure(of phase: DictationPhase) -> String? {
       if case .failed(let reason) = phase { return String(describing: reason) }
@@ -327,12 +351,12 @@
         }
         #if FEATURE_CAPTURE
           if let captureFolder {
-            services.pasteCaptures = { transcript, shots in
+            services.pasteCaptures = { transcript, shots, kind in
               let order = shots.map(\.fileName).joined(separator: "\n")
               try? Data(order.utf8).write(
                 to: captureFolder.deletingLastPathComponent().appending(path: "paste-order.txt"))
               let outcome = await paster.paste(
-                shots.map { PasteAttachment($0, in: captureFolder) }, then: transcript)
+                shots.compactMap { PasteAttachment($0, in: captureFolder) }, then: transcript, kind: kind)
               if case .pasted(_, let at) = outcome { recorder.record(transcript.text, at: at) }
               return outcome
             }

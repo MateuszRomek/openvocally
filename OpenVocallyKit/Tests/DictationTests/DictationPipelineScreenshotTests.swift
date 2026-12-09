@@ -45,7 +45,7 @@
   struct DictationPipelineScreenshotTests {
     private func pipeline(
       _ store: FakeCaptureStore, sleep: @escaping @Sendable (Duration) async -> Void = { _ in },
-      pasteCaptures: (@Sendable (Transcript, [ScreenCapture]) async -> PasteOutcome)? = nil
+      pasteCaptures: (@Sendable (Transcript, [ScreenCapture], PasteKind) async -> PasteOutcome)? = nil
     ) -> DictationPipeline {
       let (commands, _) = AsyncStream<StampedCommand>.makeStream()
       var services = DictationServices(
@@ -99,7 +99,7 @@
       let pasted = Mutex<[(String, [ScreenCapture])]>([])
       let pipeline = pipeline(
         store,
-        pasteCaptures: { transcript, captures in
+        pasteCaptures: { transcript, captures, _ in
           pasted.withLock { $0.append((transcript.text, captures)) }
           return .pasted(target: nil, at: HostTime(ticks: 300))
         })

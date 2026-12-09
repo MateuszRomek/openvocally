@@ -41,6 +41,15 @@ struct CaptureDatabaseTests {
     #expect(captures[0].kind == .screenshot)
   }
 
+  @Test func aTranscriptWithoutCapturesReadsNone() async throws {
+    let database = try AppDatabase.inMemory()
+    try await database.save(try entry("hello", session: 1))
+    try await database.save(try entryWithCaptures(session: 2))
+    let items = try await database.transcriptPage(limit: 2).items
+    #expect(try await database.captures(transcriptID: try #require(items.first).id).count == 3)
+    #expect(try await database.captures(transcriptID: try #require(items.last).id).isEmpty)
+  }
+
   @Test func aCaptureThatFailsToInsertRollsBackTheWholeSave() async throws {
     let database = try AppDatabase.inMemory()
     try await database.save(try entryWithCaptures())

@@ -20,8 +20,12 @@
 
     /// Keeps the captures in `root/Captures`, next to the database.
     public init(root: URL, database: AppDatabase) {
-      self.init(
-        folder: root.appending(path: "Captures", directoryHint: .isDirectory), database: database)
+      self.init(folder: Self.folder(in: root), database: database)
+    }
+
+    /// The captures folder under `root`.
+    public static func folder(in root: URL) -> URL {
+      root.appending(path: "Captures", directoryHint: .isDirectory)
     }
 
     init(
