@@ -237,6 +237,9 @@ public final class Hotkeys: Sendable {
   func handle(_ event: KeyEvent, at stamp: HostTime = .now()) -> Verdict {
     transition(at: stamp) { matcher in
       let verdict = matcher.handle(event, at: stamp)
+      #if FEATURE_CAPTURE
+        if verdict.capture { captureContinuation.yield(stamp) }
+      #endif
       return (verdict, verdict.emits)
     }
   }
@@ -284,12 +287,6 @@ public final class Hotkeys: Sendable {
     matcher.withLock { matcher in
       let (result, emitted) = body(&matcher)
       for command in emitted {
-        #if FEATURE_CAPTURE
-          if command == .capture {
-            captureContinuation.yield(stamp)
-            continue
-          }
-        #endif
         continuation.yield(StampedCommand(command: command, at: stamp))
       }
       return result

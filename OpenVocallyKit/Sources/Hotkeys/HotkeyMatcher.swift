@@ -36,6 +36,16 @@ public struct Verdict: Sendable, Equatable {
   /// In order. Two only when a key-down both ends a one-key hold and fires its own chord,
   /// such as Right ⌘ held, then ⌘K bound to toggle: [.holdAbort, .toggle].
   public let emits: [DictationCommand]
+  #if FEATURE_CAPTURE
+    /// The Capture key fired. Kept apart from `emits`: it never reaches the dictation machine.
+    public internal(set) var capture = false
+
+    static let capture: Verdict = {
+      var verdict = Verdict(.consume)
+      verdict.capture = true
+      return verdict
+    }()
+  #endif
 
   public init(_ disposition: Disposition, emit: DictationCommand? = nil) {
     self.init(disposition, emits: emit.map { [$0] } ?? [])
@@ -47,6 +57,14 @@ public struct Verdict: Sendable, Equatable {
   }
 
   public static let pass = Verdict(.pass)
+
+  func prepending(_ commands: [DictationCommand]) -> Verdict {
+    var verdict = Verdict(disposition, emits: commands + emits)
+    #if FEATURE_CAPTURE
+      verdict.capture = capture
+    #endif
+    return verdict
+  }
 }
 
 /// What the tap is listening for. One owner replaces a paused flag.
@@ -115,25 +133,27 @@ public struct HotkeyMatcher: Sendable {
     switch event {
     case .modifiersChanged(let next):
       var emits = holdFlagsChanged(next)
-      if let key = doubleTap.modifiersChanged(next.modifiers, at: time), mode == .live,
-        let command = doubleTapCommand(bindings.actionByTrigger[.doubleTap(key)])
-      {
-        emits.append(command)
+      var action: HotkeyAction?
+      if let key = doubleTap.modifiersChanged(next.modifiers, at: time), mode == .live {
+        action = bindings.actionByTrigger[.doubleTap(key)]
+        if let command = doubleTapCommand(action) { emits.append(command) }
       }
-      return Verdict(.pass, emits: emits)
+      var verdict = Verdict(.pass, emits: emits)
+      #if FEATURE_CAPTURE
+        verdict.capture = action == .capture && captureLive
+      #endif
+      return verdict
     case .pointerDown:
       doubleTap.reset()
       return Verdict(.pass, emits: abortAlone())
     case .down(let key, let modifiers, let isAutorepeat):
       doubleTap.keyEvent(holding: modifiers)
       let aborted = abortAlone()
-      let verdict = keyDown(key, modifiers, isAutorepeat: isAutorepeat)
-      return Verdict(verdict.disposition, emits: aborted + verdict.emits)
+      return keyDown(key, modifiers, isAutorepeat: isAutorepeat).prepending(aborted)
     case .up(let key, let modifiers):
       doubleTap.keyEvent(holding: modifiers)
       let aborted = abortAlone()
-      let verdict = keyUp(key)
-      return Verdict(verdict.disposition, emits: aborted + verdict.emits)
+      return keyUp(key).prepending(aborted)
     }
   }
 
@@ -185,7 +205,7 @@ public struct HotkeyMatcher: Sendable {
       return .pasteLast
     #if FEATURE_CAPTURE
       case .capture:
-        return captureArmed && captureEnabled ? .capture : nil
+        return nil
     #endif
     }
   }
@@ -245,10 +265,8 @@ public struct HotkeyMatcher: Sendable {
     case .pasteLast:
       return Verdict(.consume, emit: .pasteLast)
     #if FEATURE_CAPTURE
-      case .capture where !(captureArmed && captureEnabled):
-        return .pass
       case .capture:
-        return Verdict(.consume, emit: .capture)
+        return captureLive ? .capture : .pass
     #endif
     }
   }
@@ -285,7 +303,7 @@ public struct HotkeyMatcher: Sendable {
     cancelArmed = phase.intent(for: .cancel) != .ignore
     manualPasteArmed = phase.intent(for: .manualPaste) != .ignore
     #if FEATURE_CAPTURE
-      captureArmed = phase == .starting(.toggle) || phase == .recording(.toggle)
+      captureArmed = phase.admitsCapture
     #endif
   }
 
@@ -293,6 +311,8 @@ public struct HotkeyMatcher: Sendable {
     public mutating func setCaptureEnabled(_ enabled: Bool) {
       captureEnabled = enabled
     }
+
+    private var captureLive: Bool { captureArmed && captureEnabled }
   #endif
 
   /// Ends in `.none`, never `.spent`: the release that would clear `.spent` may be the event

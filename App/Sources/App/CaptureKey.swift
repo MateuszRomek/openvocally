@@ -52,16 +52,20 @@
 
     func run(_ hotkeys: Hotkeys, switch screenCapture: ScreenCapture) async {
       self.hotkeys = hotkeys
-      cycle.gate.enabled = screenCapture.enabled
-      hotkeys.setCaptureEnabled(screenCapture.enabled)
+      setEnabled(screenCapture.enabled)
       screenCapture.onEnabledChange = { [weak self] on in
-        hotkeys.setCaptureEnabled(on)
-        self?.cycle.gate.enabled = on
+        self?.setEnabled(on)
         if !on { self?.endCycle() }
       }
       for await pressedAt in hotkeys.captureKeys {
         cycle.press(at: pressedAt)
       }
+    }
+
+    /// The one owner of the switch: the matcher arms on the tap thread, the gate on the main actor.
+    private func setEnabled(_ on: Bool) {
+      hotkeys?.setCaptureEnabled(on)
+      cycle.gate.enabled = on
     }
 
     func didUpdate(_ update: DictationUpdate) {
