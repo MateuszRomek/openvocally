@@ -59,9 +59,11 @@ public actor Paster {
   private let keystroke: any PasteKeystroke
   private let isTrusted: @Sendable () -> Bool
   private let frontmostApp: @Sendable () -> TargetApp?
-  private let frontmostProcess: @Sendable () -> pid_t?
   private let sleep: @Sendable (Duration) async -> Void
-  private let now: @Sendable () -> ContinuousClock.Instant
+  #if FEATURE_CAPTURE
+    private let frontmostProcess: @Sendable () -> pid_t?
+    private let now: @Sendable () -> ContinuousClock.Instant
+  #endif
   static let manualRestoreDelay: Duration = .milliseconds(900)
 
   private let focusedField: @Sendable () -> FocusedField
@@ -72,19 +74,23 @@ public actor Paster {
   private var restoreTimer: Task<Void, Never>?
 
   public init() {
-    self.init(
-      pasteboard: SystemPasteboard(),
-      keystroke: CGPasteKeystroke(),
-      isTrusted: { AXIsProcessTrusted() },
-      frontmostApp: {
-        NSWorkspace.shared.frontmostApplication.map {
-          TargetApp(name: $0.localizedName, bundleIdentifier: $0.bundleIdentifier)
-        }
-      },
-      frontmostProcess: { NSWorkspace.shared.frontmostApplication?.processIdentifier },
-      focusedField: { FocusedField(FocusProbe.read()) },
-      sleep: { try? await Task.sleep(for: $0) }
-    )
+    let frontmostApp: @Sendable () -> TargetApp? = {
+      NSWorkspace.shared.frontmostApplication.map {
+        TargetApp(name: $0.localizedName, bundleIdentifier: $0.bundleIdentifier)
+      }
+    }
+    #if FEATURE_CAPTURE
+      self.init(
+        pasteboard: SystemPasteboard(), keystroke: CGPasteKeystroke(), isTrusted: { AXIsProcessTrusted() },
+        frontmostApp: frontmostApp,
+        frontmostProcess: { NSWorkspace.shared.frontmostApplication?.processIdentifier },
+        focusedField: { FocusedField(FocusProbe.read()) }, sleep: { try? await Task.sleep(for: $0) })
+    #else
+      self.init(
+        pasteboard: SystemPasteboard(), keystroke: CGPasteKeystroke(), isTrusted: { AXIsProcessTrusted() },
+        frontmostApp: frontmostApp, focusedField: { FocusedField(FocusProbe.read()) },
+        sleep: { try? await Task.sleep(for: $0) })
+    #endif
   }
 
   #if DEBUG
@@ -97,24 +103,41 @@ public actor Paster {
     }
   #endif
 
-  init(
-    pasteboard: some Pasteboard, keystroke: some PasteKeystroke,
-    isTrusted: @escaping @Sendable () -> Bool,
-    frontmostApp: @escaping @Sendable () -> TargetApp?,
-    frontmostProcess: @escaping @Sendable () -> pid_t? = { nil },
-    focusedField: @escaping @Sendable () -> FocusedField = { .unknown },
-    sleep: @escaping @Sendable (Duration) async -> Void,
-    now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
-  ) {
-    self.now = now
-    self.focusedField = focusedField
-    self.pasteboard = pasteboard
-    self.keystroke = keystroke
-    self.isTrusted = isTrusted
-    self.frontmostApp = frontmostApp
-    self.frontmostProcess = frontmostProcess
-    self.sleep = sleep
-  }
+  #if FEATURE_CAPTURE
+    init(
+      pasteboard: some Pasteboard, keystroke: some PasteKeystroke,
+      isTrusted: @escaping @Sendable () -> Bool,
+      frontmostApp: @escaping @Sendable () -> TargetApp?,
+      frontmostProcess: @escaping @Sendable () -> pid_t? = { nil },
+      focusedField: @escaping @Sendable () -> FocusedField = { .unknown },
+      sleep: @escaping @Sendable (Duration) async -> Void,
+      now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
+    ) {
+      self.frontmostProcess = frontmostProcess
+      self.now = now
+      self.focusedField = focusedField
+      self.pasteboard = pasteboard
+      self.keystroke = keystroke
+      self.isTrusted = isTrusted
+      self.frontmostApp = frontmostApp
+      self.sleep = sleep
+    }
+  #else
+    init(
+      pasteboard: some Pasteboard, keystroke: some PasteKeystroke,
+      isTrusted: @escaping @Sendable () -> Bool,
+      frontmostApp: @escaping @Sendable () -> TargetApp?,
+      focusedField: @escaping @Sendable () -> FocusedField = { .unknown },
+      sleep: @escaping @Sendable (Duration) async -> Void
+    ) {
+      self.focusedField = focusedField
+      self.pasteboard = pasteboard
+      self.keystroke = keystroke
+      self.isTrusted = isTrusted
+      self.frontmostApp = frontmostApp
+      self.sleep = sleep
+    }
+  #endif
 
   public func paste(_ transcript: Transcript, kind: PasteKind = .dictation) async -> PasteOutcome {
     let start = HostTime.now()
