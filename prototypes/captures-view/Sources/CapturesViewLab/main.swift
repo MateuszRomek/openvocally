@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// `swift run CapturesViewLab [--variant A|B|C|D] [--state one|three|nine|video|missing]
-/// [--light] [--hover N] [--focus N] [--quicklook N] [--snapshot PATH] [--contrast] [--expanded]`
+/// `swift run CapturesViewLab [--variant A|B] [--state one|three|nine|video|missing]
+/// [--light] [--hover N] [--focus N] [--quicklook N] [--snapshot PATH] [--contrast]`
 struct Options {
   var snapshot: String?
 
@@ -23,7 +23,6 @@ struct Options {
       case "--snapshot": options.snapshot = value()
       case "--light": model.dark = false
       case "--contrast": model.contrast = true
-      case "--expanded": model.expanded = true
       default: break
       }
       i += 1
@@ -45,14 +44,12 @@ struct ControlView: View {
       }
       Toggle("Dark", isOn: $model.dark)
       Toggle("Increase Contrast", isOn: $model.contrast)
-      Toggle("Expanded (C more, D into B)", isOn: $model.expanded)
       Text("Tab to a tile, Space for Quick Look, Esc to close it. Click opens; drag a tile out to Finder.")
         .font(.caption)
         .foregroundStyle(.secondary)
     }
     .formStyle(.grouped)
-    .frame(width: 320, height: 300)
-    .onChange(of: model.variant) { model.expanded = false }
+    .frame(width: 320, height: 260)
     .onChange(of: model.state) { model.quickLook = nil }
   }
 }
@@ -80,16 +77,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.terminate(nil)
       }
     } else {
+      FileHandle.standardError.write(Data("CapturesViewLab running. Close the windows or press Ctrl-C to quit.\n".utf8))
       _ = window("Controls", ControlView(model: model), at: NSPoint(x: 60, y: 400))
       NSApp.activate()
     }
+  }
+
+  func applicationWillTerminate(_ notification: Notification) {
+    FileHandle.standardError.write(Data("CapturesViewLab quit.\n".utf8))
   }
 
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
   private func window(_ title: String, _ view: some View, at origin: NSPoint) -> NSWindow {
     let window = NSWindow(
-      contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
+      contentRect: NSRect(x: 0, y: 0, width: 360, height: 300), styleMask: [.titled, .closable], backing: .buffered, defer: false)
     window.title = title
     window.isReleasedWhenClosed = false
     window.contentView = NSHostingView(rootView: view)
@@ -102,7 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 let app = NSApplication.shared
+app.setActivationPolicy(.regular)
 let delegate = AppDelegate()
 app.delegate = delegate
-app.setActivationPolicy(.regular)
 app.run()

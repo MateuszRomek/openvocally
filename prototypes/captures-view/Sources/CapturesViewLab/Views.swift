@@ -16,20 +16,23 @@ enum Radius {
 let readingLineSpacing: CGFloat = 4
 let detailIcon: CGFloat = 32
 let paneWidth: CGFloat = 360
-let rowHeight: CGFloat = 72
-let rowMaxWidth: CGFloat = 200
-let rowMinWidth: CGFloat = 48
+let baselineHeight: CGFloat = 72
+/// 96 pt keeps code and text in a screenshot recognisable; the width clamp scales from 48–200 at 72 pt.
+let rowHeight: CGFloat = 96
+let rowMaxWidth: CGFloat = 267
+let rowMinWidth: CGFloat = 64
+/// Spacing that cuts the last visible tile near its middle in the 9-item row at the 360 pt pane.
+let rowSpacing: CGFloat = 14
+let rowFade: CGFloat = 40
 let hoverAnimation = Animation.easeOut(duration: 0.12)
 
 enum Variant: String, CaseIterable, Identifiable {
-  case A, B, C, D
+  case A, B
   var id: Self { self }
   var label: String {
     switch self {
     case .A: "A · Current"
     case .B: "B · Single row"
-    case .C: "C · Grid"
-    case .D: "D · Chips"
     }
   }
 }
@@ -41,7 +44,6 @@ enum Variant: String, CaseIterable, Identifiable {
     didSet { window?.appearance = NSAppearance(named: dark ? .darkAqua : .aqua) }
   }
   var contrast = false
-  var expanded = false
   var hover: Int?
   var focus: Int?
   var quickLook: Int?
@@ -107,14 +109,6 @@ struct DetailPreview: View {
         .padding(.bottom, Space.s)
     case .B:
       CaptureRow(items: items)
-    case .C:
-      CaptureGrid(items: items)
-    case .D:
-      if model.expanded {
-        CaptureRow(items: items)
-      } else {
-        ChipRow(items: items) { model.expanded = true }
-      }
     }
   }
 
@@ -163,10 +157,10 @@ struct BaselineStrip: View {
                   Image(nsImage: image).resizable().aspectRatio(contentMode: .fit)
                 } else {
                   Image(systemName: "photo").foregroundStyle(.secondary)
-                    .frame(width: rowHeight * 1.6)
+                    .frame(width: baselineHeight * 1.6)
                 }
               }
-              .frame(height: rowHeight)
+              .frame(height: baselineHeight)
               .clipShape(.rect(cornerRadius: Radius.small))
               .overlay(RoundedRectangle(cornerRadius: Radius.small).strokeBorder(.separator))
             }
@@ -233,13 +227,11 @@ struct FadingRow<Content: View>: View {
     var trailing = false
   }
 
-  private let fade: CGFloat = 24
-
   var body: some View {
     ScrollView(.horizontal) {
-      HStack(spacing: Space.s) { content }
+      HStack(spacing: rowSpacing) { content }
         .padding(.horizontal, Space.l)
-        .padding(.vertical, Space.xs)
+        .padding(.vertical, Space.s)
     }
     .scrollIndicators(.never)
     .onScrollGeometryChange(for: Edges.self) { geometry in
@@ -252,10 +244,10 @@ struct FadingRow<Content: View>: View {
     .mask {
       HStack(spacing: 0) {
         LinearGradient(colors: [edges.leading ? .clear : .black, .black], startPoint: .leading, endPoint: .trailing)
-          .frame(width: fade)
+          .frame(width: rowFade)
         Color.black
         LinearGradient(colors: [.black, edges.trailing ? .clear : .black], startPoint: .leading, endPoint: .trailing)
-          .frame(width: fade)
+          .frame(width: rowFade)
       }
     }
   }
@@ -271,74 +263,7 @@ struct CaptureRow: View {
       SectionLabel(count: items.count)
       FadingRow {
         ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-          Tile(item: item, index: index, layout: .row)
-        }
-      }
-    }
-    .padding(.top, Space.s)
-    .padding(.bottom, Space.s)
-  }
-}
-
-// MARK: C · Grid
-
-struct CaptureGrid: View {
-  let items: [Capture]
-  @Environment(LabModel.self) private var model
-  private static let limit = 6
-
-  var body: some View {
-    let shown = model.expanded ? items : Array(items.prefix(Self.limit))
-    VStack(alignment: .leading, spacing: Space.s) {
-      SectionLabel(count: items.count)
-      LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: Space.s)], spacing: Space.s) {
-        ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
-          Tile(item: item, index: index, layout: .grid)
-        }
-      }
-      .padding(.horizontal, Space.l)
-      if items.count > Self.limit && !model.expanded {
-        Button("Show \(items.count - Self.limit) more") { model.expanded = true }
-          .buttonStyle(.borderless)
-          .font(.subheadline)
-          .padding(.horizontal, Space.l)
-      }
-    }
-    .padding(.top, Space.s)
-    .padding(.bottom, Space.m)
-  }
-}
-
-// MARK: D · Chips
-
-struct ChipRow: View {
-  let items: [Capture]
-  let expand: () -> Void
-  @Environment(\.increaseContrast) private var contrast
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: Space.xs) {
-      SectionLabel(count: items.count)
-      FadingRow {
-        ForEach(items) { item in
-          Button(action: expand) {
-            HStack(spacing: Space.xs) {
-              Image(systemName: item.kind == .video ? "video" : "photo")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-              Text(item.name).font(.callout).lineLimit(1)
-                .strikethrough(item.missing)
-                .foregroundStyle(item.missing ? .secondary : .primary)
-              Text(item.detail).font(.caption).monospacedDigit().foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, Space.s)
-            .frame(height: 24)
-            .background(.primary.opacity(0.06), in: Capsule())
-            .overlay(Capsule().strokeBorder(.primary.opacity(contrast ? 0.45 : 0.1)))
-            .contentShape(Capsule())
-          }
-          .buttonStyle(.plain)
-          .help("Show captures")
+          Tile(item: item, index: index)
         }
       }
     }
@@ -350,11 +275,8 @@ struct ChipRow: View {
 // MARK: Tile
 
 struct Tile: View {
-  enum Layout { case row, grid }
-
   let item: Capture
   let index: Int
-  let layout: Layout
 
   @Environment(LabModel.self) private var model
   @Environment(\.increaseContrast) private var contrast
@@ -374,7 +296,12 @@ struct Tile: View {
       .clipShape(shape)
       .overlay { shape.fill(.white.opacity(lifted ? 0.1 : 0)) }
       .overlay { shape.strokeBorder(.primary.opacity(contrast ? 0.5 : 0.12), lineWidth: contrast ? 1 : 0.5) }
-      .overlay(alignment: .bottomLeading) { if item.kind == .video && !item.missing { badge } }
+      .overlay(alignment: .bottomLeading) {
+        if item.kind == .video && !item.missing {
+          Badge(text: "▶ \(item.duration ?? "")", size: 11)
+        }
+      }
+      .overlay(alignment: .topLeading) { Badge(text: "\(index + 1)", size: 10) }
       .shadow(color: .black.opacity(lifted ? 0.28 : 0), radius: lifted ? 6 : 0, y: lifted ? 2 : 0)
       .offset(y: lifted ? -1 : 0)
       .animation(hoverAnimation, value: lifted)
@@ -398,19 +325,15 @@ struct Tile: View {
         if !item.missing { NSWorkspace.shared.open(item.file) }
       }
       .onDrag { item.missing ? NSItemProvider() : (NSItemProvider(contentsOf: item.file) ?? NSItemProvider()) }
+      .contextMenu { menu }
       .help(item.missing ? "\(item.name) was deleted" : item.name)
       .accessibilityElement()
       .accessibilityLabel(item.missing ? "\(item.name), deleted" : item.name)
       .accessibilityAddTraits(.isButton)
   }
 
-  @ViewBuilder private var framed: some View {
-    switch layout {
-    case .row:
-      thumb.frame(width: rowWidth, height: rowHeight, alignment: .topLeading)
-    case .grid:
-      Color.clear.aspectRatio(4 / 3, contentMode: .fit).overlay(alignment: .topLeading) { thumb }
-    }
+  private var framed: some View {
+    thumb.frame(width: rowWidth, height: rowHeight, alignment: .topLeading)
   }
 
   @ViewBuilder private var thumb: some View {
@@ -429,16 +352,35 @@ struct Tile: View {
     }
   }
 
-  private var badge: some View {
-    HStack(spacing: Space.xxs) {
-      Image(systemName: "play.fill").font(.system(size: 7, weight: .bold))
-      Text(item.duration ?? "").font(.caption2.weight(.semibold)).monospacedDigit()
+  @ViewBuilder private var menu: some View {
+    if item.missing {
+      Button("File deleted") {}.disabled(true)
+    } else {
+      Button("Open") { NSWorkspace.shared.open(item.file) }
+      Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.file]) }
+      Button("Copy") {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.writeObjects([item.file as NSURL])
+      }
+      Button("Paste again") { print("Paste again: \(item.name)") }
     }
-    .foregroundStyle(.white)
-    .padding(.horizontal, 5)
-    .padding(.vertical, Space.xxs)
-    .background(.black.opacity(contrast ? 0.85 : 0.6), in: Capsule())
-    .padding(Space.xs)
+  }
+}
+
+/// White text on a black 55 % capsule, readable over any poster.
+struct Badge: View {
+  let text: String
+  let size: CGFloat
+  @Environment(\.increaseContrast) private var contrast
+
+  var body: some View {
+    Text(text)
+      .font(.system(size: size, weight: .medium).monospacedDigit())
+      .foregroundStyle(.white)
+      .padding(.horizontal, 5)
+      .padding(.vertical, 1)
+      .background(.black.opacity(contrast ? 0.85 : 0.55), in: Capsule())
+      .padding(6)
   }
 }
 
