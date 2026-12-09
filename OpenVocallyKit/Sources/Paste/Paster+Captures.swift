@@ -10,10 +10,6 @@
     /// it after the read: Safari read a screenshot's URL 85 ms after its Cmd+V, then dropped it
     /// when the next Cmd+V came 150 ms later.
     static let fileReadSettle: Duration = .milliseconds(400)
-    /// After an unread capture, how long the rest waits for the queued Cmd+V before its own, and
-    /// then stays on the clipboard: Safari ran queued Cmd+Vs into a plain textarea over 3 s
-    /// late, and a late one must not paste the restored clipboard.
-    static let lateReadTimeout: Duration = .seconds(3)
 
     /// One capture paste: what was on the clipboard before, where it goes, and in what order.
     struct CaptureRun {
@@ -66,7 +62,7 @@
       guard let item = run.plan.item(at: text) else { return .failed(.keystrokeFailed) }
       let reads = PasteboardReads()
       write(item, reads: reads, run)
-      return await postLast(item, reads: reads, step: text, timeout: Self.readTimeout, run)
+      return await postLast(item, reads: reads, step: text, timeout: Self.lateReadTimeout, run)
     }
 
     /// Pastes one capture and waits for the target to read it.

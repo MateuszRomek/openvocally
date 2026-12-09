@@ -57,13 +57,41 @@ struct PasterTests {
     #expect(log.recorded == [.milliseconds(200)])
   }
 
-  @Test func `an unread paste restores the clipboard at the 1.5 s cap`() async throws {
+  @Test func `an unread paste restores the clipboard at the 3 s cap`() async throws {
     let board = FakePasteboard(items: [previous])
     let log = SleepLog()
     let paster = paster(board, FakeKeystroke(results: [true]), sleep: log.instant, now: log.now)
     #expect(await paster.paste(try hello()) == .pasted(target: notes, at: HostTime(ticks: 42)))
     await paster.waitForPendingRestore()
-    #expect(log.elapsed == Paster.readTimeout)
+    #expect(log.elapsed == Paster.lateReadTimeout)
+    #expect(Paster.lateReadTimeout == .seconds(3))
+    #expect(board.items == [previous])
+  }
+
+  @Test func `awaiting the pending restore returns once the unread paste is restored`() async throws {
+    let board = FakePasteboard(items: [previous])
+    let log = SleepLog()
+    let paster = paster(board, FakeKeystroke(results: [true]), sleep: log.instant, now: log.now)
+    _ = await paster.paste(try hello())
+    #expect(await paster.awaitPendingRestore(timeout: Paster.lateReadTimeout + .seconds(1)))
+    #expect(board.items == [previous])
+  }
+
+  @Test func `a read after 1.5 s still gets the paste and restores 100 ms later`() async throws {
+    let board = FakePasteboard(items: [previous])
+    let log = SleepLog()
+    let paster = paster(
+      board, FakeKeystroke(results: [true]),
+      sleep: { duration in
+        await log.instant(duration)
+        if log.elapsed == .seconds(2) {
+          #expect(board.items != [previous])
+          board.targetReads()
+        }
+      }, now: log.now)
+    _ = await paster.paste(try hello())
+    await paster.waitForPendingRestore()
+    #expect(log.elapsed == .seconds(2) + Paster.readSettle)
     #expect(board.items == [previous])
   }
 

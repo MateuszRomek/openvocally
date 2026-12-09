@@ -59,6 +59,10 @@ public actor Paster {
   /// ⌘V (Safari: up to ~830 ms). Unread, the clipboard is restored after this long, and the
   /// next capture paste goes ahead.
   static let readTimeout: Duration = .milliseconds(1500)
+  /// How long an unread text paste, or the rest after an unread capture, keeps our item on the
+  /// clipboard: under load Safari read a paste after the 1.5 s cap and pasted the restored
+  /// clipboard, and it ran queued Cmd+Vs into a textarea over 3 s late.
+  public static let lateReadTimeout: Duration = .seconds(3)
   static let readTick: Duration = .milliseconds(10)
   /// After a read, how long the target may go without reading another type before the paste
   /// counts as consumed. Apps read several types, and Safari reads more than once.
@@ -155,7 +159,7 @@ public actor Paster {
       }
       if let transaction = open {
         scheduleRestoreAfterRead(
-          transaction, reads: transaction.reads, step: 0, since: at, timeout: Self.readTimeout)
+          transaction, reads: transaction.reads, step: 0, since: at, timeout: Self.lateReadTimeout)
       }
       return .pasted(target: target, at: at)
     }
@@ -212,6 +216,15 @@ public actor Paster {
     if transaction.restore(on: pasteboard) == .skippedBecauseChanged {
       logger.notice("Clipboard changed after the paste; restore skipped")
     }
+  }
+
+  /// Waits up to `timeout` until no paste holds the clipboard. False if one still does.
+  public func awaitPendingRestore(timeout: Duration) async -> Bool {
+    let deadline = environment.now() + timeout
+    while open != nil, environment.now() < deadline {
+      await sleep(Self.readTick)
+    }
+    return open == nil
   }
 
   /// Test hook: waits until a scheduled restore has run or been flushed.

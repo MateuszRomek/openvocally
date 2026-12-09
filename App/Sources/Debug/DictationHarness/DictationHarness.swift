@@ -53,6 +53,9 @@
     private static var shownSession: SessionID?
     private static var terminal: CheckedContinuation<DictationPhase?, Never>?
     private static var terminalID = 0
+    /// The paster whose restore the run waits for, so the app never quits while the target
+    /// may still read the paste.
+    private static var paster: Paster?
 
     struct Parts {
       let provisioner: Provisioner
@@ -86,6 +89,9 @@
           matched: results.filter(\.match).count, accessibilityTrusted: AXIsProcessTrusted(),
           skipped: skipped,
           failure: failure))
+      if let paster, await !paster.awaitPendingRestore(timeout: Paster.lateReadTimeout + .seconds(1)) {
+        logger.error("Dictation harness quit with a restore still pending")
+      }
       logger.notice("Dictation harness finished")
       // From a main-actor job, terminate's nested event loop never runs the main-actor shutdown
       // task that answers terminateLater, so the app would never quit. A run loop timer is not one.
@@ -339,6 +345,7 @@
       if sessionPaste || receiver > 0 {
         let paster = sessionPaste ? Paster() : Paster(postingTo: pid_t(receiver))
         capturePaster = paster
+        Self.paster = paster
         services.paste = { transcript, _ in
           let outcome = await paster.paste(transcript)
           if case .pasted(_, let at) = outcome { recorder.record(transcript.text, at: at) }
