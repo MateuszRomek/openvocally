@@ -328,6 +328,9 @@
         #if FEATURE_CAPTURE
           if let captureFolder {
             services.pasteCaptures = { transcript, shots in
+              let order = shots.map(\.fileName).joined(separator: "\n")
+              try? Data(order.utf8).write(
+                to: captureFolder.deletingLastPathComponent().appending(path: "paste-order.txt"))
               let outcome = await paster.paste(
                 shots.map { PasteAttachment($0, in: captureFolder) }, then: transcript)
               if case .pasted(_, let at) = outcome { recorder.record(transcript.text, at: at) }

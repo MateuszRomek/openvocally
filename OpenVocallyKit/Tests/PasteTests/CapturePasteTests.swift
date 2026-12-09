@@ -33,6 +33,11 @@
       let items = PastePlan([clip], then: "hi", for: .gui, read: { _ in png }).items
       #expect(items[0].representations.first?.type == "public.file-url")
       #expect(!items[0].representations.contains { $0.type == "public.png" })
+      let paths = items[0].representations.first { $0.type == "NSFilenamesPboardType" }?.data
+      #expect(
+        paths.flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String] } == [
+          "/c/2.mov"
+        ])
     }
 
     @Test func `a terminal gets each escaped path alone, then the text`() {
@@ -41,6 +46,22 @@
         items.compactMap(text) == [
           #"/Users/a/Library/Application\ Support/C/1.png"#, " /c/2.mov", " hi",
         ])
+    }
+
+    @Test func `an app that rejects a video gets its path as text and keeps screenshots as files`() {
+      let items = PastePlan([shot, clip, clip], then: "hi", for: .guiVideoPath, read: { _ in png }).items
+      #expect(items[0].representations.map(\.type).prefix(2) == ["public.png", "public.file-url"])
+      #expect(items.dropFirst().compactMap(text) == ["/c/2.mov", " /c/2.mov", " hi"])
+    }
+
+    @Test func `the reject-video list picks the video-path target and terminals stay path targets`() {
+      let rejecting: Set<String> = ["com.example.NoVideo", "com.apple.Terminal"]
+      #expect(
+        PasteTarget(bundleIdentifier: "com.example.NoVideo", rejectingVideo: rejecting) == .guiVideoPath)
+      #expect(PasteTarget(bundleIdentifier: "com.apple.Terminal", rejectingVideo: rejecting) == .path)
+      #expect(PasteTarget(bundleIdentifier: "com.apple.Safari", rejectingVideo: rejecting) == .gui)
+      #expect(PasteTarget(bundleIdentifier: nil, rejectingVideo: rejecting) == .gui)
+      #expect(PasteTarget.rejectsVideoBundleIdentifiers.isDisjoint(with: PasteTarget.pathBundleIdentifiers))
     }
 
     @Test func `an unreadable image is left out`() {
@@ -137,7 +158,106 @@
         return
       }
       #expect(keys.attempts == 2)
-      #expect(log.elapsed == Paster.readTimeout * 2)
+      #expect(log.elapsed == Paster.readTimeout + Paster.lateReadTimeout * 2)
+      #expect(board.items == [previous])
+    }
+
+    @Test func `after an unread capture a late Cmd+V takes the rest and no second one is posted`()
+      async throws
+    {
+      let board = FakePasteboard(items: [previous])
+      let log = SleepLog()
+      let keys = FakeKeystroke(results: [])
+      let paster = Paster(
+        pasteboard: board, keystroke: keys, isTrusted: { true },
+        frontmostApp: { TargetApp(name: "T", bundleIdentifier: "com.apple.Safari") }, frontmostProcess: { 7 },
+        sleep: { duration in
+          await log.instant(duration)
+          if log.elapsed == Paster.readTimeout + .seconds(2) { board.targetReads() }
+        }, now: log.now)
+      let attachments = try files(2)
+      let outcome = await paster.paste(attachments, then: try #require(Transcript("hello")))
+      await paster.waitForPendingRestore()
+      guard case .pasted = outcome else {
+        Issue.record("expected a paste, got \(outcome)")
+        return
+      }
+      #expect(keys.attempts == 1)
+      let paths = attachments.map { PastePlan.shellEscaped($0.file.path) }
+      #expect(
+        board.writes.map(\.items).dropLast().last == [
+          ClipboardTransaction.ownedItem(paths.joined(separator: " ") + " hello")
+        ])
+      #expect(board.items == [previous])
+    }
+
+    @Test func `after an unread capture the clipboard is kept until a late read of the rest`() async throws {
+      let board = FakePasteboard(items: [previous])
+      let log = SleepLog()
+      let restoredEarly = Mutex(false)
+      let keys = FakeKeystroke(results: [])
+      let lateRead = Paster.readTimeout + Paster.lateReadTimeout + .seconds(2)
+      let paster = Paster(
+        pasteboard: board, keystroke: keys, isTrusted: { true },
+        frontmostApp: { TargetApp(name: "T", bundleIdentifier: "com.apple.Safari") }, frontmostProcess: { 7 },
+        sleep: { duration in
+          await log.instant(duration)
+          if log.elapsed < lateRead, board.items == [previous] { restoredEarly.withLock { $0 = true } }
+          if log.elapsed == lateRead { board.targetReads() }
+        }, now: log.now)
+      _ = await paster.paste(try files(1), then: try #require(Transcript("hello")))
+      await paster.waitForPendingRestore()
+      #expect(keys.attempts == 2)
+      #expect(!restoredEarly.withLock { $0 })
+      #expect(log.elapsed == lateRead + Paster.readSettle)
+      #expect(board.items == [previous])
+    }
+
+    private func lateWaitPaster(
+      _ board: FakePasteboard, _ keys: FakeKeystroke, process: @escaping @Sendable () -> pid_t? = { 7 },
+      during event: @escaping @Sendable () -> Void
+    ) -> Paster {
+      let log = SleepLog()
+      return Paster(
+        pasteboard: board, keystroke: keys, isTrusted: { true },
+        frontmostApp: { TargetApp(name: "T", bundleIdentifier: "com.apple.Safari") },
+        frontmostProcess: process,
+        sleep: { duration in
+          await log.instant(duration)
+          if log.elapsed == Paster.readTimeout + .seconds(1) { event() }
+        }, now: log.now)
+    }
+
+    @Test func `another app coming to the front during the late wait posts no Cmd+V`() async throws {
+      let board = FakePasteboard(items: [previous])
+      let front = Mutex<pid_t>(7)
+      let keys = FakeKeystroke(results: [])
+      let paster = lateWaitPaster(
+        board, keys, process: { front.withLock { $0 } }, during: { front.withLock { $0 = 8 } })
+      let outcome = await paster.paste(try files(1), then: try #require(Transcript("hello")))
+      #expect(outcome == .failed(.targetChanged))
+      #expect(keys.attempts == 1)
+      #expect(board.items == [previous])
+    }
+
+    @Test func `a copy during the late wait posts no Cmd+V and keeps the copy`() async throws {
+      let board = FakePasteboard(items: [previous])
+      let keys = FakeKeystroke(results: [])
+      let paster = lateWaitPaster(board, keys) { board.userCopies("mine") }
+      let outcome = await paster.paste(try files(1), then: try #require(Transcript("hello")))
+      #expect(outcome == .failed(.clipboardChanged))
+      #expect(keys.attempts == 1)
+      #expect(board.items == [item((PasteboardMarker.plainText, "mine"))])
+    }
+
+    @Test func `a cancel during the late wait posts no Cmd+V and restores the clipboard`() async throws {
+      let board = FakePasteboard(items: [previous])
+      let keys = FakeKeystroke(results: [])
+      let paster = lateWaitPaster(board, keys) { withUnsafeCurrentTask { $0?.cancel() } }
+      let attachments = try files(1)
+      await Task { _ = await paster.paste(attachments, then: try! #require(Transcript("hello"))) }.value
+      await paster.waitForPendingRestore()
+      #expect(keys.attempts == 1)
       #expect(board.items == [previous])
     }
 
@@ -170,8 +290,8 @@
       let paster = paster(board, keys, bundle: "com.apple.Terminal", log: log)
       _ = await paster.paste(try files(1), then: try #require(Transcript("hello")))
       await paster.waitForPendingRestore()
-      let ticksPerPaste = Int(Paster.readTimeout / (Paster.readTick * 25))
-      #expect(log.recorded.filter { $0 == Paster.readTick }.count == 2 * ticksPerPaste)
+      let ticks = Int((Paster.readTimeout + Paster.lateReadTimeout * 2) / (Paster.readTick * 25))
+      #expect(log.recorded.filter { $0 == Paster.readTick }.count == ticks)
     }
 
     @Test func `a late second read restarts the settle from that read`() async throws {
