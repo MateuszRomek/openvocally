@@ -24,6 +24,9 @@ struct TranscriptDetailPane: View {
 
   @State private var load: Load = .empty
   @State private var copied = false
+  #if FEATURE_CAPTURE
+    @State private var captures: [CaptureItem] = []
+  #endif
   @Environment(\.calendar) private var calendar
 
   var body: some View {
@@ -50,6 +53,9 @@ struct TranscriptDetailPane: View {
     }
     do {
       let detail = try await database.transcript(id: id)
+      #if FEATURE_CAPTURE
+        captures = await readCaptures(id)
+      #endif
       load = detail.map(Load.loaded) ?? .empty
     } catch is CancellationError {
     } catch {
@@ -57,6 +63,19 @@ struct TranscriptDetailPane: View {
       load = .failed
     }
   }
+
+  #if FEATURE_CAPTURE
+    /// The transcript's captures, or none when they cannot be read: the text still shows.
+    private func readCaptures(_ id: TranscriptItem.ID) async -> [CaptureItem] {
+      do {
+        let folder = CaptureStore.folder(in: AppData.directory)
+        return try await database.captures(transcriptID: id).map { CaptureItem($0, in: folder) }
+      } catch {
+        logger.error("Reading captures failed: \(String(describing: error), privacy: .private)")
+        return []
+      }
+    }
+  #endif
 
   /// The header, then the text filling the pane, then one quiet line of what is stored about the
   /// dictation, pinned to the bottom so the text starts right under the header.
@@ -74,6 +93,13 @@ struct TranscriptDetailPane: View {
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(.horizontal, .l)
           .padding(.vertical, .s)
+        #if FEATURE_CAPTURE
+          if !captures.isEmpty {
+            CaptureStrip(items: captures)
+              .padding(.horizontal, .l)
+              .padding(.bottom, .s)
+          }
+        #endif
       }
       .id(detail.id)
       if let facts = Self.facts(detail) {

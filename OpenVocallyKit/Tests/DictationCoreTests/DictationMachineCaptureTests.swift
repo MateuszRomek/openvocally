@@ -233,5 +233,29 @@
       #expect(discarded(effects) == nil)
       #expect(savedCaptures(effects) == [clip])
     }
+    @Test func pasteLastPastesTheCapturesThenTheText() throws {
+      var (machine, id) = try pasting()
+      _ = machine.handle(.pasted(id, target: nil, at: release.advanced(by: .milliseconds(100))))
+      let effects = machine.handle(.command(.pasteLast, at: release.advanced(by: .seconds(5))))
+      let last = try #require(machine.currentSession)
+      #expect(effects == [.pasteCaptures(last, try hello(), [shot, clip])])
+      #expect(machine.handle(.pasted(last, target: nil, at: release.advanced(by: .seconds(6)))) == [])
+      #expect(machine.phase == .idle)
+    }
+
+    @Test func pasteLastWithoutCapturesPastesTheTextAlone() throws {
+      var machine = DictationMachine()
+      _ = machine.handle(.command(.pushToTalkStart, at: press))
+      let id = try #require(machine.currentSession)
+      _ = machine.handle(.captureStarted(id))
+      _ = machine.handle(.command(.pushToTalkStop, at: release))
+      _ = machine.handle(.captureStopped(id, samples: [0.5]))
+      _ = machine.handle(.transcribed(id, try hello()))
+      _ = machine.handle(.processed(id, try hello()))
+      _ = machine.handle(.pasted(id, target: nil, at: release.advanced(by: .milliseconds(100))))
+      let effects = machine.handle(.command(.pasteLast, at: release.advanced(by: .seconds(5))))
+      let last = try #require(machine.currentSession)
+      #expect(effects == [.pasteLast(last, try hello())])
+    }
   }
 #endif

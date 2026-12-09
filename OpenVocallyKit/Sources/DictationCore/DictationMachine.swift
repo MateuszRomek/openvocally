@@ -71,6 +71,10 @@ public struct DictationMachine: Sendable {
   private var lastID: UInt64 = 0
   /// Set before the dictation's own paste, so text whose paste failed can still be re-pasted.
   private var lastTranscript: Transcript?
+  #if FEATURE_CAPTURE
+    /// The captures of `lastTranscript`, pasted again before it.
+    private var lastCaptures: [ScreenCapture] = []
+  #endif
 
   public init() {}
 
@@ -263,6 +267,7 @@ public struct DictationMachine: Sendable {
     state = .active(session)
     lastTranscript = transcript
     #if FEATURE_CAPTURE
+      lastCaptures = session.captures
       if !session.captures.isEmpty { return [.pasteCaptures(session.id, transcript, session.captures)] }
     #endif
     return [.paste(session.id, transcript)]
@@ -275,6 +280,9 @@ public struct DictationMachine: Sendable {
       let id = nextID()
       guard let lastTranscript else { return closing + failPasteLast(id, .nothingToPaste) }
       state = .pastingLast(id)
+      #if FEATURE_CAPTURE
+        if !lastCaptures.isEmpty { return closing + [.pasteCaptures(id, lastTranscript, lastCaptures)] }
+      #endif
       return closing + [.pasteLast(id, lastTranscript)]
     case .ignore:
       return []

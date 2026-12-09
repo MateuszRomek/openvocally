@@ -97,6 +97,7 @@
     #if FEATURE_CAPTURE
       case capturePill = "capture-pill"
       case captureScrim = "capture-scrim"
+      case captureStrip = "capture-strip"
     #endif
   }
 
@@ -173,6 +174,7 @@
           #if FEATURE_CAPTURE
             case .capturePill: CapturePillSection()
             case .captureScrim: CaptureScrimSection(increasedContrast: increasedContrast)
+            case .captureStrip: CaptureStripSection()
           #endif
           }
         }
@@ -417,6 +419,37 @@
               CapturePill(.recording(since: .now, elapsed: .seconds(83)), reduceMotion: reduceMotion)
             }
           }
+        }
+      }
+    }
+  #endif
+
+  #if FEATURE_CAPTURE
+    private struct CaptureStripSection: View {
+      private static let shots = (1...3).map {
+        CaptureItem(file: URL(filePath: "/gallery/shot-\($0).png"), isVideo: false)
+      }
+
+      /// A stand-in screenshot: a window on a desktop.
+      nonisolated static func sample() -> NSImage {
+        NSImage(size: CGSize(width: 160, height: 100), flipped: false) { rect in
+          NSColor.systemTeal.setFill()
+          rect.fill()
+          NSColor.windowBackgroundColor.setFill()
+          NSBezierPath(roundedRect: rect.insetBy(dx: 20, dy: 16), xRadius: 6, yRadius: 6).fill()
+          return true
+        }
+      }
+
+      var body: some View {
+        VStack(alignment: .leading, spacing: Space.l.points) {
+          SectionTitle(text: "Captures strip")
+          SectionHeader(title: "Screenshots", detail: "Three thumbnails, then one unreadable")
+          CaptureStrip(items: Self.shots) { file in
+            file.lastPathComponent == "shot-3.png" ? nil : Self.sample()
+          }
+          SectionHeader(title: "Video", detail: "A player, empty here")
+          CaptureStrip(items: [CaptureItem(file: URL(filePath: "/gallery/clip.mp4"), isVideo: true)])
         }
       }
     }
