@@ -48,7 +48,6 @@ struct Tokens {
   var primaryLook = PrimaryLook.plain
   var shortcutHints = ShortcutHints.command
   var commandHeld = false
-  var reservesHints: Bool { shortcutHints != .tooltips }
   var showsHints: Bool { shortcutHints == .always || (shortcutHints == .command && commandHeld) }
   /// Called after a mode or target change from any source, so the highlight follows at once.
   @ObservationIgnored var onSelectionChange: (() -> Void)?

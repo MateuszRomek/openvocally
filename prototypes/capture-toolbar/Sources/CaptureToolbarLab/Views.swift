@@ -89,14 +89,40 @@ struct Keycap: View {
   }
 }
 
-/// Shortcut hint after an item's label: a plain 10 pt monospaced glyph at 45 % white, no key box.
-struct HintGlyph: View {
+/// Keycap badge drawn under a bar item, outside the bar, in the panel's reserved bottom strip.
+struct HintBadge: View {
   let text: String
   var body: some View {
+    let shape = RoundedRectangle(cornerRadius: 4)
     Text(text)
-      .font(.system(size: 10, design: .monospaced))
-      .foregroundStyle(.white.opacity(0.45))
+      .font(.system(size: 10, weight: .medium, design: .monospaced))
+      .foregroundStyle(.white.opacity(0.85))
+      .padding(.horizontal, 3)
+      .frame(minWidth: 16, minHeight: 16)
+      .background(shape.fill(Color(red: 0x2A / 255, green: 0x2A / 255, blue: 0x2E / 255)))
+      .overlay(shape.strokeBorder(.white.opacity(0.15), lineWidth: 0.5))
   }
+}
+
+extension View {
+  /// Hangs a hint badge below the view without touching layout; shows and hides with no animation.
+  func hint(_ key: String, shown: Bool) -> some View {
+    overlay(alignment: .bottom) {
+      HintBadge(text: key)
+        .offset(y: BarMetrics.barInset + BarMetrics.hintGap + 16)
+        .opacity(shown ? 1 : 0)
+        .transaction { $0.animation = nil }
+        .allowsHitTesting(false)
+    }
+  }
+}
+
+enum BarMetrics {
+  static let barInset: CGFloat = 5
+  static let hintGap: CGFloat = 6
+  static let margin: CGFloat = 24
+  /// Transparent strip under the bar, sized for the badges, reserved whether or not they show.
+  static let hintStrip: CGFloat = hintGap + 16 + 8
 }
 
 /// Shows one of two labels in a slot as wide as the wider one, so swapping them never moves anything.
@@ -164,7 +190,6 @@ struct BarView: View {
   var body: some View {
     let words = settings.labels == .iconWord
     let hints = settings.showsHints
-    let reserve = settings.reservesHints
     HStack(spacing: 0) {
       Button(action: close) {
         Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).frame(minWidth: 28)
@@ -174,27 +199,28 @@ struct BarView: View {
       Separator()
       HStack(spacing: 0) {
         ForEach(Mode.allCases, id: \.self) { m in
-          option(m.title, m.icon, m.key, words: words, hints: hints, reserve: reserve, selected: settings.mode == m) { settings.mode = m }
+          option(m.title, m.icon, m.key, words: words, hints: hints, selected: settings.mode == m) { settings.mode = m }
         }
       }
       Separator()
       HStack(spacing: 0) {
         ForEach(Target.allCases, id: \.self) { t in
-          option(t.title, t.icon, t.key, words: words, hints: hints, reserve: reserve, selected: settings.target == t) { settings.target = t }
+          option(t.title, t.icon, t.key, words: words, hints: hints, selected: settings.target == t) { settings.target = t }
         }
       }
       Separator()
       switch settings.primaryLook {
-      case .native: NativePrimaryButton(video: settings.mode == .video, hints: hints, reserve: reserve, action: capture).padding(.leading, 4)
-      case .plain: PlainPrimaryButton(video: settings.mode == .video, hints: hints, reserve: reserve, action: capture)
+      case .native: NativePrimaryButton(video: settings.mode == .video, action: capture).hint("↩", shown: hints).padding(.leading, 4)
+      case .plain: PlainPrimaryButton(video: settings.mode == .video, action: capture).hint("↩", shown: hints)
       case .custom: PrimaryButton(video: settings.mode == .video, action: capture).padding(.leading, 2)
       }
     }
-    .padding(5)
+    .padding(BarMetrics.barInset)
     .background { surface.overlay(BarDragArea(drag: drag)) }
     .environment(\.colorScheme, .dark)
     .fixedSize()
-    .padding(24)
+    .padding(BarMetrics.margin)
+    .padding(.bottom, BarMetrics.hintStrip)
     .onGeometryChange(for: CGSize.self) { $0.size } action: { resize($0) }
   }
 
@@ -208,30 +234,28 @@ struct BarView: View {
   }
 
   private func option(
-    _ title: String, _ icon: String, _ key: String, words: Bool, hints: Bool, reserve: Bool, selected: Bool, action: @escaping () -> Void
+    _ title: String, _ icon: String, _ key: String, words: Bool, hints: Bool, selected: Bool, action: @escaping () -> Void
   ) -> some View {
     Button(action: action) {
       HStack(spacing: 4) {
         Image(systemName: icon).font(.system(size: 15))
         if words { Text(title) }
-        if reserve { HintGlyph(text: key).opacity(hints ? 1 : 0) }
       }
-      .padding(.horizontal, words || reserve ? 10 : 0)
+      .padding(.horizontal, words ? 10 : 0)
       .frame(minWidth: 32)
     }
     .buttonStyle(GhostStyle(selected: selected))
     .help("\(title)  \(key)")
+    .hint(key, shown: hints)
   }
 }
 
 struct NativePrimaryButton: View {
   let video: Bool
-  let hints: Bool
-  let reserve: Bool
   let action: () -> Void
 
   var body: some View {
-    Button(action: action) { PrimaryLabel(video: video, hints: hints, reserve: reserve) }
+    Button(action: action) { PrimaryLabel(video: video) }
       .prominentStyle()
       .controlSize(.large)
       .tint(video ? .red : .accentColor)
@@ -243,13 +267,11 @@ struct NativePrimaryButton: View {
 /// The macOS Screenshot toolbar (⌘⇧5) draws Capture and Record as plain text.
 struct PlainPrimaryButton: View {
   let video: Bool
-  let hints: Bool
-  let reserve: Bool
   let action: () -> Void
 
   var body: some View {
     Button(action: action) {
-      PrimaryLabel(video: video, hints: hints, reserve: reserve)
+      PrimaryLabel(video: video)
         .foregroundStyle(video ? Palette.recordText : .white)
         .padding(.horizontal, 10)
     }
@@ -261,13 +283,8 @@ struct PlainPrimaryButton: View {
 
 private struct PrimaryLabel: View {
   let video: Bool
-  let hints: Bool
-  let reserve: Bool
   var body: some View {
-    HStack(spacing: 6) {
-      WidestOf(showsFirst: video) { Text("Record") } second: { Text("Capture") }
-      if reserve { HintGlyph(text: "↩").opacity(hints ? 1 : 0) }
-    }
+    WidestOf(showsFirst: video) { Text("Record") } second: { Text("Capture") }
   }
 }
 
