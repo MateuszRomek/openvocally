@@ -35,6 +35,10 @@ Never use it for latency: the guest has no Neural Engine and a paravirtual GPU.
            in its own paste in the composer. captures.txt lists the guest's Captures folder.
            The screenshots are generated PNGs saved through the capture pipeline: in the guest,
            ScreenCaptureKit asks for a picker bypass that no one is there to allow.
+  VIDEO    Debug FEATURE_CAPTURE: 1 adds a video picked before the screenshots, a generated
+           one-second MP4 saved through the video path. It counts as one more capture: in the
+           composer its paste must carry a video file. Captures are checked in the app's paste
+           order (paste-order.txt), which is pick order, not the seal order of the file names.
 EOF
 }
 
@@ -93,11 +97,13 @@ vm_ssh "rm -rf /tmp/ov '/Applications/OpenVocally Dev.app' && mkdir -p /tmp/ov/d
 tar -C "$(dirname "$app")" -cf - "OpenVocally Dev.app" | vm_ssh_in "tar -C /Applications -xf -"
 vm_ssh_in "cat >/tmp/ov/en-short.wav" <scripts/fixtures/en-short.wav
 shots="${SHOTS:-0}"
+video="${VIDEO:-0}"
 shot_args=""
 mode=pushToTalk
-if ((shots > 0)); then
+if ((shots > 0 || video > 0)); then
   mode=toggle
   shot_args="-harnessScreenshots $shots -harnessSyntheticShots YES"
+  ((video > 0)) && shot_args+=" -harnessVideo YES"
 fi
 python3 -I -c '
 import json, sys
@@ -130,6 +136,7 @@ vm_screenshot "$evidence/screen.png"
 scenario_read >"$evidence/pasted.txt" || true
 vm_ssh cat /tmp/ov/results.jsonl >"$evidence/results.jsonl"
 vm_ssh "ls /tmp/ov/data/Captures 2>/dev/null" >"$evidence/captures.txt" || true
+vm_ssh "cat /tmp/ov/data/paste-order.txt 2>/dev/null" >"$evidence/paste-order.txt" || true
 vm_ssh "/usr/bin/log show --last 10m --style compact --predicate 'subsystem == \"com.openvocally.app\"'" >"$evidence/app.log" || true
 
 verdict="$(python3 -I -c '
@@ -139,13 +146,15 @@ pasted = open(sys.argv[2], encoding="utf-8").read().strip()
 runs = [r for r in results if "run" in r]
 summary = results[-1]
 text = runs[0]["text"].strip() if runs else ""
-shots = int(sys.argv[4])
-names = open(sys.argv[5], encoding="utf-8").read().split()
+shots = int(sys.argv[4]) + int(sys.argv[8])
+names = open(sys.argv[7], encoding="utf-8").read().split() or open(sys.argv[5], encoding="utf-8").read().split()
 if sys.argv[6] == "composer-paste":
     pastes = [json.loads(line) for line in pasted.splitlines() if line.strip()]
-    images = [p for p in pastes[:-1] if any(f["type"].startswith("image/") for f in p["files"])]
+    media = ("image/", "video/")
+    images = [p for p in pastes[:-1] if any(f["type"].startswith(media) for f in p["files"])]
     arrived = bool(pastes) and pastes[-1]["text"].strip() == text and len(images) == shots == len(pastes) - 1
-    notes = ["pastes: %d, image pastes before the text: %d" % (len(pastes), len(images))]
+    notes = ["pastes: %d, file pastes before the text: %d" % (len(pastes), len(images))]
+    notes += ["paste %d files: %s" % (i + 1, [f["type"] for f in p["files"]]) for i, p in enumerate(pastes)]
 else:
     notes, rest, arrived = [], pasted, True
     for name in names:
@@ -155,7 +164,7 @@ else:
     arrived = arrived and len(names) == shots and rest.strip() == text
 ok = bool(runs) and runs[0]["match"] and arrived and not summary.get("failure")
 print("PASS" if ok else "FAIL")
-print("screenshots asked, saved: %d, %d" % (shots, len(names)))
+print("captures asked, saved: %d, %d" % (shots, len(names)))
 print("\n".join(notes)) if notes else None
 print("expected: %s" % sys.argv[3])
 print("transcribed: %s" % text)
@@ -163,7 +172,8 @@ print("pasted: %s" % pasted)
 print("word error rate: %s" % (runs[0].get("wordErrorRate") if runs else None))
 print("harness failure: %s" % summary.get("failure"))
 print("app Accessibility granted: %s" % summary.get("accessibilityTrusted"))
-' "$evidence/results.jsonl" "$evidence/pasted.txt" "$expected" "$shots" "$evidence/captures.txt" "$scenario")"
+' "$evidence/results.jsonl" "$evidence/pasted.txt" "$expected" "$shots" "$evidence/captures.txt" "$scenario" \
+  "$evidence/paste-order.txt" "$video")"
 front_after="$(front)"
 if [[ "$front_after" != "$front_before" ]]; then
   verdict="FAIL${verdict:4}"

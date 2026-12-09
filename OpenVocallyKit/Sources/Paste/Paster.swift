@@ -292,7 +292,7 @@ public actor Paster {
       var lastRead = now()
       let settleDeadline = lastRead + Self.readTimeout
       while !Task.isCancelled, now() < settleDeadline {
-        let fileOnly = reads.read.allSatisfy { $0 == PastePlan.fileURL }
+        let fileOnly = reads.read.allSatisfy { $0 == PastePlan.fileURL || $0 == PastePlan.filenames }
         if now() - lastRead >= (fileOnly ? Self.fileReadSettle : Self.readSettle) { break }
         await sleep(Self.readTick)
         if reads.read.count != seen {

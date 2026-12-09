@@ -1,4 +1,5 @@
 #if DEBUG && FEATURE_CAPTURE
+  import AVFoundation
   import AppKit
   import Dictation
   import DictationCore
@@ -48,12 +49,17 @@
     }
 
     /// `-harnessSyntheticShots YES`: each pick saves a generated PNG through the same pipeline
-    /// path instead of taking the screen. A VM guest has no one to answer the ScreenCaptureKit
-    /// prompt, and the paste needs only sealed files.
+    /// path instead of taking the screen, and `-harnessVideo YES` first records a generated
+    /// one-second MP4 through the video path. A VM guest has no one to answer the
+    /// ScreenCaptureKit prompt, and the paste needs only sealed files.
     private static var synthetic: Bool { UserDefaults.standard.bool(forKey: "harnessSyntheticShots") }
 
     private func pick(in session: SessionID) async {
       if Self.synthetic {
+        if Self.video {
+          logger.notice("harness synthetic video")
+          pipeline.addVideo(to: session) { url in try await Self.syntheticMP4(to: url) }
+        }
         for index in 0..<Self.count {
           try? await Task.sleep(for: Self.spacing)
           guard !Task.isCancelled else { return }
@@ -118,6 +124,37 @@
         throw CocoaError(.fileWriteUnknown)
       }
       return data
+    }
+
+    /// A valid one-second H.264 MP4 of a single flat color, 64 by 64 pixels.
+    @concurrent private static func syntheticMP4(to url: URL) async throws -> Duration {
+      let side = 64
+      let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
+      let input = AVAssetWriterInput(
+        mediaType: .video,
+        outputSettings: [
+          AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: side, AVVideoHeightKey: side,
+        ])
+      let adaptor = AVAssetWriterInputPixelBufferAdaptor(
+        assetWriterInput: input,
+        sourcePixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+      writer.add(input)
+      guard writer.startWriting() else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
+      writer.startSession(atSourceTime: .zero)
+      for frame in 0...10 {
+        var buffer: CVPixelBuffer?
+        CVPixelBufferCreate(nil, side, side, kCVPixelFormatType_32BGRA, nil, &buffer)
+        guard let buffer else { throw CocoaError(.fileWriteUnknown) }
+        CVPixelBufferLockBaseAddress(buffer, [])
+        memset(CVPixelBufferGetBaseAddress(buffer), 0x80, CVPixelBufferGetDataSize(buffer))
+        CVPixelBufferUnlockBaseAddress(buffer, [])
+        while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(5)) }
+        adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: 10))
+      }
+      input.markAsFinished()
+      await writer.finishWriting()
+      guard writer.status == .completed else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
+      return .seconds(1)
     }
 
     /// `-harnessOverlayShots <folder>` with `-captureProbeShareable YES`: the main display with
