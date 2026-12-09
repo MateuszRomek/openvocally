@@ -22,6 +22,10 @@ public struct DictationMachine: Sendable {
     /// The longest a paste waits for screenshots picked before it. CAP-02 is about 120 ms at worst,
     /// so only a stuck capture reaches this.
     static let captureWait: Duration = .seconds(1)
+    /// The longest a paste waits for a video picked before it. Sealing grows with the length
+    /// (CAP-04 in docs/latency-budgets.md), so a video gets more than a screenshot; one sealed
+    /// after it is deleted.
+    static let videoWait: Duration = .seconds(5)
   #endif
 
   struct Session: Sendable, Equatable {
@@ -38,6 +42,8 @@ public struct DictationMachine: Sendable {
       var picked: [UInt64: ScreenCapture] = [:]
       /// Picks still being taken or saved. The paste waits for them.
       var pending: Set<UInt64> = []
+      /// The pick of the dictation's video, which waits `videoWait` instead of `captureWait`.
+      var videoPick: UInt64?
       /// The processed text, held while `pending` is not empty.
       var held: Transcript?
 
@@ -178,7 +184,9 @@ public struct DictationMachine: Sendable {
         if !session.pending.isEmpty {
           session.held = transcript
           state = .active(session)
-          return [.expireCaptureWait(id, after: Self.captureWait)]
+          let videoPending = session.videoPick.map(session.pending.contains) == true
+          let wait = videoPending ? Self.videoWait : Self.captureWait
+          return [.expireCaptureWait(id, after: wait)]
         }
       #endif
       return startPaste(session, transcript)
@@ -212,11 +220,12 @@ public struct DictationMachine: Sendable {
       guard case .active(let session) = state, session.id == id else { return [] }
       return finish(session, .failed(reason, hasMessage: reason != .aborted), target: nil)
     #if FEATURE_CAPTURE
-      case .screenshotPending(let id, let pick):
+      case .screenshotPending(let id, let pick, let isVideo):
         guard case .active(var session) = state, session.id == id, session.transcript == nil else {
           return []
         }
         session.pending.insert(pick)
+        if isVideo { session.videoPick = pick }
         state = .active(session)
         return []
       case .screenCaptured(let id, let pick, let capture):

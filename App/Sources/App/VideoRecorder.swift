@@ -3,6 +3,7 @@
   import CoreGraphics
   import DictationCore
   import Foundation
+  import OverlayCore
   import ScreenCaptureKit
   import Synchronization
   import os
@@ -16,8 +17,9 @@
   /// It records until `stop()` or `cap`, whichever comes first.
   final class VideoRecorder: NSObject, SCRecordingOutputDelegate, SCStreamDelegate, Sendable {
     static let cap: Duration = .seconds(5 * 60)
-    /// H.264 encodes up to 4096 by 2304 pixels; a larger pick is scaled down to fit.
-    private static let maxSize = CGSize(width: 4096, height: 2304)
+    /// How long ScreenCaptureKit gets to report the file finished after the stop. It never
+    /// reports for a stop before the first frame or a window that delivers none.
+    static let finishDeadline: Duration = .seconds(3)
 
     enum Failure: Error {
       case targetGone
@@ -34,18 +36,21 @@
     private let selection: CaptureSelection
     private let cap: Duration
     private let onStart: @Sendable (Date) -> Void
+    private let onEnd: @Sendable () -> Void
     private let events: AsyncStream<Event>
     private let feed: AsyncStream<Event>.Continuation
     private let stopRequestedAt = Mutex<HostTime?>(nil)
 
-    /// `onStart` gets the time of the first frame, for the pill's elapsed time.
+    /// `onStart` gets the time of the first frame, for the pill's elapsed time. `onEnd` runs
+    /// once the recording ends for any reason: the stop, the cap or a failure.
     init(
       _ selection: CaptureSelection, cap: Duration = VideoRecorder.cap,
-      onStart: @escaping @Sendable (Date) -> Void
+      onStart: @escaping @Sendable (Date) -> Void, onEnd: @escaping @Sendable () -> Void
     ) {
       self.selection = selection
       self.cap = cap
       self.onStart = onStart
+      self.onEnd = onEnd
       (events, feed) = AsyncStream.makeStream()
     }
 
@@ -61,6 +66,7 @@
     /// Writes the video to `url` and returns its length once the file is complete.
     /// `selectedAt` is the pick, the start of CAP-03.
     @concurrent func record(to url: URL, selectedAt: HostTime) async throws -> Duration {
+      defer { onEnd() }
       let (filter, configuration) = try await setUp()
       let stream = SCStream(filter: filter, configuration: configuration, delegate: self)
       let recording = SCRecordingOutputConfiguration()
@@ -97,18 +103,19 @@
         }
       }
       try await stream.stopCapture()
-      for await event in events {
-        switch event {
-        case .finished:
-          guard started else { throw Failure.stoppedBeforeFirstFrame }
-          return .seconds(output.recordedDuration.seconds)
-        case .failed(let error):
-          throw error
-        case .started, .stop:
-          continue
+      let events = events
+      try await CaptureVideo.within(Self.finishDeadline) {
+        for await event in events {
+          switch event {
+          case .finished: return
+          case .failed(let error): throw error
+          case .started, .stop: continue
+          }
         }
+        throw CancellationError()
       }
-      throw CancellationError()
+      guard started else { throw Failure.stoppedBeforeFirstFrame }
+      return .seconds(output.recordedDuration.seconds)
     }
 
     private func setUp() async throws -> (SCContentFilter, SCStreamConfiguration) {
@@ -143,7 +150,7 @@
         frame = rect.intersection(display.frame)
         configuration.sourceRect = frame.offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)
       }
-      let size = Self.pixelSize(points: frame.size, scale: CGFloat(filter.pointPixelScale))
+      let size = CaptureVideo.pixelSize(points: frame.size, scale: CGFloat(filter.pointPixelScale))
       configuration.width = size.width
       configuration.height = size.height
       return (filter, configuration)
@@ -153,17 +160,6 @@
     static func sealed(since stoppedAt: HostTime) {
       let ms = HostTime.now().milliseconds(since: stoppedAt)
       signposter.emitEvent("CAP-04", "ms=\(ms, format: .fixed(precision: 2), privacy: .public)")
-    }
-
-    /// Native pixels, scaled down to what H.264 encodes, in even numbers as the encoder needs.
-    static func pixelSize(points: CGSize, scale: CGFloat) -> (width: Int, height: Int) {
-      let width = points.width * scale
-      let height = points.height * scale
-      let long = max(width, height)
-      let short = min(width, height)
-      let fit = min(1, maxSize.width / max(long, 1), maxSize.height / max(short, 1))
-      func even(_ value: CGFloat) -> Int { max(2, Int((value * fit / 2).rounded(.down)) * 2) }
-      return (even(width), even(height))
     }
 
     func recordingOutputDidStartRecording(_ recordingOutput: SCRecordingOutput) {

@@ -56,9 +56,10 @@
         }
         overlay.dismiss()
         logger.notice("harness video picked")
-        self?.recorder = CaptureKey.record(selection, into: pipeline, session: session) { _ in
-          logger.notice("harness video started")
-        }
+        self?.recorder = CaptureKey.record(
+          selection, into: pipeline, session: session,
+          onStart: { _ in logger.notice("harness video started") },
+          onEnd: { logger.notice("harness video ended") })
       }
       if Self.video {
         CaptureKey.advance(overlay, pressedAt: .now())

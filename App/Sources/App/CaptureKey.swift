@@ -20,8 +20,7 @@
     private var session: SessionID?
     /// The dictation's one video, from its pick until the dictation leaves recording.
     private var video: VideoRecorder?
-    private var videoStartedAt: Date?
-    private var screenshots = CaptureTally.empty
+    private var shown = CapturePillState()
 
     init() {
       overlay.onDismiss = { Screenshotter.discard() }
@@ -34,9 +33,15 @@
           guard video == nil else { return }
           overlay.dismiss()
           overlay.offersVideo = false
-          video = Self.record(selection, into: pipeline, session: session) { [weak self] startedAt in
-            Task { @MainActor in self?.videoDidStart(at: startedAt, in: session) }
-          }
+          shown.videoPicked()
+          video = Self.record(
+            selection, into: pipeline, session: session,
+            onStart: { [weak self] startedAt in
+              Task { @MainActor in self?.videoDidStart(at: startedAt, in: session) }
+            },
+            onEnd: { [weak self] in
+              Task { @MainActor in self?.videoDidEnd(in: session) }
+            })
         }
       }
     }
@@ -58,20 +63,21 @@
       session = update.session
       cycle.gate.phaseDidChange(to: update.phase)
       if !cycle.gate.admitsPress { endCycle() }
-      screenshots = CaptureTally(update.captures, in: capturesFolder)
-      showTally()
+      shown.screenshotsChanged(CaptureTally(update.captures, in: capturesFolder))
+      capturesDidChange(shown.tally)
     }
 
     private func videoDidStart(at date: Date, in session: SessionID) {
       guard video != nil, session == self.session else { return }
-      videoStartedAt = date
-      showTally()
+      shown.videoStarted(at: date)
+      capturesDidChange(shown.tally)
     }
 
-    private func showTally() {
-      var tally = screenshots
-      tally.videoStartedAt = videoStartedAt
-      capturesDidChange(tally)
+    /// The cap or a failure ends the video while the dictation goes on; the pill stops counting.
+    private func videoDidEnd(in session: SessionID) {
+      guard session == self.session else { return }
+      shown.videoEnded()
+      capturesDidChange(shown.tally)
     }
 
     /// What the dictation has captured so far, from the screenshot and video work.
@@ -89,7 +95,7 @@
       overlay.offersVideo = true
       video?.stop()
       video = nil
-      videoStartedAt = nil
+      shown = CapturePillState()
       pill.update(.empty)
     }
 
@@ -118,7 +124,7 @@
     /// the cap. The paste waits for the sealed file.
     static func record(
       _ selection: CaptureSelection, into pipeline: DictationPipeline, session: SessionID,
-      onStart: @escaping @Sendable (Date) -> Void
+      onStart: @escaping @Sendable (Date) -> Void, onEnd: @escaping @Sendable () -> Void
     ) -> VideoRecorder {
       let selectedAt = HostTime.now()
       var cap = VideoRecorder.cap
@@ -126,7 +132,7 @@
         let seconds = UserDefaults.standard.double(forKey: "captureVideoCap")
         if seconds > 0 { cap = .seconds(seconds) }
       #endif
-      let recorder = VideoRecorder(selection, cap: cap, onStart: onStart)
+      let recorder = VideoRecorder(selection, cap: cap, onStart: onStart, onEnd: onEnd)
       let task = pipeline.addVideo(to: session) { url in
         try await recorder.record(to: url, selectedAt: selectedAt)
       }
