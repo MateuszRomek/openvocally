@@ -28,14 +28,6 @@ enum TapSlot {
   case stopped
 }
 
-#if FEATURE_CAPTURE
-  /// One capture bar key and when the tap saw it.
-  public struct CaptureBarPress: Sendable, Equatable {
-    public let key: CaptureBarKey
-    public let at: HostTime
-  }
-#endif
-
 /// Owns one active keyboard event tap on a dedicated thread for the life of the process, except
 /// while the process lacks the grants an active tap needs.
 public final class Hotkeys: Sendable {
@@ -45,8 +37,8 @@ public final class Hotkeys: Sendable {
     public let captureKeys: AsyncStream<HostTime>
     private let captureContinuation: AsyncStream<HostTime>.Continuation
     /// Capture bar keys, taken only while the app says the bar is up.
-    public let barKeys: AsyncStream<CaptureBarPress>
-    private let barContinuation: AsyncStream<CaptureBarPress>.Continuation
+    public let barKeys: AsyncStream<CaptureBarKey>
+    private let barContinuation: AsyncStream<CaptureBarKey>.Continuation
   #endif
   private let matcher: Mutex<HotkeyMatcher>
   /// `CFMachPort` is not Sendable; the lock lets `ensureEnabled` reach it from any thread.
@@ -67,7 +59,7 @@ public final class Hotkeys: Sendable {
     (events, continuation) = AsyncStream<StampedCommand>.makeStream()
     #if FEATURE_CAPTURE
       (captureKeys, captureContinuation) = AsyncStream<HostTime>.makeStream()
-      (barKeys, barContinuation) = AsyncStream<CaptureBarPress>.makeStream()
+      (barKeys, barContinuation) = AsyncStream<CaptureBarKey>.makeStream()
     #endif
     matcher = Mutex(HotkeyMatcher(bindings: bindings))
     self.isTrusted = isTrusted
@@ -257,7 +249,7 @@ public final class Hotkeys: Sendable {
       let verdict = matcher.handle(event, at: stamp)
       #if FEATURE_CAPTURE
         if verdict.capture { captureContinuation.yield(stamp) }
-        if let key = verdict.bar { barContinuation.yield(CaptureBarPress(key: key, at: stamp)) }
+        if let key = verdict.bar { barContinuation.yield(key) }
       #endif
       return (verdict, verdict.emits)
     }

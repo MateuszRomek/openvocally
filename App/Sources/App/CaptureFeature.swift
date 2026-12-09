@@ -118,9 +118,9 @@
         })
       tasks.append(
         Task { [weak self] in
-          for await press in hotkeys.barKeys {
+          for await key in hotkeys.barKeys {
             guard let self, gate.admitsPress else { continue }
-            toolbar.handle(press.key)
+            toolbar.handle(key)
           }
         })
       tasks.append(

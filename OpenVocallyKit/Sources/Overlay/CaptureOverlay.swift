@@ -35,6 +35,8 @@
     private var panels: [CGDirectDisplayID: (panel: NSPanel, model: ScrimModel)] = [:]
     private var targeting = CaptureTargeting(windows: [], displays: [])
     private var press: CGPoint?
+    /// One pick per show: a second click while the first flashes is ignored.
+    private var hasPicked = false
     private var windowLoad: Task<Void, Never>?
     private var screenWatch: Task<Void, Never>?
     private var confirmReset: Task<Void, Never>?
@@ -64,6 +66,7 @@
         teardown()
         present()
       }
+      hasPicked = false
       state = .picking(mode)
       self.mode = mode
       self.target = target
@@ -81,7 +84,7 @@
       pick(selection)
     }
 
-    /// Hides the overlay and resets the cycle. Safe to call when it is already hidden.
+    /// Hides the overlay and drops a pending pointer press. Safe to call when it is already hidden.
     /// While a video records, the panels stay with only its red edge.
     public func dismiss() {
       if isPicking {
@@ -178,6 +181,8 @@
     }
 
     private func pick(_ selection: CaptureSelection) {
+      guard !hasPicked else { return }
+      hasPicked = true
       logger.notice("Capture picked: \(Self.logName(of: selection), privacy: .public)")
       picked = targeting.frame(of: selection).map {
         CaptureHighlight(rect: $0, kind: Self.highlightKind(of: selection))

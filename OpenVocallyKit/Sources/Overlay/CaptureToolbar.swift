@@ -104,8 +104,8 @@
 
     /// One pick per press: the bar closes once the pick has flashed.
     private func picked(_ selection: CaptureSelection) {
+      guard state.pick() else { return }
       onSelect(selection)
-      state.close()
       sync()
       onShownChange(false)
       closing = Task {
@@ -234,14 +234,8 @@
     }
   }
 
-  /// Takes the first click in a panel that never becomes key; with `hitRect`, clicks outside it
-  /// fall through to the windows below.
+  /// Takes the first click in a panel that never becomes key.
   final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
-    var hitRect: (() -> CGRect)?
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override func hitTest(_ point: NSPoint) -> NSView? {
-      if let hitRect, !hitRect().contains(convert(point, from: superview)) { return nil }
-      return super.hitTest(point)
-    }
   }
 #endif

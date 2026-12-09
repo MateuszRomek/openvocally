@@ -147,7 +147,7 @@
       _ = hotkeys.handle(.down(.w, []))
       hotkeys.stop()
       var keys: [CaptureBarKey] = []
-      for await press in hotkeys.barKeys { keys.append(press.key) }
+      for await key in hotkeys.barKeys { keys.append(key) }
       #expect(keys == [.target(.window)])
     }
   }

@@ -40,6 +40,14 @@
       if !offersVideo { mode = .screenshot }
     }
 
+    /// A pick in the overlay: the bar closes. False when it was already closed, so a second
+    /// pick while the first one flashes is dropped.
+    public mutating func pick() -> Bool {
+      guard isShown else { return false }
+      close()
+      return true
+    }
+
     public mutating func close() {
       isShown = false
       showsHints = false
