@@ -300,8 +300,11 @@
         commands: commands, phaseDidChange: { _ in }, capture: parts.capture, runtime: runtime,
         paster: Paster(), playCue: { _ in }, save: { await history.save($0) })
       #if FEATURE_CAPTURE
+        var captureFolder: URL?
         if HarnessScreenshots.isRequested, let database = history.database {
-          services.screenCaptures = CaptureStore(root: AppData.directory, database: database).sink
+          let store = CaptureStore(root: AppData.directory, database: database)
+          services.screenCaptures = store.sink
+          captureFolder = store.folder
         }
       #endif
       services.startCapture = { _, _ in
@@ -322,6 +325,16 @@
           if case .pasted(_, let at) = outcome { recorder.record(transcript.text, at: at) }
           return outcome
         }
+        #if FEATURE_CAPTURE
+          if let captureFolder {
+            services.pasteCaptures = { transcript, shots in
+              let outcome = await paster.paste(
+                shots.map { PasteAttachment($0, in: captureFolder) }, then: transcript)
+              if case .pasted(_, let at) = outcome { recorder.record(transcript.text, at: at) }
+              return outcome
+            }
+          }
+        #endif
       } else {
         services.paste = { transcript, _ in recorder.paste(transcript) }
       }

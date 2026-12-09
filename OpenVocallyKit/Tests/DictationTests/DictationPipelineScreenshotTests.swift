@@ -1,6 +1,7 @@
 #if FEATURE_CAPTURE
   import DictationCore
   import Foundation
+  import Paste
   import Synchronization
   import Testing
 
@@ -43,7 +44,8 @@
 
   struct DictationPipelineScreenshotTests {
     private func pipeline(
-      _ store: FakeCaptureStore, sleep: @escaping @Sendable (Duration) async -> Void = { _ in }
+      _ store: FakeCaptureStore, sleep: @escaping @Sendable (Duration) async -> Void = { _ in },
+      pasteCaptures: (@Sendable (Transcript, [ScreenCapture]) async -> PasteOutcome)? = nil
     ) -> DictationPipeline {
       let (commands, _) = AsyncStream<StampedCommand>.makeStream()
       var services = DictationServices(
@@ -52,6 +54,7 @@
         processor: .passThrough, paste: { _, _ in .pasted(target: nil, at: HostTime(ticks: 300)) },
         sleep: sleep, save: { store.record($0) })
       services.screenCaptures = store.sink
+      services.pasteCaptures = pasteCaptures
       return DictationPipeline(services: services)
     }
 
@@ -89,6 +92,27 @@
       #expect(store.saved.count == 2)
       #expect(store.entries.map(\.captures) == [store.saved])
       #expect(store.discarded.isEmpty)
+    }
+
+    @Test func `the paste gets the screenshots with the text`() async {
+      let store = FakeCaptureStore()
+      let pasted = Mutex<[(String, [ScreenCapture])]>([])
+      let pipeline = pipeline(
+        store,
+        pasteCaptures: { transcript, captures in
+          pasted.withLock { $0.append((transcript.text, captures)) }
+          return .pasted(target: nil, at: HostTime(ticks: 300))
+        })
+      let runner = Task { await pipeline.run() }
+      defer { runner.cancel() }
+      let phase = await dictate(pipeline) { session in
+        _ = await pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in Data([1]) }.value
+        _ = await pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in Data([2]) }.value
+        return .toggle
+      }
+      #expect(phase == .complete)
+      #expect(pasted.withLock { $0.map(\.0) } == ["hi"])
+      #expect(pasted.withLock { $0.map(\.1) } == [store.saved])
     }
 
     @Test func `Esc while recording deletes every screenshot`() async {

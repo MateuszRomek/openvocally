@@ -9,6 +9,12 @@ public enum PasteFailure: Error, Sendable, Equatable {
   case accessibilityNotGranted
   /// Both attempts failed to build the Cmd+V events.
   case keystrokeFailed
+  #if FEATURE_CAPTURE
+    /// Another app came to the front between two pastes of one dictation; the rest is dropped.
+    case targetChanged
+    /// Someone copied between two pastes of one dictation; the rest is dropped and their copy kept.
+    case clipboardChanged
+  #endif
 }
 
 public enum PasteOutcome: Sendable, Equatable {
@@ -54,6 +60,10 @@ public actor Paster {
   private let isTrusted: @Sendable () -> Bool
   private let frontmostApp: @Sendable () -> TargetApp?
   private let sleep: @Sendable (Duration) async -> Void
+  #if FEATURE_CAPTURE
+    private let frontmostProcess: @Sendable () -> pid_t?
+    private let now: @Sendable () -> ContinuousClock.Instant
+  #endif
   static let manualRestoreDelay: Duration = .milliseconds(900)
 
   private let focusedField: @Sendable () -> FocusedField
@@ -64,18 +74,23 @@ public actor Paster {
   private var restoreTimer: Task<Void, Never>?
 
   public init() {
-    self.init(
-      pasteboard: SystemPasteboard(),
-      keystroke: CGPasteKeystroke(),
-      isTrusted: { AXIsProcessTrusted() },
-      frontmostApp: {
-        NSWorkspace.shared.frontmostApplication.map {
-          TargetApp(name: $0.localizedName, bundleIdentifier: $0.bundleIdentifier)
-        }
-      },
-      focusedField: { FocusedField(FocusProbe.read()) },
-      sleep: { try? await Task.sleep(for: $0) }
-    )
+    let frontmostApp: @Sendable () -> TargetApp? = {
+      NSWorkspace.shared.frontmostApplication.map {
+        TargetApp(name: $0.localizedName, bundleIdentifier: $0.bundleIdentifier)
+      }
+    }
+    #if FEATURE_CAPTURE
+      self.init(
+        pasteboard: SystemPasteboard(), keystroke: CGPasteKeystroke(), isTrusted: { AXIsProcessTrusted() },
+        frontmostApp: frontmostApp,
+        frontmostProcess: { NSWorkspace.shared.frontmostApplication?.processIdentifier },
+        focusedField: { FocusedField(FocusProbe.read()) }, sleep: { try? await Task.sleep(for: $0) })
+    #else
+      self.init(
+        pasteboard: SystemPasteboard(), keystroke: CGPasteKeystroke(), isTrusted: { AXIsProcessTrusted() },
+        frontmostApp: frontmostApp, focusedField: { FocusedField(FocusProbe.read()) },
+        sleep: { try? await Task.sleep(for: $0) })
+    #endif
   }
 
   #if DEBUG
@@ -88,20 +103,41 @@ public actor Paster {
     }
   #endif
 
-  init(
-    pasteboard: some Pasteboard, keystroke: some PasteKeystroke,
-    isTrusted: @escaping @Sendable () -> Bool,
-    frontmostApp: @escaping @Sendable () -> TargetApp?,
-    focusedField: @escaping @Sendable () -> FocusedField = { .unknown },
-    sleep: @escaping @Sendable (Duration) async -> Void
-  ) {
-    self.focusedField = focusedField
-    self.pasteboard = pasteboard
-    self.keystroke = keystroke
-    self.isTrusted = isTrusted
-    self.frontmostApp = frontmostApp
-    self.sleep = sleep
-  }
+  #if FEATURE_CAPTURE
+    init(
+      pasteboard: some Pasteboard, keystroke: some PasteKeystroke,
+      isTrusted: @escaping @Sendable () -> Bool,
+      frontmostApp: @escaping @Sendable () -> TargetApp?,
+      frontmostProcess: @escaping @Sendable () -> pid_t? = { nil },
+      focusedField: @escaping @Sendable () -> FocusedField = { .unknown },
+      sleep: @escaping @Sendable (Duration) async -> Void,
+      now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
+    ) {
+      self.frontmostProcess = frontmostProcess
+      self.now = now
+      self.focusedField = focusedField
+      self.pasteboard = pasteboard
+      self.keystroke = keystroke
+      self.isTrusted = isTrusted
+      self.frontmostApp = frontmostApp
+      self.sleep = sleep
+    }
+  #else
+    init(
+      pasteboard: some Pasteboard, keystroke: some PasteKeystroke,
+      isTrusted: @escaping @Sendable () -> Bool,
+      frontmostApp: @escaping @Sendable () -> TargetApp?,
+      focusedField: @escaping @Sendable () -> FocusedField = { .unknown },
+      sleep: @escaping @Sendable (Duration) async -> Void
+    ) {
+      self.focusedField = focusedField
+      self.pasteboard = pasteboard
+      self.keystroke = keystroke
+      self.isTrusted = isTrusted
+      self.frontmostApp = frontmostApp
+      self.sleep = sleep
+    }
+  #endif
 
   public func paste(_ transcript: Transcript, kind: PasteKind = .dictation) async -> PasteOutcome {
     let start = HostTime.now()
@@ -119,27 +155,23 @@ public actor Paster {
       latencySignposter.emitEvent(
         "LB-02-pasteSetup", "ms=\(ms, format: .fixed(precision: 2), privacy: .public)")
     }
-    for attempt in 1...2 {
-      if attempt == 2 {
-        await sleep(Self.retryDelay)
-        keyStart = HostTime.now()
-        guard var transaction = open else { return .failed(.keystrokeFailed) }
-        guard transaction.rewrite(on: pasteboard) else {
-          open = nil
-          return .failed(.keystrokeFailed)
-        }
-        open = transaction
+    let posted = await postCommandV {
+      keyStart = HostTime.now()
+      guard var transaction = open, transaction.rewrite(on: pasteboard) else {
+        open = nil
+        return false
       }
-      if let at = await keystroke.postCommandV() {
-        if kind == .dictation {
-          let ms = at.milliseconds(since: keyStart)
-          latencySignposter.emitEvent(
-            "LB-02-keyPost", "ms=\(ms, format: .fixed(precision: 2), privacy: .public)")
-        }
-        scheduleRestore(after: kind.restoreDelay)
-        return .pasted(target: target, at: at)
+      open = transaction
+      return true
+    }
+    if let at = posted {
+      if kind == .dictation {
+        let ms = at.milliseconds(since: keyStart)
+        latencySignposter.emitEvent(
+          "LB-02-keyPost", "ms=\(ms, format: .fixed(precision: 2), privacy: .public)")
       }
-      logger.error("Cmd+V attempt \(attempt, privacy: .public) failed")
+      scheduleRestore(after: kind.restoreDelay)
+      return .pasted(target: target, at: at)
     }
     if kind == .dictation, open != nil {
       awaitingManualPaste = true
@@ -148,6 +180,131 @@ public actor Paster {
     flushPendingRestore()
     return .failed(.keystrokeFailed)
   }
+
+  /// Posts Cmd+V, and once more after `retryDelay` when building the events failed.
+  /// `rewrite` runs before the second attempt; false gives up without it.
+  private func postCommandV(rewrite: () -> Bool) async -> HostTime? {
+    for attempt in 1...2 {
+      if attempt == 2 {
+        await sleep(Self.retryDelay)
+        guard rewrite() else { return nil }
+      }
+      if let at = await keystroke.postCommandV() { return at }
+      logger.error("Cmd+V attempt \(attempt, privacy: .public) failed")
+    }
+    return nil
+  }
+
+  #if FEATURE_CAPTURE
+    /// Without a read the next paste goes ahead after this long, so an app that takes no image
+    /// costs at most this per capture.
+    static let readTimeout: Duration = .milliseconds(1500)
+    static let readTick: Duration = .milliseconds(10)
+    /// After the first read, how long the target may go without reading another type before the
+    /// paste counts as consumed. Apps read several types of one item.
+    static let readSettle: Duration = .milliseconds(100)
+    /// The settle after a read of the file URL alone. The target then loads the file and inserts
+    /// it after the read: Safari read a screenshot's URL 85 ms after its Cmd+V, then dropped it
+    /// when the next Cmd+V came 150 ms later.
+    static let fileReadSettle: Duration = .milliseconds(400)
+
+    /// Pastes every capture in its own paste, then the text. Each item stays on the clipboard
+    /// until the target read it, and the clipboard is restored once the text was read. With no
+    /// text field focused only the text goes through the manual paste window; the captures stay
+    /// saved and are not pasted. The sequence stops when another app comes to the front or
+    /// someone copies between two pastes.
+    public func paste(_ attachments: [PasteAttachment], then transcript: Transcript) async -> PasteOutcome {
+      guard !attachments.isEmpty else { return await paste(transcript) }
+      guard isTrusted() else { return .failed(.accessibilityNotGranted) }
+      if focusedField() == .noTextField {
+        logger.notice("No text field: \(attachments.count, privacy: .public) captures stay saved, unpasted")
+        return await paste(transcript)
+      }
+      flushPendingRestore()
+      let target = frontmostApp()
+      let process = frontmostProcess()
+      let plan = PastePlan(
+        attachments, then: transcript.text, for: PasteTarget(bundleIdentifier: target?.bundleIdentifier))
+      let saved = pasteboard.readItems()
+      for index in plan.indices {
+        guard frontmostProcess() == process else {
+          logger.notice("Frontmost app changed before paste \(index, privacy: .public); the rest is dropped")
+          flushPendingRestore()
+          return .failed(.targetChanged)
+        }
+        guard let item = plan.item(at: index) else { continue }
+        let reads = PasteboardReads()
+        let write = {
+          self.open = .observed(
+            saved: saved, ownedChangeCount: self.pasteboard.replaceObserved(with: item, reads: reads))
+        }
+        write()
+        let posted = await postCommandV {
+          guard self.open?.isCurrent(on: self.pasteboard) == true else {
+            self.open = nil
+            return false
+          }
+          write()
+          return true
+        }
+        guard let at = posted, let transaction = open else {
+          if open == nil {
+            logger.notice("Clipboard changed before a capture paste retry; the rest is dropped")
+            return .failed(.clipboardChanged)
+          }
+          flushPendingRestore()
+          return .failed(.keystrokeFailed)
+        }
+        if index == plan.indices.last {
+          restoreTimer = Task {
+            await self.awaitRead(reads, step: index, since: at)
+            guard !Task.isCancelled else { return }
+            self.restoreIfOpen(transaction)
+          }
+          return .pasted(target: target, at: at)
+        }
+        await awaitRead(reads, step: index, since: at)
+        guard transaction.isCurrent(on: pasteboard) else {
+          logger.notice("Clipboard changed during the capture paste; the rest is dropped")
+          open = nil
+          return .failed(.clipboardChanged)
+        }
+      }
+      return .failed(.keystrokeFailed)
+    }
+
+    /// Polls every `readTick` against wall-clock deadlines: under load a 10 ms sleep can take far
+    /// longer, so counting ticks overshot the timeout and cut the settle short. The settle ends
+    /// `readTimeout` after the first read at the latest, so a target that keeps reading cannot
+    /// hold the rest of the paste.
+    private func awaitRead(_ reads: PasteboardReads, step: Int, since posted: HostTime) async {
+      let deadline = now() + Self.readTimeout
+      while reads.read.isEmpty {
+        guard !Task.isCancelled else { return }
+        guard now() < deadline else {
+          logger.notice("Paste \(step, privacy: .public) unread after \(Self.readTimeout, privacy: .public)")
+          return
+        }
+        await sleep(Self.readTick)
+      }
+      let ms = HostTime.now().milliseconds(since: posted)
+      var seen = reads.read.count
+      var lastRead = now()
+      let settleDeadline = lastRead + Self.readTimeout
+      while !Task.isCancelled, now() < settleDeadline {
+        let fileOnly = reads.read.allSatisfy { $0 == PastePlan.fileURL }
+        if now() - lastRead >= (fileOnly ? Self.fileReadSettle : Self.readSettle) { break }
+        await sleep(Self.readTick)
+        if reads.read.count != seen {
+          seen = reads.read.count
+          lastRead = now()
+        }
+      }
+      logger.notice(
+        "Paste \(step, privacy: .public) read after \(ms, format: .fixed(precision: 0), privacy: .public) ms: \(reads.read.joined(separator: ","), privacy: .public)"
+      )
+    }
+  #endif
 
   /// The user pressed ⌘V in the manual paste window. The keystroke already reached the app.
   public func completeManualPaste() -> ManualPasteResult {

@@ -380,6 +380,12 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
       captureWatch = Task.detached { await captures.watchTrash() }
       var services = services
       services.screenCaptures = captures.sink
+      if let paster {
+        let folder = captures.folder
+        services.pasteCaptures = { transcript, shots in
+          await paster.paste(shots.map { PasteAttachment($0, in: folder) }, then: transcript)
+        }
+      }
     #endif
     return services
   }

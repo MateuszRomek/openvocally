@@ -31,3 +31,51 @@ struct SystemPasteboard: Pasteboard {
     return board.changeCount
   }
 }
+
+#if FEATURE_CAPTURE
+  import Synchronization
+
+  extension SystemPasteboard {
+    func replaceObserved(with snapshot: PasteboardItemSnapshot, reads: PasteboardReads) -> Int {
+      let board = NSPasteboard.general
+      board.prepareForNewContents(with: .currentHostOnly)
+      let item = NSPasteboardItem()
+      let lazy = snapshot.representations.filter { !$0.data.isEmpty }
+      for marker in snapshot.representations where marker.data.isEmpty {
+        item.setData(marker.data, forType: NSPasteboard.PasteboardType(marker.type))
+      }
+      let provider = LazyItemProvider(representations: lazy, reads: reads)
+      item.setDataProvider(provider, forTypes: lazy.map { NSPasteboard.PasteboardType($0.type) })
+      LazyItemProvider.live.withLock { $0[ObjectIdentifier(provider)] = provider }
+      board.writeObjects([item])
+      return board.changeCount
+    }
+  }
+
+  /// Hands the data over when the target reads it, which is the only cross-app signal that a
+  /// paste was consumed.
+  private final class LazyItemProvider: NSObject, NSPasteboardItemDataProvider, Sendable {
+    static let live = Mutex<[ObjectIdentifier: LazyItemProvider]>([:])
+
+    private let representations: [PasteboardRepresentation]
+    private let reads: PasteboardReads
+
+    init(representations: [PasteboardRepresentation], reads: PasteboardReads) {
+      self.representations = representations
+      self.reads = reads
+    }
+
+    func pasteboard(
+      _ pasteboard: NSPasteboard?, item: NSPasteboardItem,
+      provideDataForType type: NSPasteboard.PasteboardType
+    ) {
+      guard let representation = representations.first(where: { $0.type == type.rawValue }) else { return }
+      item.setData(representation.data, forType: type)
+      reads.record(type.rawValue)
+    }
+
+    func pasteboardFinishedWithDataProvider(_ pasteboard: NSPasteboard) {
+      _ = Self.live.withLock { $0.removeValue(forKey: ObjectIdentifier(self)) }
+    }
+  }
+#endif

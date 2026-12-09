@@ -17,6 +17,11 @@ protocol Pasteboard: Sendable {
   /// Clears the board, writes `items` as separate items and returns the new change count.
   /// `currentHostOnly` keeps the write off Universal Clipboard.
   func replace(with items: [PasteboardItemSnapshot], currentHostOnly: Bool) -> Int
+  #if FEATURE_CAPTURE
+    /// Writes `item` on this host only and serves its data on demand, recording each read the
+    /// target makes in `reads`. Returns the new change count.
+    func replaceObserved(with item: PasteboardItemSnapshot, reads: PasteboardReads) -> Int
+  #endif
 }
 
 enum PasteboardMarker {
@@ -39,7 +44,9 @@ struct ClipboardTransaction: Sendable {
 
   let saved: [PasteboardItemSnapshot]
   private(set) var ownedChangeCount: Int
-  private let text: String
+  /// The text `rewrite` writes again. Nil for an item served through `replaceObserved`, which
+  /// its writer writes again itself.
+  private let text: String?
 
   static func begin(on pasteboard: some Pasteboard, writing text: String) -> ClipboardTransaction {
     let saved = pasteboard.readItems()
@@ -50,7 +57,7 @@ struct ClipboardTransaction: Sendable {
   /// Retry: writes the text again and owns the new change count. False, writing
   /// nothing, when someone copied since our write: their copy wins.
   mutating func rewrite(on pasteboard: some Pasteboard) -> Bool {
-    guard isCurrent(on: pasteboard) else { return false }
+    guard let text, isCurrent(on: pasteboard) else { return false }
     ownedChangeCount = pasteboard.replace(with: [Self.ownedItem(text)], currentHostOnly: true)
     return true
   }
@@ -74,6 +81,13 @@ struct ClipboardTransaction: Sendable {
       item.representations.contains { $0.type == PasteboardMarker.concealed }
     }
   }
+
+  #if FEATURE_CAPTURE
+    /// A transaction over an item the caller wrote with `replaceObserved`. `rewrite` refuses it.
+    static func observed(saved: [PasteboardItemSnapshot], ownedChangeCount: Int) -> ClipboardTransaction {
+      ClipboardTransaction(saved: saved, ownedChangeCount: ownedChangeCount, text: nil)
+    }
+  #endif
 
   static func ownedItem(_ text: String) -> PasteboardItemSnapshot {
     PasteboardItemSnapshot(representations: [

@@ -120,7 +120,7 @@
 
     @Test func aPickJustBeforeTheStopHoldsThePasteUntilItIsSaved() throws {
       var (machine, id) = try heldForAPick()
-      #expect(machine.handle(.screenCaptured(id, pick: 1, shot)) == [.paste(id, try hello())])
+      #expect(machine.handle(.screenCaptured(id, pick: 1, shot)) == [.pasteCaptures(id, try hello(), [shot])])
       #expect(machine.handle(.captureWaitExpired(id)) == [])
       let effects = machine.handle(.pasted(id, target: nil, at: release.advanced(by: .milliseconds(200))))
       #expect(savedCaptures(effects) == [shot])
@@ -143,7 +143,10 @@
       var (machine, id) = try heldForAPick()
       let effects = machine.handle(.command(.cancel, at: release.advanced(by: .milliseconds(50))))
       #expect(savedCaptures(effects) == nil)
-      #expect(!effects.contains { if case .paste = $0 { true } else { false } })
+      #expect(
+        !effects.contains {
+          if case .paste = $0 { true } else if case .pasteCaptures = $0 { true } else { false }
+        })
       #expect(machine.handle(.screenCaptured(id, pick: 1, shot)) == [.discardCaptures([shot])])
     }
 
@@ -159,7 +162,7 @@
       _ = machine.handle(.command(.toggle, at: release))
       _ = machine.handle(.captureStopped(id, samples: [0.5]))
       _ = machine.handle(.transcribed(id, try hello()))
-      #expect(machine.handle(.processed(id, try hello())) == [.paste(id, try hello())])
+      #expect(machine.handle(.processed(id, try hello())) == [.pasteCaptures(id, try hello(), [shot, clip])])
       let effects = machine.handle(.pasted(id, target: nil, at: release.advanced(by: .milliseconds(100))))
       #expect(savedCaptures(effects) == [shot, clip])
     }
@@ -184,7 +187,7 @@
     @Test func aPendingVideoWaitsLongerThanAScreenshot() throws {
       #expect(DictationMachine.videoWait > DictationMachine.captureWait)
       var (machine, id) = try heldForAVideo()
-      #expect(machine.handle(.screenCaptured(id, pick: 1, clip)) == [.paste(id, try hello())])
+      #expect(machine.handle(.screenCaptured(id, pick: 1, clip)) == [.pasteCaptures(id, try hello(), [clip])])
       let effects = machine.handle(.pasted(id, target: nil, at: release.advanced(by: .seconds(3))))
       #expect(savedCaptures(effects) == [clip])
     }
@@ -195,6 +198,31 @@
       #expect(machine.handle(.screenCaptured(id, pick: 1, clip)) == [.discardCaptures([clip])])
       let effects = machine.handle(.pasted(id, target: nil, at: release.advanced(by: .seconds(6))))
       #expect(savedCaptures(effects) == [])
+    }
+
+    @Test func screenshotsAndAVideoPasteInPickOrderOnceTheVideoSeals() throws {
+      let later = ScreenCapture(
+        fileName: "20231114-221322-000-000000000003.png", kind: .screenshot, createdAt: 3)
+      var machine = DictationMachine()
+      _ = machine.handle(.command(.toggle, at: press))
+      let id = try #require(machine.currentSession)
+      _ = machine.handle(.captureStarted(id))
+      _ = machine.handle(.screenshotPending(id, pick: 1))
+      _ = machine.handle(.screenshotPending(id, pick: 2, isVideo: true))
+      _ = machine.handle(.screenshotPending(id, pick: 3))
+      _ = machine.handle(.screenCaptured(id, pick: 3, later))
+      _ = machine.handle(.screenCaptured(id, pick: 1, shot))
+      _ = machine.handle(.command(.toggle, at: release))
+      _ = machine.handle(.captureStopped(id, samples: [0.5]))
+      _ = machine.handle(.transcribed(id, try hello()))
+      #expect(
+        machine.handle(.processed(id, try hello())) == [
+          .expireCaptureWait(id, after: DictationMachine.videoWait)
+        ])
+      #expect(
+        machine.handle(.screenCaptured(id, pick: 2, clip)) == [
+          .pasteCaptures(id, try hello(), [shot, clip, later])
+        ])
     }
 
     @Test func escAfterThePasteStartedKeepsTheVideo() throws {
