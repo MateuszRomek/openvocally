@@ -102,11 +102,12 @@ struct HomeView: View {
         }
       }
     case .loaded(let report) where report.lifetime.sessions == 0:
-      let setup = SetupStep(model)
       VStack(spacing: Space.xl.points) {
-        if setup == nil { SetupBanner(model: model) }
+        #if FEATURE_CAPTURE
+          CaptureNotice(model: model)
+        #endif
         Welcome(
-          shortcut: toggle ?? pushToTalk, setup: setup,
+          shortcut: toggle ?? pushToTalk, setup: SetupStep(model),
           isRecording: model.feedback.phase.showsRecording
         ) { model.screen = $0 }
       }
@@ -115,6 +116,9 @@ struct HomeView: View {
       ScrollView {
         VStack(alignment: .leading, spacing: Space.xxl.points) {
           SetupBanner(model: model)
+          #if FEATURE_CAPTURE
+            CaptureNotice(model: model)
+          #endif
           Dashboard(report: report, range: $range)
         }
         .padding(Space.xl)
@@ -126,6 +130,9 @@ struct HomeView: View {
   private func page(@ViewBuilder _ state: () -> some View) -> some View {
     VStack(spacing: Space.xl.points) {
       SetupBanner(model: model)
+      #if FEATURE_CAPTURE
+        CaptureNotice(model: model)
+      #endif
       state().frame(maxHeight: .infinity)
     }
     .padding(Space.xl)
@@ -202,10 +209,6 @@ private struct SetupBanner: View {
         Button(step.action) { model.screen = step.screen }
           .appButton(.primary, size: .small)
       }
-    } else {
-      #if FEATURE_CAPTURE
-        CaptureNotice(model: model)
-      #endif
     }
   }
 }
