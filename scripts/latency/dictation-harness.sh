@@ -34,7 +34,8 @@ the fixture's reference. The overlay shows briefly on screen; no key event is po
              flashed in the overlay, taken and saved with the run's transcript. Needs Screen
              Recording for the Dev app. captures.txt in the evidence lists the files in the
              scratch Captures folder and the captures rows with their transcript id, and the
-             latency table adds CAP-02, pick to saved file. CAP-02 adds the Screen Recording
+             latency table adds CAP-01, the simulated key press to the bar and overlay drawn
+             (no event tap), and CAP-02, pick to saved file. CAP-02 adds the Screen Recording
              check and ScreenCaptureKit setup to each pick. CAPTURE_SHAREABLE=1 saves
              the main display with the overlay into flash-N.png right after each pick and
              after-N.png once the flash is over.
