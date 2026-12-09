@@ -44,7 +44,9 @@ struct ClipboardTransaction: Sendable {
 
   let saved: [PasteboardItemSnapshot]
   private(set) var ownedChangeCount: Int
-  private let text: String
+  /// The text `rewrite` writes again. Nil for an item served through `replaceObserved`, which
+  /// its writer writes again itself.
+  private let text: String?
 
   static func begin(on pasteboard: some Pasteboard, writing text: String) -> ClipboardTransaction {
     let saved = pasteboard.readItems()
@@ -55,7 +57,7 @@ struct ClipboardTransaction: Sendable {
   /// Retry: writes the text again and owns the new change count. False, writing
   /// nothing, when someone copied since our write: their copy wins.
   mutating func rewrite(on pasteboard: some Pasteboard) -> Bool {
-    guard isCurrent(on: pasteboard) else { return false }
+    guard let text, isCurrent(on: pasteboard) else { return false }
     ownedChangeCount = pasteboard.replace(with: [Self.ownedItem(text)], currentHostOnly: true)
     return true
   }
@@ -81,9 +83,9 @@ struct ClipboardTransaction: Sendable {
   }
 
   #if FEATURE_CAPTURE
-    /// A transaction over items the caller already wrote, owning the change count of the last.
-    static func written(saved: [PasteboardItemSnapshot], ownedChangeCount: Int) -> ClipboardTransaction {
-      ClipboardTransaction(saved: saved, ownedChangeCount: ownedChangeCount, text: "")
+    /// A transaction over an item the caller wrote with `replaceObserved`. `rewrite` refuses it.
+    static func observed(saved: [PasteboardItemSnapshot], ownedChangeCount: Int) -> ClipboardTransaction {
+      ClipboardTransaction(saved: saved, ownedChangeCount: ownedChangeCount, text: nil)
     }
   #endif
 

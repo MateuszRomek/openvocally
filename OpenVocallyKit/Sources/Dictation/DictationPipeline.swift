@@ -306,6 +306,9 @@ public final class DictationPipeline: Sendable {
     case .needsManualPaste: .manualPasteNeeded(id, at: .now())
     case .failed(.accessibilityNotGranted): .failed(id, .pastePermissionDenied)
     case .failed(.keystrokeFailed): .failed(id, .pasteRuntimeError)
+    #if FEATURE_CAPTURE
+      case .failed(.targetChanged), .failed(.clipboardChanged): .failed(id, .pasteRuntimeError)
+    #endif
     }
   }
 

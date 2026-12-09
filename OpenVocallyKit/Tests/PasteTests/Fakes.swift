@@ -46,9 +46,10 @@ final class FakePasteboard: Pasteboard {
     }
 
     /// The target app reads the types of the item on the board.
-    func targetReads() {
+    func targetReads(only types: Set<String>? = nil) {
       guard let reads = observed.withLock({ $0 }) else { return }
-      for representation in items.first?.representations ?? [] where !representation.data.isEmpty {
+      for representation in items.first?.representations ?? []
+      where !representation.data.isEmpty && types?.contains(representation.type) != false {
         reads.record(representation.type)
       }
     }

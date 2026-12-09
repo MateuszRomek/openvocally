@@ -9,6 +9,12 @@ public enum PasteFailure: Error, Sendable, Equatable {
   case accessibilityNotGranted
   /// Both attempts failed to build the Cmd+V events.
   case keystrokeFailed
+  #if FEATURE_CAPTURE
+    /// Another app came to the front between two pastes of one dictation; the rest is dropped.
+    case targetChanged
+    /// Someone copied between two pastes of one dictation; the rest is dropped and their copy kept.
+    case clipboardChanged
+  #endif
 }
 
 public enum PasteOutcome: Sendable, Equatable {
@@ -53,6 +59,7 @@ public actor Paster {
   private let keystroke: any PasteKeystroke
   private let isTrusted: @Sendable () -> Bool
   private let frontmostApp: @Sendable () -> TargetApp?
+  private let frontmostProcess: @Sendable () -> pid_t?
   private let sleep: @Sendable (Duration) async -> Void
   static let manualRestoreDelay: Duration = .milliseconds(900)
 
@@ -73,6 +80,7 @@ public actor Paster {
           TargetApp(name: $0.localizedName, bundleIdentifier: $0.bundleIdentifier)
         }
       },
+      frontmostProcess: { NSWorkspace.shared.frontmostApplication?.processIdentifier },
       focusedField: { FocusedField(FocusProbe.read()) },
       sleep: { try? await Task.sleep(for: $0) }
     )
@@ -92,6 +100,7 @@ public actor Paster {
     pasteboard: some Pasteboard, keystroke: some PasteKeystroke,
     isTrusted: @escaping @Sendable () -> Bool,
     frontmostApp: @escaping @Sendable () -> TargetApp?,
+    frontmostProcess: @escaping @Sendable () -> pid_t? = { nil },
     focusedField: @escaping @Sendable () -> FocusedField = { .unknown },
     sleep: @escaping @Sendable (Duration) async -> Void
   ) {
@@ -100,6 +109,7 @@ public actor Paster {
     self.keystroke = keystroke
     self.isTrusted = isTrusted
     self.frontmostApp = frontmostApp
+    self.frontmostProcess = frontmostProcess
     self.sleep = sleep
   }
 
@@ -119,27 +129,23 @@ public actor Paster {
       latencySignposter.emitEvent(
         "LB-02-pasteSetup", "ms=\(ms, format: .fixed(precision: 2), privacy: .public)")
     }
-    for attempt in 1...2 {
-      if attempt == 2 {
-        await sleep(Self.retryDelay)
-        keyStart = HostTime.now()
-        guard var transaction = open else { return .failed(.keystrokeFailed) }
-        guard transaction.rewrite(on: pasteboard) else {
-          open = nil
-          return .failed(.keystrokeFailed)
-        }
-        open = transaction
+    let posted = await postCommandV {
+      keyStart = HostTime.now()
+      guard var transaction = open, transaction.rewrite(on: pasteboard) else {
+        open = nil
+        return false
       }
-      if let at = await keystroke.postCommandV() {
-        if kind == .dictation {
-          let ms = at.milliseconds(since: keyStart)
-          latencySignposter.emitEvent(
-            "LB-02-keyPost", "ms=\(ms, format: .fixed(precision: 2), privacy: .public)")
-        }
-        scheduleRestore(after: kind.restoreDelay)
-        return .pasted(target: target, at: at)
+      open = transaction
+      return true
+    }
+    if let at = posted {
+      if kind == .dictation {
+        let ms = at.milliseconds(since: keyStart)
+        latencySignposter.emitEvent(
+          "LB-02-keyPost", "ms=\(ms, format: .fixed(precision: 2), privacy: .public)")
       }
-      logger.error("Cmd+V attempt \(attempt, privacy: .public) failed")
+      scheduleRestore(after: kind.restoreDelay)
+      return .pasted(target: target, at: at)
     }
     if kind == .dictation, open != nil {
       awaitingManualPaste = true
@@ -147,6 +153,20 @@ public actor Paster {
     }
     flushPendingRestore()
     return .failed(.keystrokeFailed)
+  }
+
+  /// Posts Cmd+V, and once more after `retryDelay` when building the events failed.
+  /// `rewrite` runs before the second attempt; false gives up without it.
+  private func postCommandV(rewrite: () -> Bool) async -> HostTime? {
+    for attempt in 1...2 {
+      if attempt == 2 {
+        await sleep(Self.retryDelay)
+        guard rewrite() else { return nil }
+      }
+      if let at = await keystroke.postCommandV() { return at }
+      logger.error("Cmd+V attempt \(attempt, privacy: .public) failed")
+    }
+    return nil
   }
 
   #if FEATURE_CAPTURE
@@ -157,26 +177,59 @@ public actor Paster {
     /// After the first read, how long the target may go without reading another type before the
     /// paste counts as consumed. Apps read several types of one item.
     static let readSettle: Duration = .milliseconds(100)
+    /// The settle after a read of the file URL alone. The target then loads the file and inserts
+    /// it after the read: Safari read a screenshot's URL 85 ms after its Cmd+V, then dropped it
+    /// when the next Cmd+V came 150 ms later.
+    static let fileReadSettle: Duration = .milliseconds(400)
 
     /// Pastes every capture in its own paste, then the text. Each item stays on the clipboard
     /// until the target read it, and the clipboard is restored once the text was read. With no
-    /// text field focused only the text goes through the manual paste window.
+    /// text field focused only the text goes through the manual paste window; the captures stay
+    /// saved and are not pasted. The sequence stops when another app comes to the front or
+    /// someone copies between two pastes.
     public func paste(_ attachments: [PasteAttachment], then transcript: Transcript) async -> PasteOutcome {
       guard !attachments.isEmpty else { return await paste(transcript) }
       guard isTrusted() else { return .failed(.accessibilityNotGranted) }
-      if focusedField() == .noTextField { return await paste(transcript) }
+      if focusedField() == .noTextField {
+        logger.notice("No text field: \(attachments.count, privacy: .public) captures stay saved, unpasted")
+        return await paste(transcript)
+      }
       flushPendingRestore()
       let target = frontmostApp()
-      let items = PastePlan.items(
+      let process = frontmostProcess()
+      let plan = PastePlan(
         attachments, then: transcript.text, for: PasteTarget(bundleIdentifier: target?.bundleIdentifier))
       let saved = pasteboard.readItems()
-      for (index, item) in items.enumerated() {
+      for index in plan.indices {
+        guard frontmostProcess() == process else {
+          logger.notice("Frontmost app changed before paste \(index, privacy: .public); the rest is dropped")
+          flushPendingRestore()
+          return .failed(.targetChanged)
+        }
+        guard let item = plan.item(at: index) else { continue }
         let reads = PasteboardReads()
-        guard let at = await post(item, reads: reads, saved: saved), let transaction = open else {
+        let write = {
+          self.open = .observed(
+            saved: saved, ownedChangeCount: self.pasteboard.replaceObserved(with: item, reads: reads))
+        }
+        write()
+        let posted = await postCommandV {
+          guard self.open?.isCurrent(on: self.pasteboard) == true else {
+            self.open = nil
+            return false
+          }
+          write()
+          return true
+        }
+        guard let at = posted, let transaction = open else {
+          if open == nil {
+            logger.notice("Clipboard changed before a capture paste retry; the rest is dropped")
+            return .failed(.clipboardChanged)
+          }
           flushPendingRestore()
           return .failed(.keystrokeFailed)
         }
-        if index == items.count - 1 {
+        if index == plan.indices.last {
           restoreTimer = Task {
             await self.awaitRead(reads, step: index, since: at)
             guard !Task.isCancelled else { return }
@@ -188,26 +241,10 @@ public actor Paster {
         guard transaction.isCurrent(on: pasteboard) else {
           logger.notice("Clipboard changed during the capture paste; the rest is dropped")
           open = nil
-          return .failed(.keystrokeFailed)
+          return .failed(.clipboardChanged)
         }
       }
       return .failed(.keystrokeFailed)
-    }
-
-    private func post(_ item: PasteboardItemSnapshot, reads: PasteboardReads, saved: [PasteboardItemSnapshot])
-      async -> HostTime?
-    {
-      for attempt in 1...2 {
-        if attempt == 2 {
-          await sleep(Self.retryDelay)
-          if let open, !open.isCurrent(on: pasteboard) { return nil }
-        }
-        open = ClipboardTransaction.written(
-          saved: saved, ownedChangeCount: pasteboard.replaceObserved(with: item, reads: reads))
-        if let at = await keystroke.postCommandV() { return at }
-        logger.error("Cmd+V attempt \(attempt, privacy: .public) failed")
-      }
-      return nil
     }
 
     private func awaitRead(_ reads: PasteboardReads, step: Int, since posted: HostTime) async {
@@ -224,7 +261,8 @@ public actor Paster {
       var seen = 0
       repeat {
         seen = reads.read.count
-        await sleep(Self.readSettle)
+        let fileOnly = reads.read.allSatisfy { $0 == PastePlan.fileURL }
+        await sleep(fileOnly ? Self.fileReadSettle : Self.readSettle)
       } while reads.read.count != seen
       logger.notice(
         "Paste \(step, privacy: .public) read after \(ms, format: .fixed(precision: 0), privacy: .public) ms: \(reads.read.joined(separator: ","), privacy: .public)"
