@@ -6,13 +6,6 @@
   private let logger = Logger(subsystem: "com.openvocally.app", category: "paste")
 
   extension Paster {
-    /// Without a read the next paste goes ahead after this long, so an app that takes no image
-    /// costs at most this per capture.
-    static let readTimeout: Duration = .milliseconds(1500)
-    static let readTick: Duration = .milliseconds(10)
-    /// After the first read, how long the target may go without reading another type before the
-    /// paste counts as consumed. Apps read several types of one item.
-    static let readSettle: Duration = .milliseconds(100)
     /// The settle after a read of the file URL alone. The target then loads the file and inserts
     /// it after the read: Safari read a screenshot's URL 85 ms after its Cmd+V, then dropped it
     /// when the next Cmd+V came 150 ms later.
@@ -121,17 +114,14 @@
       _ item: PasteboardItemSnapshot, reads: PasteboardReads, step: Int, timeout: Duration, _ run: CaptureRun
     ) async -> PasteOutcome {
       guard let at = await post(item, reads: reads, run), let transaction = open else { return postFailed() }
-      restoreTimer = Task {
-        await self.awaitRead(reads, step: step, since: at, timeout: timeout)
-        guard !Task.isCancelled else { return }
-        self.restoreIfOpen(transaction)
-      }
+      scheduleRestoreAfterRead(transaction, reads: reads, step: step, since: at, timeout: timeout)
       return .pasted(target: run.target, at: at)
     }
 
     private func write(_ item: PasteboardItemSnapshot, reads: PasteboardReads, _ run: CaptureRun) {
       open = .observed(
-        saved: run.saved, ownedChangeCount: pasteboard.replaceObserved(with: item, reads: reads))
+        saved: run.saved, ownedChangeCount: pasteboard.replaceObserved(with: item, reads: reads), reads: reads
+      )
     }
 
     /// Cmd+V for the item already on the clipboard; the retry writes it again unless someone copied.
@@ -179,42 +169,6 @@
         return .failed(.targetChanged)
       }
       return nil
-    }
-
-    /// Polls every `readTick` against wall-clock deadlines: under load a 10 ms sleep can take far
-    /// longer, so counting ticks overshot the timeout and cut the settle short. The settle ends
-    /// `readTimeout` after the first read at the latest, so a target that keeps reading cannot
-    /// hold the rest of the paste.
-    @discardableResult
-    private func awaitRead(
-      _ reads: PasteboardReads, step: Int, since posted: HostTime, timeout: Duration
-    ) async -> Bool {
-      let deadline = environment.now() + timeout
-      while reads.read.isEmpty {
-        guard !Task.isCancelled else { return false }
-        guard environment.now() < deadline else {
-          logger.notice("Paste \(step, privacy: .public) unread after \(timeout, privacy: .public)")
-          return false
-        }
-        await sleep(Self.readTick)
-      }
-      let ms = HostTime.now().milliseconds(since: posted)
-      var seen = reads.read.count
-      var lastRead = environment.now()
-      let settleDeadline = lastRead + Self.readTimeout
-      while !Task.isCancelled, environment.now() < settleDeadline {
-        let fileOnly = reads.read.allSatisfy { $0 == PastePlan.fileURL || $0 == PastePlan.filenames }
-        if environment.now() - lastRead >= (fileOnly ? Self.fileReadSettle : Self.readSettle) { break }
-        await sleep(Self.readTick)
-        if reads.read.count != seen {
-          seen = reads.read.count
-          lastRead = environment.now()
-        }
-      }
-      logger.notice(
-        "Paste \(step, privacy: .public) read after \(ms, format: .fixed(precision: 0), privacy: .public) ms: \(reads.read.joined(separator: ","), privacy: .public)"
-      )
-      return true
     }
   }
 #endif

@@ -14,6 +14,7 @@ final class FakePasteboard: Pasteboard {
     var items: [PasteboardItemSnapshot]
     var changeCount = 1
     var writes: [Write] = []
+    var reads: PasteboardReads?
   }
 
   private let state: Mutex<State>
@@ -37,23 +38,19 @@ final class FakePasteboard: Pasteboard {
     }
   }
 
-  #if FEATURE_CAPTURE
-    private let observed = Mutex<PasteboardReads?>(nil)
+  func replaceObserved(with item: PasteboardItemSnapshot, reads: PasteboardReads) -> Int {
+    state.withLock { $0.reads = reads }
+    return replace(with: [item], currentHostOnly: true)
+  }
 
-    func replaceObserved(with item: PasteboardItemSnapshot, reads: PasteboardReads) -> Int {
-      observed.withLock { $0 = reads }
-      return replace(with: [item], currentHostOnly: true)
+  /// The target app reads the types of the item on the board.
+  func targetReads(only types: Set<String>? = nil) {
+    guard let reads = state.withLock({ $0.reads }) else { return }
+    for representation in items.first?.representations ?? []
+    where !representation.data.isEmpty && types?.contains(representation.type) != false {
+      reads.record(representation.type)
     }
-
-    /// The target app reads the types of the item on the board.
-    func targetReads(only types: Set<String>? = nil) {
-      guard let reads = observed.withLock({ $0 }) else { return }
-      for representation in items.first?.representations ?? []
-      where !representation.data.isEmpty && types?.contains(representation.type) != false {
-        reads.record(representation.type)
-      }
-    }
-  #endif
+  }
 
   func userCopies(_ text: String) {
     state.withLock {
@@ -99,7 +96,10 @@ final class SleepLog: Sendable {
 
   func sleep(_ duration: Duration) async {
     durations.withLock { $0.append(duration) }
-    if duration > .milliseconds(300) { try? await Task.sleep(for: .seconds(3600)) }
+    // Blocks the read wait and the long timers, so a scheduled restore stays pending.
+    if duration > .milliseconds(300) || duration == Paster.readTick {
+      try? await Task.sleep(for: .seconds(3600))
+    }
   }
 
   func instant(_ duration: Duration) async {

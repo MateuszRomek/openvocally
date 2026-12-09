@@ -39,13 +39,6 @@ public enum ManualPasteResult: Sendable, Equatable {
 public enum PasteKind: Sendable {
   case dictation
   case pasteLast
-
-  var restoreDelay: Duration {
-    switch self {
-    case .dictation: .milliseconds(420)
-    case .pasteLast: .milliseconds(700)
-    }
-  }
 }
 
 private let logger = Logger(subsystem: "com.openvocally.app", category: "paste")
@@ -62,6 +55,14 @@ public actor Paster {
   let sleep: @Sendable (Duration) async -> Void
   let environment: Environment
   static let manualRestoreDelay: Duration = .milliseconds(900)
+  /// The restore waits for the target to read the paste, since an app can read it well after
+  /// ⌘V (Safari: up to ~830 ms). Unread, the clipboard is restored after this long, and the
+  /// next capture paste goes ahead.
+  static let readTimeout: Duration = .milliseconds(1500)
+  static let readTick: Duration = .milliseconds(10)
+  /// After a read, how long the target may go without reading another type before the paste
+  /// counts as consumed. Apps read several types, and Safari reads more than once.
+  static let readSettle: Duration = .milliseconds(100)
 
   let focusedField: @Sendable () -> FocusedField
   /// Open from our first write until its restore, so a quit mid-paste still restores.
@@ -96,12 +97,12 @@ public actor Paster {
     }
   #endif
 
-  /// What only a capture paste reads; empty without screen capture.
+  /// The clock the read wait polls, and what only a capture paste reads.
   struct Environment: Sendable {
     #if FEATURE_CAPTURE
       var frontmostProcess: @Sendable () -> pid_t? = { nil }
-      var now: @Sendable () -> ContinuousClock.Instant = { .now }
     #endif
+    var now: @Sendable () -> ContinuousClock.Instant = { .now }
   }
 
   init(
@@ -152,7 +153,10 @@ public actor Paster {
         latencySignposter.emitEvent(
           "LB-02-keyPost", "ms=\(ms, format: .fixed(precision: 2), privacy: .public)")
       }
-      scheduleRestore(after: kind.restoreDelay)
+      if let transaction = open {
+        scheduleRestoreAfterRead(
+          transaction, reads: transaction.reads, step: 0, since: at, timeout: Self.readTimeout)
+      }
       return .pasted(target: target, at: at)
     }
     if kind == .dictation, open != nil {
@@ -223,6 +227,59 @@ public actor Paster {
       guard !Task.isCancelled else { return }
       self.restoreIfOpen(transaction)
     }
+  }
+
+  /// Restores the clipboard once the target read the paste, or after `timeout` unread.
+  func scheduleRestoreAfterRead(
+    _ transaction: ClipboardTransaction, reads: PasteboardReads, step: Int, since posted: HostTime,
+    timeout: Duration
+  ) {
+    restoreTimer = Task {
+      await self.awaitRead(reads, step: step, since: posted, timeout: timeout)
+      guard !Task.isCancelled else { return }
+      self.restoreIfOpen(transaction)
+    }
+  }
+
+  /// Polls every `readTick` against wall-clock deadlines: under load a 10 ms sleep can take far
+  /// longer, so counting ticks overshot the timeout and cut the settle short. The settle ends
+  /// `readTimeout` after the first read at the latest, so a target that keeps reading cannot
+  /// hold the rest of the paste.
+  @discardableResult
+  func awaitRead(_ reads: PasteboardReads, step: Int, since posted: HostTime, timeout: Duration) async -> Bool
+  {
+    let deadline = environment.now() + timeout
+    while reads.read.isEmpty {
+      guard !Task.isCancelled else { return false }
+      guard environment.now() < deadline else {
+        logger.notice("Paste \(step, privacy: .public) unread after \(timeout, privacy: .public)")
+        return false
+      }
+      await sleep(Self.readTick)
+    }
+    let ms = HostTime.now().milliseconds(since: posted)
+    var seen = reads.read.count
+    var lastRead = environment.now()
+    let settleDeadline = lastRead + Self.readTimeout
+    while !Task.isCancelled, environment.now() < settleDeadline {
+      if environment.now() - lastRead >= Self.settle(after: reads.read) { break }
+      await sleep(Self.readTick)
+      if reads.read.count != seen {
+        seen = reads.read.count
+        lastRead = environment.now()
+      }
+    }
+    logger.notice(
+      "Paste \(step, privacy: .public) read after \(ms, format: .fixed(precision: 0), privacy: .public) ms: \(reads.read.joined(separator: ","), privacy: .public)"
+    )
+    return true
+  }
+
+  private static func settle(after read: [String]) -> Duration {
+    #if FEATURE_CAPTURE
+      if read.allSatisfy({ $0 == PastePlan.fileURL || $0 == PastePlan.filenames }) { return fileReadSettle }
+    #endif
+    return readSettle
   }
 
   func restoreIfOpen(_ transaction: ClipboardTransaction) {

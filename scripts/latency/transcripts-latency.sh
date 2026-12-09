@@ -218,9 +218,9 @@ mkdir -p "$out"
 
 scripts/whisper/build-xcframework.sh
 xcodegen generate --quiet
-xcodebuild -project OpenVocally.xcodeproj -scheme OpenVocally -configuration Debug \
-  -derivedDataPath .build/DerivedData-perf ENABLE_DEBUG_DYLIB=NO ENABLE_TESTABILITY=NO \
-  SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule GCC_OPTIMIZATION_LEVEL=s build -quiet >&2
+# build-debug.sh signs like the Debug app; an ad hoc, hardened build fails library validation on Sparkle.
+DERIVED_DATA=.build/DerivedData-perf scripts/build-debug.sh ENABLE_TESTABILITY=NO \
+  SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule GCC_OPTIMIZATION_LEVEL=s -quiet >&2
 
 watch_run() {
   local pid="$1" result="$2" label="$3" ticks=0 finished_at=-1 stalled=0

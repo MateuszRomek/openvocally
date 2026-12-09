@@ -1,7 +1,6 @@
 #if FEATURE_CAPTURE
   import DictationCore
   import Foundation
-  import Synchronization
 
   /// A sealed capture file to paste before the text.
   public struct PasteAttachment: Sendable, Equatable, Identifiable {
@@ -29,17 +28,6 @@
         case .video: .video
         }
       self.init(file: folder.appending(path: capture.fileName, directoryHint: .notDirectory), kind: kind)
-    }
-  }
-
-  /// The types a target read from one pasteboard item, in the order it read them.
-  final class PasteboardReads: Sendable {
-    private let types = Mutex<[String]>([])
-
-    var read: [String] { types.withLock { $0 } }
-
-    func record(_ type: String) {
-      types.withLock { $0.append(type) }
     }
   }
 
