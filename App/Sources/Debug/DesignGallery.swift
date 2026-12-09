@@ -866,6 +866,7 @@
       case .onboardingIntro: "The welcome's icon, title and tagline arrive in turn."
       case .onboardingStep: "An onboarding step slides in from the trailing side."
       case .onboardingExit: "The step that leaves, faster than the one that arrives."
+      case .hoverExpand: "A control widens in place on hover. No bounce."
       }
     }
   }
