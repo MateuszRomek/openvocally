@@ -25,6 +25,38 @@ final class FirstMouseHostingView<V: View>: NSHostingView<V> {
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
+/// Bar origin per display, stored as an offset from that display's visibleFrame origin.
+enum BarPositions {
+  private static let key = "barPositions"
+
+  static func id(of screen: NSScreen) -> String {
+    (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.stringValue ?? "main"
+  }
+
+  static func offset(for screen: NSScreen) -> CGPoint? {
+    guard let v = (UserDefaults.standard.dictionary(forKey: key) as? [String: [Double]])?[id(of: screen)], v.count == 2
+    else { return nil }
+    return CGPoint(x: v[0], y: v[1])
+  }
+
+  static func set(_ offset: CGPoint?, for screen: NSScreen) {
+    var all = (UserDefaults.standard.dictionary(forKey: key) as? [String: [Double]]) ?? [:]
+    all[id(of: screen)] = offset.map { [$0.x, $0.y] }
+    UserDefaults.standard.set(all, forKey: key)
+  }
+
+  static func defaultOrigin(size: CGSize, in visible: CGRect) -> CGPoint {
+    CGPoint(x: visible.midX - size.width / 2, y: visible.minY)
+  }
+
+  /// Keeps the whole bar inside `visible`: never under the menu bar or notch, never off-screen.
+  static func clamp(_ origin: CGPoint, size: CGSize, in visible: CGRect) -> CGPoint {
+    CGPoint(
+      x: min(max(origin.x, visible.minX), max(visible.minX, visible.maxX - size.width)),
+      y: min(max(origin.y, visible.minY), max(visible.minY, visible.maxY - size.height)))
+  }
+}
+
 struct WindowInfo { let frame: CGRect; let owner: String? }
 
 enum WindowList {
@@ -36,6 +68,7 @@ enum WindowList {
     let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
     let windows: [WindowInfo] = list.compactMap { info in
       guard (info[kCGWindowLayer as String] as? Int) == 0,
+        ((info[kCGWindowAlpha as String] as? Double) ?? 1) > 0,
         (info[kCGWindowOwnerPID as String] as? Int32) != own,
         let b = info[kCGWindowBounds as String] as? [String: CGFloat],
         let x = b["X"], let y = b["Y"], let w = b["Width"], let h = b["Height"], w > 40, h > 40
@@ -77,6 +110,7 @@ final class OverlayView: NSView {
 
   override func mouseMoved(with event: NSEvent) { controller?.hover(at: global(event)) }
   override func mouseDown(with event: NSEvent) {
+    controller?.hover(at: global(event))
     dragStart = global(event)
     controller?.pointerDown(at: global(event))
   }
@@ -140,6 +174,9 @@ final class CaptureController {
   private var keyMonitor: Any?
   private var windows: [WindowInfo] = []
   private var selection: CGRect?
+  private var flagsMonitor: Any?
+  private var draggingBar = false
+  var demoOffset: CGPoint?
 
   init(settings: LabSettings) { self.settings = settings }
 
@@ -165,16 +202,22 @@ final class CaptureController {
       return panel
     }
     let host = FirstMouseHostingView(
-      rootView: BarView(settings: settings, capture: { [weak self] in self?.commit() }, close: { [weak self] in self?.dismiss() }))
+      rootView: BarView(
+        settings: settings, capture: { [weak self] in self?.commit() }, close: { [weak self] in self?.dismiss() },
+        drag: { [weak self] in self?.dragBar($0) }))
     let bar = LabPanel(frame: NSRect(origin: .zero, size: host.fittingSize), keyable: true)
     bar.appearance = NSAppearance(named: .darkAqua)
     bar.level = .popUpMenu
     bar.contentView = host
     self.bar = bar
-    place(bar)
+    placeBar(bar)
+    settings.onSelectionChange = { [weak self] in self?.hover(at: NSEvent.mouseLocation) }
     if demo {
       bar.orderFrontRegardless()
       report("bar", bar)
+      let v = pointerScreen().visibleFrame
+      print("BAR frame \(NSStringFromRect(bar.frame)) visible \(NSStringFromRect(v)) offset \(demoOffset.map { "\($0)" } ?? "none")")
+      fflush(stdout)
     } else {
       bar.makeKeyAndOrderFront(nil)
       installKeys()
@@ -192,6 +235,43 @@ final class CaptureController {
   private func place(_ panel: NSPanel) {
     let screen = pointerScreen()
     panel.setFrameOrigin(NSPoint(x: screen.frame.midX - panel.frame.width / 2, y: screen.visibleFrame.minY + 24 - 24))
+  }
+
+  private func placeBar(_ bar: NSPanel) {
+    let screen = pointerScreen()
+    let v = screen.visibleFrame
+    let stored = demo ? demoOffset : BarPositions.offset(for: screen)
+    let origin = stored.map { CGPoint(x: v.minX + $0.x, y: v.minY + $0.y) }
+      ?? BarPositions.defaultOrigin(size: bar.frame.size, in: v)
+    bar.setFrameOrigin(BarPositions.clamp(origin, size: bar.frame.size, in: v))
+  }
+
+  /// Moves the bar with the pointer in a tracking loop on the bar panel, so the panel never activates
+  /// the app and the overlays see no events. Double-click resets to bottom centre.
+  func dragBar(_ down: NSEvent) {
+    guard let bar else { return }
+    if down.clickCount == 2 {
+      let screen = bar.screen ?? pointerScreen()
+      if !demo { BarPositions.set(nil, for: screen) }
+      bar.setFrameOrigin(BarPositions.defaultOrigin(size: bar.frame.size, in: screen.visibleFrame))
+      return
+    }
+    let start = NSEvent.mouseLocation
+    let startOrigin = bar.frame.origin
+    draggingBar = true
+    var screen = bar.screen ?? pointerScreen()
+    bar.trackEvents(matching: [.leftMouseDragged, .leftMouseUp], timeout: .infinity, mode: .eventTracking) {
+      event, stop in
+      let p = NSEvent.mouseLocation
+      screen = NSScreen.screens.first { $0.frame.contains(p) } ?? screen
+      let wanted = CGPoint(x: startOrigin.x + p.x - start.x, y: startOrigin.y + p.y - start.y)
+      bar.setFrameOrigin(BarPositions.clamp(wanted, size: bar.frame.size, in: screen.visibleFrame))
+      if event?.type == .leftMouseUp { stop.pointee = true }
+    }
+    draggingBar = false
+    let v = screen.visibleFrame
+    if !demo { BarPositions.set(CGPoint(x: bar.frame.minX - v.minX, y: bar.frame.minY - v.minY), for: screen) }
+    hover(at: NSEvent.mouseLocation)
   }
 
   private func report(_ name: String, _ panel: NSPanel) {
@@ -216,18 +296,26 @@ final class CaptureController {
         case "d": self.settings.target = .display
         default: return event
         }
-        self.hover(at: NSEvent.mouseLocation)
       }
       return nil
+    }
+    flagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
+      self?.settings.commandHeld = event.modifierFlags.contains(.command)
+      return event
     }
   }
 
   // MARK: Pointer
 
+  /// Re-reads the window list on every call: a list taken when the bar opened goes stale as soon as
+  /// a window moves or closes, and the highlight must match what is under the pointer now.
   func hover(at p: CGPoint) {
+    guard bar != nil, !draggingBar else { return }
     switch settings.target {
     case .area: selection = nil
-    case .window: selection = windows.first { $0.frame.contains(p) }?.frame
+    case .window:
+      windows = WindowList.onScreen()
+      selection = windows.first { $0.frame.contains(p) }?.frame
     case .display: selection = pointerScreen().frame
     }
     redraw()
@@ -357,7 +445,11 @@ final class CaptureController {
 
   func dismiss(animated: Bool = true) {
     if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+    if let flagsMonitor { NSEvent.removeMonitor(flagsMonitor) }
     keyMonitor = nil
+    flagsMonitor = nil
+    settings.onSelectionChange = nil
+    settings.commandHeld = false
     let panels = overlays + [bar].compactMap { $0 }
     overlays = []
     bar = nil

@@ -9,6 +9,9 @@ enum Labels: String, CaseIterable { case iconWord = "Icon + word", iconOnly = "I
 enum StopPlacement: String, CaseIterable { case notch = "Notch wing", bar = "Bar at bottom centre" }
 enum AfterCapture: String, CaseIterable { case close = "Close", stayOpen = "Stay open" }
 enum HoverLook: String, CaseIterable { case edge = "White edge + hairline", tint = "Tinted fill" }
+enum ShortcutHints: String, CaseIterable {
+  case always = "Always", command = "While ⌘ is held", tooltips = "Tooltips only"
+}
 enum PrimaryLook: String, CaseIterable {
   case native = "Native prominent", plain = "⌘⇧5 plain text", custom = "Custom capsule (old)"
 }
@@ -43,11 +46,22 @@ struct Tokens {
   var afterCapture = AfterCapture.close
   var hoverLook = HoverLook.edge
   var primaryLook = PrimaryLook.native
+  var shortcutHints = ShortcutHints.always
+  var commandHeld = false
+  var showsHints: Bool { shortcutHints == .always || (shortcutHints == .command && commandHeld) }
+  /// Called after a mode or target change from any source, so the highlight follows at once.
+  @ObservationIgnored var onSelectionChange: (() -> Void)?
   var mode: Mode {
-    didSet { if persist { UserDefaults.standard.set(mode.rawValue, forKey: "mode") } }
+    didSet {
+      if persist { UserDefaults.standard.set(mode.rawValue, forKey: "mode") }
+      onSelectionChange?()
+    }
   }
   var target: Target {
-    didSet { if persist { UserDefaults.standard.set(target.rawValue, forKey: "target") } }
+    didSet {
+      if persist { UserDefaults.standard.set(target.rawValue, forKey: "target") }
+      onSelectionChange?()
+    }
   }
   var log: [String] = []
 
@@ -86,7 +100,12 @@ struct ControlView: View {
       Picker("Primary button", selection: $settings.primaryLook) {
         ForEach(PrimaryLook.allCases, id: \.self) { Text($0.rawValue) }
       }
+      Picker("Shortcut hints", selection: $settings.shortcutHints) {
+        ForEach(ShortcutHints.allCases, id: \.self) { Text($0.rawValue) }
+      }
       Section {
+        Text("Drag the bar by its background. Double-click the background to reset it to bottom centre.")
+          .font(.caption).foregroundStyle(.secondary)
         Button("Simulate Capture key  ⌃⌥⌘C", action: simulate)
         Text("Switch to another app first, then press ⌃⌥⌘C so the bar opens over it.")
           .font(.caption).foregroundStyle(.secondary)
@@ -96,7 +115,7 @@ struct ControlView: View {
       }
     }
     .formStyle(.grouped)
-    .frame(width: 380, height: 460)
+    .frame(width: 380, height: 560)
   }
 }
 
@@ -127,7 +146,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     let window = NSWindow(
-      contentRect: NSRect(x: 0, y: 0, width: 380, height: 460), styleMask: [.titled, .closable, .miniaturizable],
+      contentRect: NSRect(x: 0, y: 0, width: 380, height: 560), styleMask: [.titled, .closable, .miniaturizable],
       backing: .buffered, defer: false)
     window.title = "Capture toolbar lab"
     window.contentView = NSHostingView(
@@ -145,6 +164,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       if args.contains("--demo-stop-bar") { settings.stopPlacement = .bar }
       if args.contains("--demo-primary-plain") { settings.primaryLook = .plain }
       if args.contains("--demo-primary-custom") { settings.primaryLook = .custom }
+      if args.contains("--demo-hints-command") { settings.shortcutHints = .command }
+      if args.contains("--demo-hints-tooltips") { settings.shortcutHints = .tooltips }
+      if let i = args.firstIndex(of: "--demo-offset"), i + 1 < args.count {
+        let v = args[i + 1].split(separator: ",").compactMap { Double($0) }
+        if v.count == 2 { controller.demoOffset = CGPoint(x: v[0], y: v[1]) }
+      }
       controller.forceHover = args.contains("--demo-hover")
       if args.contains("--demo-bar") {
         settings.mode = args.contains("--demo-video") ? .video : .screenshot

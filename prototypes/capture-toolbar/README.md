@@ -25,6 +25,14 @@ The control window's log shows the frontmost app before and after the bar opens.
 
 Order: close, Screenshot and Video, Area, Window and Display, then the primary action. Solid #161618 card, 44 pt tall, radius 14, padding 6. Every secondary button shares one ghost style (32 pt, radius 8). The primary is a white Capture capsule in Screenshot mode and a red Record capsule in Video mode, with a ↩ keycap. S/V/A/W/D appear only in tooltips. The spec is `.orchestrate/capture/design/toolbar-research.md`.
 
+## Moving the bar
+
+Drag the bar by its background (not its buttons) anywhere on any display. The bar stays inside the display's visible frame, so it never sits under the menu bar or notch or goes off-screen. The position is stored per display ID as an offset from that display's visible frame (`barPositions` in the lab's defaults) and is used on the next opening and launch. Double-click the background to reset to bottom centre. The drag runs in a tracking loop on the bar panel, so the panel stays non-activating and the overlay does not react while you drag.
+
+## Highlight
+
+The highlight follows the pointer: over a window, that window; over empty desktop, nothing; in Display mode, the display under the pointer. The window list is read again on each pointer move and ignores fully transparent windows. A click with no window under the pointer captures nothing and leaves the bar open. A mode or target change from a key or a bar button re-evaluates at the current pointer location at once.
+
 ## Variants
 
 - Bar surface: solid #161618, or the old material (for comparison).
@@ -32,11 +40,12 @@ Order: close, Screenshot and Video, Area, Window and Display, then the primary a
 - Stop placement: notch wing, or a Cap-style bar at bottom centre.
 - After capture: close the bar, or keep it open.
 - Window hover: white 2 pt edge with a 1 pt dark hairline, or a tinted fill.
+- Shortcut hints: always (a keycap after each label: Esc, S, V, A, W, D, ↩), only while ⌘ is held, or tooltips only.
 - Primary button: native prominent (`.glassProminent` on macOS 26, else `.borderedProminent`, large, accent for Capture and red for Record), plain text like the ⌘⇧5 toolbar, or the old custom capsule with a ↩ keycap. The native button draws grey, not tinted, because the lab app is never active (the panel is non-activating); `appearsActive`, `controlActiveState` and a forced `isKeyWindow` do not change that.
 
 ## Demo flags
 
-For screenshots without driving input: `--demo-bar` (add `--demo-video`), `--demo-recording` (add `--demo-hover`, `--demo-stop-bar`), plus `--demo-material`, `--demo-icons`, `--demo-primary-plain` and `--demo-primary-custom`. Demo mode skips the overlay and the key monitor, does not persist mode or target, and prints `WINDOW <name> <id>` for `screencapture -l`. Pass the flags last.
+For screenshots without driving input: `--demo-bar` (add `--demo-video`), `--demo-recording` (add `--demo-hover`, `--demo-stop-bar`), plus `--demo-material`, `--demo-icons`, `--demo-primary-plain`, `--demo-primary-custom`, `--demo-hints-command` and `--demo-hints-tooltips`. `--demo-bar --demo-offset X,Y` places the bar at that offset from the visible frame origin and prints the clamped `BAR frame`, to check clamping without dragging. Demo mode skips the overlay and the key monitor, does not persist mode or target, and prints `WINDOW <name> <id>` for `screencapture -l`. Pass the flags last.
 
 Mode and target persist across launches. No enter animation; the exit is a 120 ms opacity fade; the flash is 140 ms. Reduce Motion drops the fades. Increase Contrast raises the dim, edge and hairline.
 

@@ -88,6 +88,39 @@ struct Keycap: View {
   }
 }
 
+/// Shortcut hint after an item's label: 11 pt monospaced, 40 % white on an 8 % white key.
+struct HintCap: View {
+  let text: String
+  var selected = false
+  var body: some View {
+    Text(text)
+      .font(.system(size: 11, design: .monospaced))
+      .foregroundStyle(.white.opacity(selected ? 0.6 : 0.4))
+      .padding(.horizontal, 4)
+      .frame(minHeight: 16)
+      .background(RoundedRectangle(cornerRadius: 4).fill(.white.opacity(0.08)))
+  }
+}
+
+/// Lets the bar background, not its buttons, move the panel. See `CaptureController.dragBar`.
+struct BarDragArea: NSViewRepresentable {
+  let drag: (NSEvent) -> Void
+  func makeNSView(context: Context) -> DragView { DragView(drag: drag) }
+  func updateNSView(_ view: DragView, context: Context) { view.drag = drag }
+
+  final class DragView: NSView {
+    var drag: (NSEvent) -> Void
+    init(drag: @escaping (NSEvent) -> Void) {
+      self.drag = drag
+      super.init(frame: .zero)
+    }
+    required init?(coder: NSCoder) { nil }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override var mouseDownCanMoveWindow: Bool { false }
+    override func mouseDown(with event: NSEvent) { drag(event) }
+  }
+}
+
 private struct Separator: View {
   var body: some View {
     Rectangle().fill(.white.opacity(0.12)).frame(width: 1, height: 20).padding(.horizontal, 4)
@@ -115,36 +148,42 @@ struct BarView: View {
   @Bindable var settings: LabSettings
   let capture: () -> Void
   let close: () -> Void
+  let drag: (NSEvent) -> Void
 
   var body: some View {
     let words = settings.labels == .iconWord
+    let hints = settings.showsHints
     HStack(spacing: 0) {
       Button(action: close) {
-        Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).frame(width: 28)
+        HStack(spacing: 4) {
+          Image(systemName: "xmark").font(.system(size: 12, weight: .semibold))
+          if hints { HintCap(text: "Esc") }
+        }
+        .frame(minWidth: 28).padding(.horizontal, hints ? 6 : 0)
       }
       .buttonStyle(GhostStyle())
       .help("Close  Esc")
       Separator()
       HStack(spacing: 2) {
         ForEach(Mode.allCases, id: \.self) { m in
-          option(m.title, m.icon, m.key, words: words, selected: settings.mode == m) { settings.mode = m }
+          option(m.title, m.icon, m.key, words: words, hints: hints, selected: settings.mode == m) { settings.mode = m }
         }
       }
       Separator()
       HStack(spacing: 2) {
         ForEach(Target.allCases, id: \.self) { t in
-          option(t.title, t.icon, t.key, words: words, selected: settings.target == t) { settings.target = t }
+          option(t.title, t.icon, t.key, words: words, hints: hints, selected: settings.target == t) { settings.target = t }
         }
       }
       Separator()
       switch settings.primaryLook {
-      case .native: NativePrimaryButton(video: settings.mode == .video, action: capture).padding(.leading, 4)
-      case .plain: PlainPrimaryButton(video: settings.mode == .video, action: capture)
+      case .native: NativePrimaryButton(video: settings.mode == .video, hints: hints, action: capture).padding(.leading, 4)
+      case .plain: PlainPrimaryButton(video: settings.mode == .video, hints: hints, action: capture)
       case .custom: PrimaryButton(video: settings.mode == .video, action: capture).padding(.leading, 2)
       }
     }
     .padding(6)
-    .background { surface }
+    .background { surface.overlay(BarDragArea(drag: drag)) }
     .environment(\.colorScheme, .dark)
     .fixedSize()
     .padding(24)
@@ -160,14 +199,15 @@ struct BarView: View {
   }
 
   private func option(
-    _ title: String, _ icon: String, _ key: String, words: Bool, selected: Bool, action: @escaping () -> Void
+    _ title: String, _ icon: String, _ key: String, words: Bool, hints: Bool, selected: Bool, action: @escaping () -> Void
   ) -> some View {
     Button(action: action) {
       HStack(spacing: 6) {
         Image(systemName: icon).font(.system(size: 15))
         if words { Text(title) }
+        if hints { HintCap(text: key, selected: selected) }
       }
-      .padding(.horizontal, words ? 10 : 0)
+      .padding(.horizontal, words || hints ? (hints ? 7 : 10) : 0)
       .frame(minWidth: 32)
     }
     .buttonStyle(GhostStyle(selected: selected))
@@ -177,10 +217,11 @@ struct BarView: View {
 
 struct NativePrimaryButton: View {
   let video: Bool
+  let hints: Bool
   let action: () -> Void
 
   var body: some View {
-    Button(video ? "Record" : "Capture", action: action)
+    Button(action: action) { PrimaryLabel(video: video, hints: hints) }
       .prominentStyle()
       .controlSize(.large)
       .tint(video ? .red : .accentColor)
@@ -192,16 +233,28 @@ struct NativePrimaryButton: View {
 /// The macOS Screenshot toolbar (⌘⇧5) draws Capture and Record as plain text.
 struct PlainPrimaryButton: View {
   let video: Bool
+  let hints: Bool
   let action: () -> Void
 
   var body: some View {
-    Button(video ? "Record" : "Capture", action: action)
+    Button(action: action) { PrimaryLabel(video: video, hints: hints) }
       .buttonStyle(.borderless)
       .font(.system(size: 13))
       .foregroundStyle(.white)
       .padding(.horizontal, 12)
       .keyboardShortcut(.defaultAction)
       .help(video ? "Record  ↩" : "Capture  ↩")
+  }
+}
+
+private struct PrimaryLabel: View {
+  let video: Bool
+  let hints: Bool
+  var body: some View {
+    HStack(spacing: 6) {
+      Text(video ? "Record" : "Capture")
+      if hints { HintCap(text: "↩") }
+    }
   }
 }
 
