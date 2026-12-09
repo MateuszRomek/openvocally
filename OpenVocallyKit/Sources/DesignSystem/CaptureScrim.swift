@@ -10,7 +10,7 @@
     /// The chip beside the target; nil draws none.
     public var chip: String?
     /// An area under the smallest pick: the edge draws at half opacity.
-    public var tooSmall: Bool
+    var tooSmall: Bool
     /// The corner an area is dragged by: its chip sits there instead of below the area.
     public var anchor: CGPoint?
 
