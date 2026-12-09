@@ -15,7 +15,11 @@
     var pipeline: DictationPipeline?
     /// The captures folder, for the pill's thumbnail. nil without a capture store.
     var capturesFolder: URL?
-    private lazy var cycle = CaptureCycle { [overlay] in Self.advance(overlay, pressedAt: $0) }
+    private lazy var cycle = CaptureCycle { [weak self, overlay] pressedAt in
+      overlay.keyHint = self?.hotkeys?.bindings.trigger(for: .capture)?.label
+      Self.advance(overlay, pressedAt: pressedAt)
+    }
+    private var hotkeys: Hotkeys?
     private lazy var pill = CapturePillPanel(cycle: cycle)
     private var session: SessionID?
     /// The dictation's one video, from its pick until the dictation leaves recording.
@@ -47,6 +51,7 @@
     }
 
     func run(_ hotkeys: Hotkeys, switch screenCapture: ScreenCapture) async {
+      self.hotkeys = hotkeys
       cycle.gate.enabled = screenCapture.enabled
       hotkeys.setCaptureEnabled(screenCapture.enabled)
       screenCapture.onEnabledChange = { [weak self] on in

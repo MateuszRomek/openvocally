@@ -24,6 +24,8 @@
     public var excludedFromCapture = true
     /// Off once the dictation has its one video, so the key steps Screenshot and hidden only.
     public var offersVideo = true
+    /// The Capture key's label, such as "⌥S", for the mode chip; nil when none is bound.
+    public var keyHint: String?
 
     private var panels: [CGDirectDisplayID: (panel: NSPanel, model: ScrimModel)] = [:]
     private var targeting = CaptureTargeting(windows: [], displays: [])
@@ -33,10 +35,12 @@
     private var confirmReset: Task<Void, Never>?
     /// Picks since the overlay was shown, for the `✓ 2 added` chip.
     private var picks = 0
-    /// The region of the last pick, in global top-left points.
-    private var picked: CGRect?
-    /// The region a video records while the overlay is hidden: it keeps a red edge there.
-    private var recording: CGRect?
+    /// The region of the last pick, in global top-left points, and what it is.
+    private var picked: (rect: CGRect, kind: CaptureHighlight.Kind)?
+    /// The region a video records: it keeps a red edge there, shown or hidden.
+    private var recording: (rect: CGRect, kind: CaptureHighlight.Kind)?
+    /// The pointer's last position, to redraw the target when the confirm chip reverts.
+    private var last: CGPoint?
 
     public init() {}
 
@@ -69,7 +73,10 @@
     /// While a video records, the panels stay with only its red edge.
     public func dismiss() {
       let shown = !panels.isEmpty && !panels.values.contains { $0.panel.ignoresMouseEvents }
-      if shown { onDismiss() }
+      if shown {
+        onDismiss()
+        NSCursor.arrow.set()
+      }
       step = .hidden
       press = nil
       teardown()
@@ -96,31 +103,40 @@
       panels = [:]
     }
 
-    private func showRecording(_ rect: CGRect) {
+    private func showRecording(_ rect: (rect: CGRect, kind: CaptureHighlight.Kind)) {
       present(loadingWindows: false)
       for (id, entry) in panels {
         entry.panel.ignoresMouseEvents = true
-        let bounds = CGDisplayBounds(id)
         entry.model.dimmed = false
         entry.model.edge = .video
         entry.model.modeChip = nil
-        entry.model.highlight = CaptureHighlight(
-          rect: rect.offsetBy(dx: -bounds.minX, dy: -bounds.minY), kind: kind(of: rect, on: id))
+        entry.model.recording = nil
+        entry.model.highlight = local(rect, on: id)
       }
+    }
+
+    private func local(_ region: (rect: CGRect, kind: CaptureHighlight.Kind), on id: CGDirectDisplayID)
+      -> CaptureHighlight
+    {
+      let bounds = CGDisplayBounds(id)
+      return CaptureHighlight(
+        rect: region.rect.offsetBy(dx: -bounds.minX, dy: -bounds.minY), kind: region.kind)
     }
 
     public func pointerMoved(to point: CGPoint) {
       guard case .shown(let mode) = step else { return }
       let display = targeting.display(at: point)
-      var target: (rect: CGRect, kind: CaptureHighlight.Kind, chip: String, tooSmall: Bool)?
+      var target: (rect: CGRect, kind: CaptureHighlight.Kind, chip: String, tooSmall: Bool, anchor: CGPoint?)?
       if let press {
         let area = CaptureTargeting.area(from: press, to: point)
         let small = CaptureTargeting.isTooSmall(from: press, to: point)
-        target = (area, .area, CaptureChipText.area(area.size, tooSmall: small), small)
+        target = (area, .area, CaptureChipText.area(area.size, tooSmall: small), small, point)
       } else if let window = targeting.window(at: point) {
-        target = (window.frame, .window, CaptureChipText.window(window.frame.size, app: window.app), false)
+        target = (
+          window.frame, .window, CaptureChipText.window(window.frame.size, app: window.app), false, nil
+        )
       } else if let display {
-        target = (display.frame, .display, CaptureChipText.display(display.frame.size), false)
+        target = (display.frame, .display, CaptureChipText.display(display.frame.size), false, nil)
       }
       let next: String? = mode == .screenshot ? (offersVideo ? "Video" : "Off") : "Off"
       for (id, entry) in panels {
@@ -128,19 +144,15 @@
         entry.model.highlight = target.map {
           CaptureHighlight(
             rect: $0.rect.offsetBy(dx: -bounds.minX, dy: -bounds.minY), kind: $0.kind,
-            chip: entry.model.confirm ?? $0.chip, tooSmall: $0.tooSmall)
+            chip: entry.model.confirm ?? $0.chip, tooSmall: $0.tooSmall,
+            anchor: $0.anchor.map { CGPoint(x: $0.x - bounds.minX, y: $0.y - bounds.minY) })
         }
         entry.model.modeChip =
-          display?.id == id ? CaptureModeChip(edge: mode == .video ? .video : .screenshot, next: next) : nil
+          display?.id == id
+          ? CaptureModeChip(edge: mode == .video ? .video : .screenshot, next: next, key: keyHint) : nil
       }
       NSCursor.crosshair.set()
       last = point
-    }
-
-    private var last: CGPoint?
-
-    private func kind(of rect: CGRect, on id: CGDirectDisplayID) -> CaptureHighlight.Kind {
-      rect == CGDisplayBounds(id) ? .display : .area
     }
 
     public func pointerDown(at point: CGPoint) {
@@ -151,8 +163,8 @@
       guard let start = press, case .shown(let mode) = step else { return }
       press = nil
       if let selection = targeting.selection(from: start, to: point, mode: mode) {
-        logger.notice("Capture picked: \(Self.kind(of: selection), privacy: .public)")
-        picked = targeting.frame(of: selection)
+        logger.notice("Capture picked: \(Self.logName(of: selection), privacy: .public)")
+        picked = targeting.frame(of: selection).map { ($0, Self.highlightKind(of: selection)) }
         flash(picked)
         if mode == .screenshot { confirm() }
         onSelect(selection)
@@ -174,6 +186,7 @@
         model.insets = EdgeInsets(
           top: screen.frame.maxY - screen.visibleFrame.maxY, leading: 0,
           bottom: screen.visibleFrame.minY - screen.frame.minY, trailing: 0)
+        model.recording = recording.map { local($0, on: id) }
         let bounds = CGDisplayBounds(id)
         let view = PointerView(origin: bounds.origin, primaryHeight: primaryHeight, overlay: self)
         let host = NSHostingView(rootView: ScrimHost(model: model))
@@ -189,6 +202,13 @@
       }
       targeting = CaptureTargeting(windows: [], displays: displays)
       picks = 0
+      screenWatch = Task {
+        for await _ in NotificationCenter.default.notifications(
+          named: NSApplication.didChangeScreenParametersNotification)
+        {
+          rebuild()
+        }
+      }
       guard loadingWindows else { return }
       let pid = ProcessInfo.processInfo.processIdentifier
       windowLoad = Task {
@@ -196,13 +216,6 @@
         guard !Task.isCancelled else { return }
         targeting.windows = windows
         pointerMoved(to: Self.pointer(primaryHeight: primaryHeight))
-      }
-      screenWatch = Task {
-        for await _ in NotificationCenter.default.notifications(
-          named: NSApplication.didChangeScreenParametersNotification)
-        {
-          rebuild()
-        }
       }
     }
 
@@ -232,10 +245,9 @@
 
     /// Confirms a pick at once, before the screenshot is taken. The panels are left out of
     /// every capture, so the flash never shows in one.
-    private func flash(_ rect: CGRect?) {
+    private func flash(_ region: (rect: CGRect, kind: CaptureHighlight.Kind)?) {
       for (id, entry) in panels {
-        let bounds = CGDisplayBounds(id)
-        entry.model.flash = rect.map { $0.offsetBy(dx: -bounds.minX, dy: -bounds.minY) }
+        entry.model.flash = region.map { local($0, on: id) }
         entry.model.flashes += 1
       }
     }
@@ -245,7 +257,15 @@
       return CGPoint(x: location.x, y: primaryHeight - location.y)
     }
 
-    private static func kind(of selection: CaptureSelection) -> String {
+    private static func highlightKind(of selection: CaptureSelection) -> CaptureHighlight.Kind {
+      switch selection.target {
+      case .window: .window
+      case .display: .display
+      case .area: .area
+      }
+    }
+
+    private static func logName(of selection: CaptureSelection) -> String {
       switch selection.target {
       case .window: "window"
       case .display: "display"
@@ -281,7 +301,8 @@
     var modeChip: CaptureModeChip?
     var insets = EdgeInsets()
     var confirm: String?
-    var flash: CGRect?
+    var recording: CaptureHighlight?
+    var flash: CaptureHighlight?
     var flashes = 0
   }
 
@@ -290,7 +311,8 @@
     var body: some View {
       CaptureScrim(
         highlight: model.highlight, edge: model.edge, dimmed: model.dimmed, modeChip: model.modeChip,
-        insets: model.insets, flash: model.flash, flashes: model.flashes)
+        insets: model.insets, recording: model.recording, flash: model.flash, flashes: model.flashes,
+        increasedContrast: NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? true : nil)
     }
   }
 

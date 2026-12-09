@@ -54,7 +54,10 @@
           HStack(alignment: .top, spacing: 0) {
             ForEach(Self.appearances, id: \.title) { appearance in
               AppearanceHost(appearance: appearance.name) {
-                TokenColumn(title: appearance.title, sections: columns)
+                TokenColumn(
+                  title: appearance.title, sections: columns,
+                  increasedContrast: [.accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua]
+                    .contains(appearance.name))
               }
             }
           }
@@ -148,6 +151,7 @@
   private struct TokenColumn: View {
     let title: String
     let sections: [GallerySection]
+    let increasedContrast: Bool
 
     var body: some View {
       VStack(alignment: .leading, spacing: Space.xxl.points) {
@@ -168,7 +172,7 @@
           case .language: LanguageSection()
           #if FEATURE_CAPTURE
             case .capturePill: CapturePillSection()
-            case .captureScrim: CaptureScrimSection()
+            case .captureScrim: CaptureScrimSection(increasedContrast: increasedContrast)
           #endif
           }
         }
@@ -492,12 +496,12 @@
   }
 
   #if FEATURE_CAPTURE
-    /// Flashes the ringed region on each click, as a pick does.
     /// Every capture overlay state, on a stand-in desktop with one window.
     private struct CaptureScrimSection: View {
       private static let window = CGRect(x: 30, y: 22, width: 90, height: 52)
-      private static let screenshot = CaptureModeChip(edge: .screenshot, next: "Video")
-      private static let video = CaptureModeChip(edge: .video, next: "Off")
+      private static let screenshot = CaptureModeChip(edge: .screenshot, next: "Video", key: "⌥S")
+      private static let video = CaptureModeChip(edge: .video, next: "Off", key: "⌥S")
+      let increasedContrast: Bool
 
       var body: some View {
         VStack(alignment: .leading, spacing: Space.s.points) {
@@ -518,7 +522,8 @@
               "Area drag",
               CaptureScrim(
                 highlight: CaptureHighlight(
-                  rect: CGRect(x: 20, y: 30, width: 70, height: 40), kind: .area, chip: "640×360")))
+                  rect: CGRect(x: 20, y: 20, width: 60, height: 40), kind: .area, chip: "640×360",
+                  anchor: CGPoint(x: 80, y: 60))))
           }
           HStack(spacing: Space.s.points) {
             sample(
@@ -535,8 +540,10 @@
                   chip: "Display · 1512×982")))
           }
           HStack(spacing: Space.s.points) {
-            GalleryCaptureFlash(title: "After pick (click)", reduceMotion: false)
-            GalleryCaptureFlash(title: "After pick, Reduce Motion", reduceMotion: true)
+            GalleryCaptureFlash(
+              title: "After pick (click)", reduceMotion: false, increasedContrast: increasedContrast)
+            GalleryCaptureFlash(
+              title: "After pick, Reduce Motion", reduceMotion: true, increasedContrast: increasedContrast)
           }
           HStack(spacing: Space.s.points) {
             sample(
@@ -549,13 +556,21 @@
               CaptureScrim(
                 highlight: CaptureHighlight(rect: Self.window, kind: .window), edge: .video, dimmed: false))
           }
+          sample(
+            "Shown while recording",
+            CaptureScrim(
+              highlight: CaptureHighlight(
+                rect: CGRect(x: 0, y: 0, width: 150, height: 110), kind: .display, chip: "Display · 1512×982"),
+              modeChip: CaptureModeChip(edge: .screenshot, next: "Off", key: "⌥S"),
+              recording: CaptureHighlight(rect: Self.window, kind: .window)))
         }
       }
 
       private func sample(_ title: String, _ scrim: CaptureScrim) -> some View {
         VStack(alignment: .leading, spacing: Space.xs.points) {
           Text(title).textStyle(.footnote).foregroundStyle(.secondary)
-          scrim.frame(width: 150, height: 110).background(GalleryDesktop())
+          scrim.increasedContrast(increasedContrast).frame(width: 150, height: 110).background(
+            GalleryDesktop())
         }
       }
     }
@@ -573,9 +588,11 @@
       }
     }
 
+    /// Flashes the ringed region on each click, as a pick does.
     private struct GalleryCaptureFlash: View {
       let title: String
       let reduceMotion: Bool
+      let increasedContrast: Bool
       @State private var flashes = 0
       private let region = CGRect(x: 30, y: 22, width: 90, height: 52)
 
@@ -589,7 +606,8 @@
       private var scrim: some View {
         CaptureScrim(
           highlight: CaptureHighlight(rect: region, kind: .window, chip: CaptureChipText.added(1)),
-          flash: region, flashes: flashes, forcesReduceMotion: reduceMotion
+          flash: CaptureHighlight(rect: region, kind: .window), flashes: flashes,
+          forcesReduceMotion: reduceMotion, increasedContrast: increasedContrast
         )
         .frame(width: 150, height: 110)
         .background(GalleryDesktop())
