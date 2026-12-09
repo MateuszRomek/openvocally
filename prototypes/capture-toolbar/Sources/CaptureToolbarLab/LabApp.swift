@@ -9,6 +9,9 @@ enum Labels: String, CaseIterable { case iconWord = "Icon + word", iconOnly = "I
 enum StopPlacement: String, CaseIterable { case notch = "Notch wing", bar = "Bar at bottom centre" }
 enum AfterCapture: String, CaseIterable { case close = "Close", stayOpen = "Stay open" }
 enum HoverLook: String, CaseIterable { case edge = "White edge + hairline", tint = "Tinted fill" }
+enum PrimaryLook: String, CaseIterable {
+  case native = "Native prominent", plain = "⌘⇧5 plain text", custom = "Custom capsule (old)"
+}
 
 /// Copied from OpenVocallyKit's CaptureStyle so the lab has no dependency on the app.
 struct Tokens {
@@ -39,6 +42,7 @@ struct Tokens {
   var persist = true
   var afterCapture = AfterCapture.close
   var hoverLook = HoverLook.edge
+  var primaryLook = PrimaryLook.native
   var mode: Mode {
     didSet { if persist { UserDefaults.standard.set(mode.rawValue, forKey: "mode") } }
   }
@@ -78,6 +82,9 @@ struct ControlView: View {
       }
       Picker("Window hover", selection: $settings.hoverLook) {
         ForEach(HoverLook.allCases, id: \.self) { Text($0.rawValue) }
+      }
+      Picker("Primary button", selection: $settings.primaryLook) {
+        ForEach(PrimaryLook.allCases, id: \.self) { Text($0.rawValue) }
       }
       Section {
         Button("Simulate Capture key  ⌃⌥⌘C", action: simulate)
@@ -136,6 +143,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       if args.contains("--demo-material") { settings.surface = .material }
       if args.contains("--demo-icons") { settings.labels = .iconOnly }
       if args.contains("--demo-stop-bar") { settings.stopPlacement = .bar }
+      if args.contains("--demo-primary-plain") { settings.primaryLook = .plain }
+      if args.contains("--demo-primary-custom") { settings.primaryLook = .custom }
       controller.forceHover = args.contains("--demo-hover")
       if args.contains("--demo-bar") {
         settings.mode = args.contains("--demo-video") ? .video : .screenshot

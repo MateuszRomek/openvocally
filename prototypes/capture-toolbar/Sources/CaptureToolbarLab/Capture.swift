@@ -167,6 +167,7 @@ final class CaptureController {
     let host = FirstMouseHostingView(
       rootView: BarView(settings: settings, capture: { [weak self] in self?.commit() }, close: { [weak self] in self?.dismiss() }))
     let bar = LabPanel(frame: NSRect(origin: .zero, size: host.fittingSize), keyable: true)
+    bar.appearance = NSAppearance(named: .darkAqua)
     bar.level = .popUpMenu
     bar.contentView = host
     self.bar = bar

@@ -32,10 +32,11 @@ Order: close, Screenshot and Video, Area, Window and Display, then the primary a
 - Stop placement: notch wing, or a Cap-style bar at bottom centre.
 - After capture: close the bar, or keep it open.
 - Window hover: white 2 pt edge with a 1 pt dark hairline, or a tinted fill.
+- Primary button: native prominent (`.glassProminent` on macOS 26, else `.borderedProminent`, large, accent for Capture and red for Record), plain text like the ⌘⇧5 toolbar, or the old custom capsule with a ↩ keycap. The native button draws grey, not tinted, because the lab app is never active (the panel is non-activating); `appearsActive`, `controlActiveState` and a forced `isKeyWindow` do not change that.
 
 ## Demo flags
 
-For screenshots without driving input: `--demo-bar` (add `--demo-video`), `--demo-recording` (add `--demo-hover`, `--demo-stop-bar`), plus `--demo-material` and `--demo-icons`. Demo mode skips the overlay and the key monitor, does not persist mode or target, and prints `WINDOW <name> <id>` for `screencapture -l`. Pass the flags last.
+For screenshots without driving input: `--demo-bar` (add `--demo-video`), `--demo-recording` (add `--demo-hover`, `--demo-stop-bar`), plus `--demo-material`, `--demo-icons`, `--demo-primary-plain` and `--demo-primary-custom`. Demo mode skips the overlay and the key monitor, does not persist mode or target, and prints `WINDOW <name> <id>` for `screencapture -l`. Pass the flags last.
 
 Mode and target persist across launches. No enter animation; the exit is a 120 ms opacity fade; the flash is 140 ms. Reduce Motion drops the fades. Increase Contrast raises the dim, edge and hairline.
 

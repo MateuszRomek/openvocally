@@ -137,7 +137,11 @@ struct BarView: View {
         }
       }
       Separator()
-      PrimaryButton(video: settings.mode == .video, action: capture).padding(.leading, 2)
+      switch settings.primaryLook {
+      case .native: NativePrimaryButton(video: settings.mode == .video, action: capture).padding(.leading, 4)
+      case .plain: PlainPrimaryButton(video: settings.mode == .video, action: capture)
+      case .custom: PrimaryButton(video: settings.mode == .video, action: capture).padding(.leading, 2)
+      }
     }
     .padding(6)
     .background { surface }
@@ -168,6 +172,42 @@ struct BarView: View {
     }
     .buttonStyle(GhostStyle(selected: selected))
     .help("\(title)  \(key)")
+  }
+}
+
+struct NativePrimaryButton: View {
+  let video: Bool
+  let action: () -> Void
+
+  var body: some View {
+    Button(video ? "Record" : "Capture", action: action)
+      .prominentStyle()
+      .controlSize(.large)
+      .tint(video ? .red : .accentColor)
+      .keyboardShortcut(.defaultAction)
+      .help(video ? "Record  ↩" : "Capture  ↩")
+  }
+}
+
+/// The macOS Screenshot toolbar (⌘⇧5) draws Capture and Record as plain text.
+struct PlainPrimaryButton: View {
+  let video: Bool
+  let action: () -> Void
+
+  var body: some View {
+    Button(video ? "Record" : "Capture", action: action)
+      .buttonStyle(.borderless)
+      .font(.system(size: 13))
+      .foregroundStyle(.white)
+      .padding(.horizontal, 12)
+      .keyboardShortcut(.defaultAction)
+      .help(video ? "Record  ↩" : "Capture  ↩")
+  }
+}
+
+extension View {
+  @ViewBuilder fileprivate func prominentStyle() -> some View {
+    if #available(macOS 26, *) { buttonStyle(.glassProminent) } else { buttonStyle(.borderedProminent) }
   }
 }
 
