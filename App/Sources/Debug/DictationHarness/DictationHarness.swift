@@ -134,7 +134,7 @@
       let recorder = PasteRecorder()
       let (commands, keys) = AsyncStream<StampedCommand>.makeStream()
       let pipeline = DictationPipeline(
-        services: services(parts, commands: commands, fixture: fixture, recorder: recorder))
+        services: await services(parts, commands: commands, fixture: fixture, recorder: recorder))
       let pipelineRun = Task.detached { await pipeline.run() }
       let feedback = parts.feedback
       #if FEATURE_CAPTURE
@@ -317,20 +317,12 @@
 
     private static func services(
       _ parts: Parts, commands: AsyncStream<StampedCommand>, fixture: FixtureCapture, recorder: PasteRecorder
-    ) -> DictationServices {
+    ) async -> DictationServices {
       let runtime = parts.runtime
       let history = parts.history
       var services = DictationServices.live(
         commands: commands, phaseDidChange: { _ in }, capture: parts.capture, runtime: runtime,
         paster: Paster(), playCue: { _ in }, save: { await history.save($0) })
-      #if FEATURE_CAPTURE
-        var captureFolder: URL?
-        if HarnessScreenshots.isRequested, let database = history.database {
-          let store = CaptureStore(root: AppData.directory, database: database)
-          services.screenCaptures = store.sink
-          captureFolder = store.folder
-        }
-      #endif
       services.startCapture = { _, _ in
         fixture.start()
         await runtime.warm(listening: { fixture.soFar() })
@@ -342,31 +334,30 @@
       }
       let receiver = UserDefaults.standard.integer(forKey: "pasteReceiver")
       let sessionPaste = UserDefaults.standard.string(forKey: "pasteMode") == "session"
+      var capturePaster: Paster?
       if sessionPaste || receiver > 0 {
         let paster = sessionPaste ? Paster() : Paster(postingTo: pid_t(receiver))
+        capturePaster = paster
         services.paste = { transcript, _ in
           let outcome = await paster.paste(transcript)
           if case .pasted(_, let at) = outcome { recorder.record(transcript.text, at: at) }
           return outcome
         }
-        #if FEATURE_CAPTURE
-          if let captureFolder {
-            services.pasteCaptures = { transcript, shots, kind in
-              let order = shots.map(\.fileName).joined(separator: "\n")
-              try? Data(order.utf8).write(
-                to: captureFolder.deletingLastPathComponent().appending(path: "paste-order.txt"))
-              let outcome = await paster.paste(
-                shots.compactMap { PasteAttachment($0, in: captureFolder) }, then: transcript, kind: kind)
-              if case .pasted(_, let at) = outcome { recorder.record(transcript.text, at: at) }
-              return outcome
-            }
-          }
-        #endif
       } else {
         services.paste = { transcript, _ in recorder.paste(transcript) }
       }
       services.completeManualPaste = { .ended }
       services.abandonManualPaste = {}
+      #if FEATURE_CAPTURE
+        if HarnessScreenshots.isRequested, let database = history.database {
+          _ = await CaptureFeature.install(into: &services, database: database, paster: capturePaster) {
+            transcript, captures, outcome in
+            let order = captures.map(\.fileName).joined(separator: "\n")
+            try? Data(order.utf8).write(to: AppData.directory.appending(path: "paste-order.txt"))
+            if case .pasted(_, let at) = outcome { recorder.record(transcript.text, at: at) }
+          }
+        }
+      #endif
       return services
     }
   }

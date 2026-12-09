@@ -22,10 +22,6 @@
     /// A missing permission counts only while the switch is on.
     var needsPermission: Bool { enabled && !granted }
 
-    init() {
-      Task { await refreshOnActivation() }
-    }
-
     /// Arms or disarms the Capture key.
     @ObservationIgnored var onEnabledChange: (Bool) -> Void = { _ in }
 
@@ -46,11 +42,8 @@
 
     /// The permission changes in System Settings, so it is read again whenever the app comes
     /// back to the front. That also catches a permission revoked while the switch is on.
-    private func refreshOnActivation() async {
-      let center = NotificationCenter.default
-      for await _ in center.notifications(named: NSApplication.didBecomeActiveNotification) {
-        granted = CGPreflightScreenCaptureAccess()
-      }
+    func refreshGrant() {
+      granted = CGPreflightScreenCaptureAccess()
     }
   }
 #endif

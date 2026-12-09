@@ -71,26 +71,26 @@
       let bounds = CGDisplayBounds(CGMainDisplayID())
       overlay.onSelect = { [weak self, overlay, pipeline] selection in
         guard selection.mode == .video else {
-          CaptureKey.shoot(selection, overlay: overlay, into: pipeline, session: session)
+          CaptureFeature.shoot(selection, overlay: overlay, into: pipeline, session: session)
           return
         }
         overlay.dismiss()
         logger.notice("harness video picked")
-        self?.recorder = CaptureKey.record(
+        self?.recorder = CaptureFeature.record(
           selection, into: pipeline, session: session,
           onStart: { _ in logger.notice("harness video started") },
           onEnd: { logger.notice("harness video ended") })
       }
       if Self.video {
-        CaptureKey.advance(overlay, pressedAt: .now())
-        CaptureKey.advance(overlay, pressedAt: .now())
+        CaptureFeature.advance(overlay, pressedAt: .now())
+        CaptureFeature.advance(overlay, pressedAt: .now())
         try? await Task.sleep(for: Self.spacing)
         guard !Task.isCancelled else { return }
         overlay.pointerDown(at: CGPoint(x: bounds.minX, y: bounds.minY))
         overlay.pointerUp(at: CGPoint(x: bounds.maxX, y: bounds.maxY))
       }
       guard Self.count > 0 else { return }
-      CaptureKey.advance(overlay, pressedAt: .now())
+      CaptureFeature.advance(overlay, pressedAt: .now())
       let area = CGPoint(x: bounds.midX - bounds.width / 4, y: bounds.midY - bounds.height / 4)
       let end = CGPoint(x: bounds.midX + bounds.width / 4, y: bounds.midY + bounds.height / 4)
       for index in 0..<Self.count {
