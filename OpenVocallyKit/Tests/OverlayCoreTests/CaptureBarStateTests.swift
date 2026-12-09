@@ -60,5 +60,21 @@
       #expect(bar.apply(.mode(.video)) == .none)
       #expect(bar.mode == .screenshot)
     }
+
+    /// CaptureFeature asks the pill state whether a video records now. Stop, discard, the cap
+    /// and a failure all end the video through `videoEnded()`.
+    @Test func afterTheVideoEndsTheKeyOpensTheBarInScreenshot() {
+      var bar = CaptureBarState(mode: .video, target: .display)
+      var pill = CapturePillState()
+      bar.open()
+      pill.videoPicked()
+      bar.offersVideo = false
+      bar.close()
+      #expect(bar.press(recordingVideo: pill.isRecording) == .stopVideo)
+      pill.videoEnded()
+      #expect(bar.press(recordingVideo: pill.isRecording) == .open)
+      bar.open()
+      #expect(bar.isShown && bar.mode == .screenshot)
+    }
   }
 #endif

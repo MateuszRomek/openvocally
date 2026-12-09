@@ -32,7 +32,7 @@
       stop: { [weak self] in self?.stopVideo() },
       discard: { [weak self] in self?.discardVideo() })
     @ObservationIgnored private var session: SessionID?
-    /// The dictation's one video, from its pick until the dictation leaves recording.
+    /// The dictation's one video, from its pick until it ends.
     @ObservationIgnored private var video: VideoRecorder?
     @ObservationIgnored private var shown = CapturePillState()
 
@@ -109,7 +109,7 @@
       setEnabled(screenCapture.enabled)
       screenCapture.onEnabledChange = { [weak self] on in
         self?.setEnabled(on)
-        if !on { self?.endCycle() }
+        if !on { self?.endDictationCapture() }
       }
       toolbar.onShownChange = { [weak hotkeys] up in hotkeys?.setCaptureBarUp(up) }
       tasks.append(
@@ -143,13 +143,13 @@
     func didUpdate(_ update: DictationUpdate) {
       session = update.session
       gate.phaseDidChange(to: update.phase)
-      if !gate.admitsPress { endCycle() }
+      if !gate.admitsPress { endDictationCapture() }
     }
 
     /// A Capture key press or a click on the screenshots pill.
     private func press(at pressedAt: HostTime) {
       guard gate.admitsPress else { return }
-      switch toolbar.state.press(recordingVideo: video != nil) {
+      switch toolbar.state.press(recordingVideo: shown.isRecording) {
       case .stopVideo: stopVideo()
       case .close: toolbar.close()
       case .open:
@@ -184,6 +184,7 @@
     /// The cap or a failure ends the video while the dictation goes on; the pill stops counting.
     private func videoDidEnd(in session: SessionID) {
       guard session == self.session else { return }
+      video = nil
       overlay.endRecording()
       shown.videoEnded()
       capturesDidChange(shown.tally)
@@ -199,7 +200,7 @@
       pill.follow(anchor)
     }
 
-    private func endCycle() {
+    private func endDictationCapture() {
       overlay.endRecording()
       toolbar.close()
       toolbar.offersVideo = true
