@@ -129,8 +129,7 @@
           style.flashPeak, duration: reduceMotion || forcesReduceMotion ? CaptureStyle.flashHoldReduced : 0)
         LinearKeyframe(
           0, duration: reduceMotion || forcesReduceMotion ? 0 : CaptureStyle.flashFade,
-          timingCurve: .bezier(
-            startControlPoint: UnitPoint(x: 0.23, y: 1), endControlPoint: UnitPoint(x: 0.32, y: 1)))
+          timingCurve: CaptureStyle.flashCurve)
       }
     }
 
@@ -156,7 +155,7 @@
         {
           context.stroke(
             Path(roundedRect: ring, cornerRadius: recording.radius + style.edgeWidth / 2, style: .continuous),
-            with: .color(Color(nsColor: .systemRed)), lineWidth: style.edgeWidth)
+            with: .color(.token(.recording)), lineWidth: style.edgeWidth)
         }
         if let ring, let highlight {
           let factor = highlight.tooSmall ? CaptureStyle.tooSmallEdgeFactor : 1
@@ -165,7 +164,7 @@
           context.stroke(
             Path(roundedRect: hairline, cornerRadius: radius + out + style.edgeWidth / 2, style: .continuous),
             with: .color(.black.opacity(style.hairlineOpacity * factor)), lineWidth: style.hairlineWidth)
-          let color: Color = style.edge == .video ? Color(nsColor: .systemRed) : .white
+          let color: Color = style.edge == .video ? .token(.recording) : .white
           context.stroke(
             Path(roundedRect: ring, cornerRadius: radius + style.edgeWidth / 2, style: .continuous),
             with: .color(color.opacity(style.edgeOpacity * factor)), lineWidth: style.edgeWidth)
@@ -190,12 +189,12 @@
     }
 
     private func chipText(_ text: Text) -> Text {
-      text.font(.caption.weight(.medium)).monospacedDigit().foregroundStyle(.white)
+      text.font(TextStyle.caption.font).fontWeight(.medium).monospacedDigit().foregroundStyle(.white)
     }
 
     private func modeText(_ chip: CaptureModeChip) -> Text {
       let name = chip.edge == .video ? "Video" : "Screenshot"
-      let dot = chip.edge == .video ? Text("● ").foregroundStyle(Color(nsColor: .systemRed)) : Text("")
+      let dot = chip.edge == .video ? Text("● ").foregroundStyle(.token(.recording)) : Text("")
       guard let hint = chip.hint else { return Text("\(dot)\(name)") }
       let hintText = Text(hint).foregroundStyle(.white.opacity(CaptureStyle.chipHintOpacity))
       return Text("\(dot)\(name)  \(hintText)")
