@@ -195,6 +195,88 @@
       #expect(log.elapsed == .milliseconds(350) + Paster.readSettle + Paster.readSettle)
     }
 
+    @Test func `a target that keeps reading is capped at the read timeout from its first read`()
+      async throws
+    {
+      let board = FakePasteboard(items: [previous])
+      let log = SleepLog()
+      let keys = FakeKeystroke(results: [], onPost: { board.targetReads() })
+      let paster = Paster(
+        pasteboard: board, keystroke: keys, isTrusted: { true },
+        frontmostApp: { TargetApp(name: "T", bundleIdentifier: "com.apple.Safari") }, frontmostProcess: { 7 },
+        sleep: { duration in
+          await log.instant(duration)
+          board.targetReads(only: ["public.png"])
+        }, now: log.now)
+      let outcome = await paster.paste(try files(1), then: try #require(Transcript("hello")))
+      await paster.waitForPendingRestore()
+      guard case .pasted = outcome else {
+        Issue.record("expected a paste, got \(outcome)")
+        return
+      }
+      #expect(log.elapsed == Paster.readTimeout + Paster.readSettle)
+      #expect(board.items == [previous])
+    }
+
+    @Test func `a cancelled paste stops waiting for the read`() async throws {
+      let board = FakePasteboard(items: [previous])
+      let log = SleepLog()
+      let ticks = Mutex(0)
+      let keys = FakeKeystroke(results: [])
+      let paster = Paster(
+        pasteboard: board, keystroke: keys, isTrusted: { true },
+        frontmostApp: { TargetApp(name: "T", bundleIdentifier: "com.apple.Terminal") },
+        frontmostProcess: { 7 },
+        sleep: { duration in
+          await log.instant(duration)
+          let tick = ticks.withLock {
+            $0 += 1
+            return $0
+          }
+          if tick == 5 { withUnsafeCurrentTask { $0?.cancel() } }
+        }, now: log.now)
+      let attachments = try files(2)
+      await Task { _ = await paster.paste(attachments, then: try! #require(Transcript("hello"))) }.value
+      await paster.waitForPendingRestore()
+      #expect(log.elapsed < Paster.readTimeout * 2)
+      #expect(board.items == [previous])
+    }
+
+    @Test func `screenshots and a video paste in pick order, the video as its file URL`() async throws {
+      let shots = try files(2)
+      let video = PasteAttachment(
+        file: shots[0].file.deletingLastPathComponent().appending(path: "2.mp4"), kind: .video)
+      let board = FakePasteboard(items: [previous])
+      let log = SleepLog()
+      let keys = FakeKeystroke(results: [], onPost: { board.targetReads() })
+      let paster = paster(board, keys, bundle: "com.apple.Safari", log: log)
+      let outcome = await paster.paste([shots[0], video, shots[1]], then: try #require(Transcript("hello")))
+      await paster.waitForPendingRestore()
+      guard case .pasted = outcome else {
+        Issue.record("expected a paste, got \(outcome)")
+        return
+      }
+      let writes = board.writes.map(\.items).prefix(4)
+      #expect(
+        writes.map { $0[0].representations[0].type } == [
+          "public.png", "public.file-url", "public.png", PasteboardMarker.plainText,
+        ])
+      #expect(writes[1][0].representations[0].data == Data(video.file.absoluteString.utf8))
+      #expect(writes[2][0].representations[0].data == Data([2]))
+      #expect(board.items == [previous])
+
+      let terminalBoard = FakePasteboard(items: [previous])
+      let terminalKeys = FakeKeystroke(results: [], onPost: { terminalBoard.targetReads() })
+      let terminal = self.paster(terminalBoard, terminalKeys, bundle: "com.apple.Terminal", log: SleepLog())
+      _ = await terminal.paste([shots[0], video, shots[1]], then: try #require(Transcript("hello")))
+      await terminal.waitForPendingRestore()
+      let texts = terminalBoard.writes.prefix(4).map {
+        String(decoding: $0.items[0].representations[0].data, as: UTF8.self)
+      }
+      #expect(texts.dropFirst().first == " " + PastePlan.shellEscaped(video.file.path))
+      #expect(texts.last == " hello")
+    }
+
     @Test func `a copy during the captures stops the paste and keeps the copy`() async throws {
       let board = FakePasteboard(items: [previous])
       let keys = FakeKeystroke(results: [], onPost: { board.userCopies("mine") })

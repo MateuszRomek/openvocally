@@ -106,8 +106,8 @@
       let runner = Task { await pipeline.run() }
       defer { runner.cancel() }
       let phase = await dictate(pipeline) { session in
-        await pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in Data([1]) }.value
-        await pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in Data([2]) }.value
+        _ = await pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in Data([1]) }.value
+        _ = await pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in Data([2]) }.value
         return .toggle
       }
       #expect(phase == .complete)

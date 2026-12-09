@@ -274,10 +274,13 @@ public actor Paster {
     }
 
     /// Polls every `readTick` against wall-clock deadlines: under load a 10 ms sleep can take far
-    /// longer, so counting ticks overshot the timeout and cut the settle short.
+    /// longer, so counting ticks overshot the timeout and cut the settle short. The settle ends
+    /// `readTimeout` after the first read at the latest, so a target that keeps reading cannot
+    /// hold the rest of the paste.
     private func awaitRead(_ reads: PasteboardReads, step: Int, since posted: HostTime) async {
       let deadline = now() + Self.readTimeout
       while reads.read.isEmpty {
+        guard !Task.isCancelled else { return }
         guard now() < deadline else {
           logger.notice("Paste \(step, privacy: .public) unread after \(Self.readTimeout, privacy: .public)")
           return
@@ -287,7 +290,8 @@ public actor Paster {
       let ms = HostTime.now().milliseconds(since: posted)
       var seen = reads.read.count
       var lastRead = now()
-      while true {
+      let settleDeadline = lastRead + Self.readTimeout
+      while !Task.isCancelled, now() < settleDeadline {
         let fileOnly = reads.read.allSatisfy { $0 == PastePlan.fileURL }
         if now() - lastRead >= (fileOnly ? Self.fileReadSettle : Self.readSettle) { break }
         await sleep(Self.readTick)
