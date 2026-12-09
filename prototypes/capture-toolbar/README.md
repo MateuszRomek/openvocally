@@ -17,16 +17,25 @@ If macOS asks for access to the Desktop folder, deny it. The lab does not need i
 2. Press **⌃⌥⌘C** (a Carbon hotkey, no permission needed). The bar opens armed with the last mode and target.
 3. Area: drag. Window: hover and click. Display: click. Or press ↩ to take the current highlight.
 4. Keys while the bar is up: S screenshot, V video, A area, W window, D display, ↩ capture or record, Esc close.
-5. Video: the edge and the action turn red. Record collapses the bar to a red-dot timer pill. Press ⌃⌥⌘C or click the pill to stop.
+5. Video: the edge and the action turn red. Record closes the bar and shows the Stop control: a red square and red timer in a black wing that hangs from the notch (top centre without a notch). Click the wing or press ⌃⌥⌘C to stop. Hover the wing to see "Stop recording", the key, and a trash button that asks before discarding.
 
 The control window's log shows the frontmost app before and after the bar opens. It must not change.
 
+## Bar
+
+Order: close, Screenshot and Video, Area, Window and Display, then the primary action. Solid #161618 card, 44 pt tall, radius 14, padding 6. Every secondary button shares one ghost style (32 pt, radius 8). The primary is a white Capture capsule in Screenshot mode and a red Record capsule in Video mode, with a ↩ keycap. S/V/A/W/D appear only in tooltips. The spec is `.orchestrate/capture/design/toolbar-research.md`.
+
 ## Variants
 
-- Position: bottom centre of the pointer's display, or under the notch (clears the dictation pill).
+- Bar surface: solid #161618, or the old material (for comparison).
+- Labels: icon and word, or icon only (modes and targets).
+- Stop placement: notch wing, or a Cap-style bar at bottom centre.
 - After capture: close the bar, or keep it open.
 - Window hover: white 2 pt edge with a 1 pt dark hairline, or a tinted fill.
-- Bar style: icons with labels, or icons with key hints.
+
+## Demo flags
+
+For screenshots without driving input: `--demo-bar` (add `--demo-video`), `--demo-recording` (add `--demo-hover`, `--demo-stop-bar`), plus `--demo-material` and `--demo-icons`. Demo mode skips the overlay and the key monitor, does not persist mode or target, and prints `WINDOW <name> <id>` for `screencapture -l`. Pass the flags last.
 
 Mode and target persist across launches. No enter animation; the exit is a 120 ms opacity fade; the flash is 140 ms. Reduce Motion drops the fades. Increase Contrast raises the dim, edge and hairline.
 

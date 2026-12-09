@@ -128,123 +128,35 @@ final class OverlayView: NSView {
   }
 }
 
-struct BarView: View {
-  @Bindable var settings: LabSettings
-  let capture: () -> Void
-  let close: () -> Void
-  @Environment(\.colorSchemeContrast) private var contrast
-
-  var body: some View {
-    let iconsOnly = settings.barStyle == .iconsKeys
-    HStack(spacing: 10) {
-      segment(Mode.allCases, selection: $settings.mode, iconsOnly: iconsOnly) {
-        switch $0 {
-        case .screenshot: ("Screenshot", "camera", "S")
-        case .video: ("Video", "video", "V")
-        }
-      }
-      Divider().frame(height: 20)
-      segment(Target.allCases, selection: $settings.target, iconsOnly: iconsOnly) {
-        switch $0 {
-        case .area: ("Area", "rectangle.dashed", "A")
-        case .window: ("Window", "macwindow", "W")
-        case .display: ("Display", "display", "D")
-        }
-      }
-      Divider().frame(height: 20)
-      Button(action: capture) {
-        Label(settings.mode == .video ? "Record ↩" : "Capture ↩", systemImage: settings.mode == .video ? "record.circle" : "camera.aperture")
-      }
-      .buttonStyle(.borderedProminent)
-      .tint(settings.mode == .video ? .red : .accentColor)
-      Button(action: close) { Image(systemName: "xmark") }
-        .buttonStyle(.borderless)
-        .help("Close (Esc)")
-    }
-    .controlSize(.regular)
-    .padding(.horizontal, 12)
-    .padding(.vertical, 8)
-    .background(.regularMaterial, in: Capsule())
-    .overlay(Capsule().strokeBorder(.primary.opacity(contrast == .increased ? 0.6 : 0.12), lineWidth: 1))
-    .fixedSize()
-    .padding(12)
-  }
-
-  private func segment<T: Hashable>(
-    _ cases: [T], selection: Binding<T>, iconsOnly: Bool, info: @escaping (T) -> (String, String, String)
-  ) -> some View {
-    Picker("", selection: selection) {
-      ForEach(cases, id: \.self) { c in
-        let (title, icon, key) = info(c)
-        if iconsOnly {
-          Label("\(key)", systemImage: icon).labelStyle(.titleAndIcon).help(title)
-        } else {
-          Label(title, systemImage: icon).help("\(title) (\(key))")
-        }
-      }
-    }
-    .pickerStyle(.segmented)
-    .labelsHidden()
-    .fixedSize()
-  }
-}
-
-struct PillView: View {
-  let started: Date
-  let stop: () -> Void
-  var body: some View {
-    Button(action: stop) {
-      HStack(spacing: 6) {
-        Circle().fill(.red).frame(width: 8, height: 8)
-        TimelineView(.periodic(from: started, by: 1)) { ctx in
-          let s = Int(ctx.date.timeIntervalSince(started))
-          Text(String(format: "%d:%02d", s / 60, s % 60)).monospacedDigit()
-        }
-      }
-      .padding(.horizontal, 12).padding(.vertical, 6)
-      .background(.black.opacity(0.85), in: Capsule())
-      .foregroundStyle(.white)
-    }
-    .buttonStyle(.plain)
-    .padding(8)
-  }
-}
-
-struct ChipView: View {
-  var body: some View {
-    Text("✓ Added").font(.callout.weight(.medium)).foregroundStyle(.white)
-      .padding(.horizontal, 12).padding(.vertical, 6)
-      .background(.black.opacity(0.85), in: Capsule())
-      .padding(8)
-  }
-}
-
 final class CaptureController {
   let settings: LabSettings
   private var overlays: [LabPanel] = []
   private var bar: LabPanel?
   private var pill: LabPanel?
+  private var recording: RecordingModel?
+  var demo = false
+  var forceHover = false
+  private var demoPillAt: CGFloat = 0
   private var keyMonitor: Any?
   private var windows: [WindowInfo] = []
   private var selection: CGRect?
-  private var recordingSince: Date?
 
   init(settings: LabSettings) { self.settings = settings }
 
   var isUp: Bool { bar != nil }
 
   func captureKey() {
-    if recordingSince != nil { return stopRecording() }
+    if recording != nil { return stopRecording() }
     if isUp { return dismiss() }
     show()
   }
 
   // MARK: Showing
 
-  private func show() {
+  func show() {
     let front = NSWorkspace.shared.frontmostApplication?.localizedName ?? "?"
     windows = WindowList.onScreen()
-    overlays = NSScreen.screens.map { screen in
+    overlays = demo ? [] : NSScreen.screens.map { screen in
       let panel = LabPanel(frame: screen.frame, keyable: false)
       let view = OverlayView(frame: NSRect(origin: .zero, size: screen.frame.size))
       view.controller = self
@@ -259,8 +171,13 @@ final class CaptureController {
     bar.contentView = host
     self.bar = bar
     place(bar)
-    bar.makeKeyAndOrderFront(nil)
-    installKeys()
+    if demo {
+      bar.orderFrontRegardless()
+      report("bar", bar)
+    } else {
+      bar.makeKeyAndOrderFront(nil)
+      installKeys()
+    }
     hover(at: NSEvent.mouseLocation)
     let after = NSWorkspace.shared.frontmostApplication?.localizedName ?? "?"
     settings.note("open: front \(front) → \(after)")
@@ -273,17 +190,12 @@ final class CaptureController {
 
   private func place(_ panel: NSPanel) {
     let screen = pointerScreen()
-    let size = panel.frame.size
-    let x = screen.frame.midX - size.width / 2
-    let y: CGFloat
-    switch settings.position {
-    case .bottomCentre: y = screen.visibleFrame.minY + 24
-    case .underNotch:
-      let notch = max(screen.safeAreaInsets.top, NSStatusBar.system.thickness)
-      // 44 pt clears the dictation pill hanging under the notch.
-      y = screen.frame.maxY - notch - 44 - size.height
-    }
-    panel.setFrameOrigin(NSPoint(x: x, y: y))
+    panel.setFrameOrigin(NSPoint(x: screen.frame.midX - panel.frame.width / 2, y: screen.visibleFrame.minY + 24 - 24))
+  }
+
+  private func report(_ name: String, _ panel: NSPanel) {
+    print("WINDOW \(name) \(panel.windowNumber)")
+    fflush(stdout)
   }
 
   private func installKeys() {
@@ -388,26 +300,56 @@ final class CaptureController {
     DispatchQueue.main.asyncAfter(deadline: .now() + Tokens.confirm) { self.fadeOut([chip]) }
   }
 
-  private func startRecording(_ rect: CGRect) {
-    recordingSince = .now
+  func startRecording(_ rect: CGRect) {
+    let model = RecordingModel(started: .now, forceHover: forceHover)
+    recording = model
     settings.note("recording \(Int(rect.width))×\(Int(rect.height)) pt (fake)")
     dismiss(animated: false)
-    let host = FirstMouseHostingView(rootView: PillView(started: .now) { [weak self] in self?.stopRecording() })
-    let pill = LabPanel(frame: NSRect(origin: .zero, size: host.fittingSize), keyable: false)
+    let stop: () -> Void = { [weak self] in self?.stopRecording() }
+    let discard: () -> Void = { [weak self] in self?.discardRecording() }
+    let screen = pointerScreen()
+    let frame: NSRect
+    let root: AnyView
+    switch settings.stopPlacement {
+    case .notch:
+      let top = screen.safeAreaInsets.top
+      if top > 0, let l = screen.auxiliaryTopLeftArea, let r = screen.auxiliaryTopRightArea {
+        let notchWidth = screen.frame.width - l.width - r.width
+        let x = screen.frame.minX + l.width - NotchStopView.leftWing
+        frame = NSRect(x: x, y: screen.frame.maxY - top, width: NotchStopView.leftWing + notchWidth + 340, height: top)
+        root = AnyView(NotchStopView(model: model, notchWidth: notchWidth, height: top, stop: stop, discard: discard))
+      } else {
+        let h: CGFloat = 32
+        frame = NSRect(x: screen.frame.midX - 220, y: screen.frame.maxY - h, width: 440, height: h)
+        root = AnyView(NotchStopView(model: model, notchWidth: nil, height: h, stop: stop, discard: discard))
+      }
+    case .bar:
+      frame = NSRect(x: screen.frame.midX - 240, y: screen.visibleFrame.minY + 120 - 24, width: 480, height: 88)
+      root = AnyView(BarStopView(model: model, stop: stop, discard: discard))
+    }
+    let pill = LabPanel(frame: frame, keyable: false)
     pill.level = .popUpMenu
-    pill.contentView = host
-    place(pill)
+    if !demo { pill.sharingType = .none }
+    pill.contentView = FirstMouseHostingView(rootView: root)
     pill.orderFrontRegardless()
     self.pill = pill
+    if demo { report("pill", pill) }
   }
 
   private func stopRecording() {
-    guard let since = recordingSince else { return }
-    recordingSince = nil
-    settings.note("✓ Added video \(Int(Date.now.timeIntervalSince(since))) s (fake)")
+    guard let model = recording else { return }
+    recording = nil
+    settings.note("✓ Added video \(Int(Date.now.timeIntervalSince(model.started))) s (fake)")
     if let pill { fadeOut([pill]) }
     pill = nil
     showChip()
+  }
+
+  private func discardRecording() {
+    recording = nil
+    settings.note("recording discarded")
+    if let pill { fadeOut([pill]) }
+    pill = nil
   }
 
   // MARK: Closing

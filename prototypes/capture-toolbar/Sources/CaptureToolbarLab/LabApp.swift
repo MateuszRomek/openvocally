@@ -4,10 +4,11 @@ import SwiftUI
 
 enum Mode: String, CaseIterable { case screenshot, video }
 enum Target: String, CaseIterable { case area, window, display }
-enum BarPosition: String, CaseIterable { case bottomCentre = "Bottom centre", underNotch = "Under the notch" }
+enum Surface: String, CaseIterable { case solid = "Solid #161618", material = "Material (old)" }
+enum Labels: String, CaseIterable { case iconWord = "Icon + word", iconOnly = "Icon only" }
+enum StopPlacement: String, CaseIterable { case notch = "Notch wing", bar = "Bar at bottom centre" }
 enum AfterCapture: String, CaseIterable { case close = "Close", stayOpen = "Stay open" }
 enum HoverLook: String, CaseIterable { case edge = "White edge + hairline", tint = "Tinted fill" }
-enum BarStyle: String, CaseIterable { case labels = "Icons + labels", iconsKeys = "Icons + key hints" }
 
 /// Copied from OpenVocallyKit's CaptureStyle so the lab has no dependency on the app.
 struct Tokens {
@@ -32,15 +33,17 @@ struct Tokens {
 }
 
 @Observable final class LabSettings {
-  var position = BarPosition.bottomCentre
+  var surface = Surface.solid
+  var labels = Labels.iconWord
+  var stopPlacement = StopPlacement.notch
+  var persist = true
   var afterCapture = AfterCapture.close
   var hoverLook = HoverLook.edge
-  var barStyle = BarStyle.labels
   var mode: Mode {
-    didSet { UserDefaults.standard.set(mode.rawValue, forKey: "mode") }
+    didSet { if persist { UserDefaults.standard.set(mode.rawValue, forKey: "mode") } }
   }
   var target: Target {
-    didSet { UserDefaults.standard.set(target.rawValue, forKey: "target") }
+    didSet { if persist { UserDefaults.standard.set(target.rawValue, forKey: "target") } }
   }
   var log: [String] = []
 
@@ -61,17 +64,20 @@ struct ControlView: View {
 
   var body: some View {
     Form {
-      Picker("Position", selection: $settings.position) {
-        ForEach(BarPosition.allCases, id: \.self) { Text($0.rawValue) }
+      Picker("Bar surface", selection: $settings.surface) {
+        ForEach(Surface.allCases, id: \.self) { Text($0.rawValue) }
+      }
+      Picker("Labels", selection: $settings.labels) {
+        ForEach(Labels.allCases, id: \.self) { Text($0.rawValue) }
+      }
+      Picker("Stop placement", selection: $settings.stopPlacement) {
+        ForEach(StopPlacement.allCases, id: \.self) { Text($0.rawValue) }
       }
       Picker("After capture", selection: $settings.afterCapture) {
         ForEach(AfterCapture.allCases, id: \.self) { Text($0.rawValue) }
       }
       Picker("Window hover", selection: $settings.hoverLook) {
         ForEach(HoverLook.allCases, id: \.self) { Text($0.rawValue) }
-      }
-      Picker("Bar style", selection: $settings.barStyle) {
-        ForEach(BarStyle.allCases, id: \.self) { Text($0.rawValue) }
       }
       Section {
         Button("Simulate Capture key  ⌃⌥⌘C", action: simulate)
@@ -123,6 +129,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     window.makeKeyAndOrderFront(nil)
     self.window = window
     hotKey = HotKey { [weak self] in self?.controller.captureKey() }
+    let args = CommandLine.arguments
+    if args.contains(where: { $0.hasPrefix("--demo") }) {
+      controller.demo = true
+      settings.persist = false
+      if args.contains("--demo-material") { settings.surface = .material }
+      if args.contains("--demo-icons") { settings.labels = .iconOnly }
+      if args.contains("--demo-stop-bar") { settings.stopPlacement = .bar }
+      controller.forceHover = args.contains("--demo-hover")
+      if args.contains("--demo-bar") {
+        settings.mode = args.contains("--demo-video") ? .video : .screenshot
+        settings.target = .area
+        controller.show()
+      } else if args.contains("--demo-recording") {
+        controller.startRecording(CGRect(x: 0, y: 0, width: 640, height: 400))
+      }
+      return
+    }
     NSApp.activate()
   }
 
