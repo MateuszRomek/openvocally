@@ -4,6 +4,7 @@ enum Palette {
   static let surface = Color(red: 0x16 / 255, green: 0x16 / 255, blue: 0x18 / 255)
   static let red = Color(red: 1, green: 0x3B / 255, blue: 0x30 / 255)
   static let redText = Color(red: 1, green: 0x45 / 255, blue: 0x3A / 255)
+  static let recordText = Color(red: 1, green: 0x47 / 255, blue: 0x66 / 255)
 }
 
 extension Mode {
@@ -88,17 +89,13 @@ struct Keycap: View {
   }
 }
 
-/// Shortcut hint after an item's label: 11 pt monospaced, 40 % white on an 8 % white key.
-struct HintCap: View {
+/// Shortcut hint after an item's label: a plain 11 pt monospaced glyph at 45 % white, no key box.
+struct HintGlyph: View {
   let text: String
-  var selected = false
   var body: some View {
     Text(text)
       .font(.system(size: 11, design: .monospaced))
-      .foregroundStyle(.white.opacity(selected ? 0.6 : 0.4))
-      .padding(.horizontal, 4)
-      .frame(minHeight: 16)
-      .background(RoundedRectangle(cornerRadius: 4).fill(.white.opacity(0.08)))
+      .foregroundStyle(.white.opacity(0.45))
   }
 }
 
@@ -123,17 +120,17 @@ struct BarDragArea: NSViewRepresentable {
 
 private struct Separator: View {
   var body: some View {
-    Rectangle().fill(.white.opacity(0.12)).frame(width: 1, height: 20).padding(.horizontal, 4)
+    Rectangle().fill(.white.opacity(0.12)).frame(width: 1, height: 20).padding(.horizontal, 2)
   }
 }
 
-/// Solid card: #161618, inner white 10 % border, outer black 60 % hairline, soft lift.
+/// Solid card: #161618, inner white 14 % border, outer black 60 % hairline, soft lift.
 struct SolidSurface: View {
   let radius: CGFloat
   var body: some View {
     let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
     shape.fill(Palette.surface)
-      .overlay(shape.strokeBorder(.white.opacity(0.10), lineWidth: 1))
+      .overlay(shape.strokeBorder(.white.opacity(0.14), lineWidth: 1))
       .overlay(
         RoundedRectangle(cornerRadius: radius + 0.5, style: .continuous)
           .stroke(.black.opacity(0.6), lineWidth: 0.5).padding(-0.25))
@@ -155,22 +152,18 @@ struct BarView: View {
     let hints = settings.showsHints
     HStack(spacing: 0) {
       Button(action: close) {
-        HStack(spacing: 4) {
-          Image(systemName: "xmark").font(.system(size: 12, weight: .semibold))
-          if hints { HintCap(text: "Esc") }
-        }
-        .frame(minWidth: 28).padding(.horizontal, hints ? 6 : 0)
+        Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).frame(minWidth: 28)
       }
       .buttonStyle(GhostStyle())
       .help("Close  Esc")
       Separator()
-      HStack(spacing: 2) {
+      HStack(spacing: 0) {
         ForEach(Mode.allCases, id: \.self) { m in
           option(m.title, m.icon, m.key, words: words, hints: hints, selected: settings.mode == m) { settings.mode = m }
         }
       }
       Separator()
-      HStack(spacing: 2) {
+      HStack(spacing: 0) {
         ForEach(Target.allCases, id: \.self) { t in
           option(t.title, t.icon, t.key, words: words, hints: hints, selected: settings.target == t) { settings.target = t }
         }
@@ -182,7 +175,7 @@ struct BarView: View {
       case .custom: PrimaryButton(video: settings.mode == .video, action: capture).padding(.leading, 2)
       }
     }
-    .padding(6)
+    .padding(5)
     .background { surface.overlay(BarDragArea(drag: drag)) }
     .environment(\.colorScheme, .dark)
     .fixedSize()
@@ -202,12 +195,12 @@ struct BarView: View {
     _ title: String, _ icon: String, _ key: String, words: Bool, hints: Bool, selected: Bool, action: @escaping () -> Void
   ) -> some View {
     Button(action: action) {
-      HStack(spacing: 6) {
+      HStack(spacing: 4) {
         Image(systemName: icon).font(.system(size: 15))
         if words { Text(title) }
-        if hints { HintCap(text: key, selected: selected) }
+        if hints { HintGlyph(text: key) }
       }
-      .padding(.horizontal, words || hints ? (hints ? 7 : 10) : 0)
+      .padding(.horizontal, words || hints ? 10 : 0)
       .frame(minWidth: 32)
     }
     .buttonStyle(GhostStyle(selected: selected))
@@ -237,11 +230,12 @@ struct PlainPrimaryButton: View {
   let action: () -> Void
 
   var body: some View {
-    Button(action: action) { PrimaryLabel(video: video, hints: hints) }
-      .buttonStyle(.borderless)
-      .font(.system(size: 13))
-      .foregroundStyle(.white)
-      .padding(.horizontal, 12)
+    Button(action: action) {
+      PrimaryLabel(video: video, hints: hints)
+        .foregroundStyle(video ? Palette.recordText : .white)
+        .padding(.horizontal, 10)
+    }
+      .buttonStyle(GhostStyle())
       .keyboardShortcut(.defaultAction)
       .help(video ? "Record  ↩" : "Capture  ↩")
   }
@@ -253,7 +247,7 @@ private struct PrimaryLabel: View {
   var body: some View {
     HStack(spacing: 6) {
       Text(video ? "Record" : "Capture")
-      if hints { HintCap(text: "↩") }
+      if hints { HintGlyph(text: "↩") }
     }
   }
 }

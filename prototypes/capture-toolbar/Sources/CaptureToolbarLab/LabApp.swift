@@ -45,8 +45,8 @@ struct Tokens {
   var persist = true
   var afterCapture = AfterCapture.close
   var hoverLook = HoverLook.edge
-  var primaryLook = PrimaryLook.native
-  var shortcutHints = ShortcutHints.always
+  var primaryLook = PrimaryLook.plain
+  var shortcutHints = ShortcutHints.command
   var commandHeld = false
   var showsHints: Bool { shortcutHints == .always || (shortcutHints == .command && commandHeld) }
   /// Called after a mode or target change from any source, so the highlight follows at once.
@@ -162,9 +162,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       if args.contains("--demo-material") { settings.surface = .material }
       if args.contains("--demo-icons") { settings.labels = .iconOnly }
       if args.contains("--demo-stop-bar") { settings.stopPlacement = .bar }
-      if args.contains("--demo-primary-plain") { settings.primaryLook = .plain }
+      if args.contains("--demo-primary-native") { settings.primaryLook = .native }
       if args.contains("--demo-primary-custom") { settings.primaryLook = .custom }
-      if args.contains("--demo-hints-command") { settings.shortcutHints = .command }
+      if args.contains("--demo-hints-always") { settings.shortcutHints = .always }
       if args.contains("--demo-hints-tooltips") { settings.shortcutHints = .tooltips }
       if let i = args.firstIndex(of: "--demo-offset"), i + 1 < args.count {
         let v = args[i + 1].split(separator: ",").compactMap { Double($0) }
@@ -175,6 +175,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settings.mode = args.contains("--demo-video") ? .video : .screenshot
         settings.target = .area
         controller.show()
+        if args.contains("--demo-command-held") { settings.commandHeld = true }
       } else if args.contains("--demo-recording") {
         controller.startRecording(CGRect(x: 0, y: 0, width: 640, height: 400))
       }
