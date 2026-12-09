@@ -213,6 +213,54 @@
       #expect(board.items == [previous])
     }
 
+    private func lateWaitPaster(
+      _ board: FakePasteboard, _ keys: FakeKeystroke, process: @escaping @Sendable () -> pid_t? = { 7 },
+      during event: @escaping @Sendable () -> Void
+    ) -> Paster {
+      let log = SleepLog()
+      return Paster(
+        pasteboard: board, keystroke: keys, isTrusted: { true },
+        frontmostApp: { TargetApp(name: "T", bundleIdentifier: "com.apple.Safari") },
+        frontmostProcess: process,
+        sleep: { duration in
+          await log.instant(duration)
+          if log.elapsed == Paster.readTimeout + .seconds(1) { event() }
+        }, now: log.now)
+    }
+
+    @Test func `another app coming to the front during the late wait posts no Cmd+V`() async throws {
+      let board = FakePasteboard(items: [previous])
+      let front = Mutex<pid_t>(7)
+      let keys = FakeKeystroke(results: [])
+      let paster = lateWaitPaster(
+        board, keys, process: { front.withLock { $0 } }, during: { front.withLock { $0 = 8 } })
+      let outcome = await paster.paste(try files(1), then: try #require(Transcript("hello")))
+      #expect(outcome == .failed(.targetChanged))
+      #expect(keys.attempts == 1)
+      #expect(board.items == [previous])
+    }
+
+    @Test func `a copy during the late wait posts no Cmd+V and keeps the copy`() async throws {
+      let board = FakePasteboard(items: [previous])
+      let keys = FakeKeystroke(results: [])
+      let paster = lateWaitPaster(board, keys) { board.userCopies("mine") }
+      let outcome = await paster.paste(try files(1), then: try #require(Transcript("hello")))
+      #expect(outcome == .failed(.clipboardChanged))
+      #expect(keys.attempts == 1)
+      #expect(board.items == [item((PasteboardMarker.plainText, "mine"))])
+    }
+
+    @Test func `a cancel during the late wait posts no Cmd+V and restores the clipboard`() async throws {
+      let board = FakePasteboard(items: [previous])
+      let keys = FakeKeystroke(results: [])
+      let paster = lateWaitPaster(board, keys) { withUnsafeCurrentTask { $0?.cancel() } }
+      let attachments = try files(1)
+      await Task { _ = await paster.paste(attachments, then: try! #require(Transcript("hello"))) }.value
+      await paster.waitForPendingRestore()
+      #expect(keys.attempts == 1)
+      #expect(board.items == [previous])
+    }
+
     @Test func `the restore waits until the text was read`() async throws {
       let board = FakePasteboard(items: [previous])
       let log = SleepLog()

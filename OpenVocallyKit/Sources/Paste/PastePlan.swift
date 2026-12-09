@@ -114,15 +114,24 @@
     let text: String
     let target: PasteTarget
     let read: @Sendable (URL) -> Data?
+    let isReadable: @Sendable (URL) -> Bool
 
+    /// Without `read`, readability is a file system check, so planning the remainder does not
+    /// load a whole image just to see it would paste.
     init(
       _ attachments: [PasteAttachment], then text: String, for target: PasteTarget,
-      read: @escaping @Sendable (URL) -> Data? = { try? Data(contentsOf: $0) }
+      read: (@Sendable (URL) -> Data?)? = nil
     ) {
       self.attachments = attachments
       self.text = text
       self.target = target
-      self.read = read
+      if let read {
+        self.read = read
+        self.isReadable = { read($0) != nil }
+      } else {
+        self.read = { try? Data(contentsOf: $0) }
+        self.isReadable = { FileManager.default.isReadableFile(atPath: $0.path) }
+      }
     }
 
     var indices: Range<Int> { 0..<(attachments.count + 1) }
@@ -168,7 +177,7 @@
     private func emitsPath(before index: Int) -> Bool {
       for attachment in attachments[..<index].reversed() {
         if target.pastesAsPath(attachment.kind) { return true }
-        if attachment.kind == .video || read(attachment.file) != nil { return false }
+        if attachment.kind == .video || isReadable(attachment.file) { return false }
       }
       return false
     }

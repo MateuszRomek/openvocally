@@ -252,11 +252,25 @@ public actor Paster {
         write()
         // The unread paste's Cmd+V may still be queued in the target: Safari ran it in a plain
         // textarea seconds late. Let that Cmd+V take the rest, so no second one duplicates it.
-        if unread != nil, let at = lastPost, let transaction = open,
-          await awaitRead(reads, step: index, since: at, timeout: Self.lateReadTimeout)
-        {
-          restoreIfOpen(transaction)
-          return .pasted(target: target, at: at)
+        if unread != nil, let at = lastPost, let transaction = open {
+          if await awaitRead(reads, step: index, since: at, timeout: Self.lateReadTimeout) {
+            restoreIfOpen(transaction)
+            return .pasted(target: target, at: at)
+          }
+          guard transaction.isCurrent(on: pasteboard) else {
+            logger.notice("Clipboard changed during the late wait; the rest is dropped")
+            open = nil
+            return .failed(.clipboardChanged)
+          }
+          if Task.isCancelled {
+            flushPendingRestore()
+            return .pasted(target: target, at: at)
+          }
+          guard frontmostProcess() == process else {
+            logger.notice("Frontmost app changed during the late wait; the rest is dropped")
+            flushPendingRestore()
+            return .failed(.targetChanged)
+          }
         }
         let posted = await postCommandV {
           guard self.open?.isCurrent(on: self.pasteboard) == true else {
