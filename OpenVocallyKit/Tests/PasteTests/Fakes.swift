@@ -14,6 +14,7 @@ final class FakePasteboard: Pasteboard {
     var items: [PasteboardItemSnapshot]
     var changeCount = 1
     var writes: [Write] = []
+    var reads: PasteboardReads?
   }
 
   private let state: Mutex<State>
@@ -35,6 +36,16 @@ final class FakePasteboard: Pasteboard {
       $0.writes.append(Write(items: items, currentHostOnly: currentHostOnly))
       return $0.changeCount
     }
+  }
+
+  func replaceObserved(with item: PasteboardItemSnapshot, reads: PasteboardReads) -> Int {
+    state.withLock { $0.reads = reads }
+    return replace(with: [item], currentHostOnly: true)
+  }
+
+  /// The target app reads our latest write.
+  func targetReads(_ type: String = PasteboardMarker.plainText) {
+    state.withLock { $0.reads }?.record(type)
   }
 
   func userCopies(_ text: String) {

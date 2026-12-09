@@ -55,13 +55,67 @@ struct PasterTests {
     #expect(log.recorded == [.milliseconds(200)])
   }
 
-  @Test func `a paste restores the clipboard 420 ms later`() async throws {
+  @Test func `an unread paste restores the clipboard at the 1.5 s cap`() async throws {
     let board = FakePasteboard(items: [previous])
     let log = SleepLog()
     let paster = paster(board, FakeKeystroke(results: [true]), sleep: log.instant)
     #expect(await paster.paste(try hello()) == .pasted(target: notes, at: HostTime(ticks: 42)))
     await paster.waitForPendingRestore()
-    #expect(log.recorded == [.milliseconds(420)])
+    #expect(log.recorded == [.milliseconds(1500)])
+    #expect(board.items == [previous])
+  }
+
+  @Test func `a paste restores the clipboard 100 ms after the target reads it`() async throws {
+    let board = FakePasteboard(items: [previous])
+    let log = SleepLog()
+    let paster = paster(board, FakeKeystroke(results: [true]), sleep: log.sleep)
+    _ = await paster.paste(try hello())
+    #expect(board.items != [previous])
+    board.targetReads()
+    await paster.waitForPendingRestore()
+    #expect(log.recorded.filter { $0 == .milliseconds(100) }.count == 1)
+    #expect(board.items == [previous])
+  }
+
+  @Test func `a second read within the settle extends the wait`() async throws {
+    let board = FakePasteboard(items: [previous])
+    let settles = Mutex(0)
+    let paster = paster(board, FakeKeystroke(results: [true])) { duration in
+      guard duration == .milliseconds(100) else {
+        try? await Task.sleep(for: .seconds(3600))
+        return
+      }
+      let first = settles.withLock {
+        $0 += 1
+        return $0 == 1
+      }
+      if first { board.targetReads("public.utf16-plain-text") }
+    }
+    _ = await paster.paste(try hello())
+    board.targetReads()
+    await paster.waitForPendingRestore()
+    #expect(settles.withLock { $0 } == 2)
+    #expect(board.items == [previous])
+  }
+
+  @Test func `a copy while waiting for the read keeps the user's copy`() async throws {
+    let board = FakePasteboard(items: [previous])
+    let log = SleepLog()
+    let paster = paster(board, FakeKeystroke(results: [true]), sleep: log.sleep)
+    _ = await paster.paste(try hello())
+    board.userCopies("mine")
+    board.targetReads()
+    await paster.waitForPendingRestore()
+    #expect(board.items == [item((PasteboardMarker.plainText, "mine"))])
+  }
+
+  @Test func `a paste-last also waits for the read`() async throws {
+    let board = FakePasteboard(items: [previous])
+    let log = SleepLog()
+    let paster = paster(board, FakeKeystroke(results: [true]), sleep: log.sleep)
+    _ = await paster.paste(try hello(), kind: .pasteLast)
+    board.targetReads()
+    await paster.waitForPendingRestore()
     #expect(board.items == [previous])
   }
 
