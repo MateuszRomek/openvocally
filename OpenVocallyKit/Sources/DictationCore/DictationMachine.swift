@@ -18,6 +18,12 @@ public struct DictationMachine: Sendable {
   /// How long the user has to press ⌘V after a failed auto-paste.
   public static let manualPasteWindow: Duration = .seconds(10)
 
+  #if FEATURE_CAPTURE
+    /// The longest a paste waits for screenshots picked before it. CAP-02 is about 120 ms at worst,
+    /// so only a stuck capture reaches this.
+    static let captureWait: Duration = .seconds(1)
+  #endif
+
   struct Session: Sendable, Equatable {
     let id: SessionID
     let mode: RecordingMode
@@ -27,7 +33,18 @@ public struct DictationMachine: Sendable {
     var transcript: Transcript?
     /// Set for a session started by holding one key alone.
     var hold: Hold?
-    var captures: [ScreenCapture] = []
+    #if FEATURE_CAPTURE
+      /// Saved captures by pick order.
+      var picked: [UInt64: ScreenCapture] = [:]
+      /// Picks still being taken or saved. The paste waits for them.
+      var pending: Set<UInt64> = []
+      /// The processed text, held while `pending` is not empty.
+      var held: Transcript?
+
+      var captures: [ScreenCapture] { picked.keys.sorted().compactMap { picked[$0] } }
+    #else
+      var captures: [ScreenCapture] { [] }
+    #endif
 
     var isTrial: Bool { hold?.isTrial == true }
     /// A ⌘ shortcut must never beep, so a one-key hold plays its start cue only once confirmed.
@@ -72,6 +89,14 @@ public struct DictationMachine: Sendable {
     case .pasteLastFailed(_, let reason): .failed(reason)
     }
   }
+
+  #if FEATURE_CAPTURE
+    /// The saved captures of the recording or processing session, in pick order.
+    public var sessionCaptures: [ScreenCapture] {
+      guard case .active(let session) = state else { return [] }
+      return session.captures
+    }
+  #endif
 
   public var currentSession: SessionID? {
     switch state {
@@ -149,11 +174,14 @@ public struct DictationMachine: Sendable {
       if session.isTrial {
         return finish(session, .complete, target: nil, trialTranscript: transcript)
       }
-      session.stage = .pasting
-      session.transcript = transcript
-      state = .active(session)
-      lastTranscript = transcript
-      return [.paste(id, transcript)]
+      #if FEATURE_CAPTURE
+        if !session.pending.isEmpty {
+          session.held = transcript
+          state = .active(session)
+          return [.expireCaptureWait(id, after: Self.captureWait)]
+        }
+      #endif
+      return startPaste(session, transcript)
     case .pasted(let id, let target, let at):
       if case .pastingLast(id) = state {
         state = .idle
@@ -184,14 +212,26 @@ public struct DictationMachine: Sendable {
       guard case .active(let session) = state, session.id == id else { return [] }
       return finish(session, .failed(reason, hasMessage: reason != .aborted), target: nil)
     #if FEATURE_CAPTURE
-      case .screenCaptured(let id, let capture):
-        // Captures join the text only until its paste starts; a late one has no owner.
+      case .screenshotPending(let id, let pick):
         guard case .active(var session) = state, session.id == id, session.transcript == nil else {
-          return [.discardCaptures([capture])]
+          return []
         }
-        session.captures.append(capture)
+        session.pending.insert(pick)
         state = .active(session)
         return []
+      case .screenCaptured(let id, let pick, let capture):
+        // Captures join the text only until its paste starts; a late one has no owner.
+        guard case .active(var session) = state, session.id == id, session.transcript == nil else {
+          return capture.map { [.discardCaptures([$0])] } ?? []
+        }
+        session.pending.remove(pick)
+        if let capture { session.picked[pick] = capture }
+        state = .active(session)
+        guard session.pending.isEmpty, let held = session.held else { return [] }
+        return startPaste(session, held)
+      case .captureWaitExpired(let id):
+        guard case .active(let session) = state, session.id == id, let held = session.held else { return [] }
+        return startPaste(session, held)
     #endif
     case .terminalDisplayEnded(let id):
       switch state {
@@ -201,6 +241,19 @@ public struct DictationMachine: Sendable {
       }
       return []
     }
+  }
+
+  private mutating func startPaste(_ session: Session, _ transcript: Transcript) -> [DictationEffect] {
+    var session = session
+    session.stage = .pasting
+    session.transcript = transcript
+    #if FEATURE_CAPTURE
+      session.held = nil
+      session.pending = []
+    #endif
+    state = .active(session)
+    lastTranscript = transcript
+    return [.paste(session.id, transcript)]
   }
 
   private mutating func handle(_ command: DictationCommand, at: HostTime) -> [DictationEffect] {

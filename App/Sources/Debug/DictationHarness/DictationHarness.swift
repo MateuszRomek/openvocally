@@ -5,6 +5,7 @@
   import DictationCore
   import Models
   import Paste
+  import Storage
   import Transcription
   import os
 
@@ -136,10 +137,16 @@
         services: services(parts, commands: commands, fixture: fixture, recorder: recorder))
       let pipelineRun = Task.detached { await pipeline.run() }
       let feedback = parts.feedback
+      #if FEATURE_CAPTURE
+        let screenshots = HarnessScreenshots(pipeline: pipeline)
+      #endif
       let updates = Task {
         for await update in pipeline.updates {
           feedback.show(update)
           observe(update)
+          #if FEATURE_CAPTURE
+            screenshots?.observe(update)
+          #endif
         }
       }
       defer {
@@ -292,6 +299,11 @@
       var services = DictationServices.live(
         commands: commands, phaseDidChange: { _ in }, capture: parts.capture, runtime: runtime,
         paster: Paster(), playCue: { _ in }, save: { await history.save($0) })
+      #if FEATURE_CAPTURE
+        if HarnessScreenshots.count > 0, let database = history.database {
+          services.screenCaptures = CaptureStore(root: AppData.directory, database: database).sink
+        }
+      #endif
       services.startCapture = { _, _ in
         fixture.start()
         await runtime.warm(listening: { fixture.soFar() })

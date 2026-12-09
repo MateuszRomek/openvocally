@@ -41,6 +41,14 @@ public enum Latency {
       "pressToCaptureRequested", "ms=\(ms, format: .fixed(precision: 2), privacy: .public)")
   }
 
+  #if FEATURE_CAPTURE
+    /// CAP-02: a pick in the capture overlay to its screenshot saved under its final name.
+    static func screenshotSaved(selectedAt: HostTime) {
+      let ms = HostTime.now().milliseconds(since: selectedAt)
+      signposter.emitEvent("CAP-02", "ms=\(ms, format: .fixed(precision: 2), privacy: .public)")
+    }
+  #endif
+
   enum Stage {
     case transcribe
     case process

@@ -1,4 +1,6 @@
 #if FEATURE_CAPTURE
+  import Dictation
+  import Foundation
   import DictationCore
   import Hotkeys
   import Overlay
@@ -10,8 +12,20 @@
   /// Esc or failed.
   @MainActor final class CaptureKey {
     let overlay = CaptureOverlay()
-    private lazy var cycle = CaptureCycle { [overlay] in overlay.advance(pressedAt: $0) }
+    var pipeline: DictationPipeline?
+    /// The captures folder, for the pill's thumbnail. nil without a capture store.
+    var capturesFolder: URL?
+    private lazy var cycle = CaptureCycle { [overlay] in Self.advance(overlay, pressedAt: $0) }
     private lazy var pill = CapturePillPanel(cycle: cycle)
+    private var session: SessionID?
+
+    init() {
+      overlay.onDismiss = { Screenshotter.discard() }
+      overlay.onSelect = { [weak self] selection in
+        guard let self, let pipeline, let session else { return }
+        Self.shoot(selection, overlay: overlay, into: pipeline, session: session)
+      }
+    }
 
     func run(_ hotkeys: Hotkeys, switch screenCapture: ScreenCapture) async {
       cycle.gate.enabled = screenCapture.enabled
@@ -26,9 +40,11 @@
       }
     }
 
-    func phaseDidChange(to phase: DictationPhase) {
-      cycle.gate.phaseDidChange(to: phase)
+    func didUpdate(_ update: DictationUpdate) {
+      session = update.session
+      cycle.gate.phaseDidChange(to: update.phase)
       if !cycle.gate.admitsPress { endCycle() }
+      capturesDidChange(CaptureTally(update.captures, in: capturesFolder))
     }
 
     /// What the dictation has captured so far, from the screenshot and video work.
@@ -44,6 +60,27 @@
     private func endCycle() {
       overlay.dismiss()
       pill.update(.empty)
+    }
+
+    /// A Capture key press or a pill click. Opening the overlay queries the shareable content once for the
+    /// session's picks, after the panels are up so the query sees them.
+    static func advance(_ overlay: CaptureOverlay, pressedAt: HostTime) {
+      let wasShown = !overlay.shownDisplays.isEmpty
+      overlay.advance(pressedAt: pressedAt)
+      if !wasShown, !overlay.shownDisplays.isEmpty { Screenshotter.prefetch() }
+    }
+
+    /// A Screenshot-mode pick: the still is taken and saved to the session. Video picks belong to the recorder.
+    static func shoot(
+      _ selection: CaptureSelection, overlay: CaptureOverlay, into pipeline: DictationPipeline,
+      session: SessionID
+    ) {
+      guard selection.mode == .screenshot else { return }
+      let excluded = overlay.windowNumbers
+      pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in
+        let image = try await Screenshotter.take(selection, excluding: excluded)
+        return try await Screenshotter.png(image)
+      }
     }
   }
 #endif

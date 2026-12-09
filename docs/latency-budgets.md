@@ -10,8 +10,11 @@ Local dictation must feel instant. These budgets set what "instant" means in mil
 | LB-02 | Push-to-talk release to pasted text, for the 5 s `en-short` fixture | p95 under 250 ms | In-process Parakeet transcribes `en-short` in about 157 ms median, which leaves about 90 ms for stop, paste and focus. |
 | LB-03 | Speech that starts at the press | The first word is in the transcript | A clipped first word is the failure users notice most. |
 | CAP-01 | Capture key-down to the selection overlay drawn on every display | Under 100 ms | The same instant-response limit as LB-01. |
+| CAP-02 | Screenshot-mode pick to the screenshot saved under its final name | Under 250 ms | The paste waits for a pick still being saved, up to 1 s, so a pick just before the release adds up to its CAP-02 to the paste. |
 
 CAP-01 is the `CAP-01` signpost in category `latency`, emitted after the panels are presented. It starts at the key-down timestamp that the `Hotkeys` event tap receives. The Debug capture probe stamps the press at the probe instead, so it leaves out the event tap; take the real number from a real key press.
+
+CAP-02 is the `CAP-02` signpost in category `latency`, emitted when `CaptureStore` returns the saved file. It covers the capture (the ScreenCaptureKit content query runs once when the overlay opens), the PNG encode and the flushed write. `scripts/latency/dictation-harness.sh --mode toggle --screenshots 2` measures it during real dictations.
 
 ### Model tiers
 
