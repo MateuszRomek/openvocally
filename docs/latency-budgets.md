@@ -12,7 +12,7 @@ Local dictation must feel instant. These budgets set what "instant" means in mil
 | CAP-01 | Capture key-down to the selection overlay drawn on every display | Under 100 ms | The same instant-response limit as LB-01. |
 | CAP-02 | Screenshot-mode pick to the screenshot saved under its final name | Under 250 ms | The paste waits for a pick still being saved, up to 1 s, so a pick just before the release adds up to its CAP-02 to the paste. |
 | CAP-03 | Video-mode pick to the first recorded frame | Under 250 ms | The pill's elapsed time starts at the first frame; motion in the gap is not recorded. |
-| CAP-04 | Video stop request to the MP4 sealed under its final name | Under 500 ms | The paste waits for the sealed video, so a dictation with a video pastes up to CAP-04 later than one without. |
+| CAP-04 | Video stop request to the MP4 sealed under its final name | Under 500 ms | The paste waits for the sealed video from the text being ready, so it starts max(0, CAP-04 − (release to processed)) later than without a video. The wait is bounded at 5 s (`DictationMachine.videoWait`, 1 s for screenshots); a video sealed after it is deleted and the text pastes without it. |
 
 CAP-01 is the `CAP-01` signpost in category `latency`, emitted after the panels are presented. It starts at the key-down timestamp that the `Hotkeys` event tap receives. The Debug capture probe stamps the press at the probe instead, so it leaves out the event tap; take the real number from a real key press.
 
