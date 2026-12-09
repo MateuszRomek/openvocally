@@ -70,28 +70,17 @@
       if !wasShown, !overlay.shownDisplays.isEmpty { Screenshotter.prefetch() }
     }
 
-    /// The pick whose still the overlay shows. An older pick that finishes later leaves it.
-    private static var frozenPick: UInt64 = 0
-
-    /// A Screenshot-mode pick: the still is taken and shown frozen in the overlay, then saved
-    /// to the session. Video picks belong to the recorder.
+    /// A Screenshot-mode pick: the still is taken and saved to the session. Video picks belong to the recorder.
     static func shoot(
       _ selection: CaptureSelection, overlay: CaptureOverlay, into pipeline: DictationPipeline,
       session: SessionID
     ) {
       guard selection.mode == .screenshot else { return }
       let excluded = overlay.windowNumbers
-      pipeline.addScreenshot(to: session, selectedAt: .now()) { pick in
-        let shot = try await Screenshotter.take(selection, excluding: excluded)
-        await freeze(shot, of: pick, in: overlay)
-        return try await Screenshotter.png(shot.image)
+      pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in
+        let image = try await Screenshotter.take(selection, excluding: excluded)
+        return try await Screenshotter.png(image)
       }
-    }
-
-    private static func freeze(_ shot: Screenshotter.Shot, of pick: UInt64, in overlay: CaptureOverlay) {
-      guard pick > frozenPick else { return }
-      frozenPick = pick
-      overlay.freeze(shot.image, in: shot.frame)
     }
   }
 #endif

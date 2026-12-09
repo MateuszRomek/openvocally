@@ -64,6 +64,15 @@
       return CaptureSelection(mode: mode, target: .area(area, display: display.id))
     }
 
+    /// The region a selection takes, in global top-left points: what the overlay flashes.
+    public func frame(of selection: CaptureSelection) -> CGRect? {
+      switch selection.target {
+      case .window(let id): windows.first { $0.id == id }?.frame
+      case .display(let id): displays.first { $0.id == id }?.frame
+      case .area(let area, _): area
+      }
+    }
+
     public static func area(from start: CGPoint, to end: CGPoint) -> CGRect {
       CGRect(
         x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x),

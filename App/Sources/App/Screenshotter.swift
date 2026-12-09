@@ -10,12 +10,6 @@
   /// Takes one still of a capture overlay pick with ScreenCaptureKit, at the display's native
   /// pixels, without the cursor or any window of this app.
   enum Screenshotter {
-    struct Shot: Sendable {
-      let image: CGImage
-      /// Where the image sits on screen, in global top-left points.
-      let frame: CGRect
-    }
-
     enum Failure: Error {
       case targetGone
       case encodingFailed
@@ -81,7 +75,7 @@
 
     /// `excluding` lists window numbers to leave out on top of this app's own windows, such as
     /// the overlay panels.
-    @concurrent static func take(_ selection: CaptureSelection, excluding: [Int]) async throws -> Shot {
+    @concurrent static func take(_ selection: CaptureSelection, excluding: [Int]) async throws -> CGImage {
       let content = try await content(
         for: selection.target, excluding: Set(excluding.map(CGWindowID.init)))
       let pid = ProcessInfo.processInfo.processIdentifier
@@ -119,9 +113,8 @@
       let scale = CGFloat(filter.pointPixelScale)
       configuration.width = Int((frame.width * scale).rounded())
       configuration.height = Int((frame.height * scale).rounded())
-      let image = try await SCScreenshotManager.captureImage(
+      return try await SCScreenshotManager.captureImage(
         contentFilter: filter, configuration: configuration)
-      return Shot(image: image, frame: frame)
     }
 
     @concurrent static func png(_ image: CGImage) async throws -> Data {

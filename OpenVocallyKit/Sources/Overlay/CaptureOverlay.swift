@@ -80,21 +80,10 @@
       press = nil
       if let selection = targeting.selection(from: start, to: point, mode: mode) {
         logger.notice("Capture picked: \(Self.kind(of: selection), privacy: .public)")
+        flash(targeting.frame(of: selection))
         onSelect(selection)
       }
       pointerMoved(to: point)
-    }
-
-    /// Shows a taken screenshot in place, above the dim, so what is drawn on it stays put while
-    /// the screen underneath changes. `frame` is in global top-left points. The next pick
-    /// replaces it.
-    public func freeze(_ image: CGImage, in frame: CGRect) {
-      for (id, entry) in panels {
-        let bounds = CGDisplayBounds(id)
-        entry.model.frozen =
-          frame.intersects(bounds)
-          ? FrozenShot(image: image, frame: frame.offsetBy(dx: -bounds.minX, dy: -bounds.minY)) : nil
-      }
     }
 
     private func present() {
@@ -154,6 +143,16 @@
       }
     }
 
+    /// Confirms a pick at once, before the screenshot is taken. The panels are left out of
+    /// every capture, so the flash never shows in one.
+    private func flash(_ rect: CGRect?) {
+      for (id, entry) in panels {
+        let bounds = CGDisplayBounds(id)
+        entry.model.flash = rect.map { $0.offsetBy(dx: -bounds.minX, dy: -bounds.minY) }
+        entry.model.flashes += 1
+      }
+    }
+
     private static func pointer(primaryHeight: CGFloat) -> CGPoint {
       let location = NSEvent.mouseLocation
       return CGPoint(x: location.x, y: primaryHeight - location.y)
@@ -188,30 +187,16 @@
     }
   }
 
-  private struct FrozenShot {
-    let image: CGImage
-    let frame: CGRect
-  }
-
   @MainActor @Observable private final class ScrimModel {
     var highlight: CGRect?
-    var frozen: FrozenShot?
+    var flash: CGRect?
+    var flashes = 0
   }
 
   private struct ScrimHost: View {
     let model: ScrimModel
     var body: some View {
-      ZStack(alignment: .topLeading) {
-        CaptureScrim(highlight: model.highlight)
-        if let frozen = model.frozen {
-          Image(decorative: frozen.image, scale: 1)
-            .resizable()
-            .frame(width: frozen.frame.width, height: frozen.frame.height)
-            .offset(x: frozen.frame.minX, y: frozen.frame.minY)
-            .allowsHitTesting(false)
-        }
-      }
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      CaptureScrim(highlight: model.highlight, flash: model.flash, flashes: model.flashes)
     }
   }
 

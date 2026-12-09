@@ -474,7 +474,11 @@
         CountdownBar(until: .now.addingTimeInterval(10), total: .seconds(10))
           .frame(width: 190)
         #if FEATURE_CAPTURE
-          SectionHeader(title: "Capture scrim", detail: "A ringed window, then nothing ringed")
+          SectionHeader(
+            title: "Capture scrim",
+            detail:
+              "A ringed window, nothing ringed, and a pick's flash (click it). A still highlight under Reduce Motion"
+          )
           HStack(spacing: Space.s.points) {
             CaptureScrim(highlight: CGRect(x: 24, y: 18, width: 92, height: 60))
               .frame(width: 140, height: 96)
@@ -482,6 +486,7 @@
             CaptureScrim(highlight: nil)
               .frame(width: 140, height: 96)
               .background(.token(.contentBackground))
+            GalleryCaptureFlash()
           }
         #endif
       }
@@ -496,6 +501,24 @@
       }
     }
   }
+
+  #if FEATURE_CAPTURE
+    /// Flashes the ringed region on each click, as a pick does.
+    private struct GalleryCaptureFlash: View {
+      @State private var flashes = 0
+      private let region = CGRect(x: 24, y: 18, width: 92, height: 60)
+
+      var body: some View {
+        CaptureScrim(highlight: region, flash: region, flashes: flashes)
+          .frame(width: 140, height: 96)
+          .background(.token(.contentBackground))
+          .contentShape(Rectangle())
+          .onTapGesture { flashes += 1 }
+          .accessibilityAddTraits(.isButton)
+          .accessibilityLabel("Flash the capture")
+      }
+    }
+  #endif
 
   private struct PanelsSection: View {
     static let week: [TimePoint] = [420, 1_284, 0, 860, 2_310, 640, 975].enumerated().map { day, words in

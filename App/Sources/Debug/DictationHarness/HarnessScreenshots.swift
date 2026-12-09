@@ -10,7 +10,7 @@
 
   /// `-harnessScreenshots N` with a toggle scenario: once each run records, the harness shows
   /// the capture overlay in Screenshot mode and picks the main display N times through the same
-  /// path as the Capture key, so the screenshots are taken, frozen in the overlay and saved
+  /// path as the Capture key, so each pick flashes in the overlay and the screenshots are saved
   /// with the run's transcript. The pointer is simulated; the real cursor never moves.
   @MainActor final class HarnessScreenshots {
     static var count: Int { UserDefaults.standard.integer(forKey: "harnessScreenshots") }
@@ -55,14 +55,15 @@
         overlay.pointerDown(at: area)
         overlay.pointerUp(at: end)
         if let folder = UserDefaults.standard.string(forKey: "harnessOverlayShots") {
+          await Self.shootScreen(to: URL(filePath: folder).appending(path: "flash-\(index + 1).png"))
           try? await Task.sleep(for: Self.spacing / 2)
-          await Self.shootScreen(to: URL(filePath: folder).appending(path: "frozen-\(index + 1).png"))
+          await Self.shootScreen(to: URL(filePath: folder).appending(path: "after-\(index + 1).png"))
         }
       }
     }
 
     /// `-harnessOverlayShots <folder>` with `-captureProbeShareable YES`: the main display with
-    /// the overlay on it, to show the frozen image in place.
+    /// the overlay on it, once during a pick's flash and once after it.
     @concurrent private static func shootScreen(to url: URL) async {
       do {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)

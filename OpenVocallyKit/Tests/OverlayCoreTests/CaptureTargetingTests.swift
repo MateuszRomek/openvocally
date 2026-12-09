@@ -54,4 +54,15 @@
       #expect(targeting.selection(from: CGPoint(x: -10, y: -10), to: .zero, mode: .screenshot) == nil)
     }
   }
+
+  @Test func `a pick flashes the window, the display or the area it takes`() {
+    let click = targeting.selection(
+      from: CGPoint(x: 200, y: 200), to: CGPoint(x: 200, y: 200), mode: .screenshot)
+    #expect(click.flatMap(targeting.frame(of:)) == front.frame)
+    let empty = targeting.selection(
+      from: CGPoint(x: 4000, y: 500), to: CGPoint(x: 4000, y: 500), mode: .screenshot)
+    #expect(empty.flatMap(targeting.frame(of:)) == side)
+    let drag = targeting.selection(from: CGPoint(x: 10, y: 10), to: CGPoint(x: 60, y: 40), mode: .screenshot)
+    #expect(drag.flatMap(targeting.frame(of:)) == CGRect(x: 10, y: 10, width: 50, height: 30))
+  }
 #endif

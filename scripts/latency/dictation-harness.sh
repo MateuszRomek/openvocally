@@ -27,12 +27,13 @@ the fixture's reference. The overlay shows briefly on screen; no key event is po
              The real paste briefly replaces your clipboard; don't copy during the runs.
   --screenshots  Debug FEATURE_CAPTURE, toggle only: during each run, pick an area of the main
              display N times (1 to 5) in the capture overlay's Screenshot mode. Each pick is
-             taken, frozen in the overlay and saved with the run's transcript. Needs Screen
+             flashed in the overlay, taken and saved with the run's transcript. Needs Screen
              Recording for the Dev app. captures.txt in the evidence lists the files in the
              scratch Captures folder and the captures rows with their transcript id, and the
              latency table adds CAP-02, pick to saved file. CAP-02 adds the Screen Recording
              check and ScreenCaptureKit setup to each pick. CAPTURE_SHAREABLE=1 saves
-             the overlay into frozen-N.png, the main display after each pick.
+             the main display with the overlay into flash-N.png right after each pick and
+             after-N.png once the flash is over.
   TIMEOUT    seconds to wait for the app to finish (default 300)
 
 The app writes history to a scratch data folder under TMPDIR, never the real one, and reads
