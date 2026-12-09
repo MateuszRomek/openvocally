@@ -35,6 +35,34 @@
     #expect(r == CGRect(x: 2, y: 598, width: 300, height: 200))
   }
 
+  @Test func `a full display keeps its edge a hairline inside the bezel`() {
+    let r = CaptureScrim.ringRect(around: display, in: display, ringWidth: width, margin: 1)
+    #expect(r == display.insetBy(dx: 3, dy: 3))
+  }
+
+  @Test func `the mode chip names the bound key`() {
+    #expect(CaptureModeChip(edge: .screenshot, next: "Video", key: "⌥S").hint == "⌥S Video")
+    #expect(CaptureModeChip(edge: .video, next: "Off", key: "⌥S").hint == "⌥S Off")
+  }
+
+  @Test func `the mode chip says Next without a bound key`() {
+    #expect(CaptureModeChip(edge: .screenshot, next: "Video").hint == "Next: Video")
+  }
+
+  private let chip = CGSize(width: 60, height: 22)
+
+  @Test func `an area chip sits outside the dragged corner`() {
+    let area = CGRect(x: 100, y: 100, width: 200, height: 100)
+    let origin = CaptureScrim.chipOrigin(chip, at: CGPoint(x: 300, y: 200), of: area, in: display)
+    #expect(origin == CGPoint(x: 308, y: 208))
+  }
+
+  @Test func `an area chip flips inside when the display would clip it`() {
+    let area = CGRect(x: 700, y: 600, width: 300, height: 200)
+    let origin = CaptureScrim.chipOrigin(chip, at: CGPoint(x: 1000, y: 800), of: area, in: display)
+    #expect(origin == CGPoint(x: 932, y: 770))
+  }
+
   @Test func `a highlight off the left edge draws no ring`() {
     #expect(ring(CGRect(x: -1500, y: 100, width: 300, height: 200)) == nil)
   }

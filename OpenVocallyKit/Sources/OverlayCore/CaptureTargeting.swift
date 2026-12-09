@@ -27,10 +27,13 @@
   public struct CaptureWindow: Sendable, Equatable {
     public let id: CGWindowID
     public let frame: CGRect
+    /// The owning app's name, when the window list gives it without Screen Recording.
+    public let app: String?
 
-    public init(id: CGWindowID, frame: CGRect) {
+    public init(id: CGWindowID, frame: CGRect, app: String? = nil) {
       self.id = id
       self.frame = frame
+      self.app = app
     }
   }
 
@@ -41,6 +44,11 @@
     static let dragThreshold: CGFloat = 4
 
     public var windows: [CaptureWindow]
+
+    /// A drag this short is a click: on release it takes the window or display, not an area.
+    public static func isTooSmall(from start: CGPoint, to end: CGPoint) -> Bool {
+      hypot(end.x - start.x, end.y - start.y) < dragThreshold
+    }
     public var displays: [(id: CGDirectDisplayID, frame: CGRect)]
 
     public init(windows: [CaptureWindow], displays: [(id: CGDirectDisplayID, frame: CGRect)]) {
@@ -61,7 +69,7 @@
     /// there. A longer drag takes the dragged area, clipped to the display it started on.
     public func selection(from start: CGPoint, to end: CGPoint, mode: CaptureMode) -> CaptureSelection? {
       guard let display = display(at: start) else { return nil }
-      if hypot(end.x - start.x, end.y - start.y) < Self.dragThreshold {
+      if Self.isTooSmall(from: start, to: end) {
         if let window = window(at: start) { return CaptureSelection(mode: mode, target: .window(window.id)) }
         return CaptureSelection(mode: mode, target: .display(display.id))
       }
