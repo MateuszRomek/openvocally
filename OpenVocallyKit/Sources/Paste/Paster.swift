@@ -61,6 +61,7 @@ public actor Paster {
   private let frontmostApp: @Sendable () -> TargetApp?
   private let frontmostProcess: @Sendable () -> pid_t?
   private let sleep: @Sendable (Duration) async -> Void
+  private let now: @Sendable () -> ContinuousClock.Instant
   static let manualRestoreDelay: Duration = .milliseconds(900)
 
   private let focusedField: @Sendable () -> FocusedField
@@ -102,8 +103,10 @@ public actor Paster {
     frontmostApp: @escaping @Sendable () -> TargetApp?,
     frontmostProcess: @escaping @Sendable () -> pid_t? = { nil },
     focusedField: @escaping @Sendable () -> FocusedField = { .unknown },
-    sleep: @escaping @Sendable (Duration) async -> Void
+    sleep: @escaping @Sendable (Duration) async -> Void,
+    now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
   ) {
+    self.now = now
     self.focusedField = focusedField
     self.pasteboard = pasteboard
     self.keystroke = keystroke
@@ -247,23 +250,29 @@ public actor Paster {
       return .failed(.keystrokeFailed)
     }
 
+    /// Polls every `readTick` against wall-clock deadlines: under load a 10 ms sleep can take far
+    /// longer, so counting ticks overshot the timeout and cut the settle short.
     private func awaitRead(_ reads: PasteboardReads, step: Int, since posted: HostTime) async {
-      var waited = Duration.zero
+      let deadline = now() + Self.readTimeout
       while reads.read.isEmpty {
-        guard waited < Self.readTimeout else {
+        guard now() < deadline else {
           logger.notice("Paste \(step, privacy: .public) unread after \(Self.readTimeout, privacy: .public)")
           return
         }
         await sleep(Self.readTick)
-        waited += Self.readTick
       }
       let ms = HostTime.now().milliseconds(since: posted)
-      var seen = 0
-      repeat {
-        seen = reads.read.count
+      var seen = reads.read.count
+      var lastRead = now()
+      while true {
         let fileOnly = reads.read.allSatisfy { $0 == PastePlan.fileURL }
-        await sleep(fileOnly ? Self.fileReadSettle : Self.readSettle)
-      } while reads.read.count != seen
+        if now() - lastRead >= (fileOnly ? Self.fileReadSettle : Self.readSettle) { break }
+        await sleep(Self.readTick)
+        if reads.read.count != seen {
+          seen = reads.read.count
+          lastRead = now()
+        }
+      }
       logger.notice(
         "Paste \(step, privacy: .public) read after \(ms, format: .fixed(precision: 0), privacy: .public) ms: \(reads.read.joined(separator: ","), privacy: .public)"
       )

@@ -85,7 +85,17 @@ final class FakeKeystroke: PasteKeystroke {
 
 final class SleepLog: Sendable {
   private let durations = Mutex<[Duration]>([])
+  private let start = ContinuousClock.now
+  private let elapsedTime = Mutex(Duration.zero)
+  /// How much longer than asked each `instant` sleep takes on the fake clock, as under load.
+  private let stretch: Int
   var recorded: [Duration] { durations.withLock { $0 } }
+  var elapsed: Duration { elapsedTime.withLock { $0 } }
+
+  init(stretch: Int = 1) { self.stretch = stretch }
+
+  /// The fake clock: moves only when `instant` sleeps.
+  @Sendable func now() -> ContinuousClock.Instant { start + elapsed }
 
   func sleep(_ duration: Duration) async {
     durations.withLock { $0.append(duration) }
@@ -94,6 +104,7 @@ final class SleepLog: Sendable {
 
   func instant(_ duration: Duration) async {
     durations.withLock { $0.append(duration) }
+    elapsedTime.withLock { $0 += duration * stretch }
   }
 }
 

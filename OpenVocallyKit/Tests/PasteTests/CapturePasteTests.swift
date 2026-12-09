@@ -100,7 +100,7 @@
       Paster(
         pasteboard: board, keystroke: keys, isTrusted: { true },
         frontmostApp: { TargetApp(name: "T", bundleIdentifier: bundle) }, frontmostProcess: process,
-        focusedField: { field }, sleep: log.instant)
+        focusedField: { field }, sleep: log.instant, now: log.now)
     }
 
     @Test func `captures go first, one paste each, then the text, and the clipboard is restored`()
@@ -137,8 +137,7 @@
         return
       }
       #expect(keys.attempts == 2)
-      let ticks = log.recorded.filter { $0 == Paster.readTick }.count
-      #expect(ticks == 2 * Int(Paster.readTimeout / Paster.readTick))
+      #expect(log.elapsed == Paster.readTimeout * 2)
       #expect(board.items == [previous])
     }
 
@@ -149,8 +148,7 @@
       let paster = paster(board, keys, bundle: "com.apple.Terminal", log: log)
       _ = await paster.paste(try files(2), then: try #require(Transcript("hello")))
       await paster.waitForPendingRestore()
-      #expect(log.recorded.filter { $0 == Paster.readSettle }.count == 3)
-      #expect(!log.recorded.contains(Paster.readTick))
+      #expect(log.elapsed == Paster.readSettle * 3)
       #expect(board.items == [previous])
     }
 
@@ -162,8 +160,39 @@
       let paster = paster(board, keys, bundle: "com.apple.Safari", log: log)
       _ = await paster.paste(try files(2), then: try #require(Transcript("hello")))
       await paster.waitForPendingRestore()
-      #expect(log.recorded.filter { $0 == Paster.fileReadSettle }.count == 2)
-      #expect(log.recorded.filter { $0 == Paster.readSettle }.count == 1)
+      #expect(log.elapsed == Paster.fileReadSettle * 2 + Paster.readSettle)
+    }
+
+    @Test func `the read timeout counts wall-clock time when sleeps overrun`() async throws {
+      let board = FakePasteboard(items: [previous])
+      let log = SleepLog(stretch: 25)
+      let keys = FakeKeystroke(results: [])
+      let paster = paster(board, keys, bundle: "com.apple.Terminal", log: log)
+      _ = await paster.paste(try files(1), then: try #require(Transcript("hello")))
+      await paster.waitForPendingRestore()
+      let ticksPerPaste = Int(Paster.readTimeout / (Paster.readTick * 25))
+      #expect(log.recorded.filter { $0 == Paster.readTick }.count == 2 * ticksPerPaste)
+    }
+
+    @Test func `a late second read restarts the settle from that read`() async throws {
+      let board = FakePasteboard(items: [previous])
+      let log = SleepLog()
+      let late = Mutex(0)
+      let keys = FakeKeystroke(
+        results: [], onPost: { board.targetReads(only: ["public.file-url", PasteboardMarker.plainText]) })
+      let paster = Paster(
+        pasteboard: board, keystroke: keys, isTrusted: { true },
+        frontmostApp: { TargetApp(name: "T", bundleIdentifier: "com.apple.Safari") }, frontmostProcess: { 7 },
+        sleep: { duration in
+          await log.instant(duration)
+          if log.elapsed == .milliseconds(350), late.withLock({ $0 == 0 }) {
+            late.withLock { $0 = 1 }
+            board.targetReads(only: ["public.png"])
+          }
+        }, now: log.now)
+      _ = await paster.paste(try files(1), then: try #require(Transcript("hello")))
+      await paster.waitForPendingRestore()
+      #expect(log.elapsed == .milliseconds(350) + Paster.readSettle + Paster.readSettle)
     }
 
     @Test func `a copy during the captures stops the paste and keeps the copy`() async throws {
