@@ -18,12 +18,31 @@
     private lazy var cycle = CaptureCycle { [overlay] in Self.advance(overlay, pressedAt: $0) }
     private lazy var pill = CapturePillPanel(cycle: cycle)
     private var session: SessionID?
+    /// The dictation's one video, from its pick until the dictation leaves recording.
+    private var video: VideoRecorder?
+    private var shown = CapturePillState()
 
     init() {
       overlay.onDismiss = { Screenshotter.discard() }
       overlay.onSelect = { [weak self] selection in
         guard let self, let pipeline, let session else { return }
-        Self.shoot(selection, overlay: overlay, into: pipeline, session: session)
+        switch selection.mode {
+        case .screenshot:
+          Self.shoot(selection, overlay: overlay, into: pipeline, session: session)
+        case .video:
+          guard video == nil else { return }
+          overlay.dismiss()
+          overlay.offersVideo = false
+          shown.videoPicked()
+          video = Self.record(
+            selection, into: pipeline, session: session,
+            onStart: { [weak self] startedAt in
+              Task { @MainActor in self?.videoDidStart(at: startedAt, in: session) }
+            },
+            onEnd: { [weak self] in
+              Task { @MainActor in self?.videoDidEnd(in: session) }
+            })
+        }
       }
     }
 
@@ -44,7 +63,21 @@
       session = update.session
       cycle.gate.phaseDidChange(to: update.phase)
       if !cycle.gate.admitsPress { endCycle() }
-      capturesDidChange(CaptureTally(update.captures, in: capturesFolder))
+      shown.screenshotsChanged(CaptureTally(update.captures, in: capturesFolder))
+      capturesDidChange(shown.tally)
+    }
+
+    private func videoDidStart(at date: Date, in session: SessionID) {
+      guard video != nil, session == self.session else { return }
+      shown.videoStarted(at: date)
+      capturesDidChange(shown.tally)
+    }
+
+    /// The cap or a failure ends the video while the dictation goes on; the pill stops counting.
+    private func videoDidEnd(in session: SessionID) {
+      guard session == self.session else { return }
+      shown.videoEnded()
+      capturesDidChange(shown.tally)
     }
 
     /// What the dictation has captured so far, from the screenshot and video work.
@@ -59,6 +92,10 @@
 
     private func endCycle() {
       overlay.dismiss()
+      overlay.offersVideo = true
+      video?.stop()
+      video = nil
+      shown = CapturePillState()
       pill.update(.empty)
     }
 
@@ -81,6 +118,29 @@
         let image = try await Screenshotter.take(selection, excluding: excluded)
         return try await Screenshotter.png(image)
       }
+    }
+
+    /// A Video-mode pick: records into the session until `stop()` on the returned recorder or
+    /// the cap. The paste waits for the sealed file.
+    static func record(
+      _ selection: CaptureSelection, into pipeline: DictationPipeline, session: SessionID,
+      onStart: @escaping @Sendable (Date) -> Void, onEnd: @escaping @Sendable () -> Void
+    ) -> VideoRecorder {
+      let selectedAt = HostTime.now()
+      var cap = VideoRecorder.cap
+      #if DEBUG
+        let seconds = UserDefaults.standard.double(forKey: "captureVideoCap")
+        if seconds > 0 { cap = .seconds(seconds) }
+      #endif
+      let recorder = VideoRecorder(selection, cap: cap, onStart: onStart, onEnd: onEnd)
+      let task = pipeline.addVideo(to: session) { url in
+        try await recorder.record(to: url, selectedAt: selectedAt)
+      }
+      Task {
+        guard await task.value != nil, let stoppedAt = recorder.stoppedAt else { return }
+        VideoRecorder.sealed(since: stoppedAt)
+      }
+      return recorder
     }
   }
 #endif

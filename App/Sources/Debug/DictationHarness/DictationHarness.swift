@@ -300,7 +300,7 @@
         commands: commands, phaseDidChange: { _ in }, capture: parts.capture, runtime: runtime,
         paster: Paster(), playCue: { _ in }, save: { await history.save($0) })
       #if FEATURE_CAPTURE
-        if HarnessScreenshots.count > 0, let database = history.database {
+        if HarnessScreenshots.isRequested, let database = history.database {
           services.screenCaptures = CaptureStore(root: AppData.directory, database: database).sink
         }
       #endif

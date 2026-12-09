@@ -22,6 +22,8 @@
     public var onDismiss: () -> Void = {}
     /// Off only for a Debug probe that screenshots the overlay itself.
     public var excludedFromCapture = true
+    /// Off once the dictation has its one video, so the key steps Screenshot and hidden only.
+    public var offersVideo = true
 
     private var panels: [CGDirectDisplayID: (panel: NSPanel, model: ScrimModel)] = [:]
     private var targeting = CaptureTargeting(windows: [], displays: [])
@@ -39,7 +41,7 @@
 
     /// One Capture key press. `pressedAt` is when the key went down, for the CAP-01 mark.
     public func advance(pressedAt: HostTime) {
-      step = step.next
+      step = step.next(offeringVideo: offersVideo)
       switch step {
       case .hidden:
         dismiss()

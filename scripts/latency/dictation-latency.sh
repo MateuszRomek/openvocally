@@ -13,6 +13,8 @@ signposts), and prints n, median, p95 (nearest rank) and max in milliseconds for
   LB-01-hold               the same for a one-key hold; not counted against --runs
   LB-02                    release to pasted text
   CAP-02                   Debug FEATURE_CAPTURE: capture overlay pick to saved screenshot
+  CAP-03                   Debug FEATURE_CAPTURE: Video-mode pick to the first recorded frame
+  CAP-04                   Debug FEATURE_CAPTURE: video stop request to the sealed file
   pressToCaptureRequested  press to the capture start request
 
   --last   time window ending now, in log show syntax such as 10m or 1h (default: 10m)
@@ -106,7 +108,7 @@ stats() {
 
 status=0
 printf '%-24s %5s %10s %10s %10s\n' mark n median_ms p95_ms max_ms
-for mark in LB-01 LB-01-hold LB-02 pressToCaptureRequested CAP-02; do
+for mark in LB-01 LB-01-hold LB-02 pressToCaptureRequested CAP-02 CAP-03 CAP-04; do
   read -r n median p95 max < <(printf '%s\n' "$samples" | awk -v m="$mark" '$1 == m { print $2 }' | stats)
   printf '%-24s %5s %10s %10s %10s\n' "$mark" "$n" "$median" "$p95" "$max"
   if [[ "$mark" == LB-01 || "$mark" == LB-02 ]] && ((n < runs)); then

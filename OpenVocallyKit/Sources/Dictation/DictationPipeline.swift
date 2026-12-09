@@ -59,22 +59,44 @@ public final class DictationPipeline: Sendable {
     /// grows in pick order. `selectedAt` is the pick in the overlay, the start of CAP-02.
     @discardableResult public func addScreenshot(
       to session: SessionID, selectedAt: HostTime, take: @escaping @Sendable (UInt64) async throws -> Data
-    ) -> Task<Void, Never> {
+    ) -> Task<ScreenCapture?, Never> {
+      addCapture(to: session) { sink, pick in
+        let capture = try await sink.saveScreenshot(try await take(pick))
+        Latency.screenshotSaved(selectedAt: selectedAt)
+        return capture
+      }
+    }
+
+    /// Records a video for `session` into a file the capture store reserves, as one pick. The
+    /// paste waits for it up to `DictationMachine.videoWait`, so `record` must return soon after
+    /// the dictation stops. `record` writes to the URL it gets and returns the recorded length; a throw
+    /// deletes the file. The task returns the sealed video, nil when it failed.
+    @discardableResult public func addVideo(
+      to session: SessionID, record: @escaping @Sendable (URL) async throws -> Duration
+    ) -> Task<ScreenCapture?, Never> {
+      addCapture(to: session, isVideo: true) { sink, _ in try await sink.recordVideo(record) }
+    }
+
+    private func addCapture(
+      to session: SessionID, isVideo: Bool = false,
+      save: @escaping @Sendable (ScreenCaptureSink, UInt64) async throws -> ScreenCapture
+    ) -> Task<ScreenCapture?, Never> {
       let pick = lastPick.withLock { last in
         last += 1
         return last
       }
       let inbox = inboxContinuation
-      inbox.yield(.screenshotPending(session, pick: pick))
+      inbox.yield(.screenshotPending(session, pick: pick, isVideo: isVideo))
       let sink = services.screenCaptures
       return Task.detached {
         do {
-          let capture = try await sink.saveScreenshot(try await take(pick))
-          Latency.screenshotSaved(selectedAt: selectedAt)
+          let capture = try await save(sink, pick)
           inbox.yield(.screenCaptured(session, pick: pick, capture))
+          return capture
         } catch {
-          logger.error("Screenshot failed: \(String(describing: error), privacy: .private)")
+          logger.error("Capture failed: \(String(describing: error), privacy: .private)")
           inbox.yield(.screenCaptured(session, pick: pick, nil))
+          return nil
         }
       }
     }
@@ -118,7 +140,7 @@ public final class DictationPipeline: Sendable {
         let effects = machine.handle(event)
         #if FEATURE_CAPTURE
           if case .captureWaitExpired = event, !effects.isEmpty {
-            logger.error("Pasting without screenshots still pending after the capture wait")
+            logger.error("Pasting without the captures still pending after the capture wait")
           }
         #endif
         var changed = (machine.phase, machine.currentSession, machine.hold, machine.trialResult) != before

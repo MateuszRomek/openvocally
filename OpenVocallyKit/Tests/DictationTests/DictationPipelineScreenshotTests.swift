@@ -25,6 +25,16 @@
             return capture
           }
         },
+        recordVideo: { record in
+          let duration = try await record(URL(filePath: "/dev/null"))
+          return self.state.withLock { state in
+            let capture = ScreenCapture(
+              fileName: String(format: "20261208-120000-000-%012x.mp4", state.saved.count + 1),
+              kind: .video(duration: duration), createdAt: Int64(state.saved.count))
+            state.saved.append(capture)
+            return capture
+          }
+        },
         discard: { captures in self.state.withLock { $0.discarded += captures } })
     }
 
@@ -71,8 +81,8 @@
       let runner = Task { await pipeline.run() }
       defer { runner.cancel() }
       let phase = await dictate(pipeline) { session in
-        await pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in Data([1]) }.value
-        await pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in Data([2]) }.value
+        _ = await pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in Data([1]) }.value
+        _ = await pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in Data([2]) }.value
         return .toggle
       }
       #expect(phase == .complete)
@@ -87,8 +97,8 @@
       let runner = Task { await pipeline.run() }
       defer { runner.cancel() }
       _ = await dictate(pipeline) { session in
-        await pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in Data([1]) }.value
-        await pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in Data([2]) }.value
+        _ = await pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in Data([1]) }.value
+        _ = await pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in Data([2]) }.value
         return .cancel
       }
       #expect(store.entries.isEmpty)
@@ -101,7 +111,7 @@
       let pipeline = pipeline(store)
       let runner = Task { await pipeline.run() }
       defer { runner.cancel() }
-      let taking = Mutex<Task<Void, Never>?>(nil)
+      let taking = Mutex<Task<ScreenCapture?, Never>?>(nil)
       let gate = Gate()
       _ = await dictate(pipeline) { session in
         taking.withLock {
@@ -113,7 +123,7 @@
         return .cancel
       }
       gate.open()
-      await taking.withLock { $0 }?.value
+      _ = await taking.withLock { $0 }?.value
       for _ in 0..<100 where store.discarded.isEmpty { try? await Task.sleep(for: .milliseconds(10)) }
       #expect(store.entries.isEmpty)
       #expect(store.discarded.count == 1)
@@ -127,7 +137,7 @@
       let runner = Task { await pipeline.run() }
       defer { runner.cancel() }
       let phase = await dictate(pipeline) { session in
-        await pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in throw Denied() }.value
+        _ = await pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in throw Denied() }.value
         return .toggle
       }
       #expect(phase == .complete)
@@ -150,6 +160,85 @@
       #expect(store.saved.count == 1)
       #expect(store.entries.map(\.captures) == [store.saved])
       #expect(store.discarded.isEmpty)
+    }
+
+    /// Records until `stop` opens, like a recorder the dictation's stop ends.
+    private func video(_ pipeline: DictationPipeline, _ session: SessionID, until stop: Gate)
+      -> Task<ScreenCapture?, Never>
+    {
+      pipeline.addVideo(to: session) { _ in
+        await stop.wait()
+        return .seconds(2)
+      }
+    }
+
+    @Test func `a video recorded until the stop is saved with the transcript`() async {
+      let store = FakeCaptureStore()
+      let pipeline = pipeline(store) { try? await Task.sleep(for: $0) }
+      let runner = Task { await pipeline.run() }
+      defer { runner.cancel() }
+      let stop = Gate()
+      let phase = await dictate(pipeline) { session in
+        _ = video(pipeline, session, until: stop)
+        Task {
+          try? await Task.sleep(for: .milliseconds(100))
+          stop.open()
+        }
+        return .toggle
+      }
+      #expect(phase == .complete)
+      #expect(store.saved.map(\.kind) == [.video(duration: .seconds(2))])
+      #expect(store.entries.map(\.captures) == [store.saved])
+      #expect(store.discarded.isEmpty)
+    }
+
+    @Test func `a video that reaches its cap keeps the dictation going`() async {
+      let store = FakeCaptureStore()
+      let pipeline = pipeline(store)
+      let runner = Task { await pipeline.run() }
+      defer { runner.cancel() }
+      let phase = await dictate(pipeline) { session in
+        let capped = pipeline.addVideo(to: session) { _ in .seconds(300) }
+        _ = await capped.value
+        return .toggle
+      }
+      #expect(phase == .complete)
+      #expect(store.entries.map(\.captures) == [store.saved])
+      #expect(store.saved.map(\.kind) == [.video(duration: .seconds(300))])
+    }
+
+    @Test func `Esc while a video records deletes it`() async {
+      let store = FakeCaptureStore()
+      let pipeline = pipeline(store)
+      let runner = Task { await pipeline.run() }
+      defer { runner.cancel() }
+      let stop = Gate()
+      let recording = Mutex<Task<ScreenCapture?, Never>?>(nil)
+      _ = await dictate(pipeline) { session in
+        recording.withLock { $0 = video(pipeline, session, until: stop) }
+        return .cancel
+      }
+      stop.open()
+      _ = await recording.withLock { $0 }?.value
+      for _ in 0..<100 where store.discarded.isEmpty { try? await Task.sleep(for: .milliseconds(10)) }
+      #expect(store.entries.isEmpty)
+      #expect(store.saved.count == 1)
+      #expect(store.discarded == store.saved)
+    }
+
+    @Test func `a failed video leaves the dictation alone`() async {
+      struct Denied: Error {}
+      let store = FakeCaptureStore()
+      let pipeline = pipeline(store)
+      let runner = Task { await pipeline.run() }
+      defer { runner.cancel() }
+      let phase = await dictate(pipeline) { session in
+        _ = await pipeline.addVideo(to: session) { _ in throw Denied() }.value
+        return .toggle
+      }
+      #expect(phase == .complete)
+      #expect(store.entries.map(\.captures) == [[]])
+      #expect(store.saved.isEmpty)
     }
   }
 #endif

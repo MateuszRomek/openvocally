@@ -15,6 +15,12 @@
       case .shown(.video): .hidden
       }
     }
+
+    /// The next step once the dictation has its one video: Video mode is skipped.
+    public func next(offeringVideo: Bool) -> CaptureStep {
+      let next = next
+      return next == .shown(.video) && !offeringVideo ? .hidden : next
+    }
   }
 
   /// A window the overlay can ring, in global top-left points.

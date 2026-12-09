@@ -36,7 +36,24 @@
 
     public nonisolated var sink: ScreenCaptureSink {
       ScreenCaptureSink(
-        saveScreenshot: { try await self.saveScreenshot($0) }, discard: { await self.discard($0) })
+        saveScreenshot: { try await self.saveScreenshot($0) },
+        recordVideo: { try await self.recordVideo($0) },
+        discard: { await self.discard($0) })
+    }
+
+    /// Runs `record` outside the actor, so screenshots and discards are saved while it records.
+    nonisolated func recordVideo(_ record: @Sendable (URL) async throws -> Duration) async throws
+      -> ScreenCapture
+    {
+      let reservation = try await reserveVideo()
+      let duration: Duration
+      do {
+        duration = try await record(reservation.url)
+      } catch {
+        await abandon(reservation)
+        throw error
+      }
+      return try await seal(reservation, duration: duration)
     }
 
     /// Writes a PNG and returns it once it is flushed and under its final name.

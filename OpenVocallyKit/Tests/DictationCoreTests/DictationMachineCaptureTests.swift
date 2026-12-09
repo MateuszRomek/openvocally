@@ -163,5 +163,47 @@
       let effects = machine.handle(.pasted(id, target: nil, at: release.advanced(by: .milliseconds(100))))
       #expect(savedCaptures(effects) == [shot, clip])
     }
+
+    /// Recording, then a video pick still sealing when the text is ready to paste.
+    private func heldForAVideo() throws -> (DictationMachine, SessionID) {
+      var machine = DictationMachine()
+      _ = machine.handle(.command(.toggle, at: press))
+      let id = try #require(machine.currentSession)
+      _ = machine.handle(.captureStarted(id))
+      _ = machine.handle(.screenshotPending(id, pick: 1, isVideo: true))
+      _ = machine.handle(.command(.toggle, at: release))
+      _ = machine.handle(.captureStopped(id, samples: [0.5]))
+      _ = machine.handle(.transcribed(id, try hello()))
+      #expect(
+        machine.handle(.processed(id, try hello())) == [
+          .expireCaptureWait(id, after: DictationMachine.videoWait)
+        ])
+      return (machine, id)
+    }
+
+    @Test func aPendingVideoWaitsLongerThanAScreenshot() throws {
+      #expect(DictationMachine.videoWait > DictationMachine.captureWait)
+      var (machine, id) = try heldForAVideo()
+      #expect(machine.handle(.screenCaptured(id, pick: 1, clip)) == [.paste(id, try hello())])
+      let effects = machine.handle(.pasted(id, target: nil, at: release.advanced(by: .seconds(3))))
+      #expect(savedCaptures(effects) == [clip])
+    }
+
+    @Test func aVideoSealedAfterItsWaitIsDeleted() throws {
+      var (machine, id) = try heldForAVideo()
+      #expect(machine.handle(.captureWaitExpired(id)) == [.paste(id, try hello())])
+      #expect(machine.handle(.screenCaptured(id, pick: 1, clip)) == [.discardCaptures([clip])])
+      let effects = machine.handle(.pasted(id, target: nil, at: release.advanced(by: .seconds(6))))
+      #expect(savedCaptures(effects) == [])
+    }
+
+    @Test func escAfterThePasteStartedKeepsTheVideo() throws {
+      var (machine, id) = try heldForAVideo()
+      _ = machine.handle(.screenCaptured(id, pick: 1, clip))
+      _ = machine.handle(.manualPasteNeeded(id, at: release.advanced(by: .seconds(2))))
+      let effects = machine.handle(.command(.cancel, at: release.advanced(by: .seconds(3))))
+      #expect(discarded(effects) == nil)
+      #expect(savedCaptures(effects) == [clip])
+    }
   }
 #endif

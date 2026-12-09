@@ -15,6 +15,8 @@
       #expect(CaptureStep.hidden.next == .shown(.screenshot))
       #expect(CaptureStep.shown(.screenshot).next == .shown(.video))
       #expect(CaptureStep.shown(.video).next == .hidden)
+      #expect(CaptureStep.shown(.screenshot).next(offeringVideo: false) == .hidden)
+      #expect(CaptureStep.hidden.next(offeringVideo: false) == .shown(.screenshot))
     }
 
     @Test func hoverRingsTheFrontmostWindow() {
