@@ -168,7 +168,8 @@
       let board = FakePasteboard(items: [previous])
       let keys = FakeKeystroke(results: [], onPost: { board.targetReads() })
       let paster = paster(board, keys, bundle: "com.apple.Safari", log: SleepLog(), field: .noTextField)
-      let outcome = await paster.paste(try files(2), then: try #require(Transcript("hello")), kind: .pasteLast)
+      let outcome = await paster.paste(
+        try files(2), then: try #require(Transcript("hello")), kind: .pasteLast)
       guard case .pasted = outcome else {
         Issue.record("expected a paste, got \(outcome)")
         return

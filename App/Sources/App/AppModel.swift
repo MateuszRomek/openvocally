@@ -26,6 +26,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
   #if FEATURE_CAPTURE
     let screenCapture = ScreenCapture()
     @ObservationIgnored private let captureKey = CaptureKey()
+    /// The one captures folder: the store's, injected into the views that show captures.
+    private(set) var capturesFolder: URL?
   #endif
   /// The add-ons this build ships.
   let extensions: AppExtensions
@@ -377,6 +379,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
       let captures = CaptureStore(root: AppData.directory, database: database)
       await captures.prepare()
       captureKey.capturesFolder = captures.folder
+      capturesFolder = captures.folder
       captureWatch = Task.detached { await captures.watchTrash() }
       var services = services
       services.screenCaptures = captures.sink

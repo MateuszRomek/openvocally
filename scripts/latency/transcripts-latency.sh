@@ -8,7 +8,7 @@ fi
 
 usage() {
   cat <<'EOF'
-Usage: scripts/latency/transcripts-latency.sh [--rows N|all] [--runs N] [--scenario open|sidebar|width|select]
+Usage: scripts/latency/transcripts-latency.sh [--rows N|all] [--runs N] [--scenario open|sidebar|width|select] [--data-folder DIR]
        scripts/latency/transcripts-latency.sh --rows N --trace scroll|switch|sidebar
        scripts/latency/transcripts-latency.sh --record
        scripts/latency/transcripts-latency.sh --screenshots
@@ -55,6 +55,9 @@ results go to .build/transcripts-latency/.
             one 1000-row launch that captures the app's own window on Transcripts with nothing
             selected and with the first row selected, with screencapture -l, then opens and
             closes the detail 10 times and runs the minimum width check, and prints their table
+  --data-folder
+            open and seed seed-N.sqlite in DIR, an absolute path, instead of the Debug data folder.
+            The app gets -dataFolder DIR, so nothing of the Debug data folder is read or written
   --report  only print the tables for earlier results files, one table per size. The size is
             read from the file name (STAMP-SIZE-runN.tsv); other names form one table each
 
@@ -65,6 +68,7 @@ EOF
 rows=50000
 runs=1
 scenario=
+data_folder=
 trace=0
 record=0
 screenshots=0
@@ -104,7 +108,7 @@ while (($# > 0)); do
       report_files=("$@")
       break
       ;;
-    --rows | --runs | --scenario)
+    --rows | --runs | --scenario | --data-folder)
       (($# >= 2)) || {
         echo "Missing value for $1" >&2
         exit 64
@@ -112,6 +116,14 @@ while (($# > 0)); do
       case "$1" in
         --rows) rows="$2" ;;
         --runs) runs="$2" ;;
+        --data-folder)
+          [[ "$2" == /* ]] || {
+            echo "--data-folder must be an absolute path." >&2
+            exit 64
+          }
+          mkdir -p "$2"
+          data_folder="$2"
+          ;;
         --scenario)
           case "$2" in
             open | sidebar | width | select) scenario="$2" ;;
@@ -245,7 +257,7 @@ launch() {
   local display
   display="$(scripts/lib/dev-display.sh)"
   open ${display:+-g} "$app" --args ${display:+-devDisplay "$display"} -transcriptsHarness YES -seedTranscripts "$rows" -harnessOutput "$result" \
-    -ApplePersistenceIgnoreState YES "$@" >&2
+    -ApplePersistenceIgnoreState YES ${data_folder:+-dataFolder "$data_folder"} "$@" >&2
   local pid=""
   for _ in $(seq 1 50); do
     pid="$(app_pid)"

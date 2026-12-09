@@ -23,6 +23,13 @@
       #expect(saved.missing == 1)
     }
 
+    @Test func aNameThatLeavesTheFolderIsLeftOut() {
+      let escape = ScreenCapture(fileName: "../outside.png", kind: .screenshot, createdAt: 3)
+      let saved = SavedAttachments([escape, shot], in: folder) { _ in true }
+      #expect(saved.attachments.map(\.file.lastPathComponent) == ["a.png"])
+      #expect(saved.missing == 1)
+    }
+
     @Test func noCapturesLeaveTheTextAlone() {
       let saved = SavedAttachments([], in: folder) { _ in true }
       #expect(saved.attachments.isEmpty)

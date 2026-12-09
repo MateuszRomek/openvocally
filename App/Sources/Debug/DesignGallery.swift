@@ -3,6 +3,9 @@
   import DesignSystem
   import DictationCore
   import Overlay
+  #if FEATURE_CAPTURE
+    import Paste
+  #endif
   import SwiftUI
 
   /// Debug-only page that renders every design token under each appearance the app supports.
@@ -427,7 +430,7 @@
   #if FEATURE_CAPTURE
     private struct CaptureStripSection: View {
       private static let shots = (1...3).map {
-        CaptureItem(file: URL(filePath: "/gallery/shot-\($0).png"), isVideo: false)
+        PasteAttachment(file: URL(filePath: "/gallery/shot-\($0).png"), kind: .image)
       }
 
       /// A stand-in screenshot: a window on a desktop.
@@ -449,7 +452,7 @@
             file.lastPathComponent == "shot-3.png" ? nil : Self.sample()
           }
           SectionHeader(title: "Video", detail: "A player, empty here")
-          CaptureStrip(items: [CaptureItem(file: URL(filePath: "/gallery/clip.mp4"), isVideo: true)])
+          CaptureStrip(items: [PasteAttachment(file: URL(filePath: "/gallery/clip.mp4"), kind: .video)])
         }
       }
     }

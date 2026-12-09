@@ -12,9 +12,8 @@
       _ captures: [ScreenCapture], in folder: URL,
       exists: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }
     ) {
-      let all = captures.map { PasteAttachment($0, in: folder) }
-      attachments = all.filter { exists($0.file) }
-      missing = all.count - attachments.count
+      attachments = captures.compactMap { PasteAttachment($0, in: folder) }.filter { exists($0.file) }
+      missing = captures.count - attachments.count
     }
   }
 #endif

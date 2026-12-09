@@ -5,6 +5,10 @@ import Storage
 import SwiftUI
 import os
 
+#if FEATURE_CAPTURE
+  import Paste
+#endif
+
 private let logger = Logger(subsystem: "com.openvocally.app", category: "transcripts")
 
 /// The selected transcript in the inspector: what is stored about it, the full text, Copy and
@@ -25,7 +29,8 @@ struct TranscriptDetailPane: View {
   @State private var load: Load = .empty
   @State private var copied = false
   #if FEATURE_CAPTURE
-    @State private var captures: [CaptureItem] = []
+    @State private var captures: [PasteAttachment] = []
+    @Environment(\.capturesFolder) private var capturesFolder
   #endif
   @Environment(\.calendar) private var calendar
 
@@ -52,9 +57,16 @@ struct TranscriptDetailPane: View {
       return
     }
     do {
+      #if FEATURE_CAPTURE
+        async let shown = readCaptures(id)
+      #endif
       let detail = try await database.transcript(id: id)
       #if FEATURE_CAPTURE
-        captures = await readCaptures(id)
+        let read = try await shown
+        guard !Task.isCancelled else { return }
+        captures = read
+      #else
+        guard !Task.isCancelled else { return }
       #endif
       load = detail.map(Load.loaded) ?? .empty
     } catch is CancellationError {
@@ -66,10 +78,12 @@ struct TranscriptDetailPane: View {
 
   #if FEATURE_CAPTURE
     /// The transcript's captures, or none when they cannot be read: the text still shows.
-    private func readCaptures(_ id: TranscriptItem.ID) async -> [CaptureItem] {
+    private func readCaptures(_ id: TranscriptItem.ID) async throws(CancellationError) -> [PasteAttachment] {
+      guard let folder = capturesFolder else { return [] }
       do {
-        let folder = CaptureStore.folder(in: AppData.directory)
-        return try await database.captures(transcriptID: id).map { CaptureItem($0, in: folder) }
+        return try await database.captures(transcriptID: id).compactMap { PasteAttachment($0, in: folder) }
+      } catch is CancellationError {
+        throw CancellationError()
       } catch {
         logger.error("Reading captures failed: \(String(describing: error), privacy: .private)")
         return []

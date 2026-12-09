@@ -4,7 +4,7 @@
   import Synchronization
 
   /// A sealed capture file to paste before the text.
-  public struct PasteAttachment: Sendable, Equatable {
+  public struct PasteAttachment: Sendable, Equatable, Identifiable {
     public enum Kind: Sendable, Equatable {
       case image
       case video
@@ -13,13 +13,16 @@
     public let file: URL
     public let kind: Kind
 
+    public var id: URL { file }
+
     public init(file: URL, kind: Kind) {
       self.file = file
       self.kind = kind
     }
 
-    /// The capture's file in the captures folder.
-    public init(_ capture: ScreenCapture, in folder: URL) {
+    /// The capture's file in the captures folder, or nil for a name that leaves the folder.
+    public init?(_ capture: ScreenCapture, in folder: URL) {
+      guard (capture.fileName as NSString).lastPathComponent == capture.fileName else { return nil }
       let kind: Kind =
         switch capture.kind {
         case .screenshot: .image

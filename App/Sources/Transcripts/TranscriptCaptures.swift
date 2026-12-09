@@ -8,35 +8,20 @@
   import Storage
   import SwiftUI
 
-  /// One capture under a transcript: its file and whether it is a video.
-  struct CaptureItem: Identifiable, Equatable {
-    let file: URL
-    let isVideo: Bool
-
-    var id: URL { file }
-
-    init(file: URL, isVideo: Bool) {
-      self.file = file
-      self.isVideo = isVideo
-    }
-
-    init(_ capture: DictationCore.ScreenCapture, in folder: URL) {
-      let attachment = PasteAttachment(capture, in: folder)
-      file = attachment.file
-      isVideo = attachment.kind == .video
-    }
+  extension EnvironmentValues {
+    @Entry var capturesFolder: URL?
   }
 
   /// A transcript's captures under its text: each video as a player, then the screenshots as
   /// thumbnails that open in the system viewer.
   struct CaptureStrip: View {
-    let items: [CaptureItem]
+    let items: [PasteAttachment]
     var thumbnail: @Sendable (URL) async -> NSImage? = CaptureStrip.downsampled
 
     nonisolated static let thumbnailHeight: CGFloat = 72
 
-    private var videos: [CaptureItem] { items.filter(\.isVideo) }
-    private var screenshots: [CaptureItem] { items.filter { !$0.isVideo } }
+    private var videos: [PasteAttachment] { items.filter { $0.kind == .video } }
+    private var screenshots: [PasteAttachment] { items.filter { $0.kind == .image } }
 
     var body: some View {
       VStack(alignment: .leading, spacing: Space.s.points) {
@@ -94,7 +79,7 @@
         .overlay(RoundedRectangle(cornerRadius: Radius.small.points).strokeBorder(.separator))
       }
       .appButton(.quiet)
-      .help("Open Screenshot")
+      .help("Open screenshot")
       .accessibilityLabel("Screenshot \(index)")
       .task(id: file) { image = await load(file) }
     }
@@ -118,6 +103,7 @@
 
     static func dismantleNSView(_ view: AVPlayerView, coordinator: ()) {
       view.player?.pause()
+      view.player = nil
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: AVPlayerView, context: Context) -> CGSize? {
