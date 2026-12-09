@@ -8,7 +8,7 @@
     /// The newest screenshot's file, for the pill's thumbnail.
     public var lastScreenshot: URL?
     /// Set while a video records.
-    var videoStartedAt: Date?
+    public var videoStartedAt: Date?
 
     public init(screenshots: Int = 0, lastScreenshot: URL? = nil, videoStartedAt: Date? = nil) {
       self.screenshots = screenshots

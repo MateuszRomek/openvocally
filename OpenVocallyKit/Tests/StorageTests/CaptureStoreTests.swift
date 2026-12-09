@@ -61,6 +61,24 @@
       #expect(try files() == [name])
     }
 
+    @Test func aRecordedVideoIsSealedAndAFailedOneLeavesNoFile() async throws {
+      struct Denied: Error {}
+      let store = CaptureStore(folder: folder, database: try AppDatabase.inMemory())
+      let capture = try await store.recordVideo { url in
+        try Data([1]).write(to: url)
+        return .seconds(4)
+      }
+      #expect(capture.kind == .video(duration: .seconds(4)))
+      #expect(try files() == [capture.fileName])
+      await #expect(throws: Denied.self) {
+        try await store.recordVideo { url in
+          try Data([1]).write(to: url)
+          throw Denied()
+        }
+      }
+      #expect(try files() == [capture.fileName])
+    }
+
     @Test(arguments: ["manual", "retention", "all"])
     func everyDeletePathRemovesTheFiles(path: String) async throws {
       let database = try AppDatabase.inMemory()

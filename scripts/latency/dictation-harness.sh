@@ -5,6 +5,7 @@ usage() {
   cat <<'EOF'
 Usage: scripts/latency/dictation-harness.sh [--runs N] [--fixture ID] [--mode ptt|toggle] [--model ID|all]
                                            [--paste recorder|receiver] [--screenshots N]
+                                           [--video CAP]
 
 Proves the real dictation pipeline, overlay and speech model without a human, a microphone,
 Accessibility or a real paste. Builds the Debug app and launches it with -dictationHarness:
@@ -34,6 +35,10 @@ the fixture's reference. The overlay shows briefly on screen; no key event is po
              check and ScreenCaptureKit setup to each pick. CAPTURE_SHAREABLE=1 saves
              the main display with the overlay into flash-N.png right after each pick and
              after-N.png once the flash is over.
+  --video    Debug FEATURE_CAPTURE, toggle only: at the start of each run, pick the whole main
+             display in Video mode and record it until the run stops or CAP seconds pass (1 to
+             300; 300 is the app's cap). Videos are kept in the evidence with captures.txt, and
+             the latency table adds CAP-03 (pick to first frame) and CAP-04 (stop to sealed).
   TIMEOUT    seconds to wait for the app to finish (default 300)
 
 The app writes history to a scratch data folder under TMPDIR, never the real one, and reads
@@ -53,13 +58,14 @@ mode="ptt"
 model=""
 paste="recorder"
 screenshots=0
+video=""
 while (($# > 0)); do
   case "$1" in
     --help | -h)
       usage
       exit 0
       ;;
-    --runs | --fixture | --mode | --model | --paste | --screenshots)
+    --runs | --fixture | --mode | --model | --paste | --screenshots | --video)
       (($# >= 2)) || {
         echo "Missing value for $1" >&2
         exit 64
@@ -71,6 +77,7 @@ while (($# > 0)); do
         --model) model="$2" ;;
         --paste) paste="$2" ;;
         --screenshots) screenshots="$2" ;;
+        --video) video="$2" ;;
       esac
       shift 2
       ;;
@@ -90,6 +97,14 @@ done
   echo "--screenshots must be 0 to 5." >&2
   exit 64
 }
+[[ -z "$video" || ("$video" =~ ^[0-9]+$ && video -ge 1 && video -le 300) ]] || {
+  echo "--video must be 1 to 300 seconds." >&2
+  exit 64
+}
+if [[ -n "$video" && "$mode" != toggle ]]; then
+  echo "--video needs --mode toggle: the Capture key works only in a toggle dictation." >&2
+  exit 64
+fi
 if ((screenshots > 0)) && [[ "$mode" != toggle ]]; then
   echo "--screenshots needs --mode toggle: the Capture key works only in a toggle dictation." >&2
   exit 64
@@ -131,7 +146,7 @@ esac
 
 if [[ "${DEBUG_APP_LOCK_HELD:-}" != 1 ]]; then
   exec scripts/with-debug-app.sh scripts/latency/dictation-harness.sh --runs "$runs" --fixture "$fixture_id" \
-    --mode "$mode" --paste "$paste" --screenshots "$screenshots" ${model:+--model "$model"}
+    --mode "$mode" --paste "$paste" --screenshots "$screenshots" ${video:+--video "$video"} ${model:+--model "$model"}
 fi
 
 row="$(awk -F'\t' -v id="$fixture_id" 'NR > 1 && $1 == id' scripts/fixtures/fixtures.tsv)"
@@ -218,6 +233,9 @@ json.dump(scenario, sys.stdout, ensure_ascii=False)
       mkdir -p "$scratch/overlay"
       receiver_args+=(-captureProbeShareable YES -harnessOverlayShots "$scratch/overlay")
     fi
+  fi
+  if [[ -n "$video" ]]; then
+    receiver_args+=(-harnessVideo YES -captureVideoCap "$video")
   fi
   RUN_DEBUG_BACKGROUND=1 scripts/run-debug.sh ${receiver_args[@]+"${receiver_args[@]}"} \
     -dictationHarness "$scenario" -harnessOutput "$results" \
@@ -320,7 +338,7 @@ sys.exit(0 if ok else 1)
     fi
   fi
 
-  if ((screenshots > 0)); then
+  if ((screenshots > 0)) || [[ -n "$video" ]]; then
     {
       echo "files:"
       ls "$scratch/data/Captures"
@@ -328,7 +346,7 @@ sys.exit(0 if ok else 1)
       sqlite3 "$scratch/data/openvocally.sqlite" \
         'SELECT transcript_id, ordinal, kind, file_name FROM captures ORDER BY transcript_id, ordinal'
     } | tee "$evidence/captures.txt"
-    cp "$scratch/data/Captures/"*.png "$evidence/" 2>/dev/null || true
+    cp "$scratch/data/Captures/"*.png "$scratch/data/Captures/"*.mp4 "$evidence/" 2>/dev/null || true
     cp "$scratch/overlay/"*.png "$evidence/" 2>/dev/null || true
   fi
   scripts/latency/dictation-latency.sh --start "$start" --end "$end" --runs "$runs" --pid "$pid" | tee "$latency" || status=1

@@ -12,17 +12,22 @@
   /// the capture overlay in Screenshot mode and picks the main display N times through the same
   /// path as the Capture key, so each pick flashes in the overlay and the screenshots are saved
   /// with the run's transcript. The pointer is simulated; the real cursor never moves.
+  /// `-harnessVideo YES` first picks the whole main display in Video mode and records it until
+  /// the run stops; `-captureVideoCap S` shortens the cap.
   @MainActor final class HarnessScreenshots {
     static var count: Int { UserDefaults.standard.integer(forKey: "harnessScreenshots") }
+    static var video: Bool { UserDefaults.standard.bool(forKey: "harnessVideo") }
+    static var isRequested: Bool { count > 0 || video }
     private static let spacing = Duration.milliseconds(600)
 
     private let overlay = CaptureOverlay()
     private let pipeline: DictationPipeline
     private var session: SessionID?
     private var picking: Task<Void, Never>?
+    private var recorder: VideoRecorder?
 
     init?(pipeline: DictationPipeline) {
-      guard Self.count > 0 else { return nil }
+      guard Self.isRequested else { return nil }
       self.pipeline = pipeline
       overlay.excludedFromCapture = !UserDefaults.standard.bool(forKey: "captureProbeShareable")
     }
@@ -32,6 +37,8 @@
         if update.phase != .starting(.toggle) {
           picking?.cancel()
           overlay.dismiss()
+          recorder?.stop()
+          recorder = nil
         }
         return
       }
@@ -41,11 +48,28 @@
     }
 
     private func pick(in session: SessionID) async {
-      overlay.onSelect = { [overlay, pipeline] selection in
-        CaptureKey.shoot(selection, overlay: overlay, into: pipeline, session: session)
-      }
-      CaptureKey.advance(overlay, pressedAt: .now())
       let bounds = CGDisplayBounds(CGMainDisplayID())
+      overlay.onSelect = { [weak self, overlay, pipeline] selection in
+        guard selection.mode == .video else {
+          CaptureKey.shoot(selection, overlay: overlay, into: pipeline, session: session)
+          return
+        }
+        overlay.dismiss()
+        logger.notice("harness video picked")
+        self?.recorder = CaptureKey.record(selection, into: pipeline, session: session) { _ in
+          logger.notice("harness video started")
+        }
+      }
+      if Self.video {
+        CaptureKey.advance(overlay, pressedAt: .now())
+        CaptureKey.advance(overlay, pressedAt: .now())
+        try? await Task.sleep(for: Self.spacing)
+        guard !Task.isCancelled else { return }
+        overlay.pointerDown(at: CGPoint(x: bounds.minX, y: bounds.minY))
+        overlay.pointerUp(at: CGPoint(x: bounds.maxX, y: bounds.maxY))
+      }
+      guard Self.count > 0 else { return }
+      CaptureKey.advance(overlay, pressedAt: .now())
       let area = CGPoint(x: bounds.midX - bounds.width / 4, y: bounds.midY - bounds.height / 4)
       let end = CGPoint(x: bounds.midX + bounds.width / 4, y: bounds.midY + bounds.height / 4)
       for index in 0..<Self.count {

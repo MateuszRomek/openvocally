@@ -4,6 +4,8 @@ LB-01-hold                   1     190.00     190.00     190.00
 LB-02                        2     150.00     250.00     250.00
 pressToCaptureRequested      3       3.10       4.20       4.20
 CAP-02                       0          -          -          -
+CAP-03                       0          -          -          -
+CAP-04                       0          -          -          -
 
 LB-02 stages
 stage                        n  median_ms     p95_ms     max_ms

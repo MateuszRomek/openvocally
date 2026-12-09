@@ -39,7 +39,7 @@
 
     /// The prefetched content, queried again when it misses the target or a window to leave out,
     /// or when a picked window moved or resized since.
-    private static func content(for target: CaptureSelection.Target, excluding: Set<CGWindowID>)
+    static func content(for target: CaptureSelection.Target, excluding: Set<CGWindowID>)
       async throws -> SCShareableContent
     {
       if let content = try? await cached.withLock({ $0 })?.value.content {
