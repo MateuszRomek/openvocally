@@ -238,9 +238,44 @@
       _ = machine.handle(.pasted(id, target: nil, at: release.advanced(by: .milliseconds(100))))
       let effects = machine.handle(.command(.pasteLast, at: release.advanced(by: .seconds(5))))
       let last = try #require(machine.currentSession)
-      #expect(effects == [.pasteCaptures(last, try hello(), [shot, clip])])
+      #expect(effects == [.pasteLastCaptures(last, try hello(), [shot, clip])])
       #expect(machine.handle(.pasted(last, target: nil, at: release.advanced(by: .seconds(6)))) == [])
       #expect(machine.phase == .idle)
+    }
+
+    @Test func pasteLastWithCapturesThatNeedsAManualPasteReturnsToIdle() throws {
+      var (machine, id) = try pasting()
+      _ = machine.handle(.pasted(id, target: nil, at: release.advanced(by: .milliseconds(100))))
+      _ = machine.handle(.command(.pasteLast, at: release.advanced(by: .seconds(5))))
+      let last = try #require(machine.currentSession)
+      #expect(machine.handle(.manualPasteNeeded(last, at: release.advanced(by: .seconds(6)))) == [])
+      #expect(machine.phase == .idle)
+    }
+
+    @Test func pasteLastWithCapturesThatFailsReturnsToIdle() throws {
+      var (machine, id) = try pasting()
+      _ = machine.handle(.pasted(id, target: nil, at: release.advanced(by: .milliseconds(100))))
+      _ = machine.handle(.command(.pasteLast, at: release.advanced(by: .seconds(5))))
+      let last = try #require(machine.currentSession)
+      let effects = machine.handle(.failed(last, .pasteRuntimeError))
+      #expect(effects.contains(.playCue(.error)))
+      _ = machine.handle(.terminalDisplayEnded(last))
+      #expect(machine.phase == .idle)
+    }
+
+    @Test func escOnANewerDictationKeepsThePreviousPairForPasteLast() throws {
+      var (machine, id) = try pasting()
+      _ = machine.handle(.pasted(id, target: nil, at: release.advanced(by: .milliseconds(100))))
+      _ = machine.handle(.command(.pushToTalkStart, at: release.advanced(by: .seconds(2))))
+      let newer = try #require(machine.currentSession)
+      _ = machine.handle(.captureStarted(newer))
+      _ = machine.handle(.command(.cancel, at: release.advanced(by: .seconds(3))))
+      _ = machine.handle(.captureStopped(newer, samples: []))
+      _ = machine.handle(.terminalDisplayEnded(newer))
+      #expect(machine.phase == .idle)
+      let effects = machine.handle(.command(.pasteLast, at: release.advanced(by: .seconds(5))))
+      let last = try #require(machine.currentSession)
+      #expect(effects == [.pasteLastCaptures(last, try hello(), [shot, clip])])
     }
 
     @Test func pasteLastWithoutCapturesPastesTheTextAlone() throws {

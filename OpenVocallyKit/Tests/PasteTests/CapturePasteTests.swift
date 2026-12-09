@@ -146,6 +146,36 @@
       #expect(board.items == [previous])
     }
 
+    @Test func `with every capture file gone, paste-last pastes the text alone as paste-last`()
+      async throws
+    {
+      let board = FakePasteboard(items: [previous])
+      let keys = FakeKeystroke(results: [], onPost: { board.targetReads() })
+      let paster = paster(board, keys, bundle: "com.apple.Safari", log: SleepLog(), field: .noTextField)
+      let outcome = await paster.paste([], then: try #require(Transcript("hello")), kind: .pasteLast)
+      guard case .pasted = outcome else {
+        Issue.record("expected a paste, got \(outcome)")
+        return
+      }
+      await paster.waitForPendingRestore()
+      #expect(keys.attempts == 1)
+      #expect(board.items == [previous])
+    }
+
+    @Test func `with no text field, paste-last with captures pastes the text as paste-last`()
+      async throws
+    {
+      let board = FakePasteboard(items: [previous])
+      let keys = FakeKeystroke(results: [], onPost: { board.targetReads() })
+      let paster = paster(board, keys, bundle: "com.apple.Safari", log: SleepLog(), field: .noTextField)
+      let outcome = await paster.paste(try files(2), then: try #require(Transcript("hello")), kind: .pasteLast)
+      guard case .pasted = outcome else {
+        Issue.record("expected a paste, got \(outcome)")
+        return
+      }
+      #expect(keys.attempts == 1)
+    }
+
     @Test func `each paste waits for the target to read before the next write`() async throws {
       let board = FakePasteboard(items: [previous])
       let log = SleepLog()

@@ -24,7 +24,7 @@ public struct DictationServices: Sendable {
   #if FEATURE_CAPTURE
     public var screenCaptures: ScreenCaptureSink = .none
     /// Pastes a session's captures before its text. Nil pastes the text alone.
-    public var pasteCaptures: (@Sendable (Transcript, [ScreenCapture]) async -> PasteOutcome)?
+    public var pasteCaptures: (@Sendable (Transcript, [ScreenCapture], PasteKind) async -> PasteOutcome)?
   #endif
 
   public init(

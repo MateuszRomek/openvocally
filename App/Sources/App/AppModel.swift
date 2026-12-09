@@ -382,12 +382,12 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
       services.screenCaptures = captures.sink
       if let paster {
         let folder = captures.folder
-        services.pasteCaptures = { transcript, shots in
+        services.pasteCaptures = { transcript, shots, kind in
           let saved = SavedAttachments(shots, in: folder)
           if saved.missing > 0 {
             logger.notice("\(saved.missing, privacy: .public) capture files are gone; pasting without them")
           }
-          return await paster.paste(saved.attachments, then: transcript)
+          return await paster.paste(saved.attachments, then: transcript, kind: kind)
         }
       }
     #endif

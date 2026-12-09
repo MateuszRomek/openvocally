@@ -209,6 +209,10 @@ public struct DictationMachine: Sendable {
       }
       return effects
     case .manualPasteNeeded(let id, let at):
+      if case .pastingLast(id) = state {
+        state = .idle
+        return []
+      }
       guard var session = active(id, in: .pasting) else { return [] }
       session.stage = .awaitingManualPaste(until: at.advanced(by: Self.manualPasteWindow))
       state = .active(session)
@@ -281,7 +285,7 @@ public struct DictationMachine: Sendable {
       guard let lastTranscript else { return closing + failPasteLast(id, .nothingToPaste) }
       state = .pastingLast(id)
       #if FEATURE_CAPTURE
-        if !lastCaptures.isEmpty { return closing + [.pasteCaptures(id, lastTranscript, lastCaptures)] }
+        if !lastCaptures.isEmpty { return closing + [.pasteLastCaptures(id, lastTranscript, lastCaptures)] }
       #endif
       return closing + [.pasteLast(id, lastTranscript)]
     case .ignore:

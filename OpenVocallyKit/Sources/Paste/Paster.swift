@@ -217,12 +217,14 @@ public actor Paster {
     /// text field focused only the text goes through the manual paste window; the captures stay
     /// saved and are not pasted. The sequence stops when another app comes to the front or
     /// someone copies between two pastes.
-    public func paste(_ attachments: [PasteAttachment], then transcript: Transcript) async -> PasteOutcome {
-      guard !attachments.isEmpty else { return await paste(transcript) }
+    public func paste(
+      _ attachments: [PasteAttachment], then transcript: Transcript, kind: PasteKind = .dictation
+    ) async -> PasteOutcome {
+      guard !attachments.isEmpty else { return await paste(transcript, kind: kind) }
       guard isTrusted() else { return .failed(.accessibilityNotGranted) }
       if focusedField() == .noTextField {
         logger.notice("No text field: \(attachments.count, privacy: .public) captures stay saved, unpasted")
-        return await paste(transcript)
+        return await paste(transcript, kind: kind)
       }
       flushPendingRestore()
       let target = frontmostApp()
