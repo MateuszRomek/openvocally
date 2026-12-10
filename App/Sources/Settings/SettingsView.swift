@@ -21,9 +21,7 @@ struct SettingsView: View {
       }
       Section("Shortcuts") { ShortcutsSection(shortcuts: model.shortcuts) }
       Section("Microphone") { MicrophonePicker(input: model.input) }
-      #if FEATURE_CAPTURE
-        Section("Screen capture") { ScreenCaptureRows(capture: model.captureFeature.screenCapture) }
-      #endif
+      Section("Screen capture") { ScreenCaptureRows(capture: model.captureFeature.screenCapture) }
       Section("Sound feedback") { SoundFeedbackRows(play: model.previewSoundCue) }
       Section("Appearance") { AppearanceRows() }
       Section("History") { HistoryRows(history: model.history) }
@@ -437,32 +435,30 @@ private struct DiagnosticsRow: View {
   }
 }
 
-#if FEATURE_CAPTURE
-  /// The switch, and while it is on, the Screen Recording permission it needs.
-  private struct ScreenCaptureRows: View {
-    let capture: ScreenCapture
+/// The switch, and while it is on, the Screen Recording permission it needs.
+private struct ScreenCaptureRows: View {
+  let capture: ScreenCapture
 
-    var body: some View {
-      SettingRow("Capture the screen while dictating", subtitle: "Off unless you turn it on.") {
-        Toggle(
-          "Capture the screen while dictating",
-          isOn: Binding(get: { capture.enabled }, set: { capture.setEnabled($0) })
-        )
-        .labelsHidden().switchStyle()
-      }
-      if capture.enabled {
-        LabeledContent {
-          if !capture.granted {
-            Button("Open System Settings") { PrivacyPane.screenRecording.open() }
-              .appButton(size: .small)
-          }
-        } label: {
-          StatusRow(
-            title: "Screen Recording",
-            detail: capture.granted ? "Allowed" : "Needed to see your screen",
-            status: capture.granted ? .ok : .attention)
+  var body: some View {
+    SettingRow("Capture the screen while dictating", subtitle: "Off unless you turn it on.") {
+      Toggle(
+        "Capture the screen while dictating",
+        isOn: Binding(get: { capture.enabled }, set: { capture.setEnabled($0) })
+      )
+      .labelsHidden().switchStyle()
+    }
+    if capture.enabled {
+      LabeledContent {
+        if !capture.granted {
+          Button("Open System Settings") { PrivacyPane.screenRecording.open() }
+            .appButton(size: .small)
         }
+      } label: {
+        StatusRow(
+          title: "Screen Recording",
+          detail: capture.granted ? "Allowed" : "Needed to see your screen",
+          status: capture.granted ? .ok : .attention)
       }
     }
   }
-#endif
+}

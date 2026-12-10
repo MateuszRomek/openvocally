@@ -75,9 +75,7 @@ struct TranscriptDetailPane: View {
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(.horizontal, .l)
           .padding(.vertical, .s)
-        #if FEATURE_CAPTURE
-          TranscriptCaptures(id: detail.id, database: database)
-        #endif
+        TranscriptCaptures(id: detail.id, database: database)
       }
       .id(detail.id)
       if let facts = Self.facts(detail) {

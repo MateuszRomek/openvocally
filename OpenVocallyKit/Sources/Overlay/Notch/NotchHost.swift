@@ -49,14 +49,12 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
     return (shownOn, panel.panel.windowNumber)
   }
 
-  #if FEATURE_CAPTURE
-    /// Where the notch draws while it shows a scene, nil while hidden. It moves with the notch
-    /// when the pointer crosses to another display or a display changes.
-    private(set) var anchor: NotchAnchor? {
-      didSet { if anchor != oldValue { onAnchorChange?(anchor) } }
-    }
-    public var onAnchorChange: (@MainActor (NotchAnchor?) -> Void)?
-  #endif
+  /// Where the notch draws while it shows a scene, nil while hidden. It moves with the notch
+  /// when the pointer crosses to another display or a display changes.
+  private(set) var anchor: NotchAnchor? {
+    didSet { if anchor != oldValue { onAnchorChange?(anchor) } }
+  }
+  public var onAnchorChange: (@MainActor (NotchAnchor?) -> Void)?
 
   /// The displays whose panel draws a visible scene, for a Debug harness that proves at most
   /// one display shows the notch.
@@ -111,9 +109,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
   private func track() {
     if core.scene == .hidden { stopFollowing() } else { startFollowing() }
     let visible = core.scene == .hidden ? nil : core.activeDisplay?.rawValue
-    #if FEATURE_CAPTURE
-      anchor = visible.flatMap { panels[$0]?.anchor }
-    #endif
+    anchor = visible.flatMap { panels[$0]?.anchor }
     guard visible != shownOn else { return }
     let old = shownOn
     shownOn = visible
@@ -260,9 +256,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
       screens.map { DisplayID(rawValue: $0.id) },
       separateSpaces: separateSpaces ?? NSScreen.screensHaveSeparateSpaces)
     send(.displays(withMenuBar: Set(withMenuBar)))
-    #if FEATURE_CAPTURE
-      anchor = shownOn.flatMap { panels[$0]?.anchor }
-    #endif
+    anchor = shownOn.flatMap { panels[$0]?.anchor }
   }
 
   private func observeScreens() {
@@ -304,11 +298,9 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
     panel.setFrame(model.placement.panelFrame(on: screen.frame), display: false)
   }
 
-  #if FEATURE_CAPTURE
-    var anchor: NotchAnchor {
-      NotchAnchor(top: panel.frame.maxY, notch: model.placement.notch)
-    }
-  #endif
+  var anchor: NotchAnchor {
+    NotchAnchor(top: panel.frame.maxY, notch: model.placement.notch)
+  }
 
   func place(on screen: NSScreen, fallbackMenuBarHeight: CGFloat) {
     let placement = NotchPlacement(screen, fallbackMenuBarHeight: fallbackMenuBarHeight)

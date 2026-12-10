@@ -6,8 +6,8 @@ The text a dictation produces lands in the app the user is typing in. This file 
 
 - `vm-terminal-paste` the dictated text arrives in a Terminal.app window.
 - `vm-safari-paste` the dictated text arrives in a textarea of a web page in Safari.
-- `vm-composer-paste` (Debug, FEATURE_CAPTURE) screenshots and text arrive in a chat composer that takes images, like an AI agent's input.
-- `vm-capture-paste` (Debug, FEATURE_CAPTURE) with `SHOTS=N`, each screenshot arrives before the text: as an image file in the composer, as its escaped path in Terminal.
+- `vm-composer-paste` (Debug) screenshots and text arrive in a chat composer that takes images, like an AI agent's input.
+- `vm-capture-paste` (Debug) with `SHOTS=N`, each screenshot arrives before the text: as an image file in the composer, as its escaped path in Terminal.
 
 ## How to get to it (user POV)
 

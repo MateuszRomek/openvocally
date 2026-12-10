@@ -1,3 +1,5 @@
+import Foundation
+
 /// A screenshot or video taken during a dictation, complete on disk under its final name.
 /// Only the capture store creates one, after the file is flushed and renamed into place, so
 /// nothing can paste or save a half-written file.
@@ -24,36 +26,32 @@ public struct ScreenCapture: Sendable, Equatable {
   }
 }
 
-#if FEATURE_CAPTURE
-  import Foundation
+/// Where the pipeline saves screenshots, and sends captures whose dictation ended without a
+/// transcript.
+public struct ScreenCaptureSink: Sendable {
+  public enum Unavailable: Error { case noStore }
+  /// Writes a video to the URL it gets and returns the recorded length.
+  public typealias Recorder = @Sendable (URL) async throws -> Duration
 
-  /// Where the pipeline saves screenshots, and sends captures whose dictation ended without a
-  /// transcript.
-  public struct ScreenCaptureSink: Sendable {
-    public enum Unavailable: Error { case noStore }
-    /// Writes a video to the URL it gets and returns the recorded length.
-    public typealias Recorder = @Sendable (URL) async throws -> Duration
+  /// Writes PNG data under a new capture name and returns it once it is on disk.
+  public var saveScreenshot: @Sendable (Data) async throws -> ScreenCapture
+  /// Reserves a hidden file, lets the recorder write it and return the recorded length, then
+  /// seals it as a video. A recorder that throws leaves no file behind.
+  public var recordVideo: @Sendable (@escaping Recorder) async throws -> ScreenCapture
+  public var discard: @Sendable ([ScreenCapture]) async -> Void
 
-    /// Writes PNG data under a new capture name and returns it once it is on disk.
-    public var saveScreenshot: @Sendable (Data) async throws -> ScreenCapture
-    /// Reserves a hidden file, lets the recorder write it and return the recorded length, then
-    /// seals it as a video. A recorder that throws leaves no file behind.
-    public var recordVideo: @Sendable (@escaping Recorder) async throws -> ScreenCapture
-    public var discard: @Sendable ([ScreenCapture]) async -> Void
-
-    public init(
-      saveScreenshot: @escaping @Sendable (Data) async throws -> ScreenCapture,
-      recordVideo: @escaping @Sendable (@escaping Recorder) async throws -> ScreenCapture = { _ in
-        throw Unavailable.noStore
-      },
-      discard: @escaping @Sendable ([ScreenCapture]) async -> Void
-    ) {
-      self.saveScreenshot = saveScreenshot
-      self.recordVideo = recordVideo
-      self.discard = discard
-    }
-
-    public static let none = ScreenCaptureSink(
-      saveScreenshot: { _ in throw Unavailable.noStore }, discard: { _ in })
+  public init(
+    saveScreenshot: @escaping @Sendable (Data) async throws -> ScreenCapture,
+    recordVideo: @escaping @Sendable (@escaping Recorder) async throws -> ScreenCapture = { _ in
+      throw Unavailable.noStore
+    },
+    discard: @escaping @Sendable ([ScreenCapture]) async -> Void
+  ) {
+    self.saveScreenshot = saveScreenshot
+    self.recordVideo = recordVideo
+    self.discard = discard
   }
-#endif
+
+  public static let none = ScreenCaptureSink(
+    saveScreenshot: { _ in throw Unavailable.noStore }, discard: { _ in })
+}

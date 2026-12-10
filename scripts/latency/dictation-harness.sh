@@ -29,7 +29,7 @@ the fixture's reference. The overlay shows briefly on screen; no key event is po
              With --screenshots, each run's screenshots must arrive first, one paste each
              with the PNG and the file URL, and LB-02 ends at the text's Cmd+V.
              The real paste briefly replaces your clipboard; don't copy during the runs.
-  --screenshots  Debug FEATURE_CAPTURE, toggle only: during each run, pick an area of the main
+  --screenshots  Debug, toggle only: during each run, pick an area of the main
              display N times (1 to 5) in the capture overlay's Screenshot mode. Each pick is
              flashed in the overlay, taken and saved with the run's transcript. Needs Screen
              Recording for the Dev app. captures.txt in the evidence lists the files in the
@@ -39,12 +39,12 @@ the fixture's reference. The overlay shows briefly on screen; no key event is po
              check and ScreenCaptureKit setup to each pick. CAPTURE_SHAREABLE=1 saves
              the main display with the overlay into flash-N.png right after each pick and
              after-N.png once the flash is over.
-  --paste-last  Debug FEATURE_CAPTURE, with --paste receiver, --screenshots N and --runs 1:
+  --paste-last  Debug, with --paste receiver, --screenshots N and --runs 1:
              after the run, send paste-last (the command the paste-last shortcut sends) and
              check what arrived. all keeps every capture file, drop-one deletes one first and
              expects the other captures then the text, drop-all deletes every one first and
              expects the text alone.
-  --video    Debug FEATURE_CAPTURE, toggle only: at the start of each run, pick the whole main
+  --video    Debug, toggle only: at the start of each run, pick the whole main
              display in Video mode and record it until the run stops or CAP seconds pass (1 to
              300; 300 is the app's cap). Videos are kept in the evidence with captures.txt, and
              the latency table adds CAP-03 (pick to first frame) and CAP-04 (stop to sealed).

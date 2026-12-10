@@ -1,13 +1,10 @@
 import AudioCapture
 import DictationCore
+import Foundation
 import Paste
 import Synchronization
 import Transcription
 import os
-
-#if FEATURE_CAPTURE
-  import Foundation
-#endif
 
 /// Published after any change of phase, session, hold or trial result.
 public struct DictationUpdate: Sendable, Equatable {
@@ -29,11 +26,9 @@ public final class DictationPipeline: Sendable {
 
   public let updates: AsyncStream<DictationUpdate>
   private let updatesContinuation: AsyncStream<DictationUpdate>.Continuation
-  #if FEATURE_CAPTURE
-    /// The session's saved captures in pick order, after each change; empty once the session ends.
-    public let sessionCaptures: AsyncStream<[ScreenCapture]>
-    private let sessionCapturesContinuation: AsyncStream<[ScreenCapture]>.Continuation
-  #endif
+  /// The session's saved captures in pick order, after each change; empty once the session ends.
+  public let sessionCaptures: AsyncStream<[ScreenCapture]>
+  private let sessionCapturesContinuation: AsyncStream<[ScreenCapture]>.Continuation
   private let inbox: AsyncStream<DictationEvent>
   private let inboxContinuation: AsyncStream<DictationEvent>.Continuation
   private let services: DictationServices
@@ -42,9 +37,7 @@ public final class DictationPipeline: Sendable {
 
   public init(services: DictationServices) {
     (updates, updatesContinuation) = AsyncStream.makeStream()
-    #if FEATURE_CAPTURE
-      (sessionCaptures, sessionCapturesContinuation) = AsyncStream.makeStream()
-    #endif
+    (sessionCaptures, sessionCapturesContinuation) = AsyncStream.makeStream()
     (inbox, inboxContinuation) = AsyncStream.makeStream()
     self.services = services
   }
@@ -54,67 +47,65 @@ public final class DictationPipeline: Sendable {
     inboxContinuation.yield(.command(command, at: .now()))
   }
 
-  #if FEATURE_CAPTURE
-    private let lastPick = Mutex<UInt64>(0)
+  private let lastPick = Mutex<UInt64>(0)
 
-    /// Takes a screenshot for `session` and saves it, off the caller's actor. The pick is sent
-    /// first, so the paste waits for its file up to `DictationMachine.captureWait`. A file saved
-    /// after the paste started, or after Esc, is discarded. `take` gets the pick number, which
-    /// grows in pick order. `selectedAt` is the pick in the overlay, the start of CAP-02, which ends once the file is
-    /// saved. `source` names what the capture shows.
-    @discardableResult public func addScreenshot(
-      to session: SessionID, selectedAt: HostTime, source: String? = nil,
-      take: @escaping @Sendable (UInt64) async throws -> Data
-    ) -> Task<ScreenCapture?, Never> {
-      addCapture(
-        to: session, source: source, captured: { Latency.screenshotSaved(selectedAt: selectedAt) },
-        save: { sink, pick in try await sink.saveScreenshot(try await take(pick)) })
+  /// Takes a screenshot for `session` and saves it, off the caller's actor. The pick is sent
+  /// first, so the paste waits for its file up to `DictationMachine.captureWait`. A file saved
+  /// after the paste started, or after Esc, is discarded. `take` gets the pick number, which
+  /// grows in pick order. `selectedAt` is the pick in the overlay, the start of CAP-02, which ends once the file is
+  /// saved. `source` names what the capture shows.
+  @discardableResult public func addScreenshot(
+    to session: SessionID, selectedAt: HostTime, source: String? = nil,
+    take: @escaping @Sendable (UInt64) async throws -> Data
+  ) -> Task<ScreenCapture?, Never> {
+    addCapture(
+      to: session, source: source, captured: { Latency.screenshotSaved(selectedAt: selectedAt) },
+      save: { sink, pick in try await sink.saveScreenshot(try await take(pick)) })
+  }
+
+  /// Records a video for `session` into a file the capture store reserves, as one pick. The
+  /// paste waits for it up to `DictationMachine.videoWait`, so `record` must return soon after
+  /// the dictation stops. `record` writes to the URL it gets and returns the recorded length; a throw
+  /// deletes the file. The task returns the sealed video, nil when it failed.
+  @discardableResult public func addVideo(
+    to session: SessionID, source: String? = nil,
+    record: @escaping @Sendable (URL) async throws -> Duration
+  ) -> Task<ScreenCapture?, Never> {
+    addCapture(to: session, isVideo: true, source: source) { sink, _ in try await sink.recordVideo(record) }
+  }
+
+  /// Takes a saved capture out of `session` before its paste: it is not pasted or saved, and
+  /// its file is deleted. Ignored once the paste started.
+  public func removeCapture(_ fileName: String, from session: SessionID) {
+    inboxContinuation.yield(.captureRemoved(session, fileName: fileName))
+  }
+
+  private func addCapture(
+    to session: SessionID, isVideo: Bool = false, source: String?,
+    captured: @escaping @Sendable () -> Void = {},
+    save: @escaping @Sendable (ScreenCaptureSink, UInt64) async throws -> ScreenCapture
+  ) -> Task<ScreenCapture?, Never> {
+    let pick = lastPick.withLock { last in
+      last += 1
+      return last
     }
-
-    /// Records a video for `session` into a file the capture store reserves, as one pick. The
-    /// paste waits for it up to `DictationMachine.videoWait`, so `record` must return soon after
-    /// the dictation stops. `record` writes to the URL it gets and returns the recorded length; a throw
-    /// deletes the file. The task returns the sealed video, nil when it failed.
-    @discardableResult public func addVideo(
-      to session: SessionID, source: String? = nil,
-      record: @escaping @Sendable (URL) async throws -> Duration
-    ) -> Task<ScreenCapture?, Never> {
-      addCapture(to: session, isVideo: true, source: source) { sink, _ in try await sink.recordVideo(record) }
-    }
-
-    /// Takes a saved capture out of `session` before its paste: it is not pasted or saved, and
-    /// its file is deleted. Ignored once the paste started.
-    public func removeCapture(_ fileName: String, from session: SessionID) {
-      inboxContinuation.yield(.captureRemoved(session, fileName: fileName))
-    }
-
-    private func addCapture(
-      to session: SessionID, isVideo: Bool = false, source: String?,
-      captured: @escaping @Sendable () -> Void = {},
-      save: @escaping @Sendable (ScreenCaptureSink, UInt64) async throws -> ScreenCapture
-    ) -> Task<ScreenCapture?, Never> {
-      let pick = lastPick.withLock { last in
-        last += 1
-        return last
-      }
-      let inbox = inboxContinuation
-      inbox.yield(.screenshotPending(session, pick: pick, isVideo: isVideo))
-      let sink = services.screenCaptures
-      return Task.detached {
-        do {
-          var capture = try await save(sink, pick)
-          capture.source = source
-          captured()
-          inbox.yield(.screenCaptured(session, pick: pick, capture))
-          return capture
-        } catch {
-          logger.error("Capture failed: \(String(describing: error), privacy: .private)")
-          inbox.yield(.screenCaptured(session, pick: pick, nil))
-          return nil
-        }
+    let inbox = inboxContinuation
+    inbox.yield(.screenshotPending(session, pick: pick, isVideo: isVideo))
+    let sink = services.screenCaptures
+    return Task.detached {
+      do {
+        var capture = try await save(sink, pick)
+        capture.source = source
+        captured()
+        inbox.yield(.screenCaptured(session, pick: pick, capture))
+        return capture
+      } catch {
+        logger.error("Capture failed: \(String(describing: error), privacy: .private)")
+        inbox.yield(.screenCaptured(session, pick: pick, nil))
+        return nil
       }
     }
-  #endif
+  }
 
   /// Runs until the calling task is cancelled. Call once.
   @concurrent public func run() async {
@@ -148,18 +139,14 @@ public final class DictationPipeline: Sendable {
       var machine = DictationMachine()
       for await event in self.inbox {
         let before = (machine.phase, machine.currentSession, machine.hold, machine.trialResult)
-        #if FEATURE_CAPTURE
-          let capturesBefore = machine.sessionCaptures
-        #endif
+        let capturesBefore = machine.sessionCaptures
         let effects = machine.handle(event)
-        #if FEATURE_CAPTURE
-          if case .captureWaitExpired = event, !effects.isEmpty {
-            logger.error("Pasting without the captures still pending after the capture wait")
-          }
-          if machine.sessionCaptures != capturesBefore {
-            sessionCapturesContinuation.yield(machine.sessionCaptures)
-          }
-        #endif
+        if case .captureWaitExpired = event, !effects.isEmpty {
+          logger.error("Pasting without the captures still pending after the capture wait")
+        }
+        if machine.sessionCaptures != capturesBefore {
+          sessionCapturesContinuation.yield(machine.sessionCaptures)
+        }
         if (machine.phase, machine.currentSession, machine.hold, machine.trialResult) != before {
           if (machine.phase, machine.currentSession) != (before.0, before.1) {
             logger.notice("Phase \(String(describing: machine.phase), privacy: .public)")
@@ -188,9 +175,7 @@ public final class DictationPipeline: Sendable {
       group.cancelAll()
     }
     updatesContinuation.finish()
-    #if FEATURE_CAPTURE
-      sessionCapturesContinuation.finish()
-    #endif
+    sessionCapturesContinuation.finish()
   }
 
   private enum Route {
@@ -291,39 +276,35 @@ public final class DictationPipeline: Sendable {
       return .recording { await services.recordings.discard(id) }
     case .failRecording(let id, let reason):
       return .recording { await services.recordings.fail(id, reason) }
-    #if FEATURE_CAPTURE
-      case .discardCaptures(let captures):
-        return .recording { await services.screenCaptures.discard(captures) }
-      case .pasteCaptures(let id, let transcript, let captures):
-        return pasteCaptures(id, transcript, captures, .dictation)
-      case .pasteLastCaptures(let id, let transcript, let captures):
-        return pasteCaptures(id, transcript, captures, .pasteLast)
-      case .expireCaptureWait(let id, let after):
-        return .concurrent {
-          await services.sleep(after)
-          inbox.yield(.captureWaitExpired(id))
-        }
-    #endif
+    case .discardCaptures(let captures):
+      return .recording { await services.screenCaptures.discard(captures) }
+    case .pasteCaptures(let id, let transcript, let captures):
+      return pasteCaptures(id, transcript, captures, .dictation)
+    case .pasteLastCaptures(let id, let transcript, let captures):
+      return pasteCaptures(id, transcript, captures, .pasteLast)
+    case .expireCaptureWait(let id, let after):
+      return .concurrent {
+        await services.sleep(after)
+        inbox.yield(.captureWaitExpired(id))
+      }
     }
   }
 
-  #if FEATURE_CAPTURE
-    private func pasteCaptures(
-      _ id: SessionID, _ transcript: Transcript, _ captures: [ScreenCapture], _ kind: PasteKind
-    ) -> Route {
-      let services = services
-      let inbox = inboxContinuation
-      return .concurrent {
-        let outcome =
-          if let pasteCaptures = services.pasteCaptures {
-            await pasteCaptures(transcript, captures, kind)
-          } else {
-            await services.paste(transcript, kind)
-          }
-        inbox.yield(Self.event(for: outcome, id))
-      }
+  private func pasteCaptures(
+    _ id: SessionID, _ transcript: Transcript, _ captures: [ScreenCapture], _ kind: PasteKind
+  ) -> Route {
+    let services = services
+    let inbox = inboxContinuation
+    return .concurrent {
+      let outcome =
+        if let pasteCaptures = services.pasteCaptures {
+          await pasteCaptures(transcript, captures, kind)
+        } else {
+          await services.paste(transcript, kind)
+        }
+      inbox.yield(Self.event(for: outcome, id))
     }
-  #endif
+  }
 
   private static func event(for outcome: PasteOutcome, _ id: SessionID) -> DictationEvent {
     switch outcome {
@@ -331,9 +312,7 @@ public final class DictationPipeline: Sendable {
     case .needsManualPaste: .manualPasteNeeded(id, at: .now())
     case .failed(.accessibilityNotGranted): .failed(id, .pastePermissionDenied)
     case .failed(.keystrokeFailed): .failed(id, .pasteRuntimeError)
-    #if FEATURE_CAPTURE
-      case .failed(.targetChanged), .failed(.clipboardChanged): .failed(id, .pasteRuntimeError)
-    #endif
+    case .failed(.targetChanged), .failed(.clipboardChanged): .failed(id, .pasteRuntimeError)
     }
   }
 

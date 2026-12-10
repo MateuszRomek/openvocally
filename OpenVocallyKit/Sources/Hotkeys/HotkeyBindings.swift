@@ -7,9 +7,7 @@ public enum HotkeyAction: String, Sendable, Hashable, CaseIterable, Codable {
   case cancel
   case pushToTalk
   case pasteLast
-  #if FEATURE_CAPTURE
-    case capture
-  #endif
+  case capture
 }
 
 /// A validated set of bindings. Holding one proves no two actions share a trigger,
@@ -115,9 +113,7 @@ public struct HotkeyBindings: Sendable, Equatable {
       .chord(KeyChord(.space, [.option])): .pushToTalk,
       .chord(KeyChord(.v, [.control, .option])): .pasteLast,
     ]
-    #if FEATURE_CAPTURE
-      index[.chord(KeyChord(.s, [.option]))] = .capture
-    #endif
+    index[.chord(KeyChord(.s, [.option]))] = .capture
     return HotkeyBindings(index: index)
   }()
 }

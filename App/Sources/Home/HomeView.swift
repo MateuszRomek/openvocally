@@ -103,9 +103,7 @@ struct HomeView: View {
       }
     case .loaded(let report) where report.lifetime.sessions == 0:
       VStack(spacing: Space.xl.points) {
-        #if FEATURE_CAPTURE
-          CaptureNotice(model: model)
-        #endif
+        CaptureNotice(model: model)
         Welcome(
           shortcut: toggle ?? pushToTalk, setup: SetupStep(model),
           isRecording: model.feedback.phase.showsRecording
@@ -116,9 +114,7 @@ struct HomeView: View {
       ScrollView {
         VStack(alignment: .leading, spacing: Space.xxl.points) {
           SetupBanner(model: model)
-          #if FEATURE_CAPTURE
-            CaptureNotice(model: model)
-          #endif
+          CaptureNotice(model: model)
           Dashboard(report: report, range: $range)
         }
         .padding(Space.xl)
@@ -130,9 +126,7 @@ struct HomeView: View {
   private func page(@ViewBuilder _ state: () -> some View) -> some View {
     VStack(spacing: Space.xl.points) {
       SetupBanner(model: model)
-      #if FEATURE_CAPTURE
-        CaptureNotice(model: model)
-      #endif
+      CaptureNotice(model: model)
       state().frame(maxHeight: .infinity)
     }
     .padding(Space.xl)

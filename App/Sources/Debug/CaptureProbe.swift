@@ -1,4 +1,4 @@
-#if DEBUG && FEATURE_CAPTURE
+#if DEBUG
   import AppKit
   import DictationCore
   import Overlay

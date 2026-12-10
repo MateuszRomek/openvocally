@@ -94,13 +94,11 @@
     case panels
     case motion
     case language
-    #if FEATURE_CAPTURE
-      case capturePill = "capture-pill"
-      case captureScrim = "capture-scrim"
-      case captureStrip = "capture-strip"
-      case captureBar = "capture-bar"
-      case captureStopWing = "capture-stop-wing"
-    #endif
+    case capturePill = "capture-pill"
+    case captureScrim = "capture-scrim"
+    case captureStrip = "capture-strip"
+    case captureBar = "capture-bar"
+    case captureStopWing = "capture-stop-wing"
   }
 
   /// Hosts content in its own NSHostingView so system colors, materials and glass resolve
@@ -173,13 +171,11 @@
           case .panels: PanelsSection()
           case .motion, .notch, .notchReduceMotion: EmptyView()
           case .language: LanguageSection()
-          #if FEATURE_CAPTURE
-            case .capturePill: CapturePillSection()
-            case .captureScrim: CaptureScrimSection(increasedContrast: increasedContrast)
-            case .captureStrip: CaptureStripSection(increasedContrast: increasedContrast)
-            case .captureBar: CaptureBarSection(increasedContrast: increasedContrast)
-            case .captureStopWing: CaptureStopWingSection()
-          #endif
+          case .capturePill: CapturePillSection()
+          case .captureScrim: CaptureScrimSection(increasedContrast: increasedContrast)
+          case .captureStrip: CaptureStripSection(increasedContrast: increasedContrast)
+          case .captureBar: CaptureBarSection(increasedContrast: increasedContrast)
+          case .captureStopWing: CaptureStopWingSection()
           }
         }
       }
@@ -461,9 +457,7 @@
         SectionHeader(title: "Countdown bar", detail: "Restarts a 10 s window each time the gallery opens")
         CountdownBar(until: .now.addingTimeInterval(10), total: .seconds(10))
           .frame(width: 190)
-        #if FEATURE_CAPTURE
-          SectionHeader(title: "Capture scrim", detail: "Every state is in the capture-scrim section")
-        #endif
+        SectionHeader(title: "Capture scrim", detail: "Every state is in the capture-scrim section")
       }
     }
 
