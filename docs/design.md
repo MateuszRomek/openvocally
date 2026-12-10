@@ -85,6 +85,7 @@ SF Pro through the system text styles. Do not ship a custom UI font (rule 1). ma
 | `code` | 10 monospaced | Paths and identifiers the user may copy |
 | `overlayLabel` | 12 medium | Status word in the overlay |
 | `overlayGlyph` | 11 semibold | SF Symbols in the overlay |
+| `captureBadge` | 11 medium, monospaced digits | A video's length over its capture tile |
 
 Sizes are the HIG macOS text style table, quoted in section 3 of the research note. Avoid Ultralight, Thin and Light at these sizes.
 
@@ -178,6 +179,7 @@ Use `.motion(.content, value: phase)`. It plays the token's Reduce Motion varian
 | `onboardingStep` | spring, response 0.42, damping 0.9 | 0.2 s crossfade | An onboarding step entering from the trailing side by `Motion.stepTravel` (20 pt) with a blur, through `Motion.stepTransition(_:reduceMotion:)`; going Back mirrors it (`StepDirection.backward`, from the leading side); also step dots and in-step swaps such as "You're all set" (`.blurReplace`). Interruptible (apple-design). |
 | `onboardingExit` | ease-out curve (0.23, 1, 0.32, 1), 0.18 s | 0.15 s fade | The onboarding step leaving (to the leading side, or the trailing side going Back), faster than the next one enters (emil-design-eng, asymmetric timing). |
 | `hoverExpand` | spring, response 0.3, damping 1.0 | 0.15 s fade; the Stop wing widens with no animation | A control widening in place on hover to show more, such as the capture Stop wing showing "Stop recording" and its trash. No bounce, so the shape never overshoots the fixed panel (capture bar design review). |
+| `lift` | ease-out, 0.12 s | none | A capture tile lifting 1 pt with a shadow under the pointer. Fast enough to follow the pointer along a row; decoration, so instant under Reduce Motion (captures view lab). |
 
 Under Reduce Motion, views that move or resize switch to an opacity transition, and the meter bars freeze. A test fails if a token other than the decoration and `keyboard` has no Reduce Motion variant.
 
@@ -236,6 +238,7 @@ Ready-made views in the `DesignSystem` module, built only from the tokens on thi
 | `CaptureScrim(highlight:edge:dimmed:insets:recording:flash:flashes:)` | The capture bar's overlay on one display, while dictating | Dims the screen and cuts out the target (`CaptureHighlight`: window, area or display) with an edge and a black hairline outside it, so a white edge reads on a white window. Windows get `CaptureStyle.windowRadius` continuous corners, areas and displays none. Every value comes from `CaptureStyle.resolve(_:increasedContrast:reduceTransparency:)`: white edge for a screenshot, system red for a video. A chip names the target below it, at the dragged corner of an area (flipped inside when clipped), or at the bottom of a display; a pulled-in edge stays a hairline inside the bezel. `recording` keeps the red edge of a video's region while the overlay is shown again. Geometry and chips never animate, since they follow the pointer. A pick flashes its region (rounded for a window) at `flashPeak` and fades over `flashFade`; under Reduce Motion it holds for `flashHoldReduced` with no fade. Increase Contrast darkens the dim, thickens the edge and hairline and makes the chips opaque with a border; the panels pass the system setting through `increasedContrast:`, since their hosting views miss it. The panels never take focus and are left out of every capture. |
 | `CapturePill(_:action:)` | What a dictation will paste besides its text, under the notch while the Capture key is on | One line on the notch's black: the last screenshot's thumbnail and the count. A click or VoiceOver's press acts as the Capture key. While a video records, `CaptureStopWing` takes its place. Renders in its own flagged `capture-pill` gallery section. |
 | `CaptureBar(video:target:showsHints:offersVideo:…)` | The Capture key's toolbar, bottom centre of the display under the pointer while dictating | Close, Screenshot or Video, Area, Window or Display, and a plain Capture or red Record (`CaptureBarItem`). Every value is a `CaptureBarStyle` token. Fixed size: the primary label sits in a slot as wide as both words, and the ⌘-held keycap badges hang in a strip reserved under the bar; tooltips otherwise. The background drags the panel. Increase Contrast strengthens the inner border and outer hairline; Reduce Motion drops the press scale. Its panel never takes focus: S/V/A/W/D/↩/Esc come from the hotkey tap. Renders in the flagged `capture-bar` gallery section. |
+| `CaptureRow(count:tiles:)`, `CaptureTile(image:kind:number:source:missing:…)` | A transcript's captures under its text in the Transcripts detail | "Captures · N", then one row in capture order that bleeds to the pane edges and fades 48 pt at each end that hides content. Tiles are 96 pt high with the image's aspect kept between 64 and 267 pt wide, captioned "N · Source" (the number alone under 80 pt). A video has a "▶ 0:42" badge; a missing file is a quiet "File deleted" tile. Hover lifts 1 pt (`Motion.lift`), the focus ring is instant. Every value is a `CaptureTileStyle` token. Renders in the flagged `capture-strip` gallery section. |
 | `CaptureStopWing(since:keyLabel:…)` | The Stop control of a recording video, in the capture pill's place | A red square and the timer; on hover it springs wider (0.3 s, no bounce) with "Stop recording", the Capture key and a trash button that asks before it discards. Its panel is sized for the widest state and takes clicks only on the shape, so nothing shifts. Reduce Motion widens it without the spring. Renders in the flagged `capture-stop-wing` gallery section. |
 | `IconButton(_:systemImage:action:)` | Quiet icon-only actions beside a `CopyButton`, such as Delete and Close in a detail header | A secondary symbol with the title as its help tag and label; shrinks under `press`, or dims under Reduce Motion, like the copy button. |
 | `SidebarRow(_:systemImage:isSelected:action:)`, `SidebarFooter { }`, `SidebarFooter(notice:content:)` | Every sidebar row; rows pinned to the bottom of a sidebar, such as Settings | A secondary icon and a label. Selected, the row sits on a `selection` pill and keeps its text color. The footer adds a hairline above its rows, and puts a notice above the hairline. |
@@ -259,6 +262,21 @@ Ready-made views in the `DesignSystem` module, built only from the tokens on thi
 | `wingFillHover`, `wingFillPress`, `stopHalo`, `stopHaloSize`, `stopSquare`, `stopSquareRadius`, `keycapFill` | 16 %, 24 %, 18 % red; 20, 10, 2.5 pt; 14 % white | The wing's red states and the Stop glyph: a red square in a faint red halo. |
 
 The press uses `Motion.press` and `Motion.pressScale`, and the wing's widening uses `hoverExpand`.
+
+### Capture row values
+
+`CaptureTileStyle` in `CaptureRow.swift` holds every literal of `CaptureRow` and `CaptureTile`, as chosen in the captures view lab (variant B). Captions use `subheadline` (11 pt), the header `subheadline` medium and the video badge `captureBadge`.
+
+| Values | Value | Reason |
+| --- | --- | --- |
+| `height`, `minWidth`, `maxWidth` | 96, 64, 267 pt | Code and text in a screenshot stay recognisable; the clamp keeps tall and wide captures from dominating the row. |
+| `spacing`, `fade` | 14, 48 pt | At the 360 pt pane with 9 captures the last visible tile is cut near its middle, and the opaque fade reads as "more this way". |
+| `captionNameMinWidth`, `missingAspect` | 80 pt, 1.4 | Narrower tiles show only the number; a missing file keeps a steady width. |
+| `badgeInset`, `badgePaddingH`, `badgePaddingV`, `badgeFill`, `badgeFillContrast` | 6, 5, 1 pt; 55 % (85 % IC) black | White badge text reads over any poster. |
+| `wash`, `lift`, `shadowOpacity`, `shadowRadius`, `shadowY` | 10 % white, 1 pt, 28 %, 6, 2 | The hover lift, with no layout change. |
+| `border`, `borderContrast`, `borderWidth`, `borderWidthContrast` | 12 % (50 % IC) primary at 0.5 (1) pt | The tile edge on light and dark captures. |
+| `ringWidth`, `ringWidthContrast`, `ringOutset` | 2 (3 IC), 3 pt | The keyboard focus ring outside the tile. |
+| `missingFill`, `missingGlyph` | 4 % primary, 16 pt | The quiet "File deleted" tile. |
 
 ### Adding a component
 

@@ -1,10 +1,11 @@
 #if FEATURE_CAPTURE
-  import AVKit
+  import AVFoundation
   import AppKit
   import DesignSystem
   import DictationCore
   import ImageIO
   import Paste
+  import Quartz
   import Storage
   import SwiftUI
   import os
@@ -16,19 +17,21 @@
   }
 
   /// A transcript's captures, read on their own so the text never waits for them. A capture
-  /// whose file is gone is left out; none show when they cannot be read.
+  /// whose file is gone shows as deleted; none show when they cannot be read.
   struct TranscriptCaptures: View {
     let id: TranscriptItem.ID
     let database: AppDatabase
-    @State private var captures: [PasteAttachment] = []
+    @State private var captures: [SavedCapture] = []
     @Environment(\.capturesFolder) private var capturesFolder
 
     var body: some View {
       VStack(spacing: 0) {
         if !captures.isEmpty {
-          CaptureStrip(items: captures)
-            .padding(.horizontal, .l)
-            .padding(.bottom, .s)
+          CaptureRow(count: captures.count) {
+            ForEach(Array(captures.enumerated()), id: \.element.file) { index, capture in
+              SavedCaptureTile(capture: capture, number: index + 1, all: captures)
+            }
+          }
         }
       }
       .task(id: id) {
@@ -36,7 +39,7 @@
         do {
           let read = try await database.captures(transcriptID: id)
           guard !Task.isCancelled else { return }
-          captures = SavedAttachments(read, in: folder).attachments
+          captures = await SavedCapture.load(read, in: folder)
         } catch is CancellationError {
         } catch {
           logger.error("Reading captures failed: \(String(describing: error), privacy: .private)")
@@ -45,103 +48,134 @@
     }
   }
 
-  /// A transcript's captures under its text: each video as a player, then the screenshots as
-  /// thumbnails that open in the system viewer.
-  struct CaptureStrip: View {
-    let items: [PasteAttachment]
-    var thumbnail: @Sendable (URL) async -> NSImage? = CaptureStrip.downsampled
+  /// One saved capture with its file and whether the file is still there.
+  struct SavedCapture: Sendable, Equatable {
+    let file: URL
+    let kind: CaptureTile.Kind
+    let source: String?
+    let missing: Bool
 
-    nonisolated static let thumbnailHeight: CGFloat = 72
-
-    private var videos: [PasteAttachment] { items.filter { $0.kind == .video } }
-    private var screenshots: [PasteAttachment] { items.filter { $0.kind == .image } }
-
-    var body: some View {
-      VStack(alignment: .leading, spacing: Space.s.points) {
-        ForEach(videos) { CaptureVideo(file: $0.file) }
-        if !screenshots.isEmpty {
-          ScrollView(.horizontal) {
-            HStack(spacing: Space.s.points) {
-              ForEach(Array(screenshots.enumerated()), id: \.element.id) { index, item in
-                CaptureThumbnail(file: item.file, index: index + 1, load: thumbnail)
-              }
-            }
+    @concurrent static func load(_ captures: [DictationCore.ScreenCapture], in folder: URL) async
+      -> [SavedCapture]
+    {
+      captures.compactMap { capture in
+        guard let attachment = PasteAttachment(capture, in: folder) else { return nil }
+        let kind: CaptureTile.Kind =
+          switch capture.kind {
+          case .screenshot: .screenshot
+          case .video(let duration):
+            .video(
+              duration: Duration.seconds(duration.components.seconds).formatted(.time(pattern: .minuteSecond))
+            )
           }
-          .scrollIndicators(.never)
-        }
+        return SavedCapture(
+          file: attachment.file, kind: kind, source: capture.source,
+          missing: !FileManager.default.fileExists(atPath: attachment.file.path))
       }
     }
 
-    /// Decodes only a thumbnail-sized image, off the main actor.
-    @concurrent static func downsampled(_ file: URL) async -> NSImage? {
-      guard let source = CGImageSourceCreateWithURL(file as CFURL, nil) else { return nil }
-      let options: [CFString: Any] = [
-        kCGImageSourceCreateThumbnailFromImageAlways: true,
-        kCGImageSourceThumbnailMaxPixelSize: thumbnailHeight * 4,
-        kCGImageSourceCreateThumbnailWithTransform: true,
-      ]
-      guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
-        return nil
+    /// Decodes only a tile-sized image, off the main actor: a screenshot's pixels or a video's
+    /// first frame.
+    @concurrent static func thumbnail(_ capture: SavedCapture) async -> NSImage? {
+      guard !capture.missing else { return nil }
+      let maxPixels = CaptureTileStyle.maxWidth * 2
+      let image: CGImage?
+      switch capture.kind {
+      case .screenshot:
+        guard let source = CGImageSourceCreateWithURL(capture.file as CFURL, nil) else { return nil }
+        let options: [CFString: Any] = [
+          kCGImageSourceCreateThumbnailFromImageAlways: true,
+          kCGImageSourceThumbnailMaxPixelSize: maxPixels,
+          kCGImageSourceCreateThumbnailWithTransform: true,
+        ]
+        image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+      case .video:
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: capture.file))
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: maxPixels, height: maxPixels)
+        image = try? await generator.image(at: .zero).image
       }
-      return NSImage(cgImage: image, size: .zero)
+      return image.map { NSImage(cgImage: $0, size: CGSize(width: $0.width, height: $0.height)) }
     }
   }
 
-  private struct CaptureThumbnail: View {
-    let file: URL
-    let index: Int
-    let load: @Sendable (URL) async -> NSImage?
-
+  /// A tile that opens on click, previews in Quick Look on Space and drags out as its file.
+  private struct SavedCaptureTile: View {
+    let capture: SavedCapture
+    let number: Int
+    let all: [SavedCapture]
     @State private var image: NSImage?
+    @FocusState private var focused: Bool
+
+    private var name: String { capture.file.lastPathComponent }
 
     var body: some View {
-      Button {
-        NSWorkspace.shared.open(file)
-      } label: {
-        Group {
-          if let image {
-            Image(nsImage: image).resizable().aspectRatio(contentMode: .fit)
-          } else {
-            Image(systemName: "photo")
-              .foregroundStyle(.secondary)
-              .frame(width: CaptureStrip.thumbnailHeight * 1.6)
-          }
-        }
-        .frame(height: CaptureStrip.thumbnailHeight)
-        .clipShape(.rect(cornerRadius: Radius.small.points))
-        .overlay(RoundedRectangle(cornerRadius: Radius.small.points).strokeBorder(.separator))
+      CaptureTile(
+        image: image, kind: capture.kind, number: number, source: capture.source, missing: capture.missing,
+        focusRing: focused
+      )
+      .focusable()
+      .focused($focused)
+      .focusEffectDisabled()
+      .onKeyPress(.space) {
+        guard !capture.missing else { return .ignored }
+        CaptureQuickLook.shared.toggle(capture.file, among: all.filter { !$0.missing }.map(\.file))
+        return .handled
       }
-      .appButton(.quiet)
-      .help("Open screenshot")
-      .accessibilityLabel("Screenshot \(index)")
-      .task(id: file) { image = await load(file) }
+      .onTapGesture { if !capture.missing { NSWorkspace.shared.open(capture.file) } }
+      .onDrag { capture.missing ? NSItemProvider() : NSItemProvider(object: capture.file as NSURL) }
+      .contextMenu { menu }
+      .help(capture.missing ? "File deleted" : name)
+      .accessibilityElement()
+      .accessibilityLabel(
+        "\(capture.kind == .screenshot ? "Screenshot" : "Recording") \(number)\(capture.missing ? ", deleted" : "")"
+      )
+      .accessibilityAddTraits(.isButton)
+      .task(id: capture.file) { image = await SavedCapture.thumbnail(capture) }
+    }
+
+    @ViewBuilder private var menu: some View {
+      if capture.missing {
+        Button("File deleted") {}.disabled(true)
+      } else {
+        Button("Open") { NSWorkspace.shared.open(capture.file) }
+        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([capture.file]) }
+        Button("Copy") {
+          NSPasteboard.general.clearContents()
+          NSPasteboard.general.writeObjects([capture.file as NSURL])
+        }
+      }
     }
   }
 
-  /// AppKit's player view: SwiftUI's VideoPlayer aborts at launch without `_AVKit_SwiftUI` loaded.
-  private struct CaptureVideo: NSViewRepresentable {
-    let file: URL
+  /// Drives the system Quick Look panel for capture tiles.
+  @MainActor private final class CaptureQuickLook: NSObject, QLPreviewPanelDataSource {
+    static let shared = CaptureQuickLook()
+    private var files: [URL] = []
 
-    func makeNSView(context: Context) -> AVPlayerView {
-      let view = AVPlayerView()
-      view.controlsStyle = .inline
-      view.setAccessibilityLabel("Video")
-      return view
+    func toggle(_ file: URL, among files: [URL]) {
+      guard let panel = QLPreviewPanel.shared() else { return }
+      if panel.isVisible, panel.dataSource === self,
+        self.files.indices.contains(panel.currentPreviewItemIndex),
+        self.files[panel.currentPreviewItemIndex] == file
+      {
+        panel.orderOut(nil)
+        return
+      }
+      self.files = files
+      panel.dataSource = self
+      panel.reloadData()
+      panel.currentPreviewItemIndex = files.firstIndex(of: file) ?? 0
+      panel.makeKeyAndOrderFront(nil)
     }
 
-    func updateNSView(_ view: AVPlayerView, context: Context) {
-      guard (view.player?.currentItem?.asset as? AVURLAsset)?.url != file else { return }
-      view.player = AVPlayer(url: file)
+    nonisolated func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int {
+      MainActor.assumeIsolated { files.count }
     }
 
-    static func dismantleNSView(_ view: AVPlayerView, coordinator: ()) {
-      view.player?.pause()
-      view.player = nil
-    }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: AVPlayerView, context: Context) -> CGSize? {
-      let width = proposal.width ?? CaptureStrip.thumbnailHeight * 4
-      return CGSize(width: width, height: width * 10 / 16)
+    nonisolated func previewPanel(_ panel: QLPreviewPanel!, previewItemAt index: Int) -> (any QLPreviewItem)!
+    {
+      MainActor.assumeIsolated { files[index] as NSURL }
     }
   }
 #endif
