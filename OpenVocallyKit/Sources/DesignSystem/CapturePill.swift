@@ -148,14 +148,6 @@
     }
   }
 
-  /// "N · Source", or "N · Recording · 0:42" for a video.
-  enum CaptureCaption {
-    static func detail(_ item: CapturePill.Item) -> String {
-      guard let video = item.video else { return item.source ?? "Screenshot" }
-      return "Recording · " + video.formatted(.time(pattern: .minuteSecond))
-    }
-  }
-
   private struct CaptureListRow: View {
     let number: Int
     let item: CapturePill.Item
@@ -170,7 +162,8 @@
         CaptureThumb(item: item, height: CapturePillStyle.thumbHeight, maxWidth: CapturePillStyle.thumbSlot)
           .frame(width: CapturePillStyle.thumbSlot, alignment: .leading)
         (Text("\(number)").foregroundStyle(.primary)
-          + Text(" · " + CaptureCaption.detail(item)).foregroundStyle(.secondary))
+          + Text(" · " + CaptureCaption.detail(source: item.source, video: item.video)).foregroundStyle(
+            .secondary))
           .textStyle(.body).lineLimit(1)
         Spacer(minLength: 0)
         Button(action: remove) {
@@ -219,8 +212,7 @@
         if let image = item.thumbnail {
           Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
         } else {
-          Image(systemName: item.video == nil ? "photo" : "video").textStyle(.overlayGlyph)
-            .foregroundStyle(.secondary)
+          CaptureThumbPlaceholder(isVideo: item.video != nil)
         }
       }
       .frame(width: width ?? min(height * aspect, maxWidth), height: height)

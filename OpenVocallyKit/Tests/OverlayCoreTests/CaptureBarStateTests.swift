@@ -1,6 +1,7 @@
 #if FEATURE_CAPTURE
   import DictationCore
   import OverlayCore
+  import Synchronization
   import Testing
 
   struct CaptureBarStateTests {
@@ -60,20 +61,50 @@
       #expect(first && !second && !bar.isShown)
     }
 
-    /// CaptureFeature asks the pill state whether a video records now. Stop, discard, the cap
-    /// and a failure all end the video through `videoEnded()`.
+    /// CaptureFeature asks whether a video records now: one does from its pick until its end.
+    /// Stop, discard, the cap and a failure all end it through `CaptureVideoEnd`.
     @Test func afterAVideoEndsTheKeyOpensTheBarStillOnVideo() {
       var bar = CaptureBarState(mode: .video, target: .display)
-      var pill = CapturePillState()
+      var recording = false
+      let end = CaptureVideoEnd {}
       bar.open()
-      pill.videoPicked()
+      recording = true
       bar.close()
-      #expect(bar.press(recordingVideo: pill.isRecording) == .stopVideo)
-      pill.videoEnded()
-      #expect(bar.press(recordingVideo: pill.isRecording) == .open)
+      #expect(bar.press(recordingVideo: recording) == .stopVideo)
+      end()
+      recording = false
+      #expect(bar.press(recordingVideo: recording) == .open)
       bar.open()
       #expect(bar.isShown && bar.mode == .video && bar.target == .display)
       #expect(bar.apply(.mode(.video)) == .none && bar.mode == .video)
+    }
+
+    /// A video that fails before it records never hears from its recorder; its failed save ends
+    /// it, so the next press opens the bar for another video.
+    @Test func aVideoThatFailsBeforeRecordingStillEnds() {
+      let ends = Mutex(0)
+      var recording = true
+      let end = CaptureVideoEnd { ends.withLock { $0 += 1 } }
+      end.saveFinished(saved: false)
+      if ends.withLock({ $0 }) == 1 { recording = false }
+      let bar = CaptureBarState(mode: .video, target: .display)
+      #expect(bar.press(recordingVideo: recording) == .open)
+    }
+
+    @Test func aVideoEndsOnceWhenTheRecorderAndItsSaveBothReport() {
+      let ends = Mutex(0)
+      let end = CaptureVideoEnd { ends.withLock { $0 += 1 } }
+      end()
+      end.saveFinished(saved: false)
+      end.saveFinished(saved: true)
+      #expect(ends.withLock { $0 } == 1)
+    }
+
+    @Test func aSavedVideoLeavesTheEndToTheRecorder() {
+      let ends = Mutex(0)
+      let end = CaptureVideoEnd { ends.withLock { $0 += 1 } }
+      end.saveFinished(saved: true)
+      #expect(ends.withLock { $0 } == 0)
     }
   }
 #endif

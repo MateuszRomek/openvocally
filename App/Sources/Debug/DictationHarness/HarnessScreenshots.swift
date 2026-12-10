@@ -4,6 +4,7 @@
   import Dictation
   import DictationCore
   import Overlay
+  import OverlayCore
   import ScreenCaptureKit
   import os
 
@@ -25,12 +26,20 @@
     static var isRequested: Bool { count > 0 || video }
     private static let spacing = Duration.milliseconds(600)
 
-    private let toolbar = CaptureToolbar(mode: .screenshot, target: .area)
+    private let toolbar = CaptureToolbar(memory: HarnessScreenshots.scratchMemory())
     private var overlay: CaptureOverlay { toolbar.overlay }
     private let pipeline: DictationPipeline
     private var session: SessionID?
     private var picking: Task<Void, Never>?
     private var recorder: VideoRecorder?
+
+    /// A fresh Screenshot and Area bar each run that never touches the app's own settings.
+    private static func scratchMemory() -> CaptureBarMemory {
+      let suite = "com.openvocally.app.debug.harness-capture-bar"
+      let defaults = UserDefaults(suiteName: suite) ?? .standard
+      defaults.removePersistentDomain(forName: suite)
+      return CaptureBarMemory(defaults)
+    }
 
     init?(pipeline: DictationPipeline) {
       guard Self.isRequested else { return nil }
@@ -63,7 +72,7 @@
       if Self.synthetic {
         for index in 0..<Self.videos {
           logger.notice("harness synthetic video \(index + 1, privacy: .public)")
-          pipeline.addVideo(to: session, source: Self.mainDisplayName) { url in
+          pipeline.addVideo(to: session, source: Self.mainDisplayName()) { url in
             try await Self.syntheticMP4(to: url)
           }
           try? await Task.sleep(for: Self.spacing)
@@ -72,7 +81,7 @@
           try? await Task.sleep(for: Self.spacing)
           guard !Task.isCancelled else { return }
           logger.notice("harness synthetic screenshot \(index + 1, privacy: .public)")
-          pipeline.addScreenshot(to: session, selectedAt: .now(), source: Self.mainDisplayName) { _ in
+          pipeline.addScreenshot(to: session, selectedAt: .now(), source: Self.mainDisplayName()) { _ in
             try Self.syntheticPNG(index)
           }
         }
@@ -81,7 +90,7 @@
       let bounds = CGDisplayBounds(CGMainDisplayID())
       toolbar.onSelect = { [weak self, overlay, pipeline] selection in
         guard selection.mode == .video else {
-          CaptureFeature.shoot(selection, overlay: overlay, into: pipeline, session: session)
+          CaptureFeature.shoot(selection, into: pipeline, session: session)
           return
         }
         overlay.holdRecording()
@@ -107,6 +116,7 @@
         toolbar.open(pressedAt: .now())
         toolbar.handle(.mode(.screenshot))
         toolbar.handle(.target(.area))
+        await overlay.windowsLoaded()
         overlay.pointerDown(at: area)
         overlay.pointerUp(at: end)
         if let folder = UserDefaults.standard.string(forKey: "harnessOverlayShots") {
@@ -135,9 +145,9 @@
       }
     }
 
-    /// Names the synthetic captures by the main display, through the app's own source rule.
-    private nonisolated static let mainDisplayName: @Sendable () async -> String? = {
-      await CaptureSource.name(for: .display(CGMainDisplayID()))
+    /// Names the synthetic captures by the main display, as a display pick would.
+    private static func mainDisplayName() -> String? {
+      NSScreen.localizedName(for: CGMainDisplayID())
     }
 
     private nonisolated static func syntheticPNG(_ index: Int) throws -> Data {

@@ -9,22 +9,6 @@
   private let logger = Logger(subsystem: "com.openvocally.app", category: "capture")
   private let signposter = OSSignposter(subsystem: "com.openvocally.app", category: "latency")
 
-  /// Where the user left the bar on each display, as an offset from its visible frame's origin.
-  public struct CaptureBarPositions: Sendable {
-    public var offset: @Sendable @MainActor (CGDirectDisplayID) -> CGPoint?
-    public var save: @Sendable @MainActor (CGPoint?, CGDirectDisplayID) -> Void
-
-    public init(
-      offset: @escaping @Sendable @MainActor (CGDirectDisplayID) -> CGPoint?,
-      save: @escaping @Sendable @MainActor (CGPoint?, CGDirectDisplayID) -> Void
-    ) {
-      self.offset = offset
-      self.save = save
-    }
-
-    public static let unsaved = CaptureBarPositions(offset: { _ in nil }, save: { _, _ in })
-  }
-
   /// The Capture key's toolbar and its overlay. The key opens both, armed with the last mode and
   /// target; a pick closes them. The bar's panel never becomes key: its letters come from the
   /// hotkey tap through `handle(_:)`, so the app being dictated into keeps the keyboard.
@@ -35,16 +19,15 @@
     public var onSelect: (CaptureSelection) -> Void = { _ in }
     /// The bar went up or down: the hotkey tap takes its keys only while it is up.
     public var onShownChange: (Bool) -> Void = { _ in }
-    /// Mode or target changed: kept for the next press.
-    public var onChoice: (CaptureMode, CaptureTarget) -> Void = { _, _ in }
-    private let positions: CaptureBarPositions
+    private let memory: CaptureBarMemory
     private var panel: NSPanel?
     private let model = CaptureBarModel()
     private var closing: Task<Void, Never>?
 
-    public init(mode: CaptureMode, target: CaptureTarget, positions: CaptureBarPositions = .unsaved) {
-      state = CaptureBarState(mode: mode, target: target)
-      self.positions = positions
+    /// Opens with the mode and target `memory` kept, and saves each choice and move there.
+    public init(memory: CaptureBarMemory) {
+      state = CaptureBarState(mode: memory.mode, target: memory.target)
+      self.memory = memory
       overlay.onSelect = { [weak self] selection in self?.picked(selection) }
     }
 
@@ -79,7 +62,7 @@
     /// A key from the hotkey tap or a click on the bar.
     public func handle(_ key: CaptureBarKey) {
       let before = (state.mode, state.target)
-      switch state.apply(key) {
+      switch apply(key) {
       case .none: break
       case .confirm: overlay.confirm()
       case .closed:
@@ -87,10 +70,15 @@
         return
       }
       sync()
-      if before != (state.mode, state.target) {
-        overlay.show(mode: state.mode, target: state.target)
-        onChoice(state.mode, state.target)
-      }
+      if before != (state.mode, state.target) { overlay.show(mode: state.mode, target: state.target) }
+    }
+
+    /// Applies a key to the bar's state and keeps a new mode or target for the next press.
+    func apply(_ key: CaptureBarKey) -> CaptureBarState.Effect {
+      let before = (state.mode, state.target)
+      let effect = state.apply(key)
+      if before != (state.mode, state.target) { memory.save(mode: state.mode, target: state.target) }
+      return effect
     }
 
     /// One pick per press: the bar closes once the pick has flashed.
@@ -135,7 +123,7 @@
       let visible = screen.visibleFrame
       let size = panel.frame.size
       let origin =
-        screen.displayID.flatMap(positions.offset).map {
+        screen.displayID.flatMap(memory.offset(on:)).map {
           CGPoint(x: visible.minX + $0.x, y: visible.minY + $0.y)
         }
         ?? CGPoint(x: visible.midX - size.width / 2, y: visible.minY)
@@ -148,7 +136,7 @@
       guard let panel else { return }
       var screen = panel.screen ?? Self.pointerScreen()
       if down.clickCount == 2 {
-        if let id = screen.displayID { positions.save(nil, id) }
+        if let id = screen.displayID { memory.save(nil, on: id) }
         place(panel)
         return
       }
@@ -164,11 +152,13 @@
         panel.setFrameOrigin(Self.clamp(wanted, size: panel.frame.size, in: screen.visibleFrame))
         if event?.type == .leftMouseUp { stop.pointee = true }
       }
-      let visible = screen.visibleFrame
-      if let id = screen.displayID {
-        positions.save(CGPoint(x: panel.frame.minX - visible.minX, y: panel.frame.minY - visible.minY), id)
-      }
+      if let id = screen.displayID { moved(to: panel.frame.origin, in: screen.visibleFrame, on: id) }
       logger.notice("Capture bar moved")
+    }
+
+    /// Keeps where a drag left the bar, relative to the display's visible frame.
+    func moved(to origin: CGPoint, in visible: CGRect, on display: CGDirectDisplayID) {
+      memory.save(CGPoint(x: origin.x - visible.minX, y: origin.y - visible.minY), on: display)
     }
 
     static func clamp(_ origin: CGPoint, size: CGSize, in visible: CGRect) -> CGPoint {

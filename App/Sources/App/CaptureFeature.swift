@@ -41,16 +41,13 @@
     @ObservationIgnored private var shown = CapturePillState()
 
     init() {
-      toolbar = CaptureToolbar(
-        mode: ScreenCapture.barMemory.mode, target: ScreenCapture.barMemory.target,
-        positions: ScreenCapture.barPositions)
-      toolbar.onChoice = { ScreenCapture.barMemory.save(mode: $0, target: $1) }
+      toolbar = CaptureToolbar(memory: CaptureBarMemory(.standard))
       toolbar.overlay.onDismiss = { CaptureSource.discard() }
       toolbar.onSelect = { [weak self] selection in
         guard let self, let pipeline, let session else { return }
         switch selection.mode {
         case .screenshot:
-          Self.shoot(selection, overlay: overlay, into: pipeline, session: session)
+          Self.shoot(selection, into: pipeline, session: session)
         case .video:
           guard video == nil else { return }
           overlay.holdRecording()
@@ -152,7 +149,7 @@
     /// A Capture key press.
     private func press(at pressedAt: HostTime) {
       guard gate.admitsPress else { return }
-      switch toolbar.state.press(recordingVideo: shown.isRecording) {
+      switch toolbar.state.press(recordingVideo: video != nil) {
       case .stopVideo: stopVideo()
       case .close: toolbar.close()
       case .open:
@@ -213,13 +210,9 @@
     }
 
     /// A Screenshot-mode pick: the still is taken and saved to the session. Video picks belong to the recorder.
-    static func shoot(
-      _ selection: CaptureSelection, overlay: CaptureOverlay, into pipeline: DictationPipeline,
-      session: SessionID
-    ) {
-      guard selection.mode == .screenshot else { return }
+    static func shoot(_ selection: CaptureSelection, into pipeline: DictationPipeline, session: SessionID) {
       pipeline.addScreenshot(
-        to: session, selectedAt: .now(), source: { await CaptureSource.name(for: selection.target) },
+        to: session, selectedAt: .now(), source: selection.source,
         take: { _ in
           let image = try await Screenshotter.take(selection)
           return try await Screenshotter.png(image)
@@ -238,12 +231,15 @@
         let seconds = UserDefaults.standard.double(forKey: "captureVideoCap")
         if seconds > 0 { cap = .seconds(seconds) }
       #endif
-      let recorder = VideoRecorder(selection, cap: cap, onStart: onStart, onEnd: onEnd)
+      let end = CaptureVideoEnd(onEnd)
+      let recorder = VideoRecorder(selection, cap: cap, onStart: onStart, onEnd: { end() })
       let task = pipeline.addVideo(
-        to: session, source: { await CaptureSource.name(for: selection.target) },
+        to: session, source: selection.source,
         record: { url in try await recorder.record(to: url, selectedAt: selectedAt) })
       Task {
-        guard await task.value != nil, let stoppedAt = recorder.stoppedAt else { return }
+        let saved = await task.value != nil
+        end.saveFinished(saved: saved)
+        guard saved, let stoppedAt = recorder.stoppedAt else { return }
         VideoRecorder.sealed(since: stoppedAt)
       }
       return recorder

@@ -1,6 +1,7 @@
 #if FEATURE_CAPTURE
   import CoreGraphics
   import Foundation
+  import Synchronization
 
   /// The pure parts of a capture video: its encoded size and the bound on its finish.
   public enum CaptureVideo {
@@ -60,9 +61,6 @@
     /// The session's saved captures changed: a pick saved, a video sealed or a capture removed.
     public mutating func capturesChanged(_ tally: CaptureTally) { saved = tally }
 
-    /// From the Video pick until the video ends: the Capture key stops it instead of opening the bar.
-    public var isRecording: Bool { recording }
-
     public mutating func videoPicked() { recording = true }
 
     /// A start reported after the video ended is ignored.
@@ -75,6 +73,30 @@
     public mutating func videoEnded() {
       recording = false
       videoStartedAt = nil
+    }
+  }
+
+  /// A video's end, run at most once. The recorder reports its own end, but a video that fails
+  /// before it records reports none, so the video's save task ends it too.
+  public final class CaptureVideoEnd: Sendable {
+    private let ended = Mutex(false)
+    private let action: @Sendable () -> Void
+
+    public init(_ action: @escaping @Sendable () -> Void) {
+      self.action = action
+    }
+
+    public func callAsFunction() {
+      let first = ended.withLock { ended in
+        defer { ended = true }
+        return !ended
+      }
+      if first { action() }
+    }
+
+    /// The video's save task finished; a failed one ends the video if nothing else did.
+    public func saveFinished(saved: Bool) {
+      if !saved { self() }
     }
   }
 #endif

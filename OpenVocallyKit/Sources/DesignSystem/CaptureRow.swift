@@ -12,8 +12,6 @@
     static let spacing: CGFloat = 14
     /// Wide enough to read as "more this way" rather than a cut.
     static let fade: CGFloat = 48
-    /// Below this a caption has no room for a name, so it shows only the number.
-    static let captionNameMinWidth: CGFloat = 80
     static let missingAspect: CGFloat = 1.4
     /// A screen's shape, for an image that reports no height.
     static let fallbackAspect: CGFloat = 16 / 10
@@ -41,14 +39,6 @@
     public static func width(aspect: CGFloat?) -> CGFloat {
       guard let aspect, aspect.isFinite, aspect > 0 else { return height * missingAspect }
       return min(max(height * aspect, minWidth), maxWidth)
-    }
-
-    /// "N · Source", the number alone when the tile is too narrow for a name. Without a source a
-    /// screenshot reads "Screenshot" and a video "Recording".
-    public static func caption(number: Int, source: String?, isVideo: Bool, width: CGFloat) -> String {
-      guard width >= captionNameMinWidth else { return "\(number)" }
-      let name = source ?? (isVideo ? "Recording" : "Screenshot")
-      return "\(number) · \(name)"
     }
   }
 
@@ -129,7 +119,7 @@
   public struct CaptureTile: View {
     public enum Kind: Equatable, Sendable {
       case screenshot
-      case video(duration: String)
+      case video(duration: Duration)
     }
 
     let image: NSImage?
@@ -184,8 +174,7 @@
       VStack(alignment: .leading, spacing: Space.xs.points) {
         tile
         Text(
-          CaptureTileStyle.caption(
-            number: number, source: source, isVideo: kind != .screenshot, width: width)
+          CaptureCaption.tile(number: number, source: source, isVideo: kind != .screenshot, width: width)
         )
         .textStyle(.subheadline)
         .monospacedDigit()
@@ -209,7 +198,7 @@
         }
         .overlay(alignment: .bottomLeading) {
           if case .video(let duration) = kind, !missing {
-            badge("▶ \(duration)")
+            badge("▶ " + CaptureCaption.length(duration))
           }
         }
         .shadow(
@@ -247,7 +236,7 @@
           }
         }
       } else {
-        shape.fill(.primary.opacity(CaptureTileStyle.missingFill))
+        CaptureThumbPlaceholder(isVideo: kind != .screenshot)
       }
     }
 
