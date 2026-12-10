@@ -61,10 +61,12 @@ public final class DictationPipeline: Sendable {
     /// first, so the paste waits for its file up to `DictationMachine.captureWait`. A file saved
     /// after the paste started, or after Esc, is discarded. `take` gets the pick number, which
     /// grows in pick order. `selectedAt` is the pick in the overlay, the start of CAP-02.
+    /// `source` names what the capture shows and runs alongside the take.
     @discardableResult public func addScreenshot(
-      to session: SessionID, selectedAt: HostTime, take: @escaping @Sendable (UInt64) async throws -> Data
+      to session: SessionID, selectedAt: HostTime, source: @escaping @Sendable () async -> String? = { nil },
+      take: @escaping @Sendable (UInt64) async throws -> Data
     ) -> Task<ScreenCapture?, Never> {
-      addCapture(to: session) { sink, pick in
+      addCapture(to: session, source: source) { sink, pick in
         let capture = try await sink.saveScreenshot(try await take(pick))
         Latency.screenshotSaved(selectedAt: selectedAt)
         return capture
@@ -76,13 +78,14 @@ public final class DictationPipeline: Sendable {
     /// the dictation stops. `record` writes to the URL it gets and returns the recorded length; a throw
     /// deletes the file. The task returns the sealed video, nil when it failed.
     @discardableResult public func addVideo(
-      to session: SessionID, record: @escaping @Sendable (URL) async throws -> Duration
+      to session: SessionID, source: @escaping @Sendable () async -> String? = { nil },
+      record: @escaping @Sendable (URL) async throws -> Duration
     ) -> Task<ScreenCapture?, Never> {
-      addCapture(to: session, isVideo: true) { sink, _ in try await sink.recordVideo(record) }
+      addCapture(to: session, isVideo: true, source: source) { sink, _ in try await sink.recordVideo(record) }
     }
 
     private func addCapture(
-      to session: SessionID, isVideo: Bool = false,
+      to session: SessionID, isVideo: Bool = false, source: @escaping @Sendable () async -> String?,
       save: @escaping @Sendable (ScreenCaptureSink, UInt64) async throws -> ScreenCapture
     ) -> Task<ScreenCapture?, Never> {
       let pick = lastPick.withLock { last in
@@ -94,7 +97,9 @@ public final class DictationPipeline: Sendable {
       let sink = services.screenCaptures
       return Task.detached {
         do {
-          let capture = try await save(sink, pick)
+          async let name = source()
+          var capture = try await save(sink, pick)
+          capture.source = await name
           inbox.yield(.screenCaptured(session, pick: pick, capture))
           return capture
         } catch {

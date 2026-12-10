@@ -60,13 +60,17 @@
       if Self.synthetic {
         if Self.video {
           logger.notice("harness synthetic video")
-          pipeline.addVideo(to: session) { url in try await Self.syntheticMP4(to: url) }
+          pipeline.addVideo(to: session, source: Self.mainDisplayName) { url in
+            try await Self.syntheticMP4(to: url)
+          }
         }
         for index in 0..<Self.count {
           try? await Task.sleep(for: Self.spacing)
           guard !Task.isCancelled else { return }
           logger.notice("harness synthetic screenshot \(index + 1, privacy: .public)")
-          pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in try Self.syntheticPNG(index) }
+          pipeline.addScreenshot(to: session, selectedAt: .now(), source: Self.mainDisplayName) { _ in
+            try Self.syntheticPNG(index)
+          }
         }
         return
       }
@@ -113,6 +117,11 @@
           await Self.shootScreen(to: URL(filePath: folder).appending(path: "after-\(index + 1).png"))
         }
       }
+    }
+
+    /// Names the synthetic captures by the main display, through the app's own source rule.
+    private nonisolated static let mainDisplayName: @Sendable () async -> String? = {
+      await CaptureSource.name(for: .display(CGMainDisplayID()))
     }
 
     private nonisolated static func syntheticPNG(_ index: Int) throws -> Data {

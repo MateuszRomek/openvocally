@@ -217,10 +217,12 @@
     ) {
       guard selection.mode == .screenshot else { return }
       let excluded = overlay.windowNumbers
-      pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in
-        let image = try await Screenshotter.take(selection, excluding: excluded)
-        return try await Screenshotter.png(image)
-      }
+      pipeline.addScreenshot(
+        to: session, selectedAt: .now(), source: { await CaptureSource.name(for: selection.target) },
+        take: { _ in
+          let image = try await Screenshotter.take(selection, excluding: excluded)
+          return try await Screenshotter.png(image)
+        })
     }
 
     /// A Video-mode pick: records into the session until `stop()` on the returned recorder or
@@ -236,9 +238,9 @@
         if seconds > 0 { cap = .seconds(seconds) }
       #endif
       let recorder = VideoRecorder(selection, cap: cap, onStart: onStart, onEnd: onEnd)
-      let task = pipeline.addVideo(to: session) { url in
-        try await recorder.record(to: url, selectedAt: selectedAt)
-      }
+      let task = pipeline.addVideo(
+        to: session, source: { await CaptureSource.name(for: selection.target) },
+        record: { url in try await recorder.record(to: url, selectedAt: selectedAt) })
       Task {
         guard await task.value != nil, let stoppedAt = recorder.stoppedAt else { return }
         VideoRecorder.sealed(since: stoppedAt)
