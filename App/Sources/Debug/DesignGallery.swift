@@ -637,7 +637,7 @@
         )
         .fixedSize()
         .scaleEffect(0.5, anchor: .topLeading)
-        .frame(width: 320, height: 60, alignment: .topLeading)
+        .frame(width: 400, height: 60, alignment: .topLeading)
       }
     }
 
@@ -651,7 +651,7 @@
           }
         }
         .padding(Space.s.points)
-        .frame(width: 320, height: 60, alignment: .topLeading)
+        .frame(width: 400, height: 60, alignment: .topLeading)
         .background(Color(nsColor: .white))
       }
     }
