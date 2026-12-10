@@ -218,11 +218,10 @@
       session: SessionID
     ) {
       guard selection.mode == .screenshot else { return }
-      let excluded = overlay.windowNumbers
       pipeline.addScreenshot(
         to: session, selectedAt: .now(), source: { await CaptureSource.name(for: selection.target) },
         take: { _ in
-          let image = try await Screenshotter.take(selection, excluding: excluded)
+          let image = try await Screenshotter.take(selection)
           return try await Screenshotter.png(image)
         })
     }

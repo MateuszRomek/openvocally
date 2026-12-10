@@ -129,9 +129,8 @@
     }
 
     private func setUp() async throws -> (SCContentFilter, SCStreamConfiguration) {
-      let content = try await CaptureSource.content(for: selection.target, excluding: [])
-      let (filter, frame, sourceRect) = try CaptureSource.resolve(
-        selection.target, in: content, excluding: .app)
+      let content = try await CaptureSource.content(for: selection.target)
+      let (filter, frame, sourceRect) = try CaptureSource.resolve(selection.target, in: content)
       let configuration = SCStreamConfiguration()
       configuration.showsCursor = true
       configuration.capturesAudio = false

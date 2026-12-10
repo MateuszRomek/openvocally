@@ -13,13 +13,9 @@
       case encodingFailed
     }
 
-    /// `excluding` lists window numbers to leave out on top of this app's own windows, such as
-    /// the overlay panels.
-    @concurrent static func take(_ selection: CaptureSelection, excluding: [Int]) async throws -> CGImage {
-      let excluded = Set(excluding.map(CGWindowID.init))
-      let content = try await CaptureSource.content(for: selection.target, excluding: excluded)
-      let (filter, frame, sourceRect) = try CaptureSource.resolve(
-        selection.target, in: content, excluding: .windows(excluded))
+    @concurrent static func take(_ selection: CaptureSelection) async throws -> CGImage {
+      let content = try await CaptureSource.content(for: selection.target)
+      let (filter, frame, sourceRect) = try CaptureSource.resolve(selection.target, in: content)
       let configuration = SCStreamConfiguration()
       configuration.showsCursor = false
       configuration.captureResolution = .best
