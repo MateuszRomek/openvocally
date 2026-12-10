@@ -118,7 +118,7 @@ done
 }
 [[ "$videos" =~ ^[1-5]$ ]] || {
   echo "--videos must be 1 to 5." >&2
-  exit 2
+  exit 64
 }
 if [[ -n "$video" && "$mode" != toggle ]]; then
   echo "--video needs --mode toggle: the Capture key works only in a toggle dictation." >&2

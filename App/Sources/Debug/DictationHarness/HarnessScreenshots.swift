@@ -97,6 +97,24 @@
             }
           })
       }
+      // Screenshots first: the last video records until the run stops, so nothing after it runs.
+      let area = CGPoint(x: bounds.midX - bounds.width / 4, y: bounds.midY - bounds.height / 4)
+      let end = CGPoint(x: bounds.midX + bounds.width / 4, y: bounds.midY + bounds.height / 4)
+      for index in 0..<Self.count {
+        try? await Task.sleep(for: Self.spacing)
+        guard !Task.isCancelled else { return }
+        logger.notice("harness screenshot \(index + 1, privacy: .public)")
+        toolbar.open(pressedAt: .now())
+        toolbar.handle(.mode(.screenshot))
+        toolbar.handle(.target(.area))
+        overlay.pointerDown(at: area)
+        overlay.pointerUp(at: end)
+        if let folder = UserDefaults.standard.string(forKey: "harnessOverlayShots") {
+          await Self.shootScreen(to: URL(filePath: folder).appending(path: "flash-\(index + 1).png"))
+          try? await Task.sleep(for: Self.spacing / 2)
+          await Self.shootScreen(to: URL(filePath: folder).appending(path: "after-\(index + 1).png"))
+        }
+      }
       for index in 0..<Self.videos {
         if index > 0 {
           try? await Task.sleep(for: Self.stoppedVideoLength)
@@ -114,24 +132,6 @@
         overlay.pointerDown(at: center)
         overlay.pointerUp(at: center)
         try? await Task.sleep(for: Self.spacing)
-      }
-      guard Self.count > 0 else { return }
-      let area = CGPoint(x: bounds.midX - bounds.width / 4, y: bounds.midY - bounds.height / 4)
-      let end = CGPoint(x: bounds.midX + bounds.width / 4, y: bounds.midY + bounds.height / 4)
-      for index in 0..<Self.count {
-        try? await Task.sleep(for: Self.spacing)
-        guard !Task.isCancelled else { return }
-        logger.notice("harness screenshot \(index + 1, privacy: .public)")
-        toolbar.open(pressedAt: .now())
-        toolbar.handle(.mode(.screenshot))
-        toolbar.handle(.target(.area))
-        overlay.pointerDown(at: area)
-        overlay.pointerUp(at: end)
-        if let folder = UserDefaults.standard.string(forKey: "harnessOverlayShots") {
-          await Self.shootScreen(to: URL(filePath: folder).appending(path: "flash-\(index + 1).png"))
-          try? await Task.sleep(for: Self.spacing / 2)
-          await Self.shootScreen(to: URL(filePath: folder).appending(path: "after-\(index + 1).png"))
-        }
       }
     }
 
