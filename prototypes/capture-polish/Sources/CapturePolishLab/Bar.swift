@@ -39,18 +39,42 @@ enum GroupVariant: String, CaseIterable, Identifiable {
   case e50 = "E50"
   /// As E50, plus a 50 % black fill under the glass, since the tint alone barely darkens it.
   case e50u = "E50U"
+  /// E50U with dividers between the four groups and explicit white label opacities (round 4).
+  case f = "F"
   var id: String { rawValue }
   var isGlass: Bool { self != .a }
   /// C's layout: groups split by spacing with one sliding white lozenge.
-  var slidesLozenge: Bool { self == .c || self == .e35 || self == .e50 || self == .e50u }
-  var underlay: Bool { self == .e50u }
+  var slidesLozenge: Bool { self == .c || self == .e35 || self == .e50 || self == .e50u || self == .f }
+  var underlay: Bool { self == .e50u || self == .f }
   var glassTint: Double {
     switch self {
     case .e35: 0.35
-    case .e50, .e50u: 0.5
+    case .e50, .e50u, .f: 0.5
     default: 0
     }
   }
+}
+
+/// Variant F's tunables. Increase Contrast and Reduce Transparency are simulated in the lab
+/// and OR-ed with the system settings.
+struct Tune: Equatable {
+  var increaseContrast = false
+  var reduceTransparency = false
+  var divider = 0.40
+  var dividerIC = 0.55
+  var unselected = 0.62
+  var unselectedIC = 0.80
+  static let selected = 1.0
+  static let hover = 0.88
+  static let disabled = 0.30
+  static let lozengeIC = 0.24
+  static let outlineIC = 0.30
+  static let dividerHeight: CGFloat = 20
+  static let dividerSpace: CGFloat = 10
+
+  var dividerOpacity: Double { increaseContrast ? max(dividerIC, divider) : divider }
+  var unselectedOpacity: Double { increaseContrast ? max(unselectedIC, unselected) : unselected }
+  var lozenge: Double { increaseContrast ? Tune.lozengeIC : G.lozengeFill }
 }
 
 /// Values for the glass variants C and D.
@@ -69,8 +93,10 @@ struct ControlSurface<Sh: Shape>: ViewModifier {
   let shape: Sh
   var tint = 0.0
   var underlay = false
-  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+  var simulateReduceTransparency = false
+  @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
   func body(content: Content) -> some View {
+    let reduceTransparency = systemReduceTransparency || simulateReduceTransparency
     if #available(macOS 26, *), !reduceTransparency {
       content
         .background(.black.opacity(underlay ? tint : 0), in: shape)
@@ -87,13 +113,16 @@ struct GhostLabel<Label: View>: View {
   var selected = false
   var fills = true
   var forceHover = false
+  /// F: explicit white opacities instead of the vibrant .secondary.
+  var tune: Tune? = nil
+  var disabled = false
   @ViewBuilder var label: Label
   @State private var hovering = false
   var body: some View {
     let hot = hovering || forceHover
     label
       .font(.system(size: 13, weight: .medium))
-      .foregroundStyle(selected || (!fills && hot) ? .primary : .secondary)
+      .foregroundStyle(style(hot: hot))
       .frame(height: S.itemHeight)
       .background(
         RoundedRectangle(cornerRadius: S.itemRadius)
@@ -101,45 +130,69 @@ struct GhostLabel<Label: View>: View {
       .contentShape(RoundedRectangle(cornerRadius: S.itemRadius))
       .onHover { hovering = $0 }
   }
+
+  private func style(hot: Bool) -> AnyShapeStyle {
+    guard let tune else {
+      return selected || (!fills && hot) ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary)
+    }
+    let opacity =
+      disabled ? Tune.disabled : selected ? Tune.selected : hot ? Tune.hover : tune.unselectedOpacity
+    return AnyShapeStyle(Color.white.opacity(opacity))
+  }
 }
 
 struct CaptureBarLab: View {
   let variant: GroupVariant
   let hints: Bool
   var hovered: String? = nil
+  var tune = Tune()
   @State var video = false
   @State var target = "Area"
   @Namespace private var ns
   @FocusState private var focused: Bool
 
   var body: some View {
-    HStack(spacing: variant.isGlass ? G.groupGap : S.groupGap) {
-      GhostLabel(fills: !variant.isGlass) {
+    HStack(spacing: variant == .f ? 0 : variant.isGlass ? G.groupGap : S.groupGap) {
+      GhostLabel(fills: !variant.isGlass, tune: ftune) {
         Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).frame(minWidth: 28)
       }
       .badge("esc", hints, extra: extra)
+      divider
       group {
         option("Screenshot", "camera", "S", !video, lozenge: "mode") { video = false }
         option("Video", "video", "V", video, lozenge: "mode") { video = true }
       }
+      divider
       group {
         ForEach([("Area", "rectangle.dashed", "A"), ("Window", "macwindow", "W"), ("Display", "display", "D")], id: \.0) {
           item in option(item.0, item.1, item.2, target == item.0, lozenge: "target") { target = item.0 }
         }
       }
-      GhostLabel(fills: !variant.isGlass) {
+      divider
+      GhostLabel(fills: !variant.isGlass, tune: ftune) {
         ZStack {
           Text("Record").opacity(video ? 1 : 0)
           Text("Capture").opacity(video ? 0 : 1)
         }
-        .foregroundStyle(video ? AnyShapeStyle(S.recordText) : AnyShapeStyle(.primary))
+        .foregroundStyle(video ? AnyShapeStyle(S.recordText) : variant == .f ? AnyShapeStyle(Color.white) : AnyShapeStyle(.primary))
         .padding(.horizontal, S.itemPadding)
       }
       .badge("↩", hints, extra: extra)
     }
     .padding(S.inset)
     .background { if !variant.isGlass { solidSurface } }
-    .modifier(GlassIfNeeded(on: variant.isGlass, tint: variant.glassTint, underlay: variant.underlay, shape: RoundedRectangle(cornerRadius: G.radius, style: .continuous)))
+    .modifier(
+      GlassIfNeeded(
+        on: variant.isGlass, tint: variant.glassTint, underlay: variant.underlay,
+        reduceTransparency: tune.reduceTransparency,
+        shape: RoundedRectangle(cornerRadius: G.radius, style: .continuous))
+    )
+    .overlay {
+      if variant == .f && tune.increaseContrast {
+        RoundedRectangle(cornerRadius: G.radius, style: .continuous)
+          .strokeBorder(.white.opacity(Tune.outlineIC), lineWidth: 1)
+      }
+    }
     .environment(\.colorScheme, .dark)
     .fixedSize()
     .focusable()
@@ -163,6 +216,16 @@ struct CaptureBarLab: View {
   }
 
   private var extra: CGFloat { variant.isGlass ? 0 : S.groupPadding }
+  private var ftune: Tune? { variant == .f ? tune : nil }
+
+  @ViewBuilder private var divider: some View {
+    if variant == .f {
+      Rectangle()
+        .fill(.white.opacity(tune.dividerOpacity))
+        .frame(width: 1, height: Tune.dividerHeight)
+        .padding(.horizontal, Tune.dividerSpace)
+    }
+  }
 
   private var solidSurface: some View {
     let shape = RoundedRectangle(cornerRadius: S.radius, style: .continuous)
@@ -180,7 +243,7 @@ struct CaptureBarLab: View {
       HStack(spacing: 0, content: content)
         .padding(S.groupPadding)
         .background(shape.fill(.white.opacity(S.groupFill)))
-    case .c, .e35, .e50, .e50u:
+    case .c, .e35, .e50, .e50u, .f:
       HStack(spacing: G.itemGap, content: content)
     case .d:
       if #available(macOS 26, *) {
@@ -195,7 +258,7 @@ struct CaptureBarLab: View {
     _ title: String, _ icon: String, _ key: String, _ selected: Bool, lozenge: String,
     _ action: @escaping () -> Void
   ) -> some View {
-    GhostLabel(selected: selected, fills: !variant.isGlass, forceHover: hovered == title) {
+    GhostLabel(selected: selected, fills: !variant.isGlass, forceHover: hovered == title, tune: ftune) {
       HStack(spacing: S.itemSpacing) {
         Image(systemName: icon).font(.system(size: 15))
         Text(title)
@@ -210,7 +273,7 @@ struct CaptureBarLab: View {
 
   private func lozengeView(_ id: String) -> some View {
     RoundedRectangle(cornerRadius: S.itemRadius, style: .continuous)
-      .fill(.white.opacity(G.lozengeFill))
+      .fill(.white.opacity(variant == .f ? tune.lozenge : G.lozengeFill))
       .matchedGeometryEffect(id: id, in: ns)
   }
 }
@@ -236,14 +299,23 @@ struct GlassIfNeeded<Sh: Shape>: ViewModifier {
   let on: Bool
   var tint = 0.0
   var underlay = false
+  var reduceTransparency = false
   let shape: Sh
   func body(content: Content) -> some View {
-    if on { content.modifier(ControlSurface(shape: shape, tint: tint, underlay: underlay)) } else { content }
+    if on {
+      content.modifier(
+        ControlSurface(
+          shape: shape, tint: tint, underlay: underlay,
+          simulateReduceTransparency: reduceTransparency))
+    } else {
+      content
+    }
   }
 }
 
 /// Three backdrops so glass legibility is judged honestly.
-enum Backdrop: String {
+enum Backdrop: String, CaseIterable, Identifiable {
+  var id: String { rawValue }
   case dark, light, color
 
   @ViewBuilder var view: some View {

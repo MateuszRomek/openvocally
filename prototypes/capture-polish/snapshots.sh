@@ -28,6 +28,14 @@ bar-E50U-light bar-E50U-light
 bar-E50U-dark bar-E50U-dark
 bar-E50U-color bar-E50U-color
 bar-E50U-light-hover bar-E-hover-light
+bar-F-dark bar-F-dark
+bar-F-light bar-F-light
+bar-F-color bar-F-color
+bar-F-light-ic bar-F-light-ic
+bar-F-light-rt bar-F-light-rt
+bar-F-light-hover bar-F-hover-light
+bar-F-dark-hints bar-F-hints
+lab lab-F
 pill-1 pill-1
 pill-3-video pill-3-video
 pill-recording pill-recording
