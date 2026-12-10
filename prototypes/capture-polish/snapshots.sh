@@ -5,12 +5,19 @@ out=${1:?OUTDIR}
 cd "$(dirname "$0")"
 swift build
 bin=.build/debug/CapturePolishLab
-while read -r scene name; do
-  "$bin" --scene "$scene" --snapshot "$out/$name.png"
+while read -r scene name flag; do
+  "$bin" --scene "$scene" --snapshot "$out/$name.png" $flag
 done <<'L'
-bar-A bar-groups-A
-bar-B bar-groups-B
-bar-hints bar-groups-hints
+bar-A-hover bar-A-hover
+bar-C-dark bar-C-dark
+bar-C-light bar-C-light
+bar-C-color bar-C-color
+bar-C-hover bar-C-hover
+bar-C-hints bar-C-hints
+bar-C-dark bar-C-inactive --inactive
+bar-D-dark bar-D-dark
+bar-D-light bar-D-light
+bar-D-color bar-D-color
 pill-1 pill-1
 pill-3-video pill-3-video
 pill-recording pill-recording

@@ -2,7 +2,8 @@ import AppKit
 import SwiftUI
 
 /// `swift run CapturePolishLab [--scene NAME] [--snapshot PATH]`
-/// Scenes: bar-A, bar-B, bar-hints, pill-1, pill-3-video, pill-recording, hover-3, hover-trash,
+/// Bar scenes: bar-<A|C|D>[-dark|-light|-color][-hover|-hints], e.g. bar-C-light, bar-A-hover.
+/// Pill scenes: pill-1, pill-3-video, pill-recording, hover-3, hover-trash,
 /// hover-2, hover-7. With no scene it opens the bar variants and a live pill (hover it).
 struct Root: View {
   let scene: String
@@ -24,9 +25,7 @@ struct Root: View {
   var body: some View {
     Group {
       switch scene {
-      case "bar-A": CaptureBarLab(variant: .a, hints: false)
-      case "bar-B": CaptureBarLab(variant: .b, hints: false)
-      case "bar-hints": CaptureBarLab(variant: .a, hints: true)
+      case let bar where bar.hasPrefix("bar-"): BarScene(spec: bar)
       case "pill-1", "pill-3-video": NotchScene(captures: $captures)
       case "pill-recording": NotchScene(captures: $captures, recording: true)
       case "hover-3", "hover-7": NotchScene(captures: $captures, forceHover: true)
@@ -40,8 +39,12 @@ struct Root: View {
       default:
         HStack(alignment: .top, spacing: 0) {
           VStack(spacing: 0) {
-            CaptureBarLab(variant: .a, hints: false)
-            CaptureBarLab(variant: .b, hints: false)
+            ForEach([Backdrop.dark, .light, .color], id: \.self) { backdrop in
+              HStack(spacing: 0) {
+                ForEach(GroupVariant.allCases) { CaptureBarLab(variant: $0, hints: false) }
+              }
+              .background(backdrop.view)
+            }
           }
           VStack {
             NotchScene(captures: $captures)
@@ -71,9 +74,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     window.contentView = NSHostingView(rootView: Root(scene: scene))
     window.setContentSize(window.contentView!.fittingSize)
     window.center()
-    window.makeKeyAndOrderFront(nil)
     self.window = window
-    NSApp.activate()
+    if args.contains("--inactive") {
+      window.orderFrontRegardless()
+    } else {
+      window.makeKeyAndOrderFront(nil)
+      NSApp.activate()
+    }
     if let path = value("--snapshot") {
       DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
         let task = Process()
@@ -89,6 +96,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
 
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+}
+
+/// One bar over one backdrop, parsed from `bar-<variant>[-backdrop][-hover|-hints]`.
+struct BarScene: View {
+  let spec: String
+  var body: some View {
+    let parts = spec.split(separator: "-").map(String.init)
+    let variant = GroupVariant(rawValue: parts.count > 1 ? parts[1] : "C") ?? .c
+    let backdrop = parts.compactMap(Backdrop.init(rawValue:)).first ?? .dark
+    CaptureBarLab(
+      variant: variant, hints: parts.contains("hints"),
+      hovered: parts.contains("hover") ? "Video" : nil
+    )
+    .background(backdrop.view)
+  }
 }
 
 let app = NSApplication.shared
