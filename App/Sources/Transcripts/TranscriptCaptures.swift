@@ -237,7 +237,7 @@
   /// The Quick Look panel's controller for one transcript's captures. It sits after the window in
   /// the responder chain, takes the panel in `beginPreviewPanelControl` and gives it back in
   /// `endPreviewPanelControl`; the panel's arrow keys move through `files`.
-  @MainActor final class CaptureQuickLook: NSResponder, QLPreviewPanelDataSource, QLPreviewPanelDelegate {
+  @MainActor final class CaptureQuickLook: NSResponder, QLPreviewPanelDataSource {
     private var files: [URL] = []
     private var startIndex = 0
     private var controlling = false
@@ -267,6 +267,7 @@
       }
       nextResponder = nil
       self.window = nil
+      files = []
     }
 
     func toggle(_ file: URL, among files: [URL]) {
@@ -283,6 +284,7 @@
         panel.reloadData()
         panel.currentPreviewItemIndex = startIndex
       } else {
+        panel.updateController()
         panel.makeKeyAndOrderFront(nil)
       }
     }
@@ -292,7 +294,6 @@
     override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) {
       controlling = true
       panel.dataSource = self
-      panel.delegate = self
       panel.reloadData()
       panel.currentPreviewItemIndex = startIndex
     }
@@ -300,7 +301,7 @@
     override func endPreviewPanelControl(_ panel: QLPreviewPanel!) {
       controlling = false
       panel.dataSource = nil
-      panel.delegate = nil
+      files = []
     }
 
     nonisolated func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int {
