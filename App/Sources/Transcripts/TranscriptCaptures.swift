@@ -289,19 +289,25 @@
       }
     }
 
-    override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { !files.isEmpty }
-
-    override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) {
-      controlling = true
-      panel.dataSource = self
-      panel.reloadData()
-      panel.currentPreviewItemIndex = startIndex
+    nonisolated override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool {
+      MainActor.assumeIsolated { !files.isEmpty }
     }
 
-    override func endPreviewPanelControl(_ panel: QLPreviewPanel!) {
-      controlling = false
-      panel.dataSource = nil
-      files = []
+    nonisolated override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) {
+      MainActor.assumeIsolated {
+        controlling = true
+        panel.dataSource = self
+        panel.reloadData()
+        panel.currentPreviewItemIndex = startIndex
+      }
+    }
+
+    nonisolated override func endPreviewPanelControl(_ panel: QLPreviewPanel!) {
+      MainActor.assumeIsolated {
+        controlling = false
+        panel.dataSource = nil
+        files = []
+      }
     }
 
     nonisolated func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int {
