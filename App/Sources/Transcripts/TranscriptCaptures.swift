@@ -81,7 +81,8 @@
           aspect = missing ? nil : await videoAspect(attachment.file)
         }
         loaded.append(
-          SavedCapture(file: attachment.file, kind: kind, source: capture.source, missing: missing, aspect: aspect))
+          SavedCapture(
+            file: attachment.file, kind: kind, source: capture.source, missing: missing, aspect: aspect))
       }
       return loaded
     }

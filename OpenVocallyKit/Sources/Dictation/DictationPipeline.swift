@@ -67,9 +67,9 @@ public final class DictationPipeline: Sendable {
       to session: SessionID, selectedAt: HostTime, source: @escaping @Sendable () async -> String? = { nil },
       take: @escaping @Sendable (UInt64) async throws -> Data
     ) -> Task<ScreenCapture?, Never> {
-      addCapture(to: session, source: source, captured: { Latency.screenshotSaved(selectedAt: selectedAt) }) {
-        sink, pick in try await sink.saveScreenshot(try await take(pick))
-      }
+      addCapture(
+        to: session, source: source, captured: { Latency.screenshotSaved(selectedAt: selectedAt) },
+        save: { sink, pick in try await sink.saveScreenshot(try await take(pick)) })
     }
 
     /// Records a video for `session` into a file the capture store reserves, as one pick. The

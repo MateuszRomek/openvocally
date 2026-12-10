@@ -171,7 +171,9 @@
       RoundedRectangle(cornerRadius: Radius.small.points, style: .continuous)
     }
     private var width: CGFloat {
-      missing ? CaptureTileStyle.width(aspect: nil) : CaptureTileStyle.width(aspect: aspect ?? image.map(Self.aspect))
+      missing
+        ? CaptureTileStyle.width(aspect: nil)
+        : CaptureTileStyle.width(aspect: aspect ?? image.map(Self.aspect))
     }
 
     private static func aspect(_ image: NSImage) -> CGFloat {
