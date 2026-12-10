@@ -50,15 +50,6 @@
 
     public var isShown: Bool { state.isShown }
 
-    /// Off once the dictation has its one video.
-    public var offersVideo: Bool {
-      get { state.offersVideo }
-      set {
-        state.offersVideo = newValue
-        sync()
-      }
-    }
-
     /// `pressedAt` is the Capture key's press, the start of CAP-01.
     public func open(pressedAt: HostTime) {
       closing?.cancel()
@@ -120,7 +111,6 @@
       model.video = state.mode == .video
       model.target = state.target
       model.showsHints = state.showsHints
-      model.offersVideo = state.offersVideo
     }
 
     private func makePanel() -> NSPanel {
@@ -133,7 +123,6 @@
       let panel = NonActivatingPanel.overlay(size: size)
       panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
       panel.ignoresMouseEvents = false
-      panel.sharingType = .none
       hosting.frame = NSRect(origin: .zero, size: size)
       panel.contentView = hosting
       self.panel = panel
@@ -216,7 +205,6 @@
     var video = false
     var target = CaptureTarget.area
     var showsHints = false
-    var offersVideo = true
     var choose: (CaptureBarItem) -> Void = { _ in }
     var capture: () -> Void = {}
     var close: () -> Void = {}
@@ -228,7 +216,6 @@
     var body: some View {
       CaptureBar(
         video: model.video, target: CaptureToolbar.item(for: model.target), showsHints: model.showsHints,
-        offersVideo: model.offersVideo,
         increasedContrast: NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? true : nil,
         choose: model.choose, capture: model.capture, close: model.close, drag: model.drag)
     }

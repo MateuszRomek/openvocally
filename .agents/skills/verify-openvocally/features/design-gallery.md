@@ -9,7 +9,7 @@ A Debug-only window that shows every design token and DesignSystem component in 
 - `gallery-components` buttons, status, tags, copy button, icon buttons and key caps.
 - `gallery-panels` panel layouts.
 - `gallery-motion` the named animations with Play buttons.
-- `gallery-capture-pill` Debug `FEATURE_CAPTURE` only: the capture pill with screenshots and a recording video, plain and under Reduce Motion. Shoot it with `scripts/design/gallery-shots.sh capture-pill`; it is not in the default section list.
+- `gallery-capture-pill` Debug `FEATURE_CAPTURE` only: the capture pill closed (a video poster included), hovered open into its list, with a trash hovered, and with seven captures scrolling. Shoot it with `scripts/design/gallery-shots.sh capture-pill`; it is not in the default section list.
 - `gallery-language` the speech language control and picker: current language, search and the list in each state.
 
 ## How to get to it (user POV)

@@ -40,23 +40,25 @@
     }
   }
 
-  /// What the capture pill shows of the screenshots and the one video, as the Capture key feeds it.
+  /// What the capture pill shows of the saved captures and the video recording now, as the
+  /// Capture key feeds it.
   /// A video counts only from its first frame to its end, so the pill stops counting at the cap
   /// or a failure even while the dictation goes on.
   public struct CapturePillState: Sendable, Equatable {
-    private var screenshots = CaptureTally.empty
+    private var saved = CaptureTally.empty
     private var videoStartedAt: Date?
     private var recording = false
 
     public init() {}
 
     public var tally: CaptureTally {
-      var tally = screenshots
+      var tally = saved
       tally.videoStartedAt = videoStartedAt
       return tally
     }
 
-    public mutating func screenshotsChanged(_ tally: CaptureTally) { screenshots = tally }
+    /// The session's saved captures changed: a pick saved, a video sealed or a capture removed.
+    public mutating func capturesChanged(_ tally: CaptureTally) { saved = tally }
 
     /// From the Video pick until the video ends: the Capture key stops it instead of opening the bar.
     public var isRecording: Bool { recording }

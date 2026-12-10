@@ -14,10 +14,14 @@
   /// area of the main display each time, so each pick flashes and closes the bar and the
   /// screenshots are saved with the run's transcript. The pointer is simulated; the real cursor
   /// never moves. `-harnessVideo YES` first opens it in Video and Display, clicks the main display
-  /// and records it until the run stops; `-captureVideoCap S` shortens the cap.
+  /// and records it until the run stops; `-captureVideoCap S` shortens the cap. `-harnessVideos N`
+  /// records N videos one after another in the same dictation: each but the last is stopped
+  /// after two seconds, as the Capture key stops it.
   @MainActor final class HarnessScreenshots {
     static var count: Int { UserDefaults.standard.integer(forKey: "harnessScreenshots") }
     static var video: Bool { UserDefaults.standard.bool(forKey: "harnessVideo") }
+    static var videos: Int { video ? max(1, UserDefaults.standard.integer(forKey: "harnessVideos")) : 0 }
+    private static let stoppedVideoLength = Duration.seconds(2)
     static var isRequested: Bool { count > 0 || video }
     private static let spacing = Duration.milliseconds(600)
 
@@ -31,7 +35,6 @@
     init?(pipeline: DictationPipeline) {
       guard Self.isRequested else { return nil }
       self.pipeline = pipeline
-      overlay.excludedFromCapture = !UserDefaults.standard.bool(forKey: "captureProbeShareable")
     }
 
     func observe(_ update: DictationUpdate) {
@@ -58,11 +61,12 @@
 
     private func pick(in session: SessionID) async {
       if Self.synthetic {
-        if Self.video {
-          logger.notice("harness synthetic video")
+        for index in 0..<Self.videos {
+          logger.notice("harness synthetic video \(index + 1, privacy: .public)")
           pipeline.addVideo(to: session, source: Self.mainDisplayName) { url in
             try await Self.syntheticMP4(to: url)
           }
+          try? await Task.sleep(for: Self.spacing)
         }
         for index in 0..<Self.count {
           try? await Task.sleep(for: Self.spacing)
@@ -85,21 +89,15 @@
         self?.recorder = CaptureFeature.record(
           selection, into: pipeline, session: session,
           onStart: { _ in logger.notice("harness video started") },
-          onEnd: { logger.notice("harness video ended") })
+          onEnd: { [weak self] in
+            logger.notice("harness video ended")
+            Task { @MainActor in
+              self?.recorder = nil
+              self?.overlay.endRecording()
+            }
+          })
       }
-      if Self.video {
-        toolbar.open(pressedAt: .now())
-        toolbar.handle(.mode(.video))
-        toolbar.handle(.target(.display))
-        try? await Task.sleep(for: Self.spacing)
-        guard !Task.isCancelled else { return }
-        let center = CGPoint(x: bounds.midX, y: bounds.midY)
-        overlay.pointerDown(at: center)
-        overlay.pointerUp(at: center)
-        try? await Task.sleep(for: Self.spacing)
-        toolbar.offersVideo = false
-      }
-      guard Self.count > 0 else { return }
+      // Screenshots first: the last video records until the run stops, so nothing after it runs.
       let area = CGPoint(x: bounds.midX - bounds.width / 4, y: bounds.midY - bounds.height / 4)
       let end = CGPoint(x: bounds.midX + bounds.width / 4, y: bounds.midY + bounds.height / 4)
       for index in 0..<Self.count {
@@ -116,6 +114,24 @@
           try? await Task.sleep(for: Self.spacing / 2)
           await Self.shootScreen(to: URL(filePath: folder).appending(path: "after-\(index + 1).png"))
         }
+      }
+      for index in 0..<Self.videos {
+        if index > 0 {
+          try? await Task.sleep(for: Self.stoppedVideoLength)
+          guard !Task.isCancelled else { return }
+          logger.notice("harness video stopped")
+          recorder?.stop()
+          while recorder != nil, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
+        }
+        toolbar.open(pressedAt: .now())
+        toolbar.handle(.mode(.video))
+        toolbar.handle(.target(.display))
+        try? await Task.sleep(for: Self.spacing)
+        guard !Task.isCancelled else { return }
+        let center = CGPoint(x: bounds.midX, y: bounds.midY)
+        overlay.pointerDown(at: center)
+        overlay.pointerUp(at: center)
+        try? await Task.sleep(for: Self.spacing)
       }
     }
 
@@ -174,7 +190,7 @@
       return .seconds(1)
     }
 
-    /// `-harnessOverlayShots <folder>` with `-captureProbeShareable YES`: the main display with
+    /// `-harnessOverlayShots <folder>`: the main display with
     /// the overlay on it, once during a pick's flash and once after it.
     @concurrent private static func shootScreen(to url: URL) async {
       do {

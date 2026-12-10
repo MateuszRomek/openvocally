@@ -17,8 +17,6 @@
     public var onSelect: (CaptureSelection) -> Void = { _ in }
     /// Called when a shown overlay goes away.
     public var onDismiss: () -> Void = {}
-    /// Off only for a Debug probe that screenshots the overlay itself.
-    public var excludedFromCapture = true
     public private(set) var mode = CaptureMode.screenshot
     public private(set) var target = CaptureTarget.area
 
@@ -200,7 +198,6 @@
         panel.level = .statusBar
         panel.ignoresMouseEvents = false
         panel.acceptsMouseMovedEvents = true
-        panel.sharingType = excludedFromCapture ? .none : .readOnly
         let model = ScrimModel()
         model.insets = EdgeInsets(
           top: screen.frame.maxY - screen.visibleFrame.maxY, leading: 0,

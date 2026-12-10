@@ -6,7 +6,7 @@ usage() {
 Usage: scripts/latency/dictation-harness.sh [--runs N] [--fixture ID] [--mode ptt|toggle] [--model ID|all]
                                            [--paste recorder|receiver] [--screenshots N]
                                            [--paste-last all|drop-one|drop-all]
-                                           [--video CAP]
+                                           [--video CAP] [--videos N]
 
 Proves the real dictation pipeline, overlay and speech model without a human, a microphone,
 Accessibility or a real paste. Builds the Debug app and launches it with -dictationHarness:
@@ -48,6 +48,9 @@ the fixture's reference. The overlay shows briefly on screen; no key event is po
              display in Video mode and record it until the run stops or CAP seconds pass (1 to
              300; 300 is the app's cap). Videos are kept in the evidence with captures.txt, and
              the latency table adds CAP-03 (pick to first frame) and CAP-04 (stop to sealed).
+  --videos   with --video: record N videos (1 to 5, default 1) one after another in each run;
+             each but the last stops after two seconds. Without --fixture, more than one
+             video, or a video with screenshots, plays en-long: en-short ends before them.
   TIMEOUT    seconds to wait for the app to finish (default 300)
 
 The app writes history to a scratch data folder under TMPDIR, never the real one, and reads
@@ -68,6 +71,7 @@ model=""
 paste="recorder"
 screenshots=0
 video=""
+videos=1
 paste_last=""
 while (($# > 0)); do
   case "$1" in
@@ -75,20 +79,21 @@ while (($# > 0)); do
       usage
       exit 0
       ;;
-    --runs | --fixture | --mode | --model | --paste | --screenshots | --video | --paste-last)
+    --runs | --fixture | --mode | --model | --paste | --screenshots | --video | --videos | --paste-last)
       (($# >= 2)) || {
         echo "Missing value for $1" >&2
         exit 64
       }
       case "$1" in
         --runs) runs="$2" ;;
-        --fixture) fixture_id="$2" ;;
+        --fixture) fixture_id="$2" fixture_set=1 ;;
         --mode) mode="$2" ;;
         --model) model="$2" ;;
         --paste) paste="$2" ;;
         --screenshots) screenshots="$2" ;;
         --paste-last) paste_last="$2" ;;
         --video) video="$2" ;;
+        --videos) videos="$2" ;;
       esac
       shift 2
       ;;
@@ -112,6 +117,14 @@ done
   echo "--video must be 1 to 300 seconds." >&2
   exit 64
 }
+[[ "$videos" =~ ^[1-5]$ ]] || {
+  echo "--videos must be 1 to 5." >&2
+  exit 64
+}
+if [[ -n "$video" && -z "${fixture_set:-}" ]] && ((videos > 1 || screenshots > 0)); then
+  fixture_id=en-long
+  echo "Playing en-long: en-short ends before these captures do." >&2
+fi
 if [[ -n "$video" && "$mode" != toggle ]]; then
   echo "--video needs --mode toggle: the Capture key works only in a toggle dictation." >&2
   exit 64
@@ -127,6 +140,10 @@ if [[ -n "$paste_last" ]]; then
   }
   if [[ "$paste" != receiver || "$runs" != 1 ]] || ((screenshots == 0)); then
     echo "--paste-last needs --paste receiver, --screenshots N and --runs 1." >&2
+    exit 64
+  fi
+  if [[ -n "$video" ]]; then
+    echo "--paste-last does not combine with --video: its check counts only screenshots." >&2
     exit 64
   fi
 fi
@@ -167,7 +184,7 @@ esac
 
 if [[ "${DEBUG_APP_LOCK_HELD:-}" != 1 ]]; then
   exec scripts/with-debug-app.sh scripts/latency/dictation-harness.sh --runs "$runs" --fixture "$fixture_id" \
-    --mode "$mode" --paste "$paste" --screenshots "$screenshots" ${video:+--video "$video"} ${model:+--model "$model"} \
+    --mode "$mode" --paste "$paste" --screenshots "$screenshots" ${video:+--video "$video" --videos "$videos"} ${model:+--model "$model"} \
     ${paste_last:+--paste-last "$paste_last"}
 fi
 
@@ -253,11 +270,11 @@ json.dump(scenario, sys.stdout, ensure_ascii=False)
     # CAPTURE_SHAREABLE=1 saves the display with the overlay on it after each pick.
     if [[ "${CAPTURE_SHAREABLE:-}" == 1 ]]; then
       mkdir -p "$scratch/overlay"
-      receiver_args+=(-captureProbeShareable YES -harnessOverlayShots "$scratch/overlay")
+      receiver_args+=(-harnessOverlayShots "$scratch/overlay")
     fi
   fi
   if [[ -n "$video" ]]; then
-    receiver_args+=(-harnessVideo YES -captureVideoCap "$video")
+    receiver_args+=(-harnessVideo YES -harnessVideos "$videos" -captureVideoCap "$video")
   fi
   if [[ -n "$paste_last" ]]; then
     receiver_args+=(-harnessPasteLast "$paste_last")
@@ -349,6 +366,7 @@ print("receiver: %d pastes arrived for %d runs; app Accessibility granted: %s" %
     len(received), len(runs), summary.get("accessibilityTrusted")))
 shots = int(sys.argv[3])
 paste_last = sys.argv[4]
+videos = int(sys.argv[5])
 if paste_last:
     received, again = received[:shots + 1], received[shots + 1:]
     kept = {"all": shots, "drop-one": shots - 1, "drop-all": 0}[paste_last]
@@ -361,18 +379,21 @@ if paste_last:
         paste_last, kept, len(again), "ok" if last_ok else "MISMATCH"))
 texts = [paste for paste in received if "text" in paste]
 ok = len(texts) == len(runs) and all(paste.get("text") == run["text"] for paste, run in zip(texts, runs))
-if shots > 0:
-    images = [paste for paste in received if "text" not in paste]
-    ok = ok and len(received) == len(runs) * (shots + 1) and all(
-        "text" in paste for paste in received[shots::shots + 1]) and all(
-        paste.get("imageBytes") and paste.get("fileURLs") for paste in images)
-    print("receiver: %d screenshot pastes, each before the text of its run" % len(images))
+captures = shots + videos
+if captures > 0:
+    files = [paste for paste in received if "text" not in paste]
+    images = [paste for paste in files if paste.get("imageBytes")]
+    ok = ok and len(received) == len(runs) * (captures + 1) and all(
+        "text" in paste for paste in received[captures::captures + 1]) and all(
+        paste.get("fileURLs") for paste in files) and len(images) == len(runs) * shots
+    print("receiver: %d screenshot and %d video pastes, each before the text of its run" % (
+        len(images), len(files) - len(images)))
 for paste in received:
     print("  arrived types: %s" % ", ".join(paste.get("types", [])))
 if not ok:
     print("receiver: the text that arrived differs from the text of the runs, or a paste is missing")
 sys.exit(0 if ok and (not paste_last or last_ok) else 1)
-' "$results" "$received" "$screenshots" "$paste_last" || status=1
+' "$results" "$received" "$screenshots" "$paste_last" "$([[ -n "$video" ]] && echo "$videos" || echo 0)" || status=1
     if [[ "$(front)" != "$front_before" ]]; then
       echo "receiver: the frontmost app changed from $front_before to $(front)." >&2
       status=1

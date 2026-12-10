@@ -42,8 +42,8 @@ public struct DictationMachine: Sendable {
       var picked: [UInt64: ScreenCapture] = [:]
       /// Picks still being taken or saved. The paste waits for them.
       var pending: Set<UInt64> = []
-      /// The pick of the dictation's video, which waits `videoWait` instead of `captureWait`.
-      var videoPick: UInt64?
+      /// The picks of the dictation's videos, which wait `videoWait` instead of `captureWait`.
+      var videoPicks: Set<UInt64> = []
       /// The processed text, held while `pending` is not empty.
       var held: Transcript?
 
@@ -188,7 +188,7 @@ public struct DictationMachine: Sendable {
         if !session.pending.isEmpty {
           session.held = transcript
           state = .active(session)
-          let videoPending = session.videoPick.map(session.pending.contains) == true
+          let videoPending = !session.pending.isDisjoint(with: session.videoPicks)
           let wait = videoPending ? Self.videoWait : Self.captureWait
           return [.expireCaptureWait(id, after: wait)]
         }
@@ -233,7 +233,7 @@ public struct DictationMachine: Sendable {
           return []
         }
         session.pending.insert(pick)
-        if isVideo { session.videoPick = pick }
+        if isVideo { session.videoPicks.insert(pick) }
         state = .active(session)
         return []
       case .screenCaptured(let id, let pick, let capture):
@@ -249,6 +249,13 @@ public struct DictationMachine: Sendable {
       case .captureWaitExpired(let id):
         guard case .active(let session) = state, session.id == id, let held = session.held else { return [] }
         return startPaste(session, held)
+      case .captureRemoved(let id, let fileName):
+        guard case .active(var session) = state, session.id == id, session.transcript == nil,
+          let pick = session.picked.first(where: { $0.value.fileName == fileName })?.key,
+          let capture = session.picked.removeValue(forKey: pick)
+        else { return [] }
+        state = .active(session)
+        return [.discardCaptures([capture])]
     #endif
     case .terminalDisplayEnded(let id):
       switch state {

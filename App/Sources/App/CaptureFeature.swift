@@ -28,11 +28,15 @@
     @ObservationIgnored private var gate = CaptureGate(enabled: false)
     @ObservationIgnored private var hotkeys: Hotkeys?
     @ObservationIgnored private lazy var pill = CapturePillPanel(
-      press: { [weak self] in self?.press(at: .now()) },
+      remove: { [weak self] fileName in
+        guard let self, let session else { return }
+        pipeline?.removeCapture(fileName, from: session)
+      },
       stop: { [weak self] in self?.stopVideo() },
       discard: { [weak self] in self?.discardVideo() })
     @ObservationIgnored private var session: SessionID?
-    /// The dictation's one video, from its pick until it ends.
+    /// The video recording now, from its pick until it ends. A dictation records any number of
+    /// videos, one at a time.
     @ObservationIgnored private var video: VideoRecorder?
     @ObservationIgnored private var shown = CapturePillState()
 
@@ -50,7 +54,6 @@
         case .video:
           guard video == nil else { return }
           overlay.holdRecording()
-          toolbar.offersVideo = false
           shown.videoPicked()
           video = Self.record(
             selection, into: pipeline, session: session,
@@ -146,7 +149,7 @@
       if !gate.admitsPress { endDictationCapture() }
     }
 
-    /// A Capture key press or a click on the screenshots pill.
+    /// A Capture key press.
     private func press(at pressedAt: HostTime) {
       guard gate.admitsPress else { return }
       switch toolbar.state.press(recordingVideo: shown.isRecording) {
@@ -171,7 +174,7 @@
     }
 
     private func capturesChanged(_ captures: [DictationCore.ScreenCapture]) {
-      shown.screenshotsChanged(CaptureTally(captures, in: folder))
+      shown.capturesChanged(CaptureTally(captures, in: folder))
       capturesDidChange(shown.tally)
     }
 
@@ -203,7 +206,6 @@
     private func endDictationCapture() {
       overlay.endRecording()
       toolbar.close()
-      toolbar.offersVideo = true
       video?.stop()
       video = nil
       shown = CapturePillState()
@@ -216,11 +218,10 @@
       session: SessionID
     ) {
       guard selection.mode == .screenshot else { return }
-      let excluded = overlay.windowNumbers
       pipeline.addScreenshot(
         to: session, selectedAt: .now(), source: { await CaptureSource.name(for: selection.target) },
         take: { _ in
-          let image = try await Screenshotter.take(selection, excluding: excluded)
+          let image = try await Screenshotter.take(selection)
           return try await Screenshotter.png(image)
         })
     }

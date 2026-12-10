@@ -35,9 +35,9 @@ Never use it for latency: the guest has no Neural Engine and a paravirtual GPU.
            in its own paste in the composer. captures.txt lists the guest's Captures folder.
            The screenshots are generated PNGs saved through the capture pipeline: in the guest,
            ScreenCaptureKit asks for a picker bypass that no one is there to allow.
-  VIDEO    Debug FEATURE_CAPTURE: 1 adds a video picked before the screenshots, a generated
-           one-second MP4 saved through the video path. It counts as one more capture: in the
-           composer its paste must carry a video file. Captures are checked in the app's paste
+  VIDEO    Debug FEATURE_CAPTURE: N (1 to 5) adds N videos picked one after another before the
+           screenshots, each a generated one-second MP4 saved through the video path. Each counts
+           as one more capture: in the composer its paste must carry a video file. Captures are checked in the app's paste
            order (paste-order.txt), which is pick order, not the seal order of the file names.
 EOF
 }
@@ -103,7 +103,7 @@ mode=pushToTalk
 if ((shots > 0 || video > 0)); then
   mode=toggle
   shot_args="-harnessScreenshots $shots -harnessSyntheticShots YES"
-  ((video > 0)) && shot_args+=" -harnessVideo YES"
+  ((video > 0)) && shot_args+=" -harnessVideo YES -harnessVideos $video"
 fi
 python3 -I -c '
 import json, sys
@@ -146,7 +146,7 @@ pasted = open(sys.argv[2], encoding="utf-8").read().strip()
 runs = [r for r in results if "run" in r]
 summary = results[-1]
 text = runs[0]["text"].strip() if runs else ""
-shots = int(sys.argv[4]) + min(int(sys.argv[8]), 1)
+shots = int(sys.argv[4]) + int(sys.argv[8])
 names = open(sys.argv[7], encoding="utf-8").read().split() or open(sys.argv[5], encoding="utf-8").read().split()
 if sys.argv[6] == "composer-paste":
     pastes = [json.loads(line) for line in pasted.splitlines() if line.strip()]
@@ -154,7 +154,7 @@ if sys.argv[6] == "composer-paste":
     images = [p for p in pastes[:-1] if any(f["type"].startswith(media) for f in p["files"])]
     videos = [p for p in pastes[:-1] if any(f["type"].startswith("video/") for f in p["files"])]
     arrived = bool(pastes) and pastes[-1]["text"].strip() == text and len(images) == shots == len(pastes) - 1
-    arrived = arrived and len(videos) == min(int(sys.argv[8]), 1)
+    arrived = arrived and len(videos) == int(sys.argv[8])
     notes = ["pastes: %d, file pastes before the text: %d" % (len(pastes), len(images))]
     notes += ["paste %d files: %s" % (i + 1, [f["type"] for f in p["files"]]) for i, p in enumerate(pastes)]
 else:

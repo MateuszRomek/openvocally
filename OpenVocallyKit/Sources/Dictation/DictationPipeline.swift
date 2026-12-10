@@ -83,6 +83,12 @@ public final class DictationPipeline: Sendable {
       addCapture(to: session, isVideo: true, source: source) { sink, _ in try await sink.recordVideo(record) }
     }
 
+    /// Takes a saved capture out of `session` before its paste: it is not pasted or saved, and
+    /// its file is deleted. Ignored once the paste started.
+    public func removeCapture(_ fileName: String, from session: SessionID) {
+      inboxContinuation.yield(.captureRemoved(session, fileName: fileName))
+    }
+
     private func addCapture(
       to session: SessionID, isVideo: Bool = false, source: @escaping @Sendable () async -> String?,
       captured: @escaping @Sendable () -> Void = {},

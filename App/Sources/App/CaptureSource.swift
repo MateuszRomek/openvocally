@@ -16,14 +16,6 @@
       case targetGone
     }
 
-    /// What a display filter leaves out besides the target.
-    enum Exclusion {
-      /// These windows and every window of this app.
-      case windows(Set<CGWindowID>)
-      /// Every window of this app, as a video's filter leaves out the app itself.
-      case app
-    }
-
     private static let cached = Mutex<Task<Snapshot, any Error>?>(nil)
 
     /// Starts the one shareable content query of an overlay session, so a pick does not wait
@@ -77,17 +69,13 @@
       cached.withLock { $0 = nil }
     }
 
-    /// The prefetched content, queried again when it misses the target or a window to leave out,
-    /// or when a picked window moved or resized since.
-    static func content(for target: CaptureSelection.Target, excluding: Set<CGWindowID>)
-      async throws -> SCShareableContent
-    {
+    /// The prefetched content, queried again when it misses the target or when a picked window
+    /// moved or resized since.
+    static func content(for target: CaptureSelection.Target) async throws -> SCShareableContent {
       if let content = try? await cached.withLock({ $0 })?.value.content {
-        let live = liveWindows(target)
         let served = target.isServed(
           byWindows: Dictionary(content.windows.map { ($0.windowID, $0.frame) }) { first, _ in first },
-          displays: Set(content.displays.map(\.displayID)), liveFrame: live.frame,
-          leavingOut: excluding.union(live.own))
+          displays: Set(content.displays.map(\.displayID)), liveFrame: liveFrame(target))
         if served { return content }
       }
       let task = Task.detached { try await query() }
@@ -95,31 +83,19 @@
       return try await task.value.content
     }
 
-    /// This app's on-screen windows now, and the frame of a window target now.
-    private static func liveWindows(_ target: CaptureSelection.Target)
-      -> (own: Set<CGWindowID>, frame: CGRect?)
-    {
-      let list =
-        CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-        as? [[CFString: Any]] ?? []
-      let pid = ProcessInfo.processInfo.processIdentifier
-      var own: Set<CGWindowID> = []
-      var frame: CGRect?
-      for info in list {
-        guard let id = info[kCGWindowNumber] as? CGWindowID else { continue }
-        if info[kCGWindowOwnerPID] as? pid_t == pid { own.insert(id) }
-        if case .window(id) = target, let bounds = info[kCGWindowBounds] as? NSDictionary {
-          frame = CGRect(dictionaryRepresentation: bounds as CFDictionary)
-        }
-      }
-      return (own, frame)
+    /// The frame of a window target now; nil for a display or area, or a window that is gone.
+    private static func liveFrame(_ target: CaptureSelection.Target) -> CGRect? {
+      guard case .window(let id) = target,
+        let info = (CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[CFString: Any]])?.first,
+        info[kCGWindowNumber] as? CGWindowID == id, let bounds = info[kCGWindowBounds] as? NSDictionary
+      else { return nil }
+      return CGRect(dictionaryRepresentation: bounds as CFDictionary)
     }
 
     /// The filter for `target`, the target's frame in global points and, for an area, the
-    /// region of its display to keep.
-    static func resolve(
-      _ target: CaptureSelection.Target, in content: SCShareableContent, excluding: Exclusion
-    )
+    /// region of its display to keep. A display or area leaves out this whole app, so windows it
+    /// opens after the listing (the bar, pill and dimming panels) stay out too.
+    static func resolve(_ target: CaptureSelection.Target, in content: SCShareableContent)
       throws(Failure) -> (filter: SCContentFilter, frame: CGRect, sourceRect: CGRect?)
     {
       switch target {
@@ -128,12 +104,12 @@
         return (SCContentFilter(desktopIndependentWindow: window), window.frame, nil)
       case .display(let id):
         let display = try display(id, in: content)
-        return (filter(display, content, excluding), display.frame, nil)
+        return (filter(display, content), display.frame, nil)
       case .area(let rect, let id):
         let display = try display(id, in: content)
         let frame = rect.intersection(display.frame)
         return (
-          filter(display, content, excluding), frame,
+          filter(display, content), frame,
           frame.offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)
         )
       }
@@ -146,20 +122,10 @@
       return display
     }
 
-    private static func filter(_ display: SCDisplay, _ content: SCShareableContent, _ excluding: Exclusion)
-      -> SCContentFilter
-    {
+    private static func filter(_ display: SCDisplay, _ content: SCShareableContent) -> SCContentFilter {
       let pid = ProcessInfo.processInfo.processIdentifier
-      switch excluding {
-      case .windows(let excluded):
-        let own = content.windows.filter {
-          excluded.contains($0.windowID) || $0.owningApplication?.processID == pid
-        }
-        return SCContentFilter(display: display, excludingWindows: own)
-      case .app:
-        let own = content.applications.filter { $0.processID == pid }
-        return SCContentFilter(display: display, excludingApplications: own, exceptingWindows: [])
-      }
+      let own = content.applications.filter { $0.processID == pid }
+      return SCContentFilter(display: display, excludingApplications: own, exceptingWindows: [])
     }
   }
 #endif

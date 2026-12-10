@@ -28,12 +28,10 @@
   extension CaptureSelection.Target {
     /// Whether screen content listed when the overlay opened still serves a pick of this target.
     /// A window must not have moved or resized since, so `liveFrame` is its frame now, nil when
-    /// it is gone. `leavingOut` must all be listed, this app's windows on screen now included.
+    /// it is gone.
     public func isServed(
-      byWindows windows: [CGWindowID: CGRect], displays: Set<CGDirectDisplayID>, liveFrame: CGRect?,
-      leavingOut: Set<CGWindowID>
+      byWindows windows: [CGWindowID: CGRect], displays: Set<CGDirectDisplayID>, liveFrame: CGRect?
     ) -> Bool {
-      guard leavingOut.isSubset(of: windows.keys) else { return false }
       switch self {
       case .window(let id): return liveFrame != nil && windows[id] == liveFrame
       case .display(let id), .area(_, let id): return displays.contains(id)

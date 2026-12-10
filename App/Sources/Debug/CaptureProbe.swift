@@ -17,11 +17,7 @@
     static var isRequested: Bool { path != nil }
 
     static func run(_ toolbar: CaptureToolbar) async {
-      let overlay = toolbar.overlay
       guard let path else { return }
-      // `-captureProbeShareable YES` lets screencapture see the panels, for screenshots of the
-      // overlay; without it a capture of a panel proves it is left out.
-      overlay.excludedFromCapture = !UserDefaults.standard.bool(forKey: "captureProbeShareable")
       toolbar.onSelect = { selection in
         logger.notice("probe picked \(String(describing: selection), privacy: .public)")
       }
