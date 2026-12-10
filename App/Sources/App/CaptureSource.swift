@@ -1,13 +1,9 @@
 #if FEATURE_CAPTURE
-  import AppKit
   import CoreGraphics
   import DictationCore
   import Foundation
   import ScreenCaptureKit
   import Synchronization
-  import os
-
-  private let logger = Logger(subsystem: "com.openvocally.app", category: "capture")
 
   /// The shareable content of one overlay session and the content filter of a pick, shared by
   /// screenshots and videos. Each keeps only its own stream configuration.
@@ -31,37 +27,6 @@
     private static func query() async throws -> Snapshot {
       Snapshot(
         content: try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true))
-    }
-
-    /// The app or display a capture of `target` shows, for its caption, read from the window
-    /// list at the pick. Window titles are never read.
-    static func name(for target: CaptureSelection.Target) async -> String? {
-      let list =
-        CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-        as? [[CFString: Any]] ?? []
-      let pid = ProcessInfo.processInfo.processIdentifier
-      let windows = list.compactMap { info -> CaptureWindow? in
-        guard let id = info[kCGWindowNumber] as? CGWindowID, info[kCGWindowLayer] as? Int == 0,
-          info[kCGWindowOwnerPID] as? pid_t != pid, info[kCGWindowAlpha] as? Double ?? 0 > 0,
-          let bounds = info[kCGWindowBounds] as? NSDictionary,
-          let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary)
-        else { return nil }
-        return CaptureWindow(id: id, frame: frame, app: info[kCGWindowOwnerName] as? String)
-      }
-      var displayNames: [CGDirectDisplayID: String] = [:]
-      if case .display = target {
-        displayNames = await MainActor.run {
-          Dictionary(
-            NSScreen.screens.compactMap { screen in
-              (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID)
-                .map { ($0, screen.localizedName) }
-            }
-          ) { first, _ in first }
-        }
-      }
-      let name = target.sourceName(windows: windows) { displayNames[$0] }
-      logger.debug("Capture source: \(name ?? "none", privacy: .private)")
-      return name
     }
 
     /// Drops the overlay session's content, so the next session lists the screen afresh.

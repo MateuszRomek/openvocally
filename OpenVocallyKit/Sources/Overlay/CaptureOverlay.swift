@@ -181,6 +181,11 @@
     private func pick(_ selection: CaptureSelection) {
       guard !hasPicked else { return }
       hasPicked = true
+      var selection = selection
+      selection.source = selection.target.sourceName(windows: targeting.windows) { id in
+        NSScreen.screens.first { $0.displayID == id }?.localizedName
+      }
+      logger.debug("Capture source: \(selection.source ?? "none", privacy: .private)")
       logger.notice("Capture picked: \(Self.logName(of: selection), privacy: .public)")
       picked = targeting.frame(of: selection).map {
         CaptureHighlight(rect: $0, kind: Self.highlightKind(of: selection))
@@ -382,7 +387,7 @@
   }
 
   extension NSScreen {
-    var displayID: CGDirectDisplayID? {
+    public var displayID: CGDirectDisplayID? {
       deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
     }
   }

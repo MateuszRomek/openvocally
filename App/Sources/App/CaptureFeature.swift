@@ -216,7 +216,7 @@
     ) {
       guard selection.mode == .screenshot else { return }
       pipeline.addScreenshot(
-        to: session, selectedAt: .now(), source: { await CaptureSource.name(for: selection.target) },
+        to: session, selectedAt: .now(), source: selection.source,
         take: { _ in
           let image = try await Screenshotter.take(selection)
           return try await Screenshotter.png(image)
@@ -237,7 +237,7 @@
       #endif
       let recorder = VideoRecorder(selection, cap: cap, onStart: onStart, onEnd: onEnd)
       let task = pipeline.addVideo(
-        to: session, source: { await CaptureSource.name(for: selection.target) },
+        to: session, source: selection.source,
         record: { url in try await recorder.record(to: url, selectedAt: selectedAt) })
       Task {
         guard await task.value != nil, let stoppedAt = recorder.stoppedAt else { return }

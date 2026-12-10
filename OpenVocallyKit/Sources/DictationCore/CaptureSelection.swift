@@ -18,10 +18,14 @@
 
     public let mode: CaptureMode
     public let target: Target
+    /// The app or display the capture shows, named by the overlay at the pick from the window
+    /// list it targets with.
+    public var source: String?
 
-    public init(mode: CaptureMode, target: Target) {
+    public init(mode: CaptureMode, target: Target, source: String? = nil) {
       self.mode = mode
       self.target = target
+      self.source = source
     }
   }
 
