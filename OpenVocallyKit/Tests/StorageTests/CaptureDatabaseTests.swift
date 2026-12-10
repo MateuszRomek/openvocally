@@ -26,7 +26,8 @@ struct CaptureDatabaseTests {
       captures: [
         screenshot(first),
         ScreenCapture(
-          fileName: second, kind: .video(duration: .milliseconds(4_250)), createdAt: 1_700_000_001_000),
+          fileName: second, kind: .video(duration: .milliseconds(4_250)), createdAt: 1_700_000_001_000,
+          source: "Safari"),
         screenshot(third),
       ])
   }
@@ -39,6 +40,7 @@ struct CaptureDatabaseTests {
     #expect(captures.map(\.fileName) == [first, second, third])
     #expect(captures[1].kind == .video(duration: .milliseconds(4_250)))
     #expect(captures[0].kind == .screenshot)
+    #expect(captures.map(\.source) == [nil, "Safari", nil])
   }
 
   @Test func aTranscriptWithoutCapturesReadsNone() async throws {

@@ -20,6 +20,8 @@ public enum TextStyle: String, CaseIterable, Sendable {
   case code
   case overlayLabel
   case overlayGlyph
+  /// A badge over a capture tile, such as a video's length: white on a dark capsule.
+  case captureBadge
 
   var font: Font {
     switch self {
@@ -37,6 +39,7 @@ public enum TextStyle: String, CaseIterable, Sendable {
     case .code: .caption.monospaced()
     case .overlayLabel: .system(size: 12, weight: .medium)
     case .overlayGlyph: .system(size: 11, weight: .semibold)
+    case .captureBadge: .system(size: 11, weight: .medium).monospacedDigit()
     }
   }
 
@@ -49,7 +52,7 @@ public enum TextStyle: String, CaseIterable, Sendable {
     case .title3: 15
     case .headline, .body: 13
     case .callout, .overlayLabel: 12
-    case .subheadline, .overlayGlyph: 11
+    case .subheadline, .overlayGlyph, .captureBadge: 11
     case .footnote, .caption, .code: 10
     case .numeral: 28
     }

@@ -2,20 +2,6 @@
   import CoreGraphics
   import DictationCore
 
-  /// A window the overlay can ring, in global top-left points.
-  public struct CaptureWindow: Sendable, Equatable {
-    public let id: CGWindowID
-    public let frame: CGRect
-    /// The owning app's name, when the window list gives it without Screen Recording.
-    public let app: String?
-
-    public init(id: CGWindowID, frame: CGRect, app: String? = nil) {
-      self.id = id
-      self.frame = frame
-      self.app = app
-    }
-  }
-
   /// Turns pointer positions into a selection. Windows are front to back, displays and windows
   /// in global top-left points.
   public struct CaptureTargeting: Sendable {

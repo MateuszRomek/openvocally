@@ -179,7 +179,7 @@
           #if FEATURE_CAPTURE
             case .capturePill: CapturePillSection()
             case .captureScrim: CaptureScrimSection(increasedContrast: increasedContrast)
-            case .captureStrip: CaptureStripSection()
+            case .captureStrip: CaptureStripSection(increasedContrast: increasedContrast)
             case .captureBar: CaptureBarSection(increasedContrast: increasedContrast)
             case .captureStopWing: CaptureStopWingSection()
           #endif
@@ -222,6 +222,7 @@
       case .code: "~/Library/Application Support"
       case .overlayLabel: "Transcribing"
       case .overlayGlyph: "Paste ⌘V"
+      case .captureBadge: "▶ 0:42"
       default: "Hold the shortcut and speak."
       }
     }
@@ -430,30 +431,81 @@
 
   #if FEATURE_CAPTURE
     private struct CaptureStripSection: View {
-      private static let shots = (1...3).map {
-        PasteAttachment(file: URL(filePath: "/gallery/shot-\($0).png"), kind: .image)
+      let increasedContrast: Bool
+
+      private struct Sample {
+        let width: CGFloat
+        let height: CGFloat
+        let color: NSColor
+        let source: String?
+        var video: String?
+        var missing = false
       }
 
-      /// A stand-in screenshot: a window on a desktop.
-      nonisolated static func sample() -> NSImage {
-        NSImage(size: CGSize(width: 160, height: 100), flipped: false) { rect in
-          NSColor.systemTeal.setFill()
+      private static let samples: [Sample] = [
+        Sample(width: 1600, height: 1000, color: .systemTeal, source: "Xcode"),
+        Sample(width: 1200, height: 900, color: .systemOrange, source: "Safari"),
+        Sample(width: 1920, height: 1080, color: .systemPurple, source: nil, video: "0:42"),
+        Sample(width: 600, height: 1000, color: .systemGreen, source: "Messages"),
+        Sample(width: 2400, height: 800, color: .systemBlue, source: "Studio Display"),
+        Sample(width: 1000, height: 1000, color: .systemPink, source: "Figma"),
+        Sample(width: 1440, height: 900, color: .systemIndigo, source: nil),
+        Sample(width: 1280, height: 800, color: .systemBrown, source: "Terminal"),
+        Sample(width: 1600, height: 1000, color: .systemRed, source: "Notes"),
+      ]
+
+      /// A stand-in capture: a window on a desktop.
+      nonisolated static func sample(
+        width: CGFloat = 160, height: CGFloat = 100, color: NSColor = .systemTeal
+      )
+        -> NSImage
+      {
+        NSImage(size: CGSize(width: width, height: height), flipped: false) { rect in
+          color.setFill()
           rect.fill()
           NSColor.windowBackgroundColor.setFill()
-          NSBezierPath(roundedRect: rect.insetBy(dx: 20, dy: 16), xRadius: 6, yRadius: 6).fill()
+          NSBezierPath(
+            roundedRect: rect.insetBy(dx: rect.width / 8, dy: rect.height / 6), xRadius: 6, yRadius: 6
+          ).fill()
           return true
         }
       }
 
+      private func row(
+        _ samples: [Sample], hovered: Int? = nil, focused: Int? = nil
+      ) -> some View {
+        CaptureRow(count: samples.count) {
+          ForEach(Array(samples.enumerated()), id: \.offset) { index, sample in
+            CaptureTile(
+              image: sample.missing
+                ? nil : Self.sample(width: sample.width, height: sample.height, color: sample.color),
+              kind: sample.video.map { .video(duration: $0) } ?? .screenshot, number: index + 1,
+              source: sample.source, missing: sample.missing, hovered: index == hovered,
+              focusRing: index == focused, increasedContrast: increasedContrast)
+          }
+        }
+        .frame(width: 320, alignment: .leading)  // allowed: fits a gallery column, like a narrow detail pane
+        .clipped()
+      }
+
       var body: some View {
         VStack(alignment: .leading, spacing: Space.l.points) {
-          SectionTitle(text: "Captures strip")
-          SectionHeader(title: "Screenshots", detail: "Three thumbnails, then one unreadable")
-          CaptureStrip(items: Self.shots) { file in
-            file.lastPathComponent == "shot-3.png" ? nil : Self.sample()
-          }
-          SectionHeader(title: "Video", detail: "A player, empty here")
-          CaptureStrip(items: [PasteAttachment(file: URL(filePath: "/gallery/clip.mp4"), kind: .video)])
+          SectionTitle(text: "Captures row")
+          SectionHeader(title: "One", detail: "A single screenshot")
+          row(Array(Self.samples.prefix(1)))
+          SectionHeader(title: "Three", detail: "Screenshots and a video, in capture order")
+          row(Array(Self.samples.prefix(3)))
+          SectionHeader(title: "Nine", detail: "Overflow fades at the trailing edge")
+          row(Self.samples)
+          SectionHeader(title: "Video", detail: "Length badge; no source reads Recording")
+          row([Self.samples[2]])
+          SectionHeader(title: "Missing", detail: "A deleted file between two screenshots")
+          row([
+            Self.samples[0], Sample(width: 1, height: 1, color: .clear, source: "Safari", missing: true),
+            Self.samples[1],
+          ])
+          SectionHeader(title: "Hover and focus", detail: "Tile 1 hovered, tile 2 focused")
+          row(Array(Self.samples.prefix(3)), hovered: 0, focused: 1)
         }
       }
     }
@@ -867,6 +919,7 @@
       case .onboardingStep: "An onboarding step slides in from the trailing side."
       case .onboardingExit: "The step that leaves, faster than the one that arrives."
       case .hoverExpand: "A control widens in place on hover. No bounce."
+      case .lift: "A capture tile lifts 1 pt under the pointer."
       }
     }
   }

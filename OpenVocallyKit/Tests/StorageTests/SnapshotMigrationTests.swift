@@ -88,6 +88,10 @@ struct SnapshotMigrationTests {
     let hasCaptureRows = snapshot.name.localizedStandardCompare("v3") != .orderedAscending
     #expect(try value("SELECT COUNT(*) FROM captures", as: Int.self) == (hasCaptureRows ? 2 : 0))
     #expect(try value("SELECT COUNT(*) FROM capture_trash", as: Int.self) == 0)
+    let hasSources = snapshot.name.localizedStandardCompare("v4") != .orderedAscending
+    #expect(
+      try value("SELECT COUNT(*) FROM captures WHERE source IS NOT NULL", as: Int.self)
+        == (hasSources ? 1 : 0))
   }
 
   @Test(arguments: snapshots())
@@ -111,7 +115,9 @@ struct SnapshotMigrationTests {
         session: SessionID(raw: 2), mode: .pushToTalk, pressedAt: now, recordingDuration: .seconds(2),
         transcript: try #require(Transcript("Zażółć gęślą jaźń\nsecond line")), target: nil,
         captures: [
-          screenshot("20231114-221420-000-000000000001.png", at: 1_700_000_060_000),
+          ScreenCapture(
+            fileName: "20231114-221420-000-000000000001.png", kind: .screenshot, createdAt: 1_700_000_060_000,
+            source: "Xcode"),
           ScreenCapture(
             fileName: "20231114-221421-000-000000000002.mp4", kind: .video(duration: .seconds(3)),
             createdAt: 1_700_000_061_000),

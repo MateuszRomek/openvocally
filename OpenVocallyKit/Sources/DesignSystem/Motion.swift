@@ -39,6 +39,8 @@ public enum Motion: String, CaseIterable, Sendable {
   case onboardingExit
   /// A control widens in place on hover to show more, such as the Stop wing of a recording.
   case hoverExpand
+  /// A tile lifts 1 pt with a shadow under the pointer. Decoration: instant under Reduce Motion.
+  case lift
 
   public var animation: Animation {
     switch self {
@@ -57,6 +59,7 @@ public enum Motion: String, CaseIterable, Sendable {
     case .onboardingStep: .spring(response: 0.42, dampingFraction: 0.9)
     case .onboardingExit: .timingCurve(0.23, 1, 0.32, 1, duration: 0.18)
     case .hoverExpand: .spring(response: 0.3, dampingFraction: 1)
+    case .lift: .easeOut(duration: 0.12)
     }
   }
 
@@ -72,7 +75,7 @@ public enum Motion: String, CaseIterable, Sendable {
     case .keyCap: .easeOut(duration: 0.1)
     case .onboardingIntro, .onboardingStep: .easeInOut(duration: 0.2)
     case .onboardingExit, .hoverExpand: .easeOut(duration: 0.15)
-    case .meter, .keyboard: nil
+    case .meter, .keyboard, .lift: nil
     }
   }
 

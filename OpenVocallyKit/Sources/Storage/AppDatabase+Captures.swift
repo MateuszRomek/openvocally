@@ -47,7 +47,7 @@ import GRDB
         try Row.fetchAll(
           db,
           sql: """
-            SELECT file_name, kind, created_at, duration_ms FROM captures
+            SELECT file_name, kind, created_at, duration_ms, source FROM captures
             WHERE transcript_id = ? ORDER BY ordinal
             """,
           arguments: [transcriptID]
@@ -55,7 +55,7 @@ import GRDB
           let durationMs: Int64? = row[3]
           let kind: ScreenCapture.Kind =
             if let durationMs { .video(duration: .milliseconds(durationMs)) } else { .screenshot }
-          return ScreenCapture(fileName: row[0], kind: kind, createdAt: row[2])
+          return ScreenCapture(fileName: row[0], kind: kind, createdAt: row[2], source: row[4])
         }
       }
     }
