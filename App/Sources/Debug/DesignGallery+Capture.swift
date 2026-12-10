@@ -48,14 +48,14 @@
       let height: CGFloat
       let color: NSColor
       let source: String?
-      var video: String?
+      var video: Duration?
       var missing = false
     }
 
     private static let samples: [Sample] = [
       Sample(width: 1600, height: 1000, color: .systemTeal, source: "Xcode"),
       Sample(width: 1200, height: 900, color: .systemOrange, source: "Safari"),
-      Sample(width: 1920, height: 1080, color: .systemPurple, source: nil, video: "0:42"),
+      Sample(width: 1920, height: 1080, color: .systemPurple, source: nil, video: .seconds(42)),
       Sample(width: 600, height: 1000, color: .systemGreen, source: "Messages"),
       Sample(width: 2400, height: 800, color: .systemBlue, source: "Studio Display"),
       Sample(width: 1000, height: 1000, color: .systemPink, source: "Figma"),

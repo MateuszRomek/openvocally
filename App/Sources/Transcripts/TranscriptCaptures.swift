@@ -76,8 +76,7 @@
           kind = .screenshot
           aspect = missing ? nil : imageAspect(attachment.file)
         case .video(let duration):
-          kind = .video(
-            duration: Duration.seconds(duration.components.seconds).formatted(.time(pattern: .minuteSecond)))
+          kind = .video(duration: duration)
           aspect = missing ? nil : await videoAspect(attachment.file)
         }
         loaded.append(
@@ -109,23 +108,8 @@
     /// first frame.
     @concurrent static func thumbnail(_ capture: SavedCapture) async -> NSImage? {
       guard !capture.missing else { return nil }
-      let maxPixels = CaptureTileStyle.maxWidth * 2
-      let image: CGImage?
-      switch capture.kind {
-      case .screenshot:
-        guard let source = CGImageSourceCreateWithURL(capture.file as CFURL, nil) else { return nil }
-        let options: [CFString: Any] = [
-          kCGImageSourceCreateThumbnailFromImageAlways: true,
-          kCGImageSourceThumbnailMaxPixelSize: maxPixels,
-          kCGImageSourceCreateThumbnailWithTransform: true,
-        ]
-        image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
-      case .video:
-        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: capture.file))
-        generator.appliesPreferredTrackTransform = true
-        generator.maximumSize = CGSize(width: maxPixels, height: maxPixels)
-        image = try? await generator.image(at: .zero).image
-      }
+      let image = await CaptureThumbnail.load(
+        file: capture.file, isVideo: capture.kind != .screenshot, maxPixels: CaptureTileStyle.maxWidth * 2)
       return image.map { NSImage(cgImage: $0, size: CGSize(width: $0.width, height: $0.height)) }
     }
   }
@@ -140,10 +124,9 @@
 
     private var name: String { capture.file.lastPathComponent }
     private var label: String {
-      let kind = capture.kind == .screenshot ? "Screenshot" : "Recording"
-      return [
-        "\(kind) \(number)", capture.source, capture.missing ? "deleted" : nil,
-      ].compactMap(\.self).joined(separator: ", ")
+      CaptureCaption.accessibilityLabel(
+        number: number, source: capture.source, isVideo: capture.kind != .screenshot,
+        missing: capture.missing)
     }
 
     var body: some View {

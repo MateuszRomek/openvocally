@@ -1,5 +1,4 @@
 #if FEATURE_CAPTURE
-  import AVFoundation
   import AppKit
   import DesignSystem
   import DictationCore
@@ -79,20 +78,11 @@
       let side = CapturePill.openSize(rows: 1).height * scale * 2
       let isVideo = item.video != nil
       Task {
-        let image =
-          isVideo
-          ? await Self.poster(of: file, maxPixels: side) : await Self.thumbnail(of: file, maxPixels: side)
+        let image = await CaptureThumbnail.load(file: file, isVideo: isVideo, maxPixels: side)
         guard let image, tally.items.contains(where: { $0.fileName == item.fileName }) else { return }
         let size = CGSize(width: CGFloat(image.width) / scale, height: CGFloat(image.height) / scale)
         model.thumbnails[item.fileName] = NSImage(cgImage: image, size: size)
       }
-    }
-
-    @concurrent private static func poster(of url: URL, maxPixels: CGFloat) async -> CGImage? {
-      let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
-      generator.appliesPreferredTrackTransform = true
-      generator.maximumSize = CGSize(width: maxPixels, height: maxPixels)
-      return try? await generator.image(at: .zero).image
     }
 
     private func displayScale() -> CGFloat {
@@ -101,16 +91,6 @@
         NSScreen.screens.first { $0.frame.minX <= anchor.notch.midX && anchor.notch.midX < $0.frame.maxX }
       }
       return (screen ?? NSScreen.main)?.backingScaleFactor ?? 2
-    }
-
-    @concurrent private static func thumbnail(of url: URL, maxPixels: CGFloat) async -> CGImage? {
-      guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
-      let options: [CFString: Any] = [
-        kCGImageSourceCreateThumbnailFromImageAlways: true,
-        kCGImageSourceCreateThumbnailWithTransform: true,
-        kCGImageSourceThumbnailMaxPixelSize: maxPixels,
-      ]
-      return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }
 
     private func makePanel() -> NSPanel {

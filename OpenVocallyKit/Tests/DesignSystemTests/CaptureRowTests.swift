@@ -6,14 +6,34 @@
 
   struct CaptureRowTests {
     @Test func aCaptionNamesTheSourceOrFallsBackToTheKind() {
-      #expect(CaptureTileStyle.caption(number: 2, source: "Xcode", isVideo: false, width: 150) == "2 · Xcode")
+      #expect(CaptureCaption.tile(number: 2, source: "Xcode", isVideo: false, width: 150) == "2 · Xcode")
       #expect(
-        CaptureTileStyle.caption(number: 1, source: nil, isVideo: false, width: 150) == "1 · Screenshot")
-      #expect(CaptureTileStyle.caption(number: 3, source: nil, isVideo: true, width: 150) == "3 · Recording")
+        CaptureCaption.tile(number: 1, source: nil, isVideo: false, width: 150) == "1 · Screenshot")
+      #expect(CaptureCaption.tile(number: 3, source: nil, isVideo: true, width: 150) == "3 · Recording")
     }
 
     @Test func aNarrowTileShowsOnlyItsNumber() {
-      #expect(CaptureTileStyle.caption(number: 4, source: "Xcode", isVideo: false, width: 64) == "4")
+      #expect(CaptureCaption.tile(number: 4, source: "Xcode", isVideo: false, width: 64) == "4")
+    }
+
+    @Test func thePillRowNamesTheSourceOrAVideosLength() {
+      #expect(CaptureCaption.detail(source: "Safari", video: nil) == "Safari")
+      #expect(CaptureCaption.detail(source: nil, video: nil) == "Screenshot")
+      #expect(CaptureCaption.detail(source: "Safari", video: .seconds(42)) == "Recording · 0:42")
+    }
+
+    @Test func aVideosLengthCountsWholeSeconds() {
+      #expect(CaptureCaption.length(.milliseconds(41_700)) == "0:41")
+      #expect(CaptureCaption.length(.seconds(75)) == "1:15")
+    }
+
+    @Test func voiceOverReadsTheKindNumberSourceAndAMissingFile() {
+      #expect(
+        CaptureCaption.accessibilityLabel(number: 2, source: "Xcode", isVideo: false, missing: false)
+          == "Screenshot 2, Xcode")
+      #expect(
+        CaptureCaption.accessibilityLabel(number: 3, source: nil, isVideo: true, missing: true)
+          == "Recording 3, deleted")
     }
 
     @Test func tileWidthKeepsTheAspectWithinBounds() {
