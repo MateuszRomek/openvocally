@@ -120,6 +120,10 @@ public final class AppDatabase: Sendable {
           BEGIN INSERT OR IGNORE INTO capture_trash(file_name) VALUES (old.file_name); END;
           """)
     }
+    // The app or display a capture shows. Rows saved before stay NULL.
+    migrator.registerMigration("v4") { db in
+      try db.execute(sql: "ALTER TABLE captures ADD COLUMN source TEXT")
+    }
     return migrator
   }
 
@@ -146,12 +150,12 @@ public final class AppDatabase: Sendable {
       for (ordinal, capture) in entry.captures.enumerated() {
         try db.execute(
           sql: """
-            INSERT INTO captures (transcript_id, ordinal, kind, file_name, created_at, duration_ms)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO captures (transcript_id, ordinal, kind, file_name, created_at, duration_ms, source)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
           arguments: [
             transcriptID, ordinal, capture.kind.storedName, capture.fileName, capture.createdAt,
-            capture.kind.durationMilliseconds,
+            capture.kind.durationMilliseconds, capture.source,
           ])
       }
       // Parakeet reports no transcript duration, so effective time falls back to recording time.

@@ -12,11 +12,15 @@ public struct ScreenCapture: Sendable, Equatable {
   public let kind: Kind
   /// Unix time in milliseconds.
   public let createdAt: Int64
+  /// The app or display the capture shows, for its caption. Nil when no single app covers it
+  /// or it was taken before sources were kept. Never a window title.
+  public var source: String?
 
-  package init(fileName: String, kind: Kind, createdAt: Int64) {
+  package init(fileName: String, kind: Kind, createdAt: Int64, source: String? = nil) {
     self.fileName = fileName
     self.kind = kind
     self.createdAt = createdAt
+    self.source = source
   }
 }
 
