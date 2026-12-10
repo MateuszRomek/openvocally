@@ -60,16 +60,15 @@ public final class DictationPipeline: Sendable {
     /// Takes a screenshot for `session` and saves it, off the caller's actor. The pick is sent
     /// first, so the paste waits for its file up to `DictationMachine.captureWait`. A file saved
     /// after the paste started, or after Esc, is discarded. `take` gets the pick number, which
-    /// grows in pick order. `selectedAt` is the pick in the overlay, the start of CAP-02.
+    /// grows in pick order. `selectedAt` is the pick in the overlay, the start of CAP-02, which ends once the file is
+    /// saved and its source named.
     /// `source` names what the capture shows and runs alongside the take.
     @discardableResult public func addScreenshot(
       to session: SessionID, selectedAt: HostTime, source: @escaping @Sendable () async -> String? = { nil },
       take: @escaping @Sendable (UInt64) async throws -> Data
     ) -> Task<ScreenCapture?, Never> {
-      addCapture(to: session, source: source) { sink, pick in
-        let capture = try await sink.saveScreenshot(try await take(pick))
-        Latency.screenshotSaved(selectedAt: selectedAt)
-        return capture
+      addCapture(to: session, source: source, captured: { Latency.screenshotSaved(selectedAt: selectedAt) }) {
+        sink, pick in try await sink.saveScreenshot(try await take(pick))
       }
     }
 
@@ -86,6 +85,7 @@ public final class DictationPipeline: Sendable {
 
     private func addCapture(
       to session: SessionID, isVideo: Bool = false, source: @escaping @Sendable () async -> String?,
+      captured: @escaping @Sendable () -> Void = {},
       save: @escaping @Sendable (ScreenCaptureSink, UInt64) async throws -> ScreenCapture
     ) -> Task<ScreenCapture?, Never> {
       let pick = lastPick.withLock { last in
@@ -100,6 +100,7 @@ public final class DictationPipeline: Sendable {
           async let name = source()
           var capture = try await save(sink, pick)
           capture.source = await name
+          captured()
           inbox.yield(.screenCaptured(session, pick: pick, capture))
           return capture
         } catch {

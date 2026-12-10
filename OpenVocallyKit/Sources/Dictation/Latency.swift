@@ -42,7 +42,7 @@ public enum Latency {
   }
 
   #if FEATURE_CAPTURE
-    /// CAP-02: a pick in the capture overlay to its screenshot saved under its final name.
+    /// CAP-02: a pick in the capture overlay to its screenshot saved under its final name and its source named.
     static func screenshotSaved(selectedAt: HostTime) {
       let ms = HostTime.now().milliseconds(since: selectedAt)
       signposter.emitEvent("CAP-02", "ms=\(ms, format: .fixed(precision: 2), privacy: .public)")
