@@ -33,8 +33,24 @@ enum GroupVariant: String, CaseIterable, Identifiable {
   case c = "C"
   /// As C, but the lozenge is itself interactive glass morphing inside a GlassEffectContainer.
   case d = "D"
+  /// As C, on glass tinted black at 35 % so the bar reads the same on a light backdrop.
+  case e35 = "E35"
+  /// As E35 at 50 %.
+  case e50 = "E50"
+  /// As E50, plus a 50 % black fill under the glass, since the tint alone barely darkens it.
+  case e50u = "E50U"
   var id: String { rawValue }
   var isGlass: Bool { self != .a }
+  /// C's layout: groups split by spacing with one sliding white lozenge.
+  var slidesLozenge: Bool { self == .c || self == .e35 || self == .e50 || self == .e50u }
+  var underlay: Bool { self == .e50u }
+  var glassTint: Double {
+    switch self {
+    case .e35: 0.35
+    case .e50, .e50u: 0.5
+    default: 0
+    }
+  }
 }
 
 /// Values for the glass variants C and D.
@@ -51,10 +67,14 @@ enum G {
 /// material before 26 and under Reduce Transparency.
 struct ControlSurface<Sh: Shape>: ViewModifier {
   let shape: Sh
+  var tint = 0.0
+  var underlay = false
   @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
   func body(content: Content) -> some View {
     if #available(macOS 26, *), !reduceTransparency {
-      content.glassEffect(.regular, in: shape)
+      content
+        .background(.black.opacity(underlay ? tint : 0), in: shape)
+        .glassEffect(tint > 0 ? .regular.tint(.black.opacity(tint)) : .regular, in: shape)
     } else if reduceTransparency {
       content.background(S.surface, in: shape)
     } else {
@@ -119,7 +139,7 @@ struct CaptureBarLab: View {
     }
     .padding(S.inset)
     .background { if !variant.isGlass { solidSurface } }
-    .modifier(GlassIfNeeded(on: variant.isGlass, shape: RoundedRectangle(cornerRadius: G.radius, style: .continuous)))
+    .modifier(GlassIfNeeded(on: variant.isGlass, tint: variant.glassTint, underlay: variant.underlay, shape: RoundedRectangle(cornerRadius: G.radius, style: .continuous)))
     .environment(\.colorScheme, .dark)
     .fixedSize()
     .focusable()
@@ -160,7 +180,7 @@ struct CaptureBarLab: View {
       HStack(spacing: 0, content: content)
         .padding(S.groupPadding)
         .background(shape.fill(.white.opacity(S.groupFill)))
-    case .c:
+    case .c, .e35, .e50, .e50u:
       HStack(spacing: G.itemGap, content: content)
     case .d:
       if #available(macOS 26, *) {
@@ -182,7 +202,7 @@ struct CaptureBarLab: View {
       }
       .padding(.horizontal, S.itemPadding)
     }
-    .background { if selected && variant == .c { lozengeView(lozenge) } }
+    .background { if selected && variant.slidesLozenge { lozengeView(lozenge) } }
     .modifier(GlassLozenge(on: selected && variant == .d, id: lozenge, ns: ns))
     .onTapGesture { withAnimation(variant.isGlass ? G.slide : nil, action) }
     .badge(key, hints, extra: extra)
@@ -214,9 +234,11 @@ struct GlassLozenge: ViewModifier {
 
 struct GlassIfNeeded<Sh: Shape>: ViewModifier {
   let on: Bool
+  var tint = 0.0
+  var underlay = false
   let shape: Sh
   func body(content: Content) -> some View {
-    if on { content.modifier(ControlSurface(shape: shape)) } else { content }
+    if on { content.modifier(ControlSurface(shape: shape, tint: tint, underlay: underlay)) } else { content }
   }
 }
 

@@ -18,6 +18,16 @@ bar-C-dark bar-C-inactive --inactive
 bar-D-dark bar-D-dark
 bar-D-light bar-D-light
 bar-D-color bar-D-color
+bar-E35-light bar-E35-light
+bar-E35-dark bar-E35-dark
+bar-E35-color bar-E35-color
+bar-E50-light bar-E50-light
+bar-E50-dark bar-E50-dark
+bar-E50-color bar-E50-color
+bar-E50U-light bar-E50U-light
+bar-E50U-dark bar-E50U-dark
+bar-E50U-color bar-E50U-color
+bar-E50U-light-hover bar-E-hover-light
 pill-1 pill-1
 pill-3-video pill-3-video
 pill-recording pill-recording
