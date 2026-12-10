@@ -90,7 +90,7 @@
       let bounds = CGDisplayBounds(CGMainDisplayID())
       toolbar.onSelect = { [weak self, overlay, pipeline] selection in
         guard selection.mode == .video else {
-          CaptureFeature.shoot(selection, overlay: overlay, into: pipeline, session: session)
+          CaptureFeature.shoot(selection, into: pipeline, session: session)
           return
         }
         overlay.holdRecording()
