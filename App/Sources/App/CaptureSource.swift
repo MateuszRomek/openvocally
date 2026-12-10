@@ -71,8 +71,7 @@
 
     /// The prefetched content, queried again when it misses the target or when a picked window
     /// moved or resized since.
-    static func content(for target: CaptureSelection.Target) async throws -> SCShareableContent
-    {
+    static func content(for target: CaptureSelection.Target) async throws -> SCShareableContent {
       if let content = try? await cached.withLock({ $0 })?.value.content {
         let served = target.isServed(
           byWindows: Dictionary(content.windows.map { ($0.windowID, $0.frame) }) { first, _ in first },

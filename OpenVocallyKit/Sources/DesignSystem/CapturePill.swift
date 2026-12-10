@@ -57,7 +57,7 @@
     @State private var localHovering = false
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
-    /// `hovering` lets the owner reset the hover when it hides the pill, since a hidden panel
+    /// `hovering` lets a caller reset the hover when it hides the pill, since a hidden panel
     /// never gets the pointer's exit; without it the pill keeps its own. `remove` gets the trashed
     /// item's id. `forcesOpen` and `forcesTrash` pin a state, for the Design Gallery.
     /// `shapeFrame` reports the drawn shape in the hosting view, so the panel takes clicks only there.

@@ -175,7 +175,11 @@
               id: item.fileName, thumbnail: model.thumbnails[item.fileName], video: item.video,
               source: item.source)
           },
-          hovering: Binding { model.hovering } set: { model.hovering = $0 }, remove: model.remove, shapeFrame: { model.shapeFrame = $0 }
+          hovering: Binding {
+            model.hovering
+          } set: {
+            model.hovering = $0
+          }, remove: model.remove, shapeFrame: { model.shapeFrame = $0 }
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
       case .recording(let since):

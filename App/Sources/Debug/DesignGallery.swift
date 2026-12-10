@@ -617,9 +617,9 @@
           SectionHeader(title: "Screenshot, Area", detail: "Armed with the last mode and target")
           bar(video: false, target: .area)
           SectionHeader(title: "Light page", detail: "Window hovered; worst case for the glass")
-          bar(video: false, target: .area, hovered: .window).background(LightPage())
+          bar(video: false, target: .area, hovered: .window).background(LightPage()).clipped()
           SectionHeader(title: "Video, Window", detail: "Record in red, in Capture's slot")
-          bar(video: true, target: .window).background(LightPage())
+          bar(video: true, target: .window).background(LightPage()).clipped()
           SectionHeader(title: "⌘ held", detail: "Keycap badges in the reserved strip; the bar does not move")
           bar(video: false, target: .display, hints: true)
           SectionHeader(title: "Reduce Motion", detail: "No press scale; the selection fades")
@@ -636,8 +636,8 @@
           reduceMotion: reduceMotion, hovered: hovered
         )
         .fixedSize()
-        .scaleEffect(0.5, anchor: .topLeading)
-        .frame(width: 400, height: 60, alignment: .topLeading)
+        .scaleEffect(0.42, anchor: .topLeading)  // allowed: a 0.5 sample clipped the narrowest column
+        .frame(width: 290, height: 52, alignment: .topLeading)
       }
     }
 
