@@ -18,6 +18,14 @@ public struct DictationMachine: Sendable {
   /// How long the user has to press ⌘V after a failed auto-paste.
   public static let manualPasteWindow: Duration = .seconds(10)
 
+  /// The longest a paste waits for screenshots picked before it. CAP-02 is about 120 ms at worst,
+  /// so only a stuck capture reaches this.
+  static let captureWait: Duration = .seconds(1)
+  /// The longest a paste waits for a video picked before it. Sealing grows with the length
+  /// (CAP-04 in docs/latency-budgets.md), so a video gets more than a screenshot; one sealed
+  /// after it is deleted.
+  static let videoWait: Duration = .seconds(5)
+
   struct Session: Sendable, Equatable {
     let id: SessionID
     let mode: RecordingMode
@@ -27,6 +35,16 @@ public struct DictationMachine: Sendable {
     var transcript: Transcript?
     /// Set for a session started by holding one key alone.
     var hold: Hold?
+    /// Saved captures by pick order.
+    var picked: [UInt64: ScreenCapture] = [:]
+    /// Picks still being taken or saved. The paste waits for them.
+    var pending: Set<UInt64> = []
+    /// The picks of the dictation's videos, which wait `videoWait` instead of `captureWait`.
+    var videoPicks: Set<UInt64> = []
+    /// The processed text, held while `pending` is not empty.
+    var held: Transcript?
+
+    var captures: [ScreenCapture] { picked.keys.sorted().compactMap { picked[$0] } }
 
     var isTrial: Bool { hold?.isTrial == true }
     /// A ⌘ shortcut must never beep, so a one-key hold plays its start cue only once confirmed.
@@ -47,6 +65,8 @@ public struct DictationMachine: Sendable {
   private var lastID: UInt64 = 0
   /// Set before the dictation's own paste, so text whose paste failed can still be re-pasted.
   private var lastTranscript: Transcript?
+  /// The captures of `lastTranscript`, pasted again before it.
+  private var lastCaptures: [ScreenCapture] = []
 
   public init() {}
 
@@ -70,6 +90,12 @@ public struct DictationMachine: Sendable {
     case .pastingLast: .pasting
     case .pasteLastFailed(_, let reason): .failed(reason)
     }
+  }
+
+  /// The saved captures of the recording or processing session, in pick order.
+  public var sessionCaptures: [ScreenCapture] {
+    guard case .active(let session) = state else { return [] }
+    return session.captures
   }
 
   public var currentSession: SessionID? {
@@ -148,11 +174,14 @@ public struct DictationMachine: Sendable {
       if session.isTrial {
         return finish(session, .complete, target: nil, trialTranscript: transcript)
       }
-      session.stage = .pasting
-      session.transcript = transcript
-      state = .active(session)
-      lastTranscript = transcript
-      return [.paste(id, transcript)]
+      if !session.pending.isEmpty {
+        session.held = transcript
+        state = .active(session)
+        let videoPending = !session.pending.isDisjoint(with: session.videoPicks)
+        let wait = videoPending ? Self.videoWait : Self.captureWait
+        return [.expireCaptureWait(id, after: wait)]
+      }
+      return startPaste(session, transcript)
     case .pasted(let id, let target, let at):
       if case .pastingLast(id) = state {
         state = .idle
@@ -168,6 +197,10 @@ public struct DictationMachine: Sendable {
       }
       return effects
     case .manualPasteNeeded(let id, let at):
+      if case .pastingLast(id) = state {
+        state = .idle
+        return []
+      }
       guard var session = active(id, in: .pasting) else { return [] }
       session.stage = .awaitingManualPaste(until: at.advanced(by: Self.manualPasteWindow))
       state = .active(session)
@@ -182,6 +215,34 @@ public struct DictationMachine: Sendable {
       }
       guard case .active(let session) = state, session.id == id else { return [] }
       return finish(session, .failed(reason, hasMessage: reason != .aborted), target: nil)
+    case .screenshotPending(let id, let pick, let isVideo):
+      guard case .active(var session) = state, session.id == id, session.transcript == nil else {
+        return []
+      }
+      session.pending.insert(pick)
+      if isVideo { session.videoPicks.insert(pick) }
+      state = .active(session)
+      return []
+    case .screenCaptured(let id, let pick, let capture):
+      // Captures join the text only until its paste starts; a late one has no owner.
+      guard case .active(var session) = state, session.id == id, session.transcript == nil else {
+        return capture.map { [.discardCaptures([$0])] } ?? []
+      }
+      session.pending.remove(pick)
+      if let capture { session.picked[pick] = capture }
+      state = .active(session)
+      guard session.pending.isEmpty, let held = session.held else { return [] }
+      return startPaste(session, held)
+    case .captureWaitExpired(let id):
+      guard case .active(let session) = state, session.id == id, let held = session.held else { return [] }
+      return startPaste(session, held)
+    case .captureRemoved(let id, let fileName):
+      guard case .active(var session) = state, session.id == id, session.transcript == nil,
+        let pick = session.picked.first(where: { $0.value.fileName == fileName })?.key,
+        let capture = session.picked.removeValue(forKey: pick)
+      else { return [] }
+      state = .active(session)
+      return [.discardCaptures([capture])]
     case .terminalDisplayEnded(let id):
       switch state {
       case .terminal(let record) where record.id == id: state = .idle
@@ -192,6 +253,19 @@ public struct DictationMachine: Sendable {
     }
   }
 
+  private mutating func startPaste(_ session: Session, _ transcript: Transcript) -> [DictationEffect] {
+    var session = session
+    session.stage = .pasting
+    session.transcript = transcript
+    session.held = nil
+    session.pending = []
+    state = .active(session)
+    lastTranscript = transcript
+    lastCaptures = session.captures
+    if !session.captures.isEmpty { return [.pasteCaptures(session.id, transcript, session.captures)] }
+    return [.paste(session.id, transcript)]
+  }
+
   private mutating func handle(_ command: DictationCommand, at: HostTime) -> [DictationEffect] {
     switch phase.intent(for: command) {
     case .pasteLast:
@@ -199,6 +273,7 @@ public struct DictationMachine: Sendable {
       let id = nextID()
       guard let lastTranscript else { return closing + failPasteLast(id, .nothingToPaste) }
       state = .pastingLast(id)
+      if !lastCaptures.isEmpty { return closing + [.pasteLastCaptures(id, lastTranscript, lastCaptures)] }
       return closing + [.pasteLast(id, lastTranscript)]
     case .ignore:
       return []
@@ -250,6 +325,9 @@ public struct DictationMachine: Sendable {
       session.stage == .starting || session.stage == .recording
     else { return [] }
     state = .idle
+    if !session.captures.isEmpty {
+      return [.cancelCapture(session.id), .discardCaptures(session.captures)]
+    }
     return [.cancelCapture(session.id)]
   }
 
@@ -294,6 +372,10 @@ public struct DictationMachine: Sendable {
         id: session.id, mode: session.mode, pressedAt: session.pressedAt, outcome: outcome, target: target,
         hold: session.hold, trialTranscript: trialTranscript))
     var effects: [DictationEffect] = []
+    // Only a saved transcript owns captures. Esc after the paste started saves the text, so
+    // it keeps them too.
+    let saves = !session.isTrial && session.transcript != nil && session.releasedAt != nil
+    if !saves, !session.captures.isEmpty { effects.append(.discardCaptures(session.captures)) }
     if session.isTrial {
       if case .failed(let reason, _) = outcome, reason.isError { effects.append(.playCue(.error)) }
       effects.append(.endTerminalDisplay(session.id, after: outcome.displayDuration))
@@ -309,7 +391,7 @@ public struct DictationMachine: Sendable {
           DictationEntry(
             session: session.id, mode: session.mode, pressedAt: session.pressedAt,
             recordingDuration: releasedAt.duration(since: session.pressedAt), transcript: transcript,
-            target: target)))
+            target: target, captures: session.captures)))
     }
     if case .failed(let reason, _) = outcome, reason.isError { effects.append(.playCue(.error)) }
     effects.append(.endTerminalDisplay(session.id, after: outcome.displayDuration))

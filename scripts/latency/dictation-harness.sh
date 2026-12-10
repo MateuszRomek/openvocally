@@ -4,6 +4,9 @@ set -euo pipefail
 usage() {
   cat <<'EOF'
 Usage: scripts/latency/dictation-harness.sh [--runs N] [--fixture ID] [--mode ptt|toggle] [--model ID|all]
+                                           [--paste recorder|receiver] [--screenshots N]
+                                           [--paste-last all|drop-one|drop-all]
+                                           [--video CAP] [--videos N]
 
 Proves the real dictation pipeline, overlay and speech model without a human, a microphone,
 Accessibility or a real paste. Builds the Debug app and launches it with -dictationHarness:
@@ -18,6 +21,36 @@ the fixture's reference. The overlay shows briefly on screen; no key event is po
              for every model one after another (default: the active model). The app loads the
              model for the runs and keeps its active model. A model that isn't installed is
              reported as skipped.
+  --paste    recorder (default) records the text in place of the paste. receiver runs the
+             real paste: the app writes the clipboard, posts Cmd+V to a windowless helper
+             (scripts/latency/paste-receiver.swift) with CGEvent.postToPid and restores the
+             clipboard 420 ms later. The helper records what arrived per pasteboard type, and
+             the run fails unless each run's text arrived and the frontmost app never changed.
+             With --screenshots, each run's screenshots must arrive first, one paste each
+             with the PNG and the file URL, and LB-02 ends at the text's Cmd+V.
+             The real paste briefly replaces your clipboard; don't copy during the runs.
+  --screenshots  Debug, toggle only: during each run, pick an area of the main
+             display N times (1 to 5) in the capture overlay's Screenshot mode. Each pick is
+             flashed in the overlay, taken and saved with the run's transcript. Needs Screen
+             Recording for the Dev app. captures.txt in the evidence lists the files in the
+             scratch Captures folder and the captures rows with their transcript id, and the
+             latency table adds CAP-01, the simulated key press to the bar and overlay drawn
+             (no event tap), and CAP-02, pick to saved file. CAP-02 adds the Screen Recording
+             check and ScreenCaptureKit setup to each pick. CAPTURE_SHAREABLE=1 saves
+             the main display with the overlay into flash-N.png right after each pick and
+             after-N.png once the flash is over.
+  --paste-last  Debug, with --paste receiver, --screenshots N and --runs 1:
+             after the run, send paste-last (the command the paste-last shortcut sends) and
+             check what arrived. all keeps every capture file, drop-one deletes one first and
+             expects the other captures then the text, drop-all deletes every one first and
+             expects the text alone.
+  --video    Debug, toggle only: at the start of each run, pick the whole main
+             display in Video mode and record it until the run stops or CAP seconds pass (1 to
+             300; 300 is the app's cap). Videos are kept in the evidence with captures.txt, and
+             the latency table adds CAP-03 (pick to first frame) and CAP-04 (stop to sealed).
+  --videos   with --video: record N videos (1 to 5, default 1) one after another in each run;
+             each but the last stops after two seconds. Without --fixture, more than one
+             video, or a video with screenshots, plays en-long: en-short ends before them.
   TIMEOUT    seconds to wait for the app to finish (default 300)
 
 The app writes history to a scratch data folder under TMPDIR, never the real one, and reads
@@ -35,22 +68,32 @@ runs=5
 fixture_id="en-short"
 mode="ptt"
 model=""
+paste="recorder"
+screenshots=0
+video=""
+videos=1
+paste_last=""
 while (($# > 0)); do
   case "$1" in
     --help | -h)
       usage
       exit 0
       ;;
-    --runs | --fixture | --mode | --model)
+    --runs | --fixture | --mode | --model | --paste | --screenshots | --video | --videos | --paste-last)
       (($# >= 2)) || {
         echo "Missing value for $1" >&2
         exit 64
       }
       case "$1" in
         --runs) runs="$2" ;;
-        --fixture) fixture_id="$2" ;;
+        --fixture) fixture_id="$2" fixture_set=1 ;;
         --mode) mode="$2" ;;
         --model) model="$2" ;;
+        --paste) paste="$2" ;;
+        --screenshots) screenshots="$2" ;;
+        --paste-last) paste_last="$2" ;;
+        --video) video="$2" ;;
+        --videos) videos="$2" ;;
       esac
       shift 2
       ;;
@@ -66,6 +109,51 @@ done
   echo "--runs must be 1 to 10." >&2
   exit 64
 }
+[[ "$screenshots" =~ ^[0-5]$ ]] || {
+  echo "--screenshots must be 0 to 5." >&2
+  exit 64
+}
+[[ -z "$video" || ("$video" =~ ^[0-9]+$ && video -ge 1 && video -le 300) ]] || {
+  echo "--video must be 1 to 300 seconds." >&2
+  exit 64
+}
+[[ "$videos" =~ ^[1-5]$ ]] || {
+  echo "--videos must be 1 to 5." >&2
+  exit 64
+}
+if [[ -n "$video" && -z "${fixture_set:-}" ]] && ((videos > 1 || screenshots > 0)); then
+  fixture_id=en-long
+  echo "Playing en-long: en-short ends before these captures do." >&2
+fi
+if [[ -n "$video" && "$mode" != toggle ]]; then
+  echo "--video needs --mode toggle: the Capture key works only in a toggle dictation." >&2
+  exit 64
+fi
+if ((screenshots > 0)) && [[ "$mode" != toggle ]]; then
+  echo "--screenshots needs --mode toggle: the Capture key works only in a toggle dictation." >&2
+  exit 64
+fi
+if [[ -n "$paste_last" ]]; then
+  [[ "$paste_last" =~ ^(all|drop-one|drop-all)$ ]] || {
+    echo "--paste-last must be all, drop-one or drop-all." >&2
+    exit 64
+  }
+  if [[ "$paste" != receiver || "$runs" != 1 ]] || ((screenshots == 0)); then
+    echo "--paste-last needs --paste receiver, --screenshots N and --runs 1." >&2
+    exit 64
+  fi
+  if [[ -n "$video" ]]; then
+    echo "--paste-last does not combine with --video: its check counts only screenshots." >&2
+    exit 64
+  fi
+fi
+case "$paste" in
+  recorder | receiver) ;;
+  *)
+    echo "--paste must be recorder or receiver." >&2
+    exit 64
+    ;;
+esac
 case "$mode" in
   ptt) app_mode="pushToTalk" ;;
   toggle) app_mode="toggle" ;;
@@ -96,7 +184,8 @@ esac
 
 if [[ "${DEBUG_APP_LOCK_HELD:-}" != 1 ]]; then
   exec scripts/with-debug-app.sh scripts/latency/dictation-harness.sh --runs "$runs" --fixture "$fixture_id" \
-    --mode "$mode" ${model:+--model "$model"}
+    --mode "$mode" --paste "$paste" --screenshots "$screenshots" ${video:+--video "$video" --videos "$videos"} ${model:+--model "$model"} \
+    ${paste_last:+--paste-last "$paste_last"}
 fi
 
 row="$(awk -F'\t' -v id="$fixture_id" 'NR > 1 && $1 == id' scripts/fixtures/fixtures.tsv)"
@@ -127,6 +216,20 @@ cp "$fixture" "$scratch_root/"
 fixture="$scratch_root/$(basename "$fixture")"
 executable="$PWD/.build/DerivedData/Build/Products/Debug/OpenVocally Dev.app/Contents/MacOS/OpenVocally"
 rows="$scratch_root/rows.tsv"
+receiver_pid=""
+if [[ "$paste" == receiver ]]; then
+  swiftc -O scripts/latency/paste-receiver.swift -o .build/paste-receiver
+  received="$scratch_root/received.jsonl"
+  .build/paste-receiver "$received" &
+  receiver_pid=$!
+  disown "$receiver_pid"
+  trap 'kill "$receiver_pid" 2>/dev/null || true; rm -rf "$scratch_root"' EXIT
+fi
+front() {
+  local asn
+  asn="$(lsappinfo front 2>/dev/null || true)"
+  printf '%s %s\n' "$asn" "$(lsappinfo info -only bundleid "$asn" 2>/dev/null | sed -n 's/.*bundleID="\([^"]*\)".*/\1/p')"
+}
 : >"$rows"
 
 app_pid() {
@@ -156,7 +259,28 @@ json.dump(scenario, sys.stdout, ensure_ascii=False)
   cp "$scenario" "$evidence/"
 
   start="$(date '+%Y-%m-%d %H:%M:%S')"
-  RUN_DEBUG_BACKGROUND=1 scripts/run-debug.sh -dictationHarness "$scenario" -harnessOutput "$results" \
+  local front_before="" receiver_args=()
+  if [[ -n "$receiver_pid" ]]; then
+    : >"$received"
+    front_before="$(front)"
+    receiver_args=(-pasteReceiver "$receiver_pid")
+  fi
+  if ((screenshots > 0)); then
+    receiver_args+=(-harnessScreenshots "$screenshots")
+    # CAPTURE_SHAREABLE=1 saves the display with the overlay on it after each pick.
+    if [[ "${CAPTURE_SHAREABLE:-}" == 1 ]]; then
+      mkdir -p "$scratch/overlay"
+      receiver_args+=(-harnessOverlayShots "$scratch/overlay")
+    fi
+  fi
+  if [[ -n "$video" ]]; then
+    receiver_args+=(-harnessVideo YES -harnessVideos "$videos" -captureVideoCap "$video")
+  fi
+  if [[ -n "$paste_last" ]]; then
+    receiver_args+=(-harnessPasteLast "$paste_last")
+  fi
+  RUN_DEBUG_BACKGROUND=1 scripts/run-debug.sh ${receiver_args[@]+"${receiver_args[@]}"} \
+    -dictationHarness "$scenario" -harnessOutput "$results" \
     -dataFolder "$scratch/data" -ApplePersistenceIgnoreState YES ${language[@]+"${language[@]}"} || {
     echo "scripts/run-debug.sh failed." >&2
     printf '%s\tfailed\n' "${id:-active}" >>"$rows"
@@ -230,6 +354,65 @@ if len(runs) != int(sys.argv[2]):
 sys.exit(0 if ok else 1)
 ' "$results" "$runs" || status=1
 
+  if [[ -n "$receiver_pid" ]]; then
+    cp "$received" "$evidence/received.jsonl"
+    python3 -I -c '
+import json, sys
+results = [json.loads(line) for line in open(sys.argv[1], encoding="utf-8") if line.strip()]
+received = [json.loads(line) for line in open(sys.argv[2], encoding="utf-8") if line.strip()]
+runs = [line for line in results if "run" in line]
+summary = results[-1]
+print("receiver: %d pastes arrived for %d runs; app Accessibility granted: %s" % (
+    len(received), len(runs), summary.get("accessibilityTrusted")))
+shots = int(sys.argv[3])
+paste_last = sys.argv[4]
+videos = int(sys.argv[5])
+if paste_last:
+    received, again = received[:shots + 1], received[shots + 1:]
+    kept = {"all": shots, "drop-one": shots - 1, "drop-all": 0}[paste_last]
+    for paste in again:
+        print("  paste-last arrived: %s%s" % (", ".join(paste.get("types", [])),
+            " text=%r" % paste["text"] if "text" in paste else ""))
+    last_ok = len(again) == kept + 1 and "text" in again[-1] and again[-1]["text"] == runs[0]["text"] and all(
+        paste.get("imageBytes") and paste.get("fileURLs") for paste in again[:-1])
+    print("paste-last %s: %d captures then the text expected, %d items arrived: %s" % (
+        paste_last, kept, len(again), "ok" if last_ok else "MISMATCH"))
+texts = [paste for paste in received if "text" in paste]
+ok = len(texts) == len(runs) and all(paste.get("text") == run["text"] for paste, run in zip(texts, runs))
+captures = shots + videos
+if captures > 0:
+    files = [paste for paste in received if "text" not in paste]
+    images = [paste for paste in files if paste.get("imageBytes")]
+    ok = ok and len(received) == len(runs) * (captures + 1) and all(
+        "text" in paste for paste in received[captures::captures + 1]) and all(
+        paste.get("fileURLs") for paste in files) and len(images) == len(runs) * shots
+    print("receiver: %d screenshot and %d video pastes, each before the text of its run" % (
+        len(images), len(files) - len(images)))
+for paste in received:
+    print("  arrived types: %s" % ", ".join(paste.get("types", [])))
+if not ok:
+    print("receiver: the text that arrived differs from the text of the runs, or a paste is missing")
+sys.exit(0 if ok and (not paste_last or last_ok) else 1)
+' "$results" "$received" "$screenshots" "$paste_last" "$([[ -n "$video" ]] && echo "$videos" || echo 0)" || status=1
+    if [[ "$(front)" != "$front_before" ]]; then
+      echo "receiver: the frontmost app changed from $front_before to $(front)." >&2
+      status=1
+    else
+      echo "receiver: frontmost app unchanged ($front_before)"
+    fi
+  fi
+
+  if ((screenshots > 0)) || [[ -n "$video" ]]; then
+    {
+      echo "files:"
+      ls "$scratch/data/Captures"
+      echo "rows (transcript_id|ordinal|kind|file_name):"
+      sqlite3 "$scratch/data/openvocally.sqlite" \
+        'SELECT transcript_id, ordinal, kind, file_name FROM captures ORDER BY transcript_id, ordinal'
+    } | tee "$evidence/captures.txt"
+    cp "$scratch/data/Captures/"*.png "$scratch/data/Captures/"*.mp4 "$evidence/" 2>/dev/null || true
+    cp "$scratch/overlay/"*.png "$evidence/" 2>/dev/null || true
+  fi
   scripts/latency/dictation-latency.sh --start "$start" --end "$end" --runs "$runs" --pid "$pid" | tee "$latency" || status=1
   local mark n
   for mark in LB-01 LB-02; do

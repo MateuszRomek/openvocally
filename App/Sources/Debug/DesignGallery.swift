@@ -54,7 +54,10 @@
           HStack(alignment: .top, spacing: 0) {
             ForEach(Self.appearances, id: \.title) { appearance in
               AppearanceHost(appearance: appearance.name) {
-                TokenColumn(title: appearance.title, sections: columns)
+                TokenColumn(
+                  title: appearance.title, sections: columns,
+                  increasedContrast: [.accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua]
+                    .contains(appearance.name))
               }
             }
           }
@@ -91,6 +94,11 @@
     case panels
     case motion
     case language
+    case capturePill = "capture-pill"
+    case captureScrim = "capture-scrim"
+    case captureStrip = "capture-strip"
+    case captureBar = "capture-bar"
+    case captureStopWing = "capture-stop-wing"
   }
 
   /// Hosts content in its own NSHostingView so system colors, materials and glass resolve
@@ -144,6 +152,7 @@
   private struct TokenColumn: View {
     let title: String
     let sections: [GallerySection]
+    let increasedContrast: Bool
 
     var body: some View {
       VStack(alignment: .leading, spacing: Space.xxl.points) {
@@ -162,6 +171,11 @@
           case .panels: PanelsSection()
           case .motion, .notch, .notchReduceMotion: EmptyView()
           case .language: LanguageSection()
+          case .capturePill: CapturePillSection()
+          case .captureScrim: CaptureScrimSection(increasedContrast: increasedContrast)
+          case .captureStrip: CaptureStripSection(increasedContrast: increasedContrast)
+          case .captureBar: CaptureBarSection(increasedContrast: increasedContrast)
+          case .captureStopWing: CaptureStopWingSection()
           }
         }
       }
@@ -172,7 +186,7 @@
     }
   }
 
-  private struct SectionTitle: View {
+  struct SectionTitle: View {
     let text: String
 
     var body: some View {
@@ -201,6 +215,7 @@
       case .code: "~/Library/Application Support"
       case .overlayLabel: "Transcribing"
       case .overlayGlyph: "Paste ⌘V"
+      case .captureBadge: "▶ 0:42"
       default: "Hold the shortcut and speak."
       }
     }
@@ -322,6 +337,12 @@
             .padding(.horizontal, Space.m)
             .padding(.vertical, Space.s)
             .surface(.control, in: Capsule())
+          Label("Dark control", systemImage: "camera")
+            .textStyle(.overlayLabel)
+            .padding(.horizontal, Space.m)
+            .padding(.vertical, Space.s)
+            .surface(.darkControl, in: Capsule())
+            .environment(\.colorScheme, .dark)
           Label("Recording", systemImage: "mic.fill")
             .textStyle(.overlayLabel)
             .padding(.horizontal, Space.m)
@@ -436,6 +457,7 @@
         SectionHeader(title: "Countdown bar", detail: "Restarts a 10 s window each time the gallery opens")
         CountdownBar(until: .now.addingTimeInterval(10), total: .seconds(10))
           .frame(width: 190)
+        SectionHeader(title: "Capture scrim", detail: "Every state is in the capture-scrim section")
       }
     }
 
@@ -604,6 +626,10 @@
       case .onboardingIntro: "The welcome's icon, title and tagline arrive in turn."
       case .onboardingStep: "An onboarding step slides in from the trailing side."
       case .onboardingExit: "The step that leaves, faster than the one that arrives."
+      case .hoverExpand: "A control widens in place on hover. No bounce."
+      case .lift: "A capture tile lifts 1 pt under the pointer."
+      case .slide: "A selection slides to the clicked item. Keys jump."
+      case .collapse: "A removed row fades and the rows below close up."
       }
     }
   }

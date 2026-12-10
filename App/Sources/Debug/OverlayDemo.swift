@@ -89,9 +89,9 @@
     }
 
     private static func step(
-      _ name: String, _ phase: DictationPhase, for duration: Duration, _ overlay: NotchHost
+      _ scene: String, _ phase: DictationPhase, for duration: Duration, _ overlay: NotchHost
     ) async {
-      logger.info("\(name, privacy: .public)")
+      logger.info("\(scene, privacy: .public)")
       show(phase, on: overlay)
       try? await Task.sleep(for: duration)
     }

@@ -7,6 +7,8 @@
     let runs: Int
     let withText: Int
     let matched: Int
+    /// Whether the app holds Accessibility, which a paste posted to a receiver may need.
+    let accessibilityTrusted: Bool
     /// Why no run was played although nothing failed, such as a model that isn't installed.
     let skipped: String?
     /// Why the harness stopped before playing every run.

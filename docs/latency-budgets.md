@@ -9,6 +9,21 @@ Local dictation must feel instant. These budgets set what "instant" means in mil
 | LB-01 | Push-to-talk press to visible recording feedback (overlay shows recording) | p95 under 100 ms, cold and warm mic | About 100 ms is where a response reads as instant. |
 | LB-02 | Push-to-talk release to pasted text, for the 5 s `en-short` fixture | p95 under 250 ms | In-process Parakeet transcribes `en-short` in about 157 ms median, which leaves about 90 ms for stop, paste and focus. |
 | LB-03 | Speech that starts at the press | The first word is in the transcript | A clipped first word is the failure users notice most. |
+| CAP-01 | Capture key-down to the selection overlay drawn on every display | Under 100 ms | The same instant-response limit as LB-01. |
+| CAP-02 | Screenshot-mode pick to the screenshot saved under its final name and its source named | Under 250 ms | The paste waits for a pick still being saved, up to 1 s, so a pick just before the release adds up to its CAP-02 to the paste. |
+| CAP-03 | Video-mode pick to the first recorded frame | Under 250 ms | The pill's elapsed time starts at the first frame; motion in the gap is not recorded. |
+| CAP-04 | Video stop request to the MP4 sealed under its final name | Under 500 ms | The paste waits for the sealed video from the text being ready, so it starts max(0, CAP-04 − (release to processed)) later than without a video. The wait is bounded at 5 s (`DictationMachine.videoWait`, 1 s for screenshots); a video sealed after it is deleted and the text pastes without it. |
+| CAP-05 | Release to the text's Cmd+V for a dictation with screenshots (LB-02 with captures) | LB-02 plus 150 ms per screenshot into targets that read the PNG; LB-02 plus 450 ms per capture into targets that read only the file URL (Safari) and for every video | Each capture is its own paste and stays on the clipboard until the target reads it, then 100 ms with no further read, or 400 ms when the target read only the file URL, because Safari reads the file after it reads the URL. A target that never reads costs 1.5 s per capture, and one that keeps reading is cut off 1.5 s after its first read. On the M1 Pro into the paste receiver: 198 ms median and 217 ms max with 1 screenshot, 451 ms median and 480 ms max with 3 (10 runs each, Apple dictation model, host load 13 to 21). |
+
+CAP-01 is the `CAP-01` signpost in category `latency`, emitted after the panels are presented. It starts at the key-down timestamp that the `Hotkeys` event tap receives. The Debug capture probe stamps the press at the probe instead, so it leaves out the event tap; take the real number from a real key press. `scripts/latency/dictation-harness.sh --mode toggle --screenshots 2` reports it the same way, from the simulated press: on the M1 Pro, 12 ms median and 43 ms max over 6 opens (3 runs into the paste receiver).
+
+CAP-02 is the `CAP-02` signpost in category `latency`, emitted once `CaptureStore` returns the saved file and the source lookup that runs alongside it is done. It ends after the capture's source is named, so it covers the capture (the ScreenCaptureKit content query runs once when the overlay opens), the PNG encode, the flushed write and the source lookup. `scripts/latency/dictation-harness.sh --mode toggle --screenshots 2` measures it during real dictations.
+
+CAP-03 and CAP-04 are the `CAP-03` and `CAP-04` signposts in category `latency`, emitted by the video recorder. CAP-03 ends when ScreenCaptureKit reports the recording started. CAP-04 starts when the app asks the recorder to stop, one main-actor hop after the release, and ends when `CaptureStore` returns the sealed file. `scripts/latency/dictation-harness.sh --mode toggle --video 300` measures both.
+
+CAP-05 is the LB-02 number of `scripts/latency/dictation-harness.sh --mode toggle --paste receiver --screenshots N`: with captures, LB-02 ends at the text's Cmd+V, after every screenshot's paste was read. The `paste` log category says when each paste was read and which types the target took.
+
+LB-02 without screenshots, interleaved before and after the capture paste changes (2 blocks of 5 runs each, `--mode toggle --paste receiver`, host load 18 to 31): 78 ms median and 131 ms max before, 72 ms median and 89 ms max after. Block medians: before 82 and 78 ms, after 71 and 74 ms.
 
 ### Model tiers
 
@@ -35,6 +50,8 @@ Measured with `make transcripts-latency` (`scripts/latency/transcripts-latency.s
 | LB-08 | Transcript detail open and close at 10 pages loaded | No frame over 33 ms, and no one-frame layout step over 80 pt | It is the same kind of split-view motion, and it meets the first LB-07 budget. |
 | LB-09 | Scrolling the Transcripts list at 1 to 20 pages | No frame over 33 ms | Scrolling must stay smooth. |
 | LB-10 | Memory footprint with 20 pages loaded | Under 150 MB | A long history must not grow memory without limit. |
+
+LB-04 to LB-10 at 50000 rows, interleaved before and after the captures-in-Transcripts change (`scripts/latency/transcripts-latency.sh --rows 50000 --runs 5 --data-folder DIR`, 2 blocks of 5 launches per build, host load 5 to 24): every metric is within noise. Block medians (before, after), in ms: Transcripts open from Home 113 and 101 before, 110 and 107 after; first Transcripts open 137 and 130 before, 119 and 136 after; Home open 96 and 96 before, 90 and 96 after; Transcripts save to row at 20 pages 158 and 150 before, 148 and 147 after; load more to 20 pages 269 and 279 before, 284 and 280 after; memory at 20 pages 69.6 and 67.2 MB before, 66.7 and 68.9 MB after. Frame gaps keep the same shape on both builds: sidebar frames up to 53 to 86 ms, detail frames 40 to 114 ms, scroll frames 13 to 63 ms. The budgets LB-04 to LB-09 are missed on both builds by about the same amount, so the change neither causes nor fixes those misses.
 
 Cold mic means the input device is closed at the press. Warm mic means it is still open from a recent recording. Report both for LB-01.
 

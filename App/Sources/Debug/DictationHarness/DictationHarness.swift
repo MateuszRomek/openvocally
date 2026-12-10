@@ -5,6 +5,7 @@
   import DictationCore
   import Models
   import Paste
+  import Storage
   import Transcription
   import os
 
@@ -15,9 +16,12 @@
   /// model on WAV fixtures instead of the microphone. A scenario that names a model loads that one
   /// without changing the active model, and skips the runs when it isn't installed. Each run
   /// presses the shortcut, holds it for the fixture's length and releases it; the paste is
-  /// recorded instead of posted. One JSON line per run and a summary line go to PATH, then the app
-  /// quits. The hotkeys never start, so no Accessibility grant is needed, and no key event is
-  /// posted.
+  /// recorded instead of posted. With `-pasteReceiver PID` the real paste runs instead and posts
+  /// its Cmd+V to that process alone, so focus never moves. With `-pasteMode session` the
+  /// shipping paste runs: Accessibility and focus checks, then a Cmd+V to the session event tap,
+  /// which lands in the frontmost app. Use it only inside a VM. One JSON line per run and a summary
+  /// line go to PATH, then the app quits. The hotkeys never start, so no Accessibility grant is
+  /// needed, and without `-pasteReceiver` or `-pasteMode session` no key event is posted.
   /// Resumes a continuation with the first answer only.
   @MainActor private final class FirstAnswer {
     private var continuation: CheckedContinuation<Provisioner.Preparation?, Never>?
@@ -49,6 +53,9 @@
     private static var shownSession: SessionID?
     private static var terminal: CheckedContinuation<DictationPhase?, Never>?
     private static var terminalID = 0
+    /// The paster whose restore the run waits for, so the app never quits while the target
+    /// may still read the paste.
+    private static var paster: Paster?
 
     struct Parts {
       let provisioner: Provisioner
@@ -79,7 +86,12 @@
       append(
         DictationHarnessSummary(
           model: model?.rawValue, runs: results.count, withText: results.filter { !$0.text.isEmpty }.count,
-          matched: results.filter(\.match).count, skipped: skipped, failure: failure))
+          matched: results.filter(\.match).count, accessibilityTrusted: AXIsProcessTrusted(),
+          skipped: skipped,
+          failure: failure))
+      if let paster, await !paster.awaitPendingRestore(timeout: Paster.lateReadTimeout + .seconds(1)) {
+        logger.error("Dictation harness quit with a restore still pending")
+      }
       logger.notice("Dictation harness finished")
       // From a main-actor job, terminate's nested event loop never runs the main-actor shutdown
       // task that answers terminateLater, so the app would never quit. A run loop timer is not one.
@@ -128,13 +140,15 @@
       let recorder = PasteRecorder()
       let (commands, keys) = AsyncStream<StampedCommand>.makeStream()
       let pipeline = DictationPipeline(
-        services: services(parts, commands: commands, fixture: fixture, recorder: recorder))
+        services: await services(parts, commands: commands, fixture: fixture, recorder: recorder))
       let pipelineRun = Task.detached { await pipeline.run() }
       let feedback = parts.feedback
+      let screenshots = HarnessScreenshots(pipeline: pipeline)
       let updates = Task {
         for await update in pipeline.updates {
           feedback.show(update)
           observe(update)
+          screenshots?.observe(update)
         }
       }
       defer {
@@ -174,9 +188,30 @@
           failure: phase.flatMap(failure(of:)) ?? (phase == nil ? "timed out" : nil))
         results.append(result)
         append(result)
+        if let mode = UserDefaults.standard.string(forKey: "harnessPasteLast") {
+          try? await Task.sleep(for: .seconds(1))
+          dropCaptures(mode)
+          keys.yield(StampedCommand(command: .pasteLast, at: .now()))
+          try? await Task.sleep(for: .seconds(6))
+        }
         try? await Task.sleep(for: gap)
       }
       return (model, .played)
+    }
+
+    /// Deletes capture files before paste-last: drop-one the first by name, drop-all every one.
+    private static func dropCaptures(_ mode: String) {
+      let folder = CaptureStore.folder(in: AppData.directory)
+      let listed = try? FileManager.default.contentsOfDirectory(
+        at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+      let files = (listed ?? [])
+        .filter { CaptureStore.isCaptureName($0.lastPathComponent) }
+        .sorted { $0.lastPathComponent < $1.lastPathComponent }
+      let doomed = mode == "drop-all" ? files : mode == "drop-one" ? Array(files.prefix(1)) : []
+      for file in doomed { try? FileManager.default.removeItem(at: file) }
+      logger.notice(
+        "Paste-last \(mode, privacy: .public): deleted \(doomed.count, privacy: .public) of \(files.count, privacy: .public) capture files"
+      )
     }
 
     private static func failure(of phase: DictationPhase) -> String? {
@@ -281,7 +316,7 @@
 
     private static func services(
       _ parts: Parts, commands: AsyncStream<StampedCommand>, fixture: FixtureCapture, recorder: PasteRecorder
-    ) -> DictationServices {
+    ) async -> DictationServices {
       let runtime = parts.runtime
       let history = parts.history
       var services = DictationServices.live(
@@ -296,9 +331,31 @@
         await runtime.coolDown()
         fixture.cancel()
       }
-      services.paste = { transcript, _ in recorder.paste(transcript) }
+      let receiver = UserDefaults.standard.integer(forKey: "pasteReceiver")
+      let sessionPaste = UserDefaults.standard.string(forKey: "pasteMode") == "session"
+      var capturePaster: Paster?
+      if sessionPaste || receiver > 0 {
+        let paster = sessionPaste ? Paster() : Paster(postingTo: pid_t(receiver))
+        capturePaster = paster
+        Self.paster = paster
+        services.paste = { transcript, _ in
+          let outcome = await paster.paste(transcript)
+          if case .pasted(_, let at) = outcome { recorder.record(transcript.text, at: at) }
+          return outcome
+        }
+      } else {
+        services.paste = { transcript, _ in recorder.paste(transcript) }
+      }
       services.completeManualPaste = { .ended }
       services.abandonManualPaste = {}
+      if HarnessScreenshots.isRequested, let database = history.database {
+        _ = await CaptureFeature.install(into: &services, database: database, paster: capturePaster) {
+          transcript, captures, outcome in
+          let order = captures.map(\.fileName).joined(separator: "\n")
+          try? Data(order.utf8).write(to: AppData.directory.appending(path: "paste-order.txt"))
+          if case .pasted(_, let at) = outcome { recorder.record(transcript.text, at: at) }
+        }
+      }
       return services
     }
   }

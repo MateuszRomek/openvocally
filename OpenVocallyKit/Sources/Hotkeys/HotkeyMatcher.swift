@@ -36,6 +36,16 @@ public struct Verdict: Sendable, Equatable {
   /// In order. Two only when a key-down both ends a one-key hold and fires its own chord,
   /// such as Right ⌘ held, then ⌘K bound to toggle: [.holdAbort, .toggle].
   public let emits: [DictationCommand]
+  /// The Capture key fired. Kept apart from `emits`: it never reaches the dictation machine.
+  public internal(set) var capture = false
+  /// A capture bar key, taken while the bar is up. Kept apart from `emits` as `capture` is.
+  var bar: CaptureBarKey?
+
+  static let capture: Verdict = {
+    var verdict = Verdict(.consume)
+    verdict.capture = true
+    return verdict
+  }()
 
   public init(_ disposition: Disposition, emit: DictationCommand? = nil) {
     self.init(disposition, emits: emit.map { [$0] } ?? [])
@@ -47,6 +57,19 @@ public struct Verdict: Sendable, Equatable {
   }
 
   public static let pass = Verdict(.pass)
+
+  func prepending(_ commands: [DictationCommand]) -> Verdict {
+    var verdict = Verdict(disposition, emits: commands + emits)
+    verdict.capture = capture
+    verdict.bar = bar
+    return verdict
+  }
+
+  static func bar(_ key: CaptureBarKey, _ disposition: Disposition = .consume) -> Verdict {
+    var verdict = Verdict(disposition)
+    verdict.bar = key
+    return verdict
+  }
 }
 
 /// What the tap is listening for. One owner replaces a paused flag.
@@ -66,6 +89,11 @@ public struct HotkeyMatcher: Sendable {
   public private(set) var bindings: HotkeyBindings
   public private(set) var mode: ListenMode = .live
   private var cancelArmed = false
+  /// The screen capture switch is on. The Capture key also needs a toggle dictation.
+  private var captureEnabled = false
+  private var captureArmed = false
+  /// The capture bar is on screen: its keys are taken before any binding.
+  private var barUp = false
   /// The ⌘V watcher. Armed only while the manual paste window is open, so every way
   /// out of that phase removes it.
   private var manualPasteArmed = false
@@ -109,26 +137,30 @@ public struct HotkeyMatcher: Sendable {
   public mutating func handle(_ event: KeyEvent, at time: HostTime) -> Verdict {
     switch event {
     case .modifiersChanged(let next):
+      let commandChanged = next.modifiers.contains(.command) != held.modifiers.contains(.command)
       var emits = holdFlagsChanged(next)
-      if let key = doubleTap.modifiersChanged(next.modifiers, at: time), mode == .live,
-        let command = doubleTapCommand(bindings.actionByTrigger[.doubleTap(key)])
-      {
-        emits.append(command)
+      var action: HotkeyAction?
+      if let key = doubleTap.modifiersChanged(next.modifiers, at: time), mode == .live {
+        action = bindings.actionByTrigger[.doubleTap(key)]
+        if let command = doubleTapCommand(action) { emits.append(command) }
       }
-      return Verdict(.pass, emits: emits)
+      var verdict = Verdict(.pass, emits: emits)
+      verdict.capture = action == .capture && captureLive
+      if barLive, commandChanged {
+        verdict.bar = .commandHeld(next.modifiers.contains(.command))
+      }
+      return verdict
     case .pointerDown:
       doubleTap.reset()
       return Verdict(.pass, emits: abortAlone())
     case .down(let key, let modifiers, let isAutorepeat):
       doubleTap.keyEvent(holding: modifiers)
       let aborted = abortAlone()
-      let verdict = keyDown(key, modifiers, isAutorepeat: isAutorepeat)
-      return Verdict(verdict.disposition, emits: aborted + verdict.emits)
+      return keyDown(key, modifiers, isAutorepeat: isAutorepeat).prepending(aborted)
     case .up(let key, let modifiers):
       doubleTap.keyEvent(holding: modifiers)
       let aborted = abortAlone()
-      let verdict = keyUp(key)
-      return Verdict(verdict.disposition, emits: aborted + verdict.emits)
+      return keyUp(key).prepending(aborted)
     }
   }
 
@@ -178,6 +210,8 @@ public struct HotkeyMatcher: Sendable {
       return .toggle
     case .pasteLast:
       return .pasteLast
+    case .capture:
+      return nil
     }
   }
 
@@ -216,6 +250,7 @@ public struct HotkeyMatcher: Sendable {
 
   private mutating func freshDown(_ key: KeyCode, _ modifiers: Modifiers) -> Verdict {
     guard mode == .live else { return .pass }
+    if barLive, modifiers.isEmpty, let barKey = Self.barKeys[key] { return .bar(barKey) }
     let chord = KeyChord(key, modifiers)
     switch bindings.actionByTrigger[.chord(chord)] {
     case nil where manualPasteArmed && chord == .paste:
@@ -235,6 +270,8 @@ public struct HotkeyMatcher: Sendable {
       return Verdict(.consume, emit: .toggle)
     case .pasteLast:
       return Verdict(.consume, emit: .pasteLast)
+    case .capture:
+      return captureLive ? .capture : .pass
     }
   }
 
@@ -269,7 +306,29 @@ public struct HotkeyMatcher: Sendable {
   public mutating func phaseDidChange(to phase: DictationPhase) {
     cancelArmed = phase.intent(for: .cancel) != .ignore
     manualPasteArmed = phase.intent(for: .manualPaste) != .ignore
+    captureArmed = phase.admitsCapture
+    if !captureArmed { barUp = false }
   }
+
+  public mutating func setCaptureEnabled(_ enabled: Bool) {
+    captureEnabled = enabled
+  }
+
+  private var captureLive: Bool { captureArmed && captureEnabled }
+
+  /// The bar went up or down. It counts only while the Capture key is live, so a stale "up"
+  /// after the dictation ended never eats a letter.
+  public mutating func setCaptureBarUp(_ up: Bool) {
+    barUp = up
+  }
+
+  private var barLive: Bool { barUp && captureLive }
+
+  /// Plain presses only: ⌘S, ⇧A and the like still reach the focused app.
+  static let barKeys: [KeyCode: CaptureBarKey] = [
+    .s: .mode(.screenshot), .v: .mode(.video), .a: .target(.area), .w: .target(.window),
+    .d: .target(.display), .return: .confirm, .escape: .close,
+  ]
 
   /// Ends in `.none`, never `.spent`: the release that would clear `.spent` may be the event
   /// that was lost. `held` still blocks a restart while the key stays down.

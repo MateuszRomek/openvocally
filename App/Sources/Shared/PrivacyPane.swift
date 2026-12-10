@@ -4,6 +4,7 @@ import AppKit
 enum PrivacyPane: String {
   case microphone = "Privacy_Microphone"
   case accessibility = "Privacy_Accessibility"
+  case screenRecording = "Privacy_ScreenCapture"
 
   func open() {
     guard

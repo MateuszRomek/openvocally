@@ -9,6 +9,10 @@ public struct KeyCode: Hashable, Sendable {
   public static let space = KeyCode(rawValue: 49)
   public static let escape = KeyCode(rawValue: 53)
   static let d = KeyCode(rawValue: 2)
+  static let s = KeyCode(rawValue: 1)
+  static let a = KeyCode(rawValue: 0)
+  static let w = KeyCode(rawValue: 13)
+  static let `return` = KeyCode(rawValue: 36)
   public static let l = KeyCode(rawValue: 37)
   public static let v = KeyCode(rawValue: 9)
 

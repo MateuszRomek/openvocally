@@ -3,6 +3,12 @@ import AppKit
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
   let model = AppModel(extensions: .standard)
 
+  #if DEBUG
+    func applicationWillFinishLaunching(_ notification: Notification) {
+      DevDisplay.install()
+    }
+  #endif
+
   func applicationDidFinishLaunching(_ notification: Notification) {
     AppTheme.saved.apply()
     model.start()

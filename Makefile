@@ -1,4 +1,4 @@
-.PHONY: whisper generate lint format test build check run onboarding onboarding-shots smoke-idle overlay-demo install dictation-latency capture-latency device-change device-change-bluetooth speech-check-bluetooth transcripts-latency model-bench model-bench-quick dictation-harness gallery-shots diagnostics-export release update-e2e
+.PHONY: whisper generate lint format test build check run onboarding onboarding-shots smoke-idle overlay-demo install dictation-latency capture-latency device-change device-change-bluetooth speech-check-bluetooth transcripts-latency model-bench model-bench-quick dictation-harness gallery-shots diagnostics-export release update-e2e dev-status dev-clean dev-prune vm-golden vm-check vm-clean
 
 # Patched whisper.cpp. Rebuilds only when its script or patch changes.
 whisper:
@@ -39,6 +39,26 @@ check: lint test build
 
 run:
 	./scripts/run-debug.sh
+
+# Running Dev apps of every checkout; quit this checkout's; quit those of removed worktrees.
+dev-status:
+	./scripts/dev-instances.sh status
+
+dev-clean:
+	./scripts/dev-instances.sh clean
+
+dev-prune:
+	./scripts/dev-instances.sh prune
+
+# A throwaway macOS VM that checks a real paste without touching this Mac's screen or focus.
+vm-golden:
+	./scripts/vm/golden.sh
+
+vm-check:
+	./scripts/vm/check.sh $${SCENARIO:?Set SCENARIO, for example SCENARIO=terminal-paste}
+
+vm-clean:
+	./scripts/vm/clean.sh
 
 # Debug build that shows the first-run onboarding again; STEP=shortcut opens on one step.
 onboarding:

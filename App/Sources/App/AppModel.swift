@@ -23,6 +23,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
   let history: History
   let feedback = DictationFeedback()
   let updates = Updates()
+  let captureFeature = CaptureFeature()
   /// The add-ons this build ships.
   let extensions: AppExtensions
 
@@ -41,17 +42,21 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
   /// The main window's sidebar selection. Command-comma sets it to Settings.
   var screen: Screen = .home
 
-  /// The sidebar badge and the Home banner.
-  var needsSetup: Bool {
+  /// The Settings badge: anything the user still has to grant or download.
+  var needsSetup: Bool { needsDictationSetup || captureNeedsPermission }
+
+  /// Dictation can't work yet. Only this dims the Home shortcut and says setup isn't finished.
+  var needsDictationSetup: Bool {
     !shortcuts.accessibilityGranted || input.access == .denied || models.needsModel
   }
 
-  @ObservationIgnored private var paster: Paster?
+  @ObservationIgnored private(set) var paster: Paster?
   @ObservationIgnored private let cues = SoundCuePlayer(sounds: AppModel.cueSounds())
   @ObservationIgnored private var launchTask: Task<Void, Never>?
   @ObservationIgnored private var pipeline: DictationPipeline?
   @ObservationIgnored private var pipelineRun: Task<Void, Never>?
   @ObservationIgnored private var systemWatch: Task<Void, Never>?
+  @ObservationIgnored private var grantWatch: Task<Void, Never>?
   @ObservationIgnored private var shutdown: Task<Void, Never>?
 
   @ObservationIgnored private let transcription: TranscriptionRuntime
@@ -125,6 +130,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     let capture = input.capture
     RetiredOverlayDefaults.remove(from: .standard)
     feedback.prepare()
+    feedback.onNotchAnchorChange { [captureFeature] in captureFeature.notchDidMove(to: $0) }
     Task {
       for await levels in capture.levels {
         feedback.meter(levels.bands)
@@ -140,6 +146,10 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
         await feedback.runProbe()
         return
       }
+      if CaptureProbe.isRequested {
+        await CaptureProbe.run(captureFeature.toolbar)
+        return
+      }
       if DiagnosticsHarness.isRequested {
         await DiagnosticsHarness.run(self)
         return
@@ -148,22 +158,35 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     let archive = RecordingArchive(root: AppData.directory.appending(path: "recordings"))
     async let archiveReady: Void = archive.prepare()
     await history.open()
+    // Starts before the hotkeys, which wait for Accessibility, so a Screen Recording grant
+    // made meanwhile still clears the Settings badge.
+    let screenCapture = captureFeature.screenCapture
+    grantWatch = Task {
+      for await _ in NotificationCenter.default.notifications(
+        named: NSApplication.didBecomeActiveNotification)
+      {
+        screenCapture.refreshGrant()
+      }
+    }
     guard let hotkeys = await shortcuts.start() else { return }
     systemWatch = Task { await watchSystem(hotkeys) }
     Task { await warmFocusProbe() }
     await archiveReady
 
     let pipeline = DictationPipeline(
-      services: .live(
-        commands: hotkeys.events, phaseDidChange: { hotkeys.phaseDidChange(to: $0) },
-        capture: capture, runtime: transcription, paster: paster,
-        playCue: { cues.play($0) },
-        save: { [history] in await history.save($0) },
-        recordings: archive.sink))
+      services: await withScreenCaptures(
+        .live(
+          commands: hotkeys.events, phaseDidChange: { hotkeys.phaseDidChange(to: $0) },
+          capture: capture, runtime: transcription, paster: paster,
+          playCue: { cues.play($0) },
+          save: { [history] in await history.save($0) },
+          recordings: archive.sink)))
     self.pipeline = pipeline
+    captureFeature.attach(hotkeys: hotkeys, pipeline: pipeline)
     pipelineRun = Task.detached { await pipeline.run() }
 
     for await update in pipeline.updates {
+      captureFeature.didUpdate(update)
       if shortcuts.absorb(update) { continue }
       feedback.show(update)
     }
@@ -250,6 +273,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     launchTask?.cancel()
     systemWatch?.cancel()
     pipelineRun?.cancel()
+    grantWatch?.cancel()
+    captureFeature.stop()
     if let pipelineRun { _ = await withDeadline(.seconds(1.5)) { await pipelineRun.value } }
     await input.capture.cancel()
     let transcription = transcription

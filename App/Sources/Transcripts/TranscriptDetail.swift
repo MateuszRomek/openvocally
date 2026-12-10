@@ -50,6 +50,7 @@ struct TranscriptDetailPane: View {
     }
     do {
       let detail = try await database.transcript(id: id)
+      guard !Task.isCancelled else { return }
       load = detail.map(Load.loaded) ?? .empty
     } catch is CancellationError {
     } catch {
@@ -74,6 +75,7 @@ struct TranscriptDetailPane: View {
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(.horizontal, .l)
           .padding(.vertical, .s)
+        TranscriptCaptures(id: detail.id, database: database)
       }
       .id(detail.id)
       if let facts = Self.facts(detail) {

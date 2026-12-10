@@ -7,6 +7,7 @@ public enum HotkeyAction: String, Sendable, Hashable, CaseIterable, Codable {
   case cancel
   case pushToTalk
   case pasteLast
+  case capture
 }
 
 /// A validated set of bindings. Holding one proves no two actions share a trigger,
@@ -105,12 +106,16 @@ public struct HotkeyBindings: Sendable, Equatable {
   /// The defaults: ⌥D to toggle, because a double tap of ⌥ fired by accident, ⌥Space
   /// to hold, and ⌃⌥V because ⇧⌘V is Paste and Match Style in many apps. Built from the reverse
   /// index so it needs no `try`.
-  public static let defaults = HotkeyBindings(index: [
-    .chord(KeyChord(.d, [.option])): .toggle,
-    .chord(KeyChord(.escape)): .cancel,
-    .chord(KeyChord(.space, [.option])): .pushToTalk,
-    .chord(KeyChord(.v, [.control, .option])): .pasteLast,
-  ])
+  public static let defaults: HotkeyBindings = {
+    var index: [HotkeyTrigger: HotkeyAction] = [
+      .chord(KeyChord(.d, [.option])): .toggle,
+      .chord(KeyChord(.escape)): .cancel,
+      .chord(KeyChord(.space, [.option])): .pushToTalk,
+      .chord(KeyChord(.v, [.control, .option])): .pasteLast,
+    ]
+    index[.chord(KeyChord(.s, [.option]))] = .capture
+    return HotkeyBindings(index: index)
+  }()
 }
 
 extension HotkeyBindings {

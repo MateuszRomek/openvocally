@@ -78,3 +78,10 @@ extension DictationPhase {
     }
   }
 }
+
+extension DictationPhase {
+  /// The Capture key works only during a toggle dictation. The one copy of the rule.
+  public var admitsCapture: Bool {
+    self == .starting(.toggle) || self == .recording(.toggle)
+  }
+}
