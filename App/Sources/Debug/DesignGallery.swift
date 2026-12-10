@@ -344,6 +344,12 @@
             .padding(.horizontal, Space.m)
             .padding(.vertical, Space.s)
             .surface(.control, in: Capsule())
+          Label("Dark control", systemImage: "camera")
+            .textStyle(.overlayLabel)
+            .padding(.horizontal, Space.m)
+            .padding(.vertical, Space.s)
+            .surface(.darkControl, in: Capsule())
+            .environment(\.colorScheme, .dark)
           Label("Recording", systemImage: "mic.fill")
             .textStyle(.overlayLabel)
             .padding(.horizontal, Space.m)
@@ -585,36 +591,53 @@
   }
 
   #if FEATURE_CAPTURE
-    /// The capture bar in Screenshot and Video, with the ⌘-held keycap badges.
+    /// The capture bar in Screenshot and Video, with the ⌘-held keycap badges, on the column's
+    /// window and on a light page, where its glass is hardest to read.
     private struct CaptureBarSection: View {
       let increasedContrast: Bool
 
       var body: some View {
         VStack(alignment: .leading, spacing: Space.s.points) {
           SectionTitle(text: "Capture bar")
-          ForEach([false, true], id: \.self) { reduceMotion in
-            SectionHeader(
-              title: reduceMotion ? "Reduce Motion" : "Screenshot, Area",
-              detail: reduceMotion ? "No press scale" : "Armed with the last mode and target")
-            bar(video: false, target: .area, reduceMotion: reduceMotion)
-          }
+          SectionHeader(title: "Screenshot, Area", detail: "Armed with the last mode and target")
+          bar(video: false, target: .area)
+          SectionHeader(title: "Light page", detail: "Window hovered; worst case for the glass")
+          bar(video: false, target: .area, hovered: .window).background(LightPage())
           SectionHeader(title: "Video, Window", detail: "Record in red, in Capture's slot")
-          bar(video: true, target: .window)
+          bar(video: true, target: .window).background(LightPage())
           SectionHeader(title: "⌘ held", detail: "Keycap badges in the reserved strip; the bar does not move")
           bar(video: false, target: .display, hints: true)
+          SectionHeader(title: "Reduce Motion", detail: "No press scale; the selection fades")
+          bar(video: false, target: .area, reduceMotion: true)
         }
       }
 
       private func bar(
-        video: Bool, target: CaptureBarItem, hints: Bool = false, reduceMotion: Bool = false
+        video: Bool, target: CaptureBarItem, hints: Bool = false, hovered: CaptureBarItem? = nil,
+        reduceMotion: Bool = false
       ) -> some View {
         CaptureBar(
-          video: video, target: target, showsHints: hints,
-          increasedContrast: increasedContrast, reduceMotion: reduceMotion
+          video: video, target: target, showsHints: hints, increasedContrast: increasedContrast,
+          reduceMotion: reduceMotion, hovered: hovered
         )
         .fixedSize()
         .scaleEffect(0.5, anchor: .topLeading)
         .frame(width: 320, height: 60, alignment: .topLeading)
+      }
+    }
+
+    /// A white page with blue and grey text lines, as under a bar over a browser.
+    private struct LightPage: View {
+      var body: some View {
+        VStack(alignment: .leading, spacing: Space.xs.points) {
+          ForEach(0..<6, id: \.self) { line in
+            Capsule().fill(Color(nsColor: line == 0 ? .systemBlue : .darkGray))
+              .frame(width: CGFloat(120 + line * 23 % 140), height: Space.xs.points)
+          }
+        }
+        .padding(Space.s.points)
+        .frame(width: 320, height: 60, alignment: .topLeading)
+        .background(Color(nsColor: .white))
       }
     }
 
@@ -916,6 +939,8 @@
       case .onboardingExit: "The step that leaves, faster than the one that arrives."
       case .hoverExpand: "A control widens in place on hover. No bounce."
       case .lift: "A capture tile lifts 1 pt under the pointer."
+      case .slide: "A selection slides to the clicked item. Keys jump."
+      case .collapse: "A removed row fades and the rows below close up."
       }
     }
   }

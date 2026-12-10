@@ -2,36 +2,35 @@
   import AppKit
   import SwiftUI
 
-  /// The capture bar's values, as approved in its design review. Every
-  /// literal of the bar and the Stop wing lives here.
+  /// The capture bar's values, as approved in the polish lab's variant F. Every literal of the
+  /// bar and the Stop wing lives here; docs/design.md gives each one's reason.
   enum CaptureBarStyle {
-    static let surface = Color(red: 0x16 / 255, green: 0x16 / 255, blue: 0x18 / 255)
     static let red = Color(red: 1, green: 0x3B / 255, blue: 0x30 / 255)
     static let redText = Color(red: 1, green: 0x45 / 255, blue: 0x3A / 255)
     static let recordText = Color(red: 1, green: 0x47 / 255, blue: 0x66 / 255)
     static let badgeFill = Color(red: 0x2A / 255, green: 0x2A / 255, blue: 0x2E / 255)
-    static let radius: CGFloat = 14
+    static let radius: CGFloat = 13
     static let inset: CGFloat = 5
     static let itemHeight: CGFloat = 32
     static let itemRadius: CGFloat = 8
     static let itemPadding: CGFloat = 10
     static let itemSpacing: CGFloat = 4
+    static let itemGap: CGFloat = 2
     static let closeMinWidth: CGFloat = 28
-    static let separatorHeight: CGFloat = 20
-    static let separatorPadding: CGFloat = 2
+    static let dividerHeight: CGFloat = 20
+    static let dividerSpace: CGFloat = 10
+    static func divider(_ ic: Bool) -> Double { ic ? 0.55 : 0.40 }
+    static let labelSelected = 1.0
+    static let labelHover = 0.88
+    static func labelUnselected(_ ic: Bool) -> Double { ic ? 0.80 : 0.62 }
+    static func selection(_ ic: Bool) -> Double { ic ? 0.24 : 0.15 }
+    static let outlineIC = 0.30
+    /// The Stop wing's ghost buttons.
     static let hoverFill = 0.06
     static let pressFill = 0.10
     static let selectedFill = 0.12
-    static let separatorOpacity = 0.12
-    static func innerBorder(_ ic: Bool) -> Double { ic ? 0.35 : 0.14 }
-    static func outerHairline(_ ic: Bool) -> Double { ic ? 0.9 : 0.6 }
     static let outerHairlineWidth: CGFloat = 0.5
     static let borderWidth: CGFloat = 1
-    static let shadowOpacity = 0.35
-    static let shadowRadius: CGFloat = 12
-    static let shadowY: CGFloat = 8
-    static let contactShadowOpacity = 0.2
-    static let contactShadowRadius: CGFloat = 1.5
     /// The hint strip under the bar: gap, badge and slack, reserved whether or not the badges show.
     static let badgeSize: CGFloat = 16
     static let badgeRadius: CGFloat = 4
@@ -39,7 +38,7 @@
     static let badgeBorder = 0.15
     static let hintGap: CGFloat = 6
     static let hintStrip: CGFloat = hintGap + badgeSize + 8
-    /// Transparent margin round the bar so its shadow is not clipped by the panel.
+    /// Transparent margin round the bar so its glass edge is not clipped by the panel.
     static let margin: CGFloat = 24
     /// The Stop wing.
     static let wingHeight: CGFloat = 32
@@ -91,26 +90,30 @@
     }
   }
 
-  /// The capture bar: close, Screenshot or Video, Area, Window or Display, and Capture or Record.
-  /// Its size never changes: the primary label sits in a slot as wide as "Capture" and "Record",
-  /// and the ⌘ keycap badges hang in a strip reserved under the bar.
+  /// The capture bar: close, Screenshot or Video, Area, Window or Display, and Capture or Record,
+  /// split by dividers on dark-tinted glass. Its size never changes: the primary label sits in a
+  /// slot as wide as "Capture" and "Record", and the ⌘ keycap badges hang in a strip reserved
+  /// under the bar. A click slides each group's selection; a key moves it at once.
   public struct CaptureBar: View {
     let video: Bool
     let target: CaptureBarItem
     let showsHints: Bool
     let increasedContrast: Bool?
     let reduceMotion: Bool?
+    let hovered: CaptureBarItem?
     let choose: (CaptureBarItem) -> Void
     let capture: () -> Void
     let close: () -> Void
     let drag: ((NSEvent) -> Void)?
+    @Namespace private var selection
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
-    /// `increasedContrast` and `reduceMotion` force a variant; nil follows the system.
+    /// `increasedContrast` and `reduceMotion` force a variant and `hovered` pins an item's hover,
+    /// for the Design Gallery; nil follows the system and the pointer.
     public init(
-      video: Bool, target: CaptureBarItem, showsHints: Bool,
-      increasedContrast: Bool? = nil, reduceMotion: Bool? = nil,
+      video: Bool, target: CaptureBarItem, showsHints: Bool, increasedContrast: Bool? = nil,
+      reduceMotion: Bool? = nil, hovered: CaptureBarItem? = nil,
       choose: @escaping (CaptureBarItem) -> Void = { _ in }, capture: @escaping () -> Void = {},
       close: @escaping () -> Void = {}, drag: ((NSEvent) -> Void)? = nil
     ) {
@@ -119,6 +122,7 @@
       self.showsHints = showsHints
       self.increasedContrast = increasedContrast
       self.reduceMotion = reduceMotion
+      self.hovered = hovered
       self.choose = choose
       self.capture = capture
       self.close = close
@@ -129,40 +133,51 @@
     private var still: Bool { reduceMotion ?? systemReduceMotion }
 
     public var body: some View {
+      let shape = RoundedRectangle(cornerRadius: CaptureBarStyle.radius, style: .continuous)
       HStack(spacing: 0) {
         Button(action: close) {
           Image(systemName: "xmark").textStyle(.callout).fontWeight(.semibold)
             .frame(minWidth: CaptureBarStyle.closeMinWidth)
         }
-        .buttonStyle(GhostStyle(still: still))
+        .buttonStyle(BarItemStyle(ic: ic, still: still))
         .help("Close  Esc")
         .accessibilityLabel("Close")
         .badge("esc", shown: showsHints)
-        BarSeparator()
-        option(.screenshot, selected: !video)
-        option(.video, selected: video)
-        BarSeparator()
-        option(.area, selected: target == .area)
-        option(.window, selected: target == .window)
-        option(.display, selected: target == .display)
-        BarSeparator()
+        BarDivider(ic: ic)
+        HStack(spacing: CaptureBarStyle.itemGap) {
+          option(.screenshot, selected: !video, group: "mode")
+          option(.video, selected: video, group: "mode")
+        }
+        BarDivider(ic: ic)
+        HStack(spacing: CaptureBarStyle.itemGap) {
+          option(.area, selected: target == .area, group: "target")
+          option(.window, selected: target == .window, group: "target")
+          option(.display, selected: target == .display, group: "target")
+        }
+        BarDivider(ic: ic)
         Button(action: capture) {
           ZStack {
             Text("Record").opacity(video ? 1 : 0)
             Text("Capture").opacity(video ? 0 : 1)
           }
-          .foregroundStyle(video ? AnyShapeStyle(CaptureBarStyle.recordText) : AnyShapeStyle(.primary))
           .padding(.horizontal, CaptureBarStyle.itemPadding)
         }
-        .buttonStyle(GhostStyle(still: still))
+        .buttonStyle(
+          BarItemStyle(
+            ic: ic, still: still, tint: video ? CaptureBarStyle.recordText : Color(nsColor: .white))
+        )
         .help(video ? "Record  ↩" : "Capture  ↩")
         .accessibilityLabel(video ? "Record" : "Capture")
         .badge("↩", shown: showsHints)
       }
       .padding(CaptureBarStyle.inset)
-      .background {
-        BarSurface(increasedContrast: ic)
-          .overlay { if let drag { BarDragArea(drag: drag) } }
+      .background { if let drag { BarDragArea(drag: drag) } }
+      .surface(.darkControl, in: shape)
+      .overlay {
+        if ic {
+          shape.strokeBorder(
+            Color(nsColor: .white).opacity(CaptureBarStyle.outlineIC), lineWidth: CaptureBarStyle.borderWidth)
+        }
       }
       .environment(\.colorScheme, .dark)
       .fixedSize()
@@ -170,9 +185,9 @@
       .padding(.bottom, CaptureBarStyle.hintStrip)
     }
 
-    private func option(_ item: CaptureBarItem, selected: Bool, enabled: Bool = true) -> some View {
+    private func option(_ item: CaptureBarItem, selected: Bool, group: String) -> some View {
       Button {
-        choose(item)
+        withAnimation(Motion.slide.resolved(reduceMotion: still)) { choose(item) }
       } label: {
         HStack(spacing: CaptureBarStyle.itemSpacing) {
           Image(systemName: item.icon).textStyle(.title3)
@@ -180,15 +195,57 @@
         }
         .padding(.horizontal, CaptureBarStyle.itemPadding)
       }
-      .buttonStyle(GhostStyle(selected: selected, still: still))
-      .disabled(!enabled)
+      .buttonStyle(BarItemStyle(ic: ic, still: still, selected: selected, forcesHover: hovered == item))
+      .background {
+        if selected {
+          RoundedRectangle(cornerRadius: CaptureBarStyle.itemRadius, style: .continuous)
+            .fill(Color(nsColor: .white).opacity(CaptureBarStyle.selection(ic)))
+            .matchedGeometryEffect(id: group, in: selection)
+        }
+      }
       .help("\(item.title)  \(item.key)")
       .accessibilityAddTraits(selected ? .isSelected : [])
       .badge(item.key, shown: showsHints)
     }
   }
 
-  /// The bar's one button look: 32 tall, radius 8, white 6 % on hover, 10 % pressed, 12 % selected.
+  /// A bar item: no fill of its own, white at 100 % selected, 88 % under the pointer and 62 %
+  /// (80 % under Increase Contrast) otherwise, or a fixed `tint`.
+  private struct BarItemStyle: ButtonStyle {
+    let ic: Bool
+    let still: Bool
+    var selected = false
+    var forcesHover = false
+    var tint: Color?
+
+    func makeBody(configuration: Configuration) -> some View {
+      ItemBody(configuration: configuration, style: self)
+    }
+
+    private struct ItemBody: View {
+      let configuration: Configuration
+      let style: BarItemStyle
+      @State private var hovering = false
+
+      var body: some View {
+        let hot = hovering || style.forcesHover
+        let opacity =
+          style.selected
+          ? CaptureBarStyle.labelSelected
+          : hot ? CaptureBarStyle.labelHover : CaptureBarStyle.labelUnselected(style.ic)
+        configuration.label
+          .textStyle(.body).fontWeight(.medium)
+          .foregroundStyle(style.tint ?? Color(nsColor: .white).opacity(opacity))
+          .frame(height: CaptureBarStyle.itemHeight)
+          .contentShape(RoundedRectangle(cornerRadius: CaptureBarStyle.itemRadius))
+          .onHover { hovering = $0 }
+          .scaleEffect(configuration.isPressed && !style.still ? Motion.pressScale : 1)
+          .animation(style.still ? nil : Motion.press.animation, value: configuration.isPressed)
+      }
+    }
+  }
+
+  /// The Stop wing's ghost buttons: 32 tall, radius 8, white 6 % on hover, 10 % pressed, 12 % selected.
   struct GhostStyle: ButtonStyle {
     var selected = false
     var height = CaptureBarStyle.itemHeight
@@ -228,42 +285,13 @@
     }
   }
 
-  private struct BarSeparator: View {
+  /// A 1 by 20 pt rule between the bar's groups, 10 pt clear each side.
+  private struct BarDivider: View {
+    let ic: Bool
     var body: some View {
-      Rectangle().fill(.white.opacity(CaptureBarStyle.separatorOpacity))
-        .frame(width: CaptureBarStyle.borderWidth, height: CaptureBarStyle.separatorHeight)
-        .padding(.horizontal, CaptureBarStyle.separatorPadding)
-    }
-  }
-
-  /// Solid #161618 with a white inner border, a black outer hairline and a soft lift.
-  private struct BarSurface: View {
-    let increasedContrast: Bool
-    var body: some View {
-      let radius = CaptureBarStyle.radius
-      let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-      shape.fill(CaptureBarStyle.surface)
-        .overlay(
-          shape.strokeBorder(
-            .white.opacity(CaptureBarStyle.innerBorder(increasedContrast)),
-            lineWidth: CaptureBarStyle.borderWidth)
-        )
-        .overlay(
-          RoundedRectangle(cornerRadius: radius + CaptureBarStyle.outerHairlineWidth, style: .continuous)
-            .stroke(
-              .black.opacity(CaptureBarStyle.outerHairline(increasedContrast)),
-              lineWidth: CaptureBarStyle.outerHairlineWidth
-            )
-            .padding(-CaptureBarStyle.outerHairlineWidth / 2)
-        )
-        .shadow(
-          color: .black.opacity(CaptureBarStyle.shadowOpacity), radius: CaptureBarStyle.shadowRadius,
-          y: CaptureBarStyle.shadowY
-        )
-        .shadow(
-          color: .black.opacity(CaptureBarStyle.contactShadowOpacity),
-          radius: CaptureBarStyle.contactShadowRadius,
-          y: 1)
+      Rectangle().fill(Color(nsColor: .white).opacity(CaptureBarStyle.divider(ic)))
+        .frame(width: CaptureBarStyle.borderWidth, height: CaptureBarStyle.dividerHeight)
+        .padding(.horizontal, CaptureBarStyle.dividerSpace)
     }
   }
 
@@ -356,7 +384,7 @@
     private var still: Bool { reduceMotion ?? systemReduceMotion }
 
     public var body: some View {
-      HStack(spacing: CaptureBarStyle.separatorPadding) {
+      HStack(spacing: CaptureBarStyle.itemGap) {
         if confirming || forcesConfirm {
           Text("Discard recording?").textStyle(.body).fontWeight(.medium)
             .foregroundStyle(.primary).padding(.horizontal, CaptureBarStyle.itemRadius)
