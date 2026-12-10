@@ -15,6 +15,8 @@
     /// Below this a caption has no room for a name, so it shows only the number.
     static let captionNameMinWidth: CGFloat = 80
     static let missingAspect: CGFloat = 1.4
+    /// A screen's shape, for an image that reports no height.
+    static let fallbackAspect: CGFloat = 16 / 10
     static let badgeInset: CGFloat = 6
     static let badgePaddingH: CGFloat = 5
     static let badgePaddingV: CGFloat = 1
@@ -92,6 +94,7 @@
             .padding(.vertical, Space.s)
         }
         .scrollIndicators(.never)
+        .mask { fadeMask }
         .onScrollGeometryChange(for: CaptureRowEdges.self) { geometry in
           CaptureRowEdges(
             offset: geometry.contentOffset.x, visibleWidth: geometry.containerSize.width,
@@ -99,21 +102,23 @@
         } action: { _, new in
           edges = new
         }
-        .overlay { fades.allowsHitTesting(false) }
       }
       .padding(.vertical, Space.s)
     }
 
-    private var fades: some View {
-      let pane = Color(nsColor: .windowBackgroundColor)
-      return HStack(spacing: 0) {
-        LinearGradient(colors: [pane, pane.opacity(0)], startPoint: .leading, endPoint: .trailing)
-          .frame(width: CaptureTileStyle.fade)
-          .opacity(edges.leading ? 1 : 0)
-        Spacer(minLength: 0)
-        LinearGradient(colors: [pane.opacity(0), pane], startPoint: .leading, endPoint: .trailing)
-          .frame(width: CaptureTileStyle.fade)
-          .opacity(edges.trailing ? 1 : 0)
+    /// Fades the scrolled content itself, so the ends blend into whatever is behind the row and
+    /// span exactly its height. The content's vertical padding keeps hover shadows inside it.
+    private var fadeMask: some View {
+      HStack(spacing: 0) {
+        LinearGradient(
+          colors: [edges.leading ? .clear : .black, .black], startPoint: .leading, endPoint: .trailing
+        )
+        .frame(width: CaptureTileStyle.fade)
+        Color.black
+        LinearGradient(
+          colors: [.black, edges.trailing ? .clear : .black], startPoint: .leading, endPoint: .trailing
+        )
+        .frame(width: CaptureTileStyle.fade)
       }
     }
   }
@@ -128,6 +133,7 @@
     }
 
     let image: NSImage?
+    let aspect: CGFloat?
     let kind: Kind
     let number: Int
     let source: String?
@@ -140,13 +146,15 @@
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isFocused) private var focused
 
-    /// `hovered`, `focusRing` and `increasedContrast` force a state for the gallery; nil follows
-    /// the pointer, the focus and the system.
+    /// `aspect` sizes the tile before `image` arrives, so the row does not shift as thumbnails
+    /// load. `hovered`, `focusRing` and `increasedContrast` force a state for the gallery; nil
+    /// follows the pointer, the focus and the system.
     public init(
-      image: NSImage?, kind: Kind, number: Int, source: String?, missing: Bool,
+      image: NSImage?, aspect: CGFloat? = nil, kind: Kind, number: Int, source: String?, missing: Bool,
       hovered: Bool? = nil, focusRing: Bool? = nil, increasedContrast: Bool? = nil
     ) {
       self.image = image
+      self.aspect = aspect
       self.kind = kind
       self.number = number
       self.source = source
@@ -163,11 +171,11 @@
       RoundedRectangle(cornerRadius: Radius.small.points, style: .continuous)
     }
     private var width: CGFloat {
-      missing ? CaptureTileStyle.width(aspect: nil) : CaptureTileStyle.width(aspect: image.map(Self.aspect))
+      missing ? CaptureTileStyle.width(aspect: nil) : CaptureTileStyle.width(aspect: aspect ?? image.map(Self.aspect))
     }
 
     private static func aspect(_ image: NSImage) -> CGFloat {
-      image.size.height > 0 ? image.size.width / image.size.height : 16 / 10
+      image.size.height > 0 ? image.size.width / image.size.height : CaptureTileStyle.fallbackAspect
     }
 
     public var body: some View {
