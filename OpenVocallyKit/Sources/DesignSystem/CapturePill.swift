@@ -99,12 +99,16 @@
           .accessibilityElement(children: .ignore)
           .accessibilityLabel(items.count == 1 ? "1 capture" : "\(items.count) captures")
           .accessibilityAddTraits(.isButton)
-          .accessibilityAction { hovering.wrappedValue = true }
+          .accessibilityHint("Opens the list")
+          .accessibilityAction { hovering.wrappedValue.toggle() }
         }
       }
       .surface(.notch, in: shape)
       .clipShape(shape)
       .onHover { hovering.wrappedValue = $0 }
+      .accessibilityActions {
+        if open && !forcesOpen { Button("Close list") { hovering.wrappedValue = false } }
+      }
       .animation(Motion.hoverExpand.resolved(reduceMotion: still), value: open)
       .animation(Motion.collapse.resolved(reduceMotion: still), value: items.map(\.id))
       .onGeometryChange(for: CGRect.self) {

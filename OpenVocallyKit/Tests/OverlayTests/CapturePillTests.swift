@@ -23,5 +23,15 @@
       pill.update(.empty)
       #expect(!pill.model.hovering)
     }
+
+    @MainActor @Test func aRecordingBetweenCapturesForgetsTheHover() {
+      let pill = CapturePillPanel(remove: { _ in }, stop: {}, discard: {})
+      let shot = CaptureTally.Item(fileName: "a.png")
+      pill.update(CaptureTally(items: [shot]))
+      pill.model.hovering = true
+      pill.update(CaptureTally(items: [shot], videoStartedAt: .now))
+      pill.update(CaptureTally(items: [shot]))
+      #expect(!pill.model.hovering)
+    }
   }
 #endif

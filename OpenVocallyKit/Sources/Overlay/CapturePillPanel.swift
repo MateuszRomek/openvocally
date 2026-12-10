@@ -47,6 +47,7 @@
         return
       }
       for item in tally.items where model.thumbnails[item.fileName] == nil { loadThumbnail(item) }
+      if shown.isRecording != model.shown.isRecording { model.hovering = false }
       model.shown = shown
       present()
     }
@@ -161,6 +162,12 @@
     @ObservationIgnored var remove: (String) -> Void = { _ in }
     @ObservationIgnored var stop: () -> Void = {}
     @ObservationIgnored var discard: () -> Void = {}
+  }
+
+  extension CaptureTally.Shown {
+    fileprivate var isRecording: Bool {
+      if case .recording = self { true } else { false }
+    }
   }
 
   private struct CapturePillRoot: View {

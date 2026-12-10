@@ -142,6 +142,10 @@ if [[ -n "$paste_last" ]]; then
     echo "--paste-last needs --paste receiver, --screenshots N and --runs 1." >&2
     exit 64
   fi
+  if [[ -n "$video" ]]; then
+    echo "--paste-last does not combine with --video: its check counts only screenshots." >&2
+    exit 64
+  fi
 fi
 case "$paste" in
   recorder | receiver) ;;
