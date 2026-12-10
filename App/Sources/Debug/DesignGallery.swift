@@ -418,18 +418,33 @@
         return true
       }
 
+      private static func items(_ count: Int, latestVideo: Bool = false) -> [CapturePill.Item] {
+        let sources = ["Safari", "Xcode", "Figma", "Mail", "Notes", "Terminal"]
+        return (0..<count).map { index in
+          let video = latestVideo && index == count - 1
+          return CapturePill.Item(
+            id: "\(index)", thumbnail: sampleShot, video: video ? .seconds(42) : nil,
+            source: sources[index % sources.count])
+        }
+      }
+
       var body: some View {
         VStack(alignment: .leading, spacing: Space.l.points) {
           SectionTitle(text: "Capture pill")
           SectionHeader(title: "No captures", detail: "The pill is hidden")
           SectionHeader(
-            title: "Captures",
-            detail: "1, 2 and 12 screenshots; a video shows the Stop wing (capture-stop-wing)")
-          HStack(spacing: Space.m.points) {
-            CapturePill(.screenshots(count: 1, last: Self.sampleShot))
-            CapturePill(.screenshots(count: 2, last: Self.sampleShot))
-            CapturePill(.screenshots(count: 12, last: nil))
+            title: "Closed", detail: "Latest capture and the count of all; a video's poster carries ▶")
+          HStack(alignment: .top, spacing: Space.m.points) {
+            CapturePill(Self.items(1))
+            CapturePill(Self.items(3, latestVideo: true))
+            CapturePill([CapturePill.Item(id: "x", thumbnail: nil)])
           }
+          SectionHeader(title: "Hovered", detail: "The list: 40 pt rows, trash per row")
+          CapturePill(Self.items(3, latestVideo: true), forcesOpen: true)
+          SectionHeader(title: "Trash hovered", detail: "Ghost trash turns red")
+          CapturePill(Self.items(2), forcesOpen: true, forcesTrash: "1")
+          SectionHeader(title: "Seven captures", detail: "Five rows, then it scrolls")
+          CapturePill(Self.items(7, latestVideo: true), forcesOpen: true)
         }
       }
     }

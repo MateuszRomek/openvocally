@@ -1,4 +1,5 @@
 #if FEATURE_CAPTURE
+  import AVFoundation
   import AppKit
   import DesignSystem
   import DictationCore
@@ -7,9 +8,10 @@
 
   /// Shows the capture pill just under the dictation notch, on the display that shows it. Its
   /// panel sits one level above the capture overlay's panels, so the pill stays clickable while
-  /// the overlay dims the screen. A click on the screenshots pill acts as the Capture key; while a
-  /// video records the pill is the Stop wing, in a panel sized for its widest state so its hover
-  /// never moves the panel, taking clicks only on its shape.
+  /// the overlay dims the screen. A click on the closed pill acts as the Capture key and hovering
+  /// opens the list of captures; while a video records the pill is the Stop wing. Either way the
+  /// panel is sized for the widest state so a hover never moves it, and takes clicks only on the
+  /// drawn shape. It never becomes key, so the app being dictated into keeps focus.
   @MainActor public final class CapturePillPanel {
     private var panel: NSPanel?
     private var hosting: ClickHostingView?
@@ -17,9 +19,14 @@
     private var anchor: NotchAnchor?
     private(set) var tally = CaptureTally.empty
 
-    /// `press` is a click on the screenshots pill; `stop` and `discard` come from the Stop wing.
-    public init(press: @escaping () -> Void, stop: @escaping () -> Void, discard: @escaping () -> Void) {
+    /// `press` is a click on the closed pill and `remove` a row's trash, with the capture's file
+    /// name; `stop` and `discard` come from the Stop wing.
+    public init(
+      press: @escaping () -> Void, remove: @escaping (String) -> Void, stop: @escaping () -> Void,
+      discard: @escaping () -> Void
+    ) {
       model.press = press
+      model.remove = remove
       model.stop = stop
       model.discard = discard
     }
@@ -32,14 +39,15 @@
 
     public func update(_ tally: CaptureTally) {
       guard tally != self.tally else { return }
-      let thumbnailChanged = tally.lastScreenshot != self.tally.lastScreenshot
       self.tally = tally
+      let files = Set(tally.items.map(\.fileName))
+      model.thumbnails = model.thumbnails.filter { files.contains($0.key) }
       guard let shown = tally.shown else {
         panel?.orderOut(nil)
-        model.thumbnail = nil
+        model.shown = .captures([])
         return
       }
-      if thumbnailChanged { loadThumbnail(tally.lastScreenshot) }
+      for item in tally.items where model.thumbnails[item.fileName] == nil { loadThumbnail(item) }
       model.shown = shown
       present()
     }
@@ -53,30 +61,38 @@
 
     private func present() {
       let panel = panel ?? makePanel()
-      guard let hosting, let anchor = anchor ?? Self.primaryAnchor() else { return }
-      let recording = if case .recording = model.shown { true } else { false }
-      hosting.takesClicks = !recording
-      let size = recording ? Self.wingSize(keyLabel: model.keyLabel) : hosting.fittingSize
+      guard hosting != nil, let anchor = anchor ?? Self.primaryAnchor() else { return }
+      let size =
+        switch model.shown {
+        case .recording: Self.wingSize(keyLabel: model.keyLabel)
+        case .captures(let items): CapturePill.openSize(rows: items.count)
+        }
       let frame = anchor.frame(below: size, gap: Space.xs.points)
       guard frame != panel.frame || !panel.isVisible else { return }
       panel.setFrame(frame, display: false)
       panel.orderFrontRegardless()
     }
 
-    private func loadThumbnail(_ url: URL?) {
-      guard let url else {
-        model.thumbnail = nil
-        return
-      }
+    private func loadThumbnail(_ item: CaptureTally.Item) {
+      guard let file = item.file else { return }
       let scale = displayScale()
-      let side = max(IconSize.row.points, Space.l.points) * scale * 2
+      let side = CapturePill.openSize(rows: 1).height * scale * 2
+      let isVideo = item.video != nil
       Task {
-        guard let image = await Self.thumbnail(of: url, maxPixels: side),
-          url == tally.lastScreenshot, tally.shown != nil
-        else { return }
+        let image =
+          isVideo
+          ? await Self.poster(of: file, maxPixels: side) : await Self.thumbnail(of: file, maxPixels: side)
+        guard let image, tally.items.contains(where: { $0.fileName == item.fileName }) else { return }
         let size = CGSize(width: CGFloat(image.width) / scale, height: CGFloat(image.height) / scale)
-        model.thumbnail = NSImage(cgImage: image, size: size)
+        model.thumbnails[item.fileName] = NSImage(cgImage: image, size: size)
       }
+    }
+
+    @concurrent private static func poster(of url: URL, maxPixels: CGFloat) async -> CGImage? {
+      let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+      generator.appliesPreferredTrackTransform = true
+      generator.maximumSize = CGSize(width: maxPixels, height: maxPixels)
+      return try? await generator.image(at: .zero).image
     }
 
     private func displayScale() -> CGFloat {
@@ -102,8 +118,7 @@
       panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
       panel.ignoresMouseEvents = false
       let hosting = ClickHostingView(rootView: CapturePillRoot(model: model))
-      hosting.onClick = { [model] in model.press() }
-      hosting.hitRect = { [model] in model.wingFrame }
+      hosting.hitRect = { [model] in model.shapeFrame }
       hosting.onResize = { [weak self] in
         guard let self, self.tally.shown != nil else { return }
         self.present()
@@ -135,12 +150,14 @@
   }
 
   @MainActor @Observable private final class CapturePillModel {
-    var shown = CaptureTally.Shown.screenshots(count: 0, last: nil)
-    var thumbnail: NSImage?
+    var shown = CaptureTally.Shown.captures([])
+    /// Loaded thumbnails and video posters by file name.
+    var thumbnails: [String: NSImage] = [:]
     var keyLabel: String?
-    /// The Stop wing's shape in the hosting view; the panel takes clicks only there.
-    var wingFrame = CGRect.zero
+    /// The drawn shape in the hosting view; the panel takes clicks only there.
+    var shapeFrame = CGRect.zero
     @ObservationIgnored var press: () -> Void = {}
+    @ObservationIgnored var remove: (String) -> Void = { _ in }
     @ObservationIgnored var stop: () -> Void = {}
     @ObservationIgnored var discard: () -> Void = {}
   }
@@ -150,39 +167,37 @@
 
     var body: some View {
       switch model.shown {
-      case .screenshots(let count, _):
-        CapturePill(.screenshots(count: count, last: model.thumbnail), action: model.press)
+      case .captures(let items):
+        CapturePill(
+          items.map { item in
+            CapturePill.Item(
+              id: item.fileName, thumbnail: model.thumbnails[item.fileName], video: item.video,
+              source: item.source)
+          },
+          press: model.press, remove: model.remove, shapeFrame: { model.shapeFrame = $0 }
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
       case .recording(let since):
         CaptureStopWing(
           since: since, keyLabel: model.keyLabel, stop: model.stop, discard: model.discard,
-          shapeFrame: { model.wingFrame = $0 }
+          shapeFrame: { model.shapeFrame = $0 }
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
       }
     }
   }
 
-  /// Takes the screenshots pill's click itself: the panel never becomes key. The Stop wing's
-  /// buttons take their own clicks, and only on the wing's shape.
+  /// Takes clicks only on the drawn pill, list or Stop wing; the rest of the panel lets them
+  /// through. The panel never becomes key.
   private final class ClickHostingView: NSHostingView<CapturePillRoot> {
-    var onClick: () -> Void = {}
-    var takesClicks = true
     var hitRect: () -> CGRect = { .zero }
     /// The label can widen while the pill shows, such as a clock passing 9:59.
     var onResize: () -> Void = {}
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? {
-      if !takesClicks, !hitRect().contains(convert(point, from: superview)) { return nil }
+      guard hitRect().contains(convert(point, from: superview)) else { return nil }
       return super.hitTest(point)
-    }
-    override func mouseDown(with event: NSEvent) {
-      if !takesClicks { super.mouseDown(with: event) }
-    }
-    override func mouseUp(with event: NSEvent) {
-      guard takesClicks else { return super.mouseUp(with: event) }
-      guard bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
-      onClick()
     }
     override func invalidateIntrinsicContentSize() {
       super.invalidateIntrinsicContentSize()

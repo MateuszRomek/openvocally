@@ -4,14 +4,20 @@
   import OverlayCore
 
   extension CaptureTally {
-    /// The pill's tally from a session's saved captures in pick order. Videos are left to the
-    /// recorder's feed.
+    /// The pill's tally from a session's saved captures in pick order, screenshots and sealed
+    /// videos alike.
     public init(_ captures: [ScreenCapture], in folder: URL?) {
-      let screenshots = captures.filter { $0.kind == .screenshot }
       self.init(
-        screenshots: screenshots.count,
-        lastScreenshot: screenshots.last.flatMap { last in
-          folder?.appending(path: last.fileName, directoryHint: .notDirectory)
+        items: captures.map { capture in
+          let video: Duration? =
+            switch capture.kind {
+            case .screenshot: nil
+            case .video(let duration): duration
+            }
+          return Item(
+            fileName: capture.fileName,
+            file: folder?.appending(path: capture.fileName, directoryHint: .notDirectory),
+            video: video, source: capture.source)
         })
     }
   }

@@ -29,6 +29,10 @@
     @ObservationIgnored private var hotkeys: Hotkeys?
     @ObservationIgnored private lazy var pill = CapturePillPanel(
       press: { [weak self] in self?.press(at: .now()) },
+      remove: { [weak self] fileName in
+        guard let self, let session else { return }
+        pipeline?.removeCapture(fileName, from: session)
+      },
       stop: { [weak self] in self?.stopVideo() },
       discard: { [weak self] in self?.discardVideo() })
     @ObservationIgnored private var session: SessionID?
@@ -171,7 +175,7 @@
     }
 
     private func capturesChanged(_ captures: [DictationCore.ScreenCapture]) {
-      shown.screenshotsChanged(CaptureTally(captures, in: folder))
+      shown.capturesChanged(CaptureTally(captures, in: folder))
       capturesDidChange(shown.tally)
     }
 

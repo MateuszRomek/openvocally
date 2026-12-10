@@ -13,21 +13,21 @@
       ScreenCapture(fileName: name, kind: .screenshot, createdAt: 0)
     }
 
-    @Test func countsScreenshotsAndPointsAtTheLastPick() {
-      let tally = CaptureTally([shot("a.png"), shot("b.png")], in: folder)
-      #expect(tally.screenshots == 2)
-      #expect(tally.lastScreenshot == folder.appending(path: "b.png"))
-    }
-
-    @Test func leavesVideosOut() {
-      let video = ScreenCapture(fileName: "v.mov", kind: .video(duration: .seconds(1)), createdAt: 0)
-      let tally = CaptureTally([shot("a.png"), video], in: folder)
-      #expect(tally == CaptureTally(screenshots: 1, lastScreenshot: folder.appending(path: "a.png")))
+    @Test func listsEveryCaptureInPickOrderWithItsFile() {
+      let video = ScreenCapture(
+        fileName: "v.mp4", kind: .video(duration: .seconds(42)), createdAt: 0, source: "Safari")
+      let tally = CaptureTally([shot("a.png"), video, shot("b.png")], in: folder)
+      #expect(tally.items.map(\.fileName) == ["a.png", "v.mp4", "b.png"])
+      #expect(
+        tally.items[1]
+          == .init(
+            fileName: "v.mp4", file: folder.appending(path: "v.mp4"), video: .seconds(42), source: "Safari"))
+      #expect(tally.items[0].video == nil)
     }
 
     @Test func noCapturesHidesThePill() {
       #expect(CaptureTally([], in: folder) == .empty)
-      #expect(CaptureTally([shot("a.png")], in: nil).lastScreenshot == nil)
+      #expect(CaptureTally([shot("a.png")], in: nil).items.first?.file == nil)
     }
   }
 #endif

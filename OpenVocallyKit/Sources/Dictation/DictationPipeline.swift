@@ -85,7 +85,7 @@ public final class DictationPipeline: Sendable {
 
     /// Takes a saved capture out of `session` before its paste: it is not pasted or saved, and
     /// its file is deleted. Ignored once the paste started.
-    func removeCapture(_ fileName: String, from session: SessionID) {
+    public func removeCapture(_ fileName: String, from session: SessionID) {
       inboxContinuation.yield(.captureRemoved(session, fileName: fileName))
     }
 

@@ -4,11 +4,14 @@
   import Testing
 
   struct CapturePillTests {
-    @Test func recordingVideoOutranksScreenshots() {
+    @Test func recordingVideoOutranksTheCaptures() {
       let start = Date(timeIntervalSince1970: 0)
+      let items = [
+        CaptureTally.Item(fileName: "a.png"), CaptureTally.Item(fileName: "b.mp4", video: .seconds(3)),
+      ]
       #expect(CaptureTally.empty.shown == nil)
-      #expect(CaptureTally(screenshots: 2).shown == .screenshots(count: 2, last: nil))
-      #expect(CaptureTally(screenshots: 2, videoStartedAt: start).shown == .recording(since: start))
+      #expect(CaptureTally(items: items).shown == .captures(items))
+      #expect(CaptureTally(items: items, videoStartedAt: start).shown == .recording(since: start))
     }
   }
 #endif
