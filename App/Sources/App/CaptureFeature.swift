@@ -41,10 +41,7 @@
     @ObservationIgnored private var shown = CapturePillState()
 
     init() {
-      toolbar = CaptureToolbar(
-        mode: ScreenCapture.barMemory.mode, target: ScreenCapture.barMemory.target,
-        positions: ScreenCapture.barPositions)
-      toolbar.onChoice = { ScreenCapture.barMemory.save(mode: $0, target: $1) }
+      toolbar = CaptureToolbar(memory: CaptureBarMemory(.standard))
       toolbar.overlay.onDismiss = { CaptureSource.discard() }
       toolbar.onSelect = { [weak self] selection in
         guard let self, let pipeline, let session else { return }

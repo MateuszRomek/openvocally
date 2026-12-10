@@ -4,6 +4,7 @@
   import Dictation
   import DictationCore
   import Overlay
+  import OverlayCore
   import ScreenCaptureKit
   import os
 
@@ -25,12 +26,20 @@
     static var isRequested: Bool { count > 0 || video }
     private static let spacing = Duration.milliseconds(600)
 
-    private let toolbar = CaptureToolbar(mode: .screenshot, target: .area)
+    private let toolbar = CaptureToolbar(memory: HarnessScreenshots.scratchMemory())
     private var overlay: CaptureOverlay { toolbar.overlay }
     private let pipeline: DictationPipeline
     private var session: SessionID?
     private var picking: Task<Void, Never>?
     private var recorder: VideoRecorder?
+
+    /// A fresh Screenshot and Area bar each run that never touches the app's own settings.
+    private static func scratchMemory() -> CaptureBarMemory {
+      let suite = "com.openvocally.app.debug.harness-capture-bar"
+      let defaults = UserDefaults(suiteName: suite) ?? .standard
+      defaults.removePersistentDomain(forName: suite)
+      return CaptureBarMemory(defaults)
+    }
 
     init?(pipeline: DictationPipeline) {
       guard Self.isRequested else { return nil }
