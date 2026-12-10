@@ -51,30 +51,32 @@
     let forcesOpen: Bool
     let forcesTrash: String?
     let reduceMotion: Bool?
-    let press: () -> Void
+    let hoverBinding: Binding<Bool>?
     let remove: (String) -> Void
     let shapeFrame: (CGRect) -> Void
-    @State private var hovering = false
+    @State private var localHovering = false
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
-    /// `press` is a click on the closed pill and VoiceOver's press; `remove` gets the trashed
+    /// `hovering` lets the owner reset the hover when it hides the pill, since a hidden panel
+    /// never gets the pointer's exit; without it the pill keeps its own. `remove` gets the trashed
     /// item's id. `forcesOpen` and `forcesTrash` pin a state, for the Design Gallery.
     /// `shapeFrame` reports the drawn shape in the hosting view, so the panel takes clicks only there.
     public init(
       _ items: [Item], forcesOpen: Bool = false, forcesTrash: String? = nil, reduceMotion: Bool? = nil,
-      press: @escaping () -> Void = {}, remove: @escaping (String) -> Void = { _ in },
+      hovering: Binding<Bool>? = nil, remove: @escaping (String) -> Void = { _ in },
       shapeFrame: @escaping (CGRect) -> Void = { _ in }
     ) {
       self.items = items
       self.forcesOpen = forcesOpen
       self.forcesTrash = forcesTrash
       self.reduceMotion = reduceMotion
-      self.press = press
+      self.hoverBinding = hovering
       self.remove = remove
       self.shapeFrame = shapeFrame
     }
 
-    private var open: Bool { (hovering || forcesOpen) && !items.isEmpty }
+    private var hovering: Binding<Bool> { hoverBinding ?? $localHovering }
+    private var open: Bool { (hovering.wrappedValue || forcesOpen) && !items.isEmpty }
     private var still: Bool { reduceMotion ?? systemReduceMotion }
 
     public var body: some View {
@@ -83,27 +85,26 @@
         if open {
           list.transition(.opacity)
         } else if let last = items.last {
-          Button(action: press) {
-            HStack(spacing: Space.xs.points) {
-              CaptureThumb(item: last, size: CapturePillStyle.pillThumb)
-              Text(items.count, format: .number)
-                .textStyle(.overlayLabel)
-                .monospacedDigit()
-                .contentTransition(.numericText())
-            }
-            .padding(.horizontal, Space.s)
-            .frame(height: CapturePillStyle.pillHeight)
-            .contentShape(shape)
+          HStack(spacing: Space.xs.points) {
+            CaptureThumb(item: last, size: CapturePillStyle.pillThumb)
+            Text(items.count, format: .number)
+              .textStyle(.overlayLabel)
+              .monospacedDigit()
+              .contentTransition(.numericText())
           }
-          .buttonStyle(.plain)
+          .padding(.horizontal, Space.s)
+          .frame(height: CapturePillStyle.pillHeight)
+          .contentShape(shape)
           .transition(.opacity)
           .accessibilityElement(children: .ignore)
           .accessibilityLabel(items.count == 1 ? "1 capture" : "\(items.count) captures")
+          .accessibilityAddTraits(.isButton)
+          .accessibilityAction { hovering.wrappedValue = true }
         }
       }
       .surface(.notch, in: shape)
       .clipShape(shape)
-      .onHover { hovering = $0 }
+      .onHover { hovering.wrappedValue = $0 }
       .animation(Motion.hoverExpand.resolved(reduceMotion: still), value: open)
       .animation(Motion.collapse.resolved(reduceMotion: still), value: items.map(\.id))
       .onGeometryChange(for: CGRect.self) {

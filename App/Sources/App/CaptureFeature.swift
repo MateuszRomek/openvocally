@@ -28,7 +28,6 @@
     @ObservationIgnored private var gate = CaptureGate(enabled: false)
     @ObservationIgnored private var hotkeys: Hotkeys?
     @ObservationIgnored private lazy var pill = CapturePillPanel(
-      press: { [weak self] in self?.press(at: .now()) },
       remove: { [weak self] fileName in
         guard let self, let session else { return }
         pipeline?.removeCapture(fileName, from: session)
@@ -150,7 +149,7 @@
       if !gate.admitsPress { endDictationCapture() }
     }
 
-    /// A Capture key press or a click on the screenshots pill.
+    /// A Capture key press.
     private func press(at pressedAt: HostTime) {
       guard gate.admitsPress else { return }
       switch toolbar.state.press(recordingVideo: shown.isRecording) {

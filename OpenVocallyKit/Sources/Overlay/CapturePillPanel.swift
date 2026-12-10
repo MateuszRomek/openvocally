@@ -8,24 +8,22 @@
 
   /// Shows the capture pill just under the dictation notch, on the display that shows it. Its
   /// panel sits one level above the capture overlay's panels, so the pill stays clickable while
-  /// the overlay dims the screen. A click on the closed pill acts as the Capture key and hovering
-  /// opens the list of captures; while a video records the pill is the Stop wing. Either way the
+  /// the overlay dims the screen. Hovering opens the list of captures (the
+  /// Capture key, not a click, opens the bar); while a video records the pill is the Stop wing. Either way the
   /// panel is sized for the widest state so a hover never moves it, and takes clicks only on the
   /// drawn shape. It never becomes key, so the app being dictated into keeps focus.
   @MainActor public final class CapturePillPanel {
     private var panel: NSPanel?
     private var hosting: ClickHostingView?
-    private let model = CapturePillModel()
+    let model = CapturePillModel()
     private var anchor: NotchAnchor?
     private(set) var tally = CaptureTally.empty
 
-    /// `press` is a click on the closed pill and `remove` a row's trash, with the capture's file
-    /// name; `stop` and `discard` come from the Stop wing.
+    /// `remove` is a row's trash, with the capture's file name; `stop` and `discard` come from
+    /// the Stop wing.
     public init(
-      press: @escaping () -> Void, remove: @escaping (String) -> Void, stop: @escaping () -> Void,
-      discard: @escaping () -> Void
+      remove: @escaping (String) -> Void, stop: @escaping () -> Void, discard: @escaping () -> Void
     ) {
-      model.press = press
       model.remove = remove
       model.stop = stop
       model.discard = discard
@@ -44,6 +42,7 @@
       model.thumbnails = model.thumbnails.filter { files.contains($0.key) }
       guard let shown = tally.shown else {
         panel?.orderOut(nil)
+        model.hovering = false
         model.shown = .captures([])
         return
       }
@@ -149,14 +148,16 @@
     }
   }
 
-  @MainActor @Observable private final class CapturePillModel {
+  @MainActor @Observable final class CapturePillModel {
     var shown = CaptureTally.Shown.captures([])
     /// Loaded thumbnails and video posters by file name.
     var thumbnails: [String: NSImage] = [:]
     var keyLabel: String?
     /// The drawn shape in the hosting view; the panel takes clicks only there.
     var shapeFrame = CGRect.zero
-    @ObservationIgnored var press: () -> Void = {}
+    /// Owned here, not by the view: an ordered-out panel gets no pointer exit, so `update` clears
+    /// it whenever the pill hides.
+    var hovering = false
     @ObservationIgnored var remove: (String) -> Void = { _ in }
     @ObservationIgnored var stop: () -> Void = {}
     @ObservationIgnored var discard: () -> Void = {}
@@ -174,7 +175,7 @@
               id: item.fileName, thumbnail: model.thumbnails[item.fileName], video: item.video,
               source: item.source)
           },
-          press: model.press, remove: model.remove, shapeFrame: { model.shapeFrame = $0 }
+          hovering: Binding { model.hovering } set: { model.hovering = $0 }, remove: model.remove, shapeFrame: { model.shapeFrame = $0 }
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
       case .recording(let since):
