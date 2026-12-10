@@ -19,9 +19,7 @@ struct ShortcutsSection: View {
   @State private var keys = KeyMonitor()
   @Environment(\.controlActiveState) private var windowState
 
-  static let order: [HotkeyAction] = {
-    [.toggle, .capture, .pushToTalk, .cancel, .pasteLast]
-  }()
+  static let order: [HotkeyAction] = [.toggle, .capture, .pushToTalk, .cancel, .pasteLast]
 
   init(shortcuts: Shortcuts, actions: [HotkeyAction] = order) {
     self.shortcuts = shortcuts

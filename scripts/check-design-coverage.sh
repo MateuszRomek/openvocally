@@ -4,18 +4,17 @@ if [[ "${1:-}" == "--help" ]]; then
   cat <<'HELP'
 Usage: scripts/check-design-coverage.sh
 Fails when a public View in OpenVocallyKit/Sources/DesignSystem has no entry in the Design
-Gallery (App/Sources/Debug/DesignGallery.swift and its DesignGallery+*.swift extensions) or no row in the Components table of
-docs/design.md.
+Gallery (App/Sources/Debug/DesignGallery.swift and its DesignGallery+*.swift extensions)
+or no row in the Components table of docs/design.md.
 HELP
   exit 0
 fi
 cd "$(dirname "$0")/.."
-gallery=App/Sources/Debug/DesignGallery.swift
 gallery_files=(App/Sources/Debug/DesignGallery*.swift)
 status=0
 while IFS= read -r name; do
   if ! grep -qw "$name" "${gallery_files[@]}"; then
-    echo "$name: render every variant of it in the gallery's components or panels section of $gallery." >&2
+    echo "$name: render every variant of it in the gallery's components or panels section of App/Sources/Debug/DesignGallery.swift or a DesignGallery+<Area>.swift extension." >&2
     status=1
   fi
   if ! grep -q "^| \`$name\b" docs/design.md && ! grep -q "^| .*\`$name[(\` ]" docs/design.md; then
