@@ -32,7 +32,8 @@
       stop: { [weak self] in self?.stopVideo() },
       discard: { [weak self] in self?.discardVideo() })
     @ObservationIgnored private var session: SessionID?
-    /// The dictation's one video, from its pick until it ends.
+    /// The video recording now, from its pick until it ends. A dictation records any number of
+    /// videos, one at a time.
     @ObservationIgnored private var video: VideoRecorder?
     @ObservationIgnored private var shown = CapturePillState()
 
@@ -50,7 +51,6 @@
         case .video:
           guard video == nil else { return }
           overlay.holdRecording()
-          toolbar.offersVideo = false
           shown.videoPicked()
           video = Self.record(
             selection, into: pipeline, session: session,
@@ -203,7 +203,6 @@
     private func endDictationCapture() {
       overlay.endRecording()
       toolbar.close()
-      toolbar.offersVideo = true
       video?.stop()
       video = nil
       shown = CapturePillState()

@@ -52,15 +52,6 @@
       #expect(bar.press(recordingVideo: true) == .stopVideo)
     }
 
-    @Test func afterTheOneVideoTheBarStaysOnScreenshot() {
-      var bar = CaptureBarState(mode: .video, target: .area)
-      bar.offersVideo = false
-      bar.open()
-      #expect(bar.mode == .screenshot)
-      #expect(bar.apply(.mode(.video)) == .none)
-      #expect(bar.mode == .screenshot)
-    }
-
     @Test func aSecondPickWhileTheFirstFlashesIsDropped() {
       var bar = CaptureBarState()
       bar.open()
@@ -71,18 +62,18 @@
 
     /// CaptureFeature asks the pill state whether a video records now. Stop, discard, the cap
     /// and a failure all end the video through `videoEnded()`.
-    @Test func afterTheVideoEndsTheKeyOpensTheBarInScreenshot() {
+    @Test func afterAVideoEndsTheKeyOpensTheBarStillOnVideo() {
       var bar = CaptureBarState(mode: .video, target: .display)
       var pill = CapturePillState()
       bar.open()
       pill.videoPicked()
-      bar.offersVideo = false
       bar.close()
       #expect(bar.press(recordingVideo: pill.isRecording) == .stopVideo)
       pill.videoEnded()
       #expect(bar.press(recordingVideo: pill.isRecording) == .open)
       bar.open()
-      #expect(bar.isShown && bar.mode == .screenshot)
+      #expect(bar.isShown && bar.mode == .video && bar.target == .display)
+      #expect(bar.apply(.mode(.video)) == .none && bar.mode == .video)
     }
   }
 #endif

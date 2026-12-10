@@ -16,10 +16,6 @@
     public var target: CaptureTarget
     public private(set) var isShown = false
     public private(set) var showsHints = false
-    /// Off once the dictation has its one video: Video can't be chosen and the bar opens in Screenshot.
-    public var offersVideo = true {
-      didSet { if !offersVideo, mode == .video { mode = .screenshot } }
-    }
 
     public init(mode: CaptureMode = .screenshot, target: CaptureTarget = .area) {
       self.mode = mode
@@ -37,7 +33,6 @@
     public mutating func open() {
       isShown = true
       showsHints = false
-      if !offersVideo { mode = .screenshot }
     }
 
     /// A pick in the overlay: the bar closes. False when it was already closed, so a second
@@ -57,8 +52,6 @@
     public mutating func apply(_ key: CaptureBarKey) -> Effect {
       guard isShown else { return .none }
       switch key {
-      case .mode(.video) where !offersVideo:
-        return .none
       case .mode(let mode):
         self.mode = mode
       case .target(let target):

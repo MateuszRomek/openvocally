@@ -101,7 +101,6 @@
       let panel = NonActivatingPanel.overlay(size: .zero)
       panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
       panel.ignoresMouseEvents = false
-      panel.sharingType = .none
       let hosting = ClickHostingView(rootView: CapturePillRoot(model: model))
       hosting.onClick = { [model] in model.press() }
       hosting.hitRect = { [model] in model.wingFrame }

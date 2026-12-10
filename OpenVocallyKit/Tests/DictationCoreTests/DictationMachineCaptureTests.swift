@@ -225,6 +225,49 @@
         ])
     }
 
+    @Test func twoVideosInOneDictationBothPasteInPickOrder() throws {
+      let second = ScreenCapture(
+        fileName: "20231114-221323-000-000000000003.mp4", kind: .video(duration: .seconds(4)), createdAt: 3)
+      var machine = DictationMachine()
+      _ = machine.handle(.command(.toggle, at: press))
+      let id = try #require(machine.currentSession)
+      _ = machine.handle(.captureStarted(id))
+      _ = machine.handle(.screenshotPending(id, pick: 1, isVideo: true))
+      _ = machine.handle(.screenCaptured(id, pick: 1, clip))
+      _ = machine.handle(.screenshotPending(id, pick: 2))
+      _ = machine.handle(.screenCaptured(id, pick: 2, shot))
+      _ = machine.handle(.screenshotPending(id, pick: 3, isVideo: true))
+      _ = machine.handle(.command(.toggle, at: release))
+      _ = machine.handle(.captureStopped(id, samples: [0.5]))
+      _ = machine.handle(.transcribed(id, try hello()))
+      #expect(
+        machine.handle(.processed(id, try hello())) == [
+          .expireCaptureWait(id, after: DictationMachine.videoWait)
+        ])
+      #expect(
+        machine.handle(.screenCaptured(id, pick: 3, second)) == [
+          .pasteCaptures(id, try hello(), [clip, shot, second])
+        ])
+    }
+
+    @Test func aRemovedCaptureIsDeletedAndNeitherPastedNorSaved() throws {
+      var (machine, id) = try recordingWithCaptures()
+      #expect(machine.handle(.captureRemoved(id, fileName: shot.fileName)) == [.discardCaptures([shot])])
+      #expect(machine.sessionCaptures == [clip])
+      #expect(machine.handle(.captureRemoved(id, fileName: shot.fileName)) == [])
+      _ = machine.handle(.command(.pushToTalkStop, at: release))
+      _ = machine.handle(.captureStopped(id, samples: [0.5]))
+      _ = machine.handle(.transcribed(id, try hello()))
+      #expect(machine.handle(.processed(id, try hello())) == [.pasteCaptures(id, try hello(), [clip])])
+      let effects = machine.handle(.pasted(id, target: nil, at: release.advanced(by: .milliseconds(100))))
+      #expect(savedCaptures(effects) == [clip])
+    }
+
+    @Test func aRemovalAfterThePasteStartedIsIgnored() throws {
+      var (machine, id) = try pasting()
+      #expect(machine.handle(.captureRemoved(id, fileName: shot.fileName)) == [])
+    }
+
     @Test func escAfterThePasteStartedKeepsTheVideo() throws {
       var (machine, id) = try heldForAVideo()
       _ = machine.handle(.screenCaptured(id, pick: 1, clip))

@@ -585,8 +585,7 @@
   }
 
   #if FEATURE_CAPTURE
-    /// The capture bar in Screenshot and Video, with the ⌘-held keycap badges, and Video off
-    /// once the dictation has its one video.
+    /// The capture bar in Screenshot and Video, with the ⌘-held keycap badges.
     private struct CaptureBarSection: View {
       let increasedContrast: Bool
 
@@ -603,17 +602,14 @@
           bar(video: true, target: .window)
           SectionHeader(title: "⌘ held", detail: "Keycap badges in the reserved strip; the bar does not move")
           bar(video: false, target: .display, hints: true)
-          SectionHeader(title: "After the one video", detail: "Video is off")
-          bar(video: false, target: .area, offersVideo: false)
         }
       }
 
       private func bar(
-        video: Bool, target: CaptureBarItem, hints: Bool = false, offersVideo: Bool = true,
-        reduceMotion: Bool = false
+        video: Bool, target: CaptureBarItem, hints: Bool = false, reduceMotion: Bool = false
       ) -> some View {
         CaptureBar(
-          video: video, target: target, showsHints: hints, offersVideo: offersVideo,
+          video: video, target: target, showsHints: hints,
           increasedContrast: increasedContrast, reduceMotion: reduceMotion
         )
         .fixedSize()

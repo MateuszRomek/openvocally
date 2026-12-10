@@ -98,7 +98,6 @@
     let video: Bool
     let target: CaptureBarItem
     let showsHints: Bool
-    let offersVideo: Bool
     let increasedContrast: Bool?
     let reduceMotion: Bool?
     let choose: (CaptureBarItem) -> Void
@@ -110,7 +109,7 @@
 
     /// `increasedContrast` and `reduceMotion` force a variant; nil follows the system.
     public init(
-      video: Bool, target: CaptureBarItem, showsHints: Bool, offersVideo: Bool = true,
+      video: Bool, target: CaptureBarItem, showsHints: Bool,
       increasedContrast: Bool? = nil, reduceMotion: Bool? = nil,
       choose: @escaping (CaptureBarItem) -> Void = { _ in }, capture: @escaping () -> Void = {},
       close: @escaping () -> Void = {}, drag: ((NSEvent) -> Void)? = nil
@@ -118,7 +117,6 @@
       self.video = video
       self.target = target
       self.showsHints = showsHints
-      self.offersVideo = offersVideo
       self.increasedContrast = increasedContrast
       self.reduceMotion = reduceMotion
       self.choose = choose
@@ -142,7 +140,7 @@
         .badge("esc", shown: showsHints)
         BarSeparator()
         option(.screenshot, selected: !video)
-        option(.video, selected: video, enabled: offersVideo)
+        option(.video, selected: video)
         BarSeparator()
         option(.area, selected: target == .area)
         option(.window, selected: target == .window)

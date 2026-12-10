@@ -6,7 +6,7 @@ usage() {
 Usage: scripts/latency/dictation-harness.sh [--runs N] [--fixture ID] [--mode ptt|toggle] [--model ID|all]
                                            [--paste recorder|receiver] [--screenshots N]
                                            [--paste-last all|drop-one|drop-all]
-                                           [--video CAP]
+                                           [--video CAP] [--videos N]
 
 Proves the real dictation pipeline, overlay and speech model without a human, a microphone,
 Accessibility or a real paste. Builds the Debug app and launches it with -dictationHarness:
@@ -48,6 +48,8 @@ the fixture's reference. The overlay shows briefly on screen; no key event is po
              display in Video mode and record it until the run stops or CAP seconds pass (1 to
              300; 300 is the app's cap). Videos are kept in the evidence with captures.txt, and
              the latency table adds CAP-03 (pick to first frame) and CAP-04 (stop to sealed).
+  --videos   with --video: record N videos (1 to 5, default 1) one after another in each run;
+             each but the last stops after two seconds.
   TIMEOUT    seconds to wait for the app to finish (default 300)
 
 The app writes history to a scratch data folder under TMPDIR, never the real one, and reads
@@ -68,6 +70,7 @@ model=""
 paste="recorder"
 screenshots=0
 video=""
+videos=1
 paste_last=""
 while (($# > 0)); do
   case "$1" in
@@ -75,7 +78,7 @@ while (($# > 0)); do
       usage
       exit 0
       ;;
-    --runs | --fixture | --mode | --model | --paste | --screenshots | --video | --paste-last)
+    --runs | --fixture | --mode | --model | --paste | --screenshots | --video | --videos | --paste-last)
       (($# >= 2)) || {
         echo "Missing value for $1" >&2
         exit 64
@@ -89,6 +92,7 @@ while (($# > 0)); do
         --screenshots) screenshots="$2" ;;
         --paste-last) paste_last="$2" ;;
         --video) video="$2" ;;
+        --videos) videos="$2" ;;
       esac
       shift 2
       ;;
@@ -111,6 +115,10 @@ done
 [[ -z "$video" || ("$video" =~ ^[0-9]+$ && video -ge 1 && video -le 300) ]] || {
   echo "--video must be 1 to 300 seconds." >&2
   exit 64
+}
+[[ "$videos" =~ ^[1-5]$ ]] || {
+  echo "--videos must be 1 to 5." >&2
+  exit 2
 }
 if [[ -n "$video" && "$mode" != toggle ]]; then
   echo "--video needs --mode toggle: the Capture key works only in a toggle dictation." >&2
@@ -167,7 +175,7 @@ esac
 
 if [[ "${DEBUG_APP_LOCK_HELD:-}" != 1 ]]; then
   exec scripts/with-debug-app.sh scripts/latency/dictation-harness.sh --runs "$runs" --fixture "$fixture_id" \
-    --mode "$mode" --paste "$paste" --screenshots "$screenshots" ${video:+--video "$video"} ${model:+--model "$model"} \
+    --mode "$mode" --paste "$paste" --screenshots "$screenshots" ${video:+--video "$video" --videos "$videos"} ${model:+--model "$model"} \
     ${paste_last:+--paste-last "$paste_last"}
 fi
 
@@ -253,11 +261,11 @@ json.dump(scenario, sys.stdout, ensure_ascii=False)
     # CAPTURE_SHAREABLE=1 saves the display with the overlay on it after each pick.
     if [[ "${CAPTURE_SHAREABLE:-}" == 1 ]]; then
       mkdir -p "$scratch/overlay"
-      receiver_args+=(-captureProbeShareable YES -harnessOverlayShots "$scratch/overlay")
+      receiver_args+=(-harnessOverlayShots "$scratch/overlay")
     fi
   fi
   if [[ -n "$video" ]]; then
-    receiver_args+=(-harnessVideo YES -captureVideoCap "$video")
+    receiver_args+=(-harnessVideo YES -harnessVideos "$videos" -captureVideoCap "$video")
   fi
   if [[ -n "$paste_last" ]]; then
     receiver_args+=(-harnessPasteLast "$paste_last")
