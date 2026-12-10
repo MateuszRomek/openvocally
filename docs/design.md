@@ -278,13 +278,15 @@ The press uses `Motion.press` and `Motion.pressScale`, the selection `Motion.sli
 | --- | --- | --- |
 | `height`, `minWidth`, `maxWidth` | 96, 64, 267 pt | Code and text in a screenshot stay recognisable; the clamp keeps tall and wide captures from dominating the row. |
 | `spacing`, `fade` | 14, 48 pt | At the 360 pt pane with 9 captures the last visible tile is cut near its middle, and the fade reads as "more this way". The fade masks the scrolled content, so it blends into any background and spans exactly the row. |
-| `captionNameMinWidth`, `missingAspect` | 80 pt, 1.4 | Narrower tiles show only the number; a missing file keeps a steady width. |
+| `CaptureCaption.nameMinWidth`, `missingAspect` | 80 pt, 1.4 | Narrower tiles show only the number; a missing file keeps a steady width. |
 | `fallbackAspect` | 16 / 10 | A screen's shape, for an image that reports no height, so the tile keeps a plausible width. |
 | `badgeInset`, `badgePaddingH`, `badgePaddingV`, `badgeFill`, `badgeFillContrast` | 6, 5, 1 pt; 55 % (85 % IC) black | White badge text reads over any poster. |
 | `wash`, `lift`, `shadowOpacity`, `shadowRadius`, `shadowY` | 10 % white, 1 pt, 28 %, 6, 2 | The hover lift, with no layout change. |
 | `border`, `borderContrast`, `borderWidth`, `borderWidthContrast` | 12 % (50 % IC) primary at 0.5 (1) pt | The tile edge on light and dark captures. |
 | `ringWidth`, `ringWidthContrast`, `ringOutset` | 2 (3 IC), 3 pt | The keyboard focus ring outside the tile. |
-| `missingFill`, `missingGlyph` | 4 % primary, 16 pt | The quiet "File deleted" tile. |
+| `missingFill`, `missingGlyph` | 4 % primary, 16 pt | The quiet "File deleted" tile. `missingFill` is also the ground of `CaptureThumbPlaceholder`, the pill's and the tile's image before it loads. |
+
+`CaptureCaption` in `CaptureCaption.swift` words the pill's rows, the tile captions and their VoiceOver labels from one rule, and formats a video's length in whole seconds. `CaptureThumbnail.load` decodes the thumbnails both surfaces show.
 
 ### Adding a component
 
