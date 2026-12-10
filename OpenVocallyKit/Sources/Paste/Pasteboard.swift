@@ -98,15 +98,13 @@ struct ClipboardTransaction: Sendable {
     }
   }
 
-  #if FEATURE_CAPTURE
-    /// A transaction over an item the caller wrote with `replaceObserved` and `reads`. `rewrite`
-    /// refuses it.
-    static func observed(
-      saved: [PasteboardItemSnapshot], ownedChangeCount: Int, reads: PasteboardReads
-    ) -> ClipboardTransaction {
-      ClipboardTransaction(saved: saved, ownedChangeCount: ownedChangeCount, text: nil, reads: reads)
-    }
-  #endif
+  /// A transaction over an item the caller wrote with `replaceObserved` and `reads`. `rewrite`
+  /// refuses it.
+  static func observed(
+    saved: [PasteboardItemSnapshot], ownedChangeCount: Int, reads: PasteboardReads
+  ) -> ClipboardTransaction {
+    ClipboardTransaction(saved: saved, ownedChangeCount: ownedChangeCount, text: nil, reads: reads)
+  }
 
   static func ownedItem(_ text: String) -> PasteboardItemSnapshot {
     PasteboardItemSnapshot(representations: [

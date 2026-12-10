@@ -28,6 +28,7 @@ Hold a shortcut, speak and release. OpenVocally transcribes your speech on your 
 - **Push to talk or toggle.** Hold ⌥Space to dictate, or press ⌥D to start and again to stop. Escape cancels. Any shortcut can be a key chord. Push to talk can also be a single held key, and toggle a double tap of a modifier.
 - **Local speech models.** Choose Parakeet v3, Parakeet Ultra or Whisper Turbo. The Parakeet models detect the language on their own across 25 languages and add punctuation and capitals.
 - **Pastes where you type.** The text lands in the frontmost app, and your clipboard is restored afterwards. ⌃⌥V pastes the last transcript again.
+- **Screenshots and videos while you dictate.** In a toggle dictation, ⌥S captures an area, a window or a display, as a screenshot or a video of up to 5 minutes. The captures paste with the text and stay with the transcript. It is off until you turn it on in **Settings**.
 - **A small recording indicator.** It grows out of the notch, or out of the top edge of a display without one.
 - **History and stats.** Transcripts keeps every dictation, so you can copy or delete one later. Home shows your word counts, activity over time and the apps you dictate into most. You can delete transcripts automatically after 7, 30 or 90 days.
 - **A native Mac app.** It is written in Swift and SwiftUI, with light and dark appearance, a menu bar item you can hide, and sound cues you can turn off.
@@ -47,6 +48,7 @@ The app has no account and no analytics. It keeps your transcripts in a local da
 - macOS 15 or newer
 - Microphone access, to hear you
 - Accessibility access, for the shortcuts and to paste into other apps
+- Screen Recording access, only if you turn on screen capture
 
 ## Install
 

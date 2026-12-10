@@ -1,187 +1,185 @@
-#if FEATURE_CAPTURE
-  import DictationCore
-  import Foundation
+import DictationCore
+import Foundation
 
-  /// A sealed capture file to paste before the text.
-  public struct PasteAttachment: Sendable, Equatable, Identifiable {
-    public enum Kind: Sendable, Equatable {
-      case image
-      case video
+/// A sealed capture file to paste before the text.
+public struct PasteAttachment: Sendable, Equatable, Identifiable {
+  public enum Kind: Sendable, Equatable {
+    case image
+    case video
+  }
+
+  public let file: URL
+  public let kind: Kind
+
+  public var id: URL { file }
+
+  public init(file: URL, kind: Kind) {
+    self.file = file
+    self.kind = kind
+  }
+
+  /// The capture's file in the captures folder, or nil for a name that leaves the folder.
+  public init?(_ capture: ScreenCapture, in folder: URL) {
+    guard (capture.fileName as NSString).lastPathComponent == capture.fileName else { return nil }
+    let kind: Kind =
+      switch capture.kind {
+      case .screenshot: .image
+      case .video: .video
+      }
+    self.init(file: folder.appending(path: capture.fileName, directoryHint: .notDirectory), kind: kind)
+  }
+}
+
+/// Where the paste lands decides the pasteboard shape.
+///
+/// `path` targets get each capture as its shell-escaped path in plain text: terminals, which
+/// read only text, and the editors that host terminals (VS Code, Cursor, Windsurf, Zed). An
+/// integrated terminal reports its editor's bundle id, so the editor as a whole is a path
+/// target: in its terminal Claude Code attaches the image from the path, and in its editor a
+/// path is harmless text. Every other app is `gui` and gets the PNG and the file URL with no
+/// plain text, because ChatGPT keeps only the text of an item that carries both.
+///
+/// `guiVideoPath` targets are GUI apps that reject a pasted video file: their screenshots
+/// paste as for `gui`, and each video pastes as its shell-escaped path in plain text.
+enum PasteTarget: Equatable {
+  case gui
+  case path
+  case guiVideoPath
+
+  static let pathBundleIdentifiers: Set<String> = [
+    "com.apple.Terminal",
+    "com.googlecode.iterm2",
+    "com.mitchellh.ghostty",
+    "com.github.wez.wezterm",
+    "org.alacritty",
+    "net.kovidgoyal.kitty",
+    "dev.warp.Warp-Stable",
+    "co.zeit.hyper",
+    "com.raphaelamorim.rio",
+    "com.microsoft.VSCode",
+    "com.microsoft.VSCodeInsiders",
+    "com.todesktop.230313mzl4w4u92",
+    "com.exafunction.windsurf",
+    "dev.zed.Zed",
+  ]
+
+  /// GUI apps seen to reject a pasted video file, each added from a run that showed it. Kept
+  /// as the rule's seam while empty:
+  /// in the VM paste check a chat composer page in Safari took the .mp4 as a file, and no other
+  /// GUI app has been seen to reject one yet.
+  static let rejectsVideoBundleIdentifiers: Set<String> = []
+
+  init(bundleIdentifier: String?, rejectingVideo: Set<String> = Self.rejectsVideoBundleIdentifiers) {
+    guard let bundleIdentifier else {
+      self = .gui
+      return
     }
-
-    public let file: URL
-    public let kind: Kind
-
-    public var id: URL { file }
-
-    public init(file: URL, kind: Kind) {
-      self.file = file
-      self.kind = kind
-    }
-
-    /// The capture's file in the captures folder, or nil for a name that leaves the folder.
-    public init?(_ capture: ScreenCapture, in folder: URL) {
-      guard (capture.fileName as NSString).lastPathComponent == capture.fileName else { return nil }
-      let kind: Kind =
-        switch capture.kind {
-        case .screenshot: .image
-        case .video: .video
-        }
-      self.init(file: folder.appending(path: capture.fileName, directoryHint: .notDirectory), kind: kind)
+    if Self.pathBundleIdentifiers.contains(bundleIdentifier) {
+      self = .path
+    } else {
+      self = rejectingVideo.contains(bundleIdentifier) ? .guiVideoPath : .gui
     }
   }
 
-  /// Where the paste lands decides the pasteboard shape.
-  ///
-  /// `path` targets get each capture as its shell-escaped path in plain text: terminals, which
-  /// read only text, and the editors that host terminals (VS Code, Cursor, Windsurf, Zed). An
-  /// integrated terminal reports its editor's bundle id, so the editor as a whole is a path
-  /// target: in its terminal Claude Code attaches the image from the path, and in its editor a
-  /// path is harmless text. Every other app is `gui` and gets the PNG and the file URL with no
-  /// plain text, because ChatGPT keeps only the text of an item that carries both.
-  ///
-  /// `guiVideoPath` targets are GUI apps that reject a pasted video file: their screenshots
-  /// paste as for `gui`, and each video pastes as its shell-escaped path in plain text.
-  enum PasteTarget: Equatable {
-    case gui
-    case path
-    case guiVideoPath
+  func pastesAsPath(_ kind: PasteAttachment.Kind) -> Bool {
+    self == .path || (self == .guiVideoPath && kind == .video)
+  }
+}
 
-    static let pathBundleIdentifiers: Set<String> = [
-      "com.apple.Terminal",
-      "com.googlecode.iterm2",
-      "com.mitchellh.ghostty",
-      "com.github.wez.wezterm",
-      "org.alacritty",
-      "net.kovidgoyal.kitty",
-      "dev.warp.Warp-Stable",
-      "co.zeit.hyper",
-      "com.raphaelamorim.rio",
-      "com.microsoft.VSCode",
-      "com.microsoft.VSCodeInsiders",
-      "com.todesktop.230313mzl4w4u92",
-      "com.exafunction.windsurf",
-      "dev.zed.Zed",
-    ]
+/// One pasteboard item per paste: every capture alone in pick order, then the text. No single
+/// item carries both into every app; ChatGPT keeps only one of the two. A capture's item is
+/// built when its paste comes, so the first paste reads one file, not all of them.
+struct PastePlan {
+  static let png = "public.png"
+  static let fileURL = "public.file-url"
+  /// The path list a Finder copy carries. WebKit lists a pasted file only from this type, so
+  /// without it a web page in Safari gets an empty paste for a video. Screenshots leave it out:
+  /// WebKit would then list the PNG and the file as two files.
+  static let filenames = "NSFilenamesPboardType"
+  static let markers = [PasteboardMarker.transient, PasteboardMarker.autoGenerated].map {
+    PasteboardRepresentation(type: $0, data: Data())
+  }
 
-    /// GUI apps seen to reject a pasted video file, each added from a run that showed it. Kept
-    /// as the rule's seam while empty:
-    /// in the VM paste check a chat composer page in Safari took the .mp4 as a file, and no other
-    /// GUI app has been seen to reject one yet.
-    static let rejectsVideoBundleIdentifiers: Set<String> = []
+  let attachments: [PasteAttachment]
+  let text: String
+  let target: PasteTarget
+  let read: @Sendable (URL) -> Data?
+  let isReadable: @Sendable (URL) -> Bool
 
-    init(bundleIdentifier: String?, rejectingVideo: Set<String> = Self.rejectsVideoBundleIdentifiers) {
-      guard let bundleIdentifier else {
-        self = .gui
-        return
-      }
-      if Self.pathBundleIdentifiers.contains(bundleIdentifier) {
-        self = .path
-      } else {
-        self = rejectingVideo.contains(bundleIdentifier) ? .guiVideoPath : .gui
-      }
-    }
-
-    func pastesAsPath(_ kind: PasteAttachment.Kind) -> Bool {
-      self == .path || (self == .guiVideoPath && kind == .video)
+  /// Without `read`, readability is a file system check, so planning the remainder does not
+  /// load a whole image just to see it would paste.
+  init(
+    _ attachments: [PasteAttachment], then text: String, for target: PasteTarget,
+    read: (@Sendable (URL) -> Data?)? = nil
+  ) {
+    self.attachments = attachments
+    self.text = text
+    self.target = target
+    if let read {
+      self.read = read
+      self.isReadable = { read($0) != nil }
+    } else {
+      self.read = { try? Data(contentsOf: $0) }
+      self.isReadable = { FileManager.default.isReadableFile(atPath: $0.path) }
     }
   }
 
-  /// One pasteboard item per paste: every capture alone in pick order, then the text. No single
-  /// item carries both into every app; ChatGPT keeps only one of the two. A capture's item is
-  /// built when its paste comes, so the first paste reads one file, not all of them.
-  struct PastePlan {
-    static let png = "public.png"
-    static let fileURL = "public.file-url"
-    /// The path list a Finder copy carries. WebKit lists a pasted file only from this type, so
-    /// without it a web page in Safari gets an empty paste for a video. Screenshots leave it out:
-    /// WebKit would then list the PNG and the file as two files.
-    static let filenames = "NSFilenamesPboardType"
-    static let markers = [PasteboardMarker.transient, PasteboardMarker.autoGenerated].map {
-      PasteboardRepresentation(type: $0, data: Data())
+  var indices: Range<Int> { 0..<(attachments.count + 1) }
+
+  /// The item of paste `index`: a capture, or the text after the last. Nil for an image that
+  /// cannot be read, which is left out.
+  func item(at index: Int) -> PasteboardItemSnapshot? {
+    guard index < attachments.count else {
+      let separator = emitsPath(before: index) ? " " : ""
+      return ClipboardTransaction.ownedItem(separator + text)
     }
-
-    let attachments: [PasteAttachment]
-    let text: String
-    let target: PasteTarget
-    let read: @Sendable (URL) -> Data?
-    let isReadable: @Sendable (URL) -> Bool
-
-    /// Without `read`, readability is a file system check, so planning the remainder does not
-    /// load a whole image just to see it would paste.
-    init(
-      _ attachments: [PasteAttachment], then text: String, for target: PasteTarget,
-      read: (@Sendable (URL) -> Data?)? = nil
-    ) {
-      self.attachments = attachments
-      self.text = text
-      self.target = target
-      if let read {
-        self.read = read
-        self.isReadable = { read($0) != nil }
-      } else {
-        self.read = { try? Data(contentsOf: $0) }
-        self.isReadable = { FileManager.default.isReadableFile(atPath: $0.path) }
-      }
-    }
-
-    var indices: Range<Int> { 0..<(attachments.count + 1) }
-
-    /// The item of paste `index`: a capture, or the text after the last. Nil for an image that
-    /// cannot be read, which is left out.
-    func item(at index: Int) -> PasteboardItemSnapshot? {
-      guard index < attachments.count else {
-        let separator = emitsPath(before: index) ? " " : ""
-        return ClipboardTransaction.ownedItem(separator + text)
-      }
-      let attachment = attachments[index]
-      if target.pastesAsPath(attachment.kind) {
-        return ClipboardTransaction.ownedItem(
-          (emitsPath(before: index) ? " " : "") + Self.shellEscaped(attachment.file.path))
-      }
-      var representations: [PasteboardRepresentation] = []
-      if attachment.kind == .image {
-        guard let data = read(attachment.file) else { return nil }
-        representations.append(PasteboardRepresentation(type: Self.png, data: data))
-      }
-      representations.append(
-        PasteboardRepresentation(type: Self.fileURL, data: Data(attachment.file.absoluteString.utf8)))
-      if attachment.kind == .video,
-        let paths = try? PropertyListSerialization.data(
-          fromPropertyList: [attachment.file.path], format: .xml, options: 0)
-      {
-        representations.append(PasteboardRepresentation(type: Self.filenames, data: paths))
-      }
-      return PasteboardItemSnapshot(representations: representations + Self.markers)
-    }
-
-    /// Captures `index` and on as their shell-escaped paths, then the text, in one plain text
-    /// item: the fallback once a target left a capture paste unread.
-    func remainder(from index: Int) -> PasteboardItemSnapshot {
-      let words = attachments[index...].map { Self.shellEscaped($0.file.path) } + [text]
+    let attachment = attachments[index]
+    if target.pastesAsPath(attachment.kind) {
       return ClipboardTransaction.ownedItem(
-        (emitsPath(before: index) ? " " : "") + words.joined(separator: " "))
+        (emitsPath(before: index) ? " " : "") + Self.shellEscaped(attachment.file.path))
     }
-
-    /// Whether the last item pasted before paste `index` was a path, skipping the unreadable
-    /// images that are left out.
-    private func emitsPath(before index: Int) -> Bool {
-      for attachment in attachments[..<index].reversed() {
-        if target.pastesAsPath(attachment.kind) { return true }
-        if attachment.kind == .video || isReadable(attachment.file) { return false }
-      }
-      return false
+    var representations: [PasteboardRepresentation] = []
+    if attachment.kind == .image {
+      guard let data = read(attachment.file) else { return nil }
+      representations.append(PasteboardRepresentation(type: Self.png, data: data))
     }
+    representations.append(
+      PasteboardRepresentation(type: Self.fileURL, data: Data(attachment.file.absoluteString.utf8)))
+    if attachment.kind == .video,
+      let paths = try? PropertyListSerialization.data(
+        fromPropertyList: [attachment.file.path], format: .xml, options: 0)
+    {
+      representations.append(PasteboardRepresentation(type: Self.filenames, data: paths))
+    }
+    return PasteboardItemSnapshot(representations: representations + Self.markers)
+  }
 
-    var items: [PasteboardItemSnapshot] { indices.compactMap(item(at:)) }
+  /// Captures `index` and on as their shell-escaped paths, then the text, in one plain text
+  /// item: the fallback once a target left a capture paste unread.
+  func remainder(from index: Int) -> PasteboardItemSnapshot {
+    let words = attachments[index...].map { Self.shellEscaped($0.file.path) } + [text]
+    return ClipboardTransaction.ownedItem(
+      (emitsPath(before: index) ? " " : "") + words.joined(separator: " "))
+  }
 
-    /// Escapes a path the way a Finder drag into Terminal does, so a shell reads it as one word.
-    static func shellEscaped(_ path: String) -> String {
-      let special = Set(" \\'\"`$&|;<>()[]{}*?!#~=%^,")
-      return path.reduce(into: "") { escaped, character in
-        if special.contains(character) { escaped.append("\\") }
-        escaped.append(character)
-      }
+  /// Whether the last item pasted before paste `index` was a path, skipping the unreadable
+  /// images that are left out.
+  private func emitsPath(before index: Int) -> Bool {
+    for attachment in attachments[..<index].reversed() {
+      if target.pastesAsPath(attachment.kind) { return true }
+      if attachment.kind == .video || isReadable(attachment.file) { return false }
+    }
+    return false
+  }
+
+  var items: [PasteboardItemSnapshot] { indices.compactMap(item(at:)) }
+
+  /// Escapes a path the way a Finder drag into Terminal does, so a shell reads it as one word.
+  static func shellEscaped(_ path: String) -> String {
+    let special = Set(" \\'\"`$&|;<>()[]{}*?!#~=%^,")
+    return path.reduce(into: "") { escaped, character in
+      if special.contains(character) { escaped.append("\\") }
+      escaped.append(character)
     }
   }
-#endif
+}

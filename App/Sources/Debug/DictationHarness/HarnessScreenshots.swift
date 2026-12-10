@@ -1,4 +1,4 @@
-#if DEBUG && FEATURE_CAPTURE
+#if DEBUG
   import AVFoundation
   import AppKit
   import Dictation

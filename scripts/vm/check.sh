@@ -29,13 +29,13 @@ Never use it for latency: the guest has no Neural Engine and a paravirtual GPU.
   WAIT     seconds to wait for another VM run to finish (default 0: refuse at once)
   TIMEOUT  seconds to wait for the harness to finish in the guest (default 300)
   MODEL    model id for the harness (default parakeet-tdt-0.6b-v3-coreml)
-  SHOTS    Debug FEATURE_CAPTURE: screenshots to take during the dictation (default 0). The
+  SHOTS    Debug: screenshots to take during the dictation (default 0). The
            run becomes a toggle dictation, and the check passes only when every screenshot
            arrived before the text: each file name in order in Terminal, and each image file
            in its own paste in the composer. captures.txt lists the guest's Captures folder.
            The screenshots are generated PNGs saved through the capture pipeline: in the guest,
            ScreenCaptureKit asks for a picker bypass that no one is there to allow.
-  VIDEO    Debug FEATURE_CAPTURE: N (1 to 5) adds N videos picked one after another before the
+  VIDEO    Debug: N (1 to 5) adds N videos picked one after another before the
            screenshots, each a generated one-second MP4 saved through the video path. Each counts
            as one more capture: in the composer its paste must carry a video file. Captures are checked in the app's paste
            order (paste-order.txt), which is pick order, not the seal order of the file names.

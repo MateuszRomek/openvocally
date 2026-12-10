@@ -32,6 +32,10 @@ The app needs Accessibility permission for three things:
 
 The code is in the `Hotkeys` and `Paste` modules.
 
+### Screen Recording
+
+Screen capture is off until you turn it on in **Settings**. Only then does the app ask macOS for Screen Recording permission. It captures only what you pick with the Capture key during a dictation, through ScreenCaptureKit (`App/Sources/App/Screenshotter.swift`, `App/Sources/App/VideoRecorder.swift`). Screen Recording needs no entitlement.
+
 ### Clipboard
 
 To paste, the app saves the current clipboard, writes the transcript, posts Command-V, and restores the saved clipboard less than a second later (`OpenVocallyKit/Sources/Paste`).
@@ -61,6 +65,7 @@ The app keeps its data under `~/Library/Application Support/<bundle ID>`:
 
 - `openvocally.sqlite` holds transcripts, the target app of each dictation, statistics and shortcuts.
 - `recordings/` holds the audio described under Microphone.
+- `Captures/` holds the screenshots and videos you took while dictating. Deleting a transcript deletes its captures.
 - `local-models/` holds the downloaded speech models.
 
 Transcripts are kept until you delete them. **Settings > History** deletes them after 7, 30 or 90 days, or all at once. The app has no account and no analytics.

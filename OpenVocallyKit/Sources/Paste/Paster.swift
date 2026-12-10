@@ -9,12 +9,10 @@ public enum PasteFailure: Error, Sendable, Equatable {
   case accessibilityNotGranted
   /// Both attempts failed to build the Cmd+V events.
   case keystrokeFailed
-  #if FEATURE_CAPTURE
-    /// Another app came to the front between two pastes of one dictation; the rest is dropped.
-    case targetChanged
-    /// Someone copied between two pastes of one dictation; the rest is dropped and their copy kept.
-    case clipboardChanged
-  #endif
+  /// Another app came to the front between two pastes of one dictation; the rest is dropped.
+  case targetChanged
+  /// Someone copied between two pastes of one dictation; the rest is dropped and their copy kept.
+  case clipboardChanged
 }
 
 public enum PasteOutcome: Sendable, Equatable {
@@ -82,9 +80,7 @@ public actor Paster {
       }
     }
     var environment = Environment()
-    #if FEATURE_CAPTURE
-      environment.frontmostProcess = { NSWorkspace.shared.frontmostApplication?.processIdentifier }
-    #endif
+    environment.frontmostProcess = { NSWorkspace.shared.frontmostApplication?.processIdentifier }
     self.init(
       pasteboard: SystemPasteboard(), keystroke: CGPasteKeystroke(), isTrusted: { AXIsProcessTrusted() },
       frontmostApp: frontmostApp, focusedField: { FocusedField(FocusProbe.read()) },
@@ -103,9 +99,7 @@ public actor Paster {
 
   /// The clock the read wait polls, and what only a capture paste reads.
   struct Environment: Sendable {
-    #if FEATURE_CAPTURE
-      var frontmostProcess: @Sendable () -> pid_t? = { nil }
-    #endif
+    var frontmostProcess: @Sendable () -> pid_t? = { nil }
     var now: @Sendable () -> ContinuousClock.Instant = { .now }
   }
 
@@ -289,9 +283,7 @@ public actor Paster {
   }
 
   private static func settle(after read: [String]) -> Duration {
-    #if FEATURE_CAPTURE
-      if read.allSatisfy({ $0 == PastePlan.fileURL || $0 == PastePlan.filenames }) { return fileReadSettle }
-    #endif
+    if read.allSatisfy({ $0 == PastePlan.fileURL || $0 == PastePlan.filenames }) { return fileReadSettle }
     return readSettle
   }
 

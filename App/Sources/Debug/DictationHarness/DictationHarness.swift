@@ -143,16 +143,12 @@
         services: await services(parts, commands: commands, fixture: fixture, recorder: recorder))
       let pipelineRun = Task.detached { await pipeline.run() }
       let feedback = parts.feedback
-      #if FEATURE_CAPTURE
-        let screenshots = HarnessScreenshots(pipeline: pipeline)
-      #endif
+      let screenshots = HarnessScreenshots(pipeline: pipeline)
       let updates = Task {
         for await update in pipeline.updates {
           feedback.show(update)
           observe(update)
-          #if FEATURE_CAPTURE
-            screenshots?.observe(update)
-          #endif
+          screenshots?.observe(update)
         }
       }
       defer {
@@ -192,35 +188,31 @@
           failure: phase.flatMap(failure(of:)) ?? (phase == nil ? "timed out" : nil))
         results.append(result)
         append(result)
-        #if FEATURE_CAPTURE
-          if let mode = UserDefaults.standard.string(forKey: "harnessPasteLast") {
-            try? await Task.sleep(for: .seconds(1))
-            dropCaptures(mode)
-            keys.yield(StampedCommand(command: .pasteLast, at: .now()))
-            try? await Task.sleep(for: .seconds(6))
-          }
-        #endif
+        if let mode = UserDefaults.standard.string(forKey: "harnessPasteLast") {
+          try? await Task.sleep(for: .seconds(1))
+          dropCaptures(mode)
+          keys.yield(StampedCommand(command: .pasteLast, at: .now()))
+          try? await Task.sleep(for: .seconds(6))
+        }
         try? await Task.sleep(for: gap)
       }
       return (model, .played)
     }
 
-    #if FEATURE_CAPTURE
-      /// Deletes capture files before paste-last: drop-one the first by name, drop-all every one.
-      private static func dropCaptures(_ mode: String) {
-        let folder = CaptureStore.folder(in: AppData.directory)
-        let listed = try? FileManager.default.contentsOfDirectory(
-          at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
-        let files = (listed ?? [])
-          .filter { CaptureStore.isCaptureName($0.lastPathComponent) }
-          .sorted { $0.lastPathComponent < $1.lastPathComponent }
-        let doomed = mode == "drop-all" ? files : mode == "drop-one" ? Array(files.prefix(1)) : []
-        for file in doomed { try? FileManager.default.removeItem(at: file) }
-        logger.notice(
-          "Paste-last \(mode, privacy: .public): deleted \(doomed.count, privacy: .public) of \(files.count, privacy: .public) capture files"
-        )
-      }
-    #endif
+    /// Deletes capture files before paste-last: drop-one the first by name, drop-all every one.
+    private static func dropCaptures(_ mode: String) {
+      let folder = CaptureStore.folder(in: AppData.directory)
+      let listed = try? FileManager.default.contentsOfDirectory(
+        at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+      let files = (listed ?? [])
+        .filter { CaptureStore.isCaptureName($0.lastPathComponent) }
+        .sorted { $0.lastPathComponent < $1.lastPathComponent }
+      let doomed = mode == "drop-all" ? files : mode == "drop-one" ? Array(files.prefix(1)) : []
+      for file in doomed { try? FileManager.default.removeItem(at: file) }
+      logger.notice(
+        "Paste-last \(mode, privacy: .public): deleted \(doomed.count, privacy: .public) of \(files.count, privacy: .public) capture files"
+      )
+    }
 
     private static func failure(of phase: DictationPhase) -> String? {
       if case .failed(let reason) = phase { return String(describing: reason) }
@@ -356,16 +348,14 @@
       }
       services.completeManualPaste = { .ended }
       services.abandonManualPaste = {}
-      #if FEATURE_CAPTURE
-        if HarnessScreenshots.isRequested, let database = history.database {
-          _ = await CaptureFeature.install(into: &services, database: database, paster: capturePaster) {
-            transcript, captures, outcome in
-            let order = captures.map(\.fileName).joined(separator: "\n")
-            try? Data(order.utf8).write(to: AppData.directory.appending(path: "paste-order.txt"))
-            if case .pasted(_, let at) = outcome { recorder.record(transcript.text, at: at) }
-          }
+      if HarnessScreenshots.isRequested, let database = history.database {
+        _ = await CaptureFeature.install(into: &services, database: database, paster: capturePaster) {
+          transcript, captures, outcome in
+          let order = captures.map(\.fileName).joined(separator: "\n")
+          try? Data(order.utf8).write(to: AppData.directory.appending(path: "paste-order.txt"))
+          if case .pasted(_, let at) = outcome { recorder.record(transcript.text, at: at) }
         }
-      #endif
+      }
       return services
     }
   }

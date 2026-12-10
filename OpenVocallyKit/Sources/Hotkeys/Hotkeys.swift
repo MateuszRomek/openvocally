@@ -32,14 +32,12 @@ enum TapSlot {
 /// while the process lacks the grants an active tap needs.
 public final class Hotkeys: Sendable {
   public let events: AsyncStream<StampedCommand>
-  #if FEATURE_CAPTURE
-    /// Capture key presses, apart from `events` so the dictation path never waits on them.
-    public let captureKeys: AsyncStream<HostTime>
-    private let captureContinuation: AsyncStream<HostTime>.Continuation
-    /// Capture bar keys, taken only while the app says the bar is up.
-    public let barKeys: AsyncStream<CaptureBarKey>
-    private let barContinuation: AsyncStream<CaptureBarKey>.Continuation
-  #endif
+  /// Capture key presses, apart from `events` so the dictation path never waits on them.
+  public let captureKeys: AsyncStream<HostTime>
+  private let captureContinuation: AsyncStream<HostTime>.Continuation
+  /// Capture bar keys, taken only while the app says the bar is up.
+  public let barKeys: AsyncStream<CaptureBarKey>
+  private let barContinuation: AsyncStream<CaptureBarKey>.Continuation
   private let matcher: Mutex<HotkeyMatcher>
   /// `CFMachPort` is not Sendable; the lock lets `ensureEnabled` reach it from any thread.
   /// Lock order: tapPort, then matcher.
@@ -57,10 +55,8 @@ public final class Hotkeys: Sendable {
     install: @escaping @Sendable (Hotkeys) async -> Bool = Hotkeys.spawnTap
   ) {
     (events, continuation) = AsyncStream<StampedCommand>.makeStream()
-    #if FEATURE_CAPTURE
-      (captureKeys, captureContinuation) = AsyncStream<HostTime>.makeStream()
-      (barKeys, barContinuation) = AsyncStream<CaptureBarKey>.makeStream()
-    #endif
+    (captureKeys, captureContinuation) = AsyncStream<HostTime>.makeStream()
+    (barKeys, barContinuation) = AsyncStream<CaptureBarKey>.makeStream()
     matcher = Mutex(HotkeyMatcher(bindings: bindings))
     self.isTrusted = isTrusted
     self.install = install
@@ -97,17 +93,15 @@ public final class Hotkeys: Sendable {
     matcher.withLock { $0.phaseDidChange(to: phase) }
   }
 
-  #if FEATURE_CAPTURE
-    /// The screen capture switch. Off, the Capture key reaches the focused app.
-    public func setCaptureEnabled(_ enabled: Bool) {
-      matcher.withLock { $0.setCaptureEnabled(enabled) }
-    }
+  /// The screen capture switch. Off, the Capture key reaches the focused app.
+  public func setCaptureEnabled(_ enabled: Bool) {
+    matcher.withLock { $0.setCaptureEnabled(enabled) }
+  }
 
-    /// The capture bar went up or down; while up, its keys never reach the focused app.
-    public func setCaptureBarUp(_ up: Bool) {
-      matcher.withLock { $0.setCaptureBarUp(up) }
-    }
-  #endif
+  /// The capture bar went up or down; while up, its keys never reach the focused app.
+  public func setCaptureBarUp(_ up: Bool) {
+    matcher.withLock { $0.setCaptureBarUp(up) }
+  }
 
   public var bindings: HotkeyBindings {
     matcher.withLock { $0.bindings }
@@ -214,10 +208,8 @@ public final class Hotkeys: Sendable {
       slot = .stopped
     }
     continuation.finish()
-    #if FEATURE_CAPTURE
-      captureContinuation.finish()
-      barContinuation.finish()
-    #endif
+    captureContinuation.finish()
+    barContinuation.finish()
   }
 
   /// Removes the tap, which ends its thread, and releases any hold. Callers hold `tapPort`.
@@ -247,10 +239,8 @@ public final class Hotkeys: Sendable {
   func handle(_ event: KeyEvent, at stamp: HostTime = .now()) -> Verdict {
     transition(at: stamp) { matcher in
       let verdict = matcher.handle(event, at: stamp)
-      #if FEATURE_CAPTURE
-        if verdict.capture { captureContinuation.yield(stamp) }
-        if let key = verdict.bar { barContinuation.yield(key) }
-      #endif
+      if verdict.capture { captureContinuation.yield(stamp) }
+      if let key = verdict.bar { barContinuation.yield(key) }
       return (verdict, verdict.emits)
     }
   }

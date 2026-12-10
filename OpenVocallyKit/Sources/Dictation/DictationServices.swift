@@ -21,11 +21,9 @@ public struct DictationServices: Sendable {
   public var playCue: @Sendable (SoundCue) -> Void
   public var save: @Sendable (DictationEntry) async -> Void
   var recordings: RecordingSink
-  #if FEATURE_CAPTURE
-    public var screenCaptures: ScreenCaptureSink = .none
-    /// Pastes a session's captures before its text. Nil pastes the text alone.
-    public var pasteCaptures: (@Sendable (Transcript, [ScreenCapture], PasteKind) async -> PasteOutcome)?
-  #endif
+  public var screenCaptures: ScreenCaptureSink = .none
+  /// Pastes a session's captures before its text. Nil pastes the text alone.
+  public var pasteCaptures: (@Sendable (Transcript, [ScreenCapture], PasteKind) async -> PasteOutcome)?
 
   public init(
     commands: AsyncStream<StampedCommand>,

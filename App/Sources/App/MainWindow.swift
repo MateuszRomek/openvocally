@@ -89,9 +89,7 @@ struct MainWindow: View {
     case .home: HomeView(model: model).frame(minWidth: Self.detailMinWidth)
     case .transcripts:
       TranscriptsView(database: model.history.state, cache: model.history.cache, retry: model.reopenDatabase)
-        #if FEATURE_CAPTURE
-          .environment(\.capturesFolder, model.captureFeature.folder)
-        #endif
+        .environment(\.capturesFolder, model.captureFeature.folder)
     case .models: ModelsView(library: model.models).frame(minWidth: Self.detailMinWidth)
     case .settings: SettingsView(model: model).frame(minWidth: Self.detailMinWidth)
     }
