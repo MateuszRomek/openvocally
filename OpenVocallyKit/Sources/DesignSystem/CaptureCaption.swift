@@ -10,7 +10,7 @@
     static func kind(isVideo: Bool) -> String { isVideo ? "Recording" : "Screenshot" }
 
     /// A video's length as "0:42", whole seconds.
-    public static func length(_ duration: Duration) -> String {
+    static func length(_ duration: Duration) -> String {
       Duration.seconds(duration.components.seconds).formatted(.time(pattern: .minuteSecond))
     }
 
@@ -21,7 +21,7 @@
     }
 
     /// A tile's caption: "N · Source", the number alone when the tile is too narrow for a name.
-    public static func tile(number: Int, source: String?, isVideo: Bool, width: CGFloat) -> String {
+    static func tile(number: Int, source: String?, isVideo: Bool, width: CGFloat) -> String {
       guard width >= nameMinWidth else { return "\(number)" }
       return "\(number) · \(source ?? kind(isVideo: isVideo))"
     }

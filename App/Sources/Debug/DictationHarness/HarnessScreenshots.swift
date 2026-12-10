@@ -116,6 +116,7 @@
         toolbar.open(pressedAt: .now())
         toolbar.handle(.mode(.screenshot))
         toolbar.handle(.target(.area))
+        await overlay.windowsLoaded()
         overlay.pointerDown(at: area)
         overlay.pointerUp(at: end)
         if let folder = UserDefaults.standard.string(forKey: "harnessOverlayShots") {
@@ -144,9 +145,9 @@
       }
     }
 
-    /// Names the synthetic captures by the main display, through the app's own source rule.
+    /// Names the synthetic captures by the main display, as a display pick would.
     private static func mainDisplayName() -> String? {
-      NSScreen.screens.first { $0.displayID == CGMainDisplayID() }?.localizedName
+      NSScreen.localizedName(for: CGMainDisplayID())
     }
 
     private nonisolated static func syntheticPNG(_ index: Int) throws -> Data {

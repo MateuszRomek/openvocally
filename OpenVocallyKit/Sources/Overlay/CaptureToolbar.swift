@@ -14,7 +14,7 @@
   /// hotkey tap through `handle(_:)`, so the app being dictated into keeps the keyboard.
   @MainActor public final class CaptureToolbar {
     public let overlay = CaptureOverlay()
-    public internal(set) var state: CaptureBarState
+    public private(set) var state: CaptureBarState
     /// A pick by click, drag or Return, before the bar closes.
     public var onSelect: (CaptureSelection) -> Void = { _ in }
     /// The bar went up or down: the hotkey tap takes its keys only while it is up.
