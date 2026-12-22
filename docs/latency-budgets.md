@@ -19,7 +19,7 @@ CAP-01 is the `CAP-01` signpost in category `latency`, emitted after the panels 
 
 CAP-02 is the `CAP-02` signpost in category `latency`, emitted once `CaptureStore` returns the saved file and the source lookup that runs alongside it is done. It ends after the capture's source is named, so it covers the capture (the ScreenCaptureKit content query runs once when the overlay opens), the PNG encode, the flushed write and the source lookup. `scripts/latency/dictation-harness.sh --mode toggle --screenshots 2` measures it during real dictations.
 
-CAP-03 and CAP-04 are the `CAP-03` and `CAP-04` signposts in category `latency`, emitted by the video recorder. CAP-03 ends when ScreenCaptureKit reports the recording started. CAP-04 starts when the app asks the recorder to stop, one main-actor hop after the release, and ends when `CaptureStore` returns the sealed file. `scripts/latency/dictation-harness.sh --mode toggle --video 300` measures both.
+CAP-03 and CAP-04 are the `CAP-03` and `CAP-04` signposts in category `latency`, emitted by the video recorder. CAP-03 ends when ScreenCaptureKit reports the recording started. CAP-04 starts when the app asks the recorder to stop, one main-actor hop after the release, and ends when `CaptureStore` returns the sealed file. A video stopped from the macOS menu bar has no stop request, so it emits no CAP-04. `scripts/latency/dictation-harness.sh --mode toggle --video 300` measures both.
 
 CAP-05 is the LB-02 number of `scripts/latency/dictation-harness.sh --mode toggle --paste receiver --screenshots N`: with captures, LB-02 ends at the text's Cmd+V, after every screenshot's paste was read. The `paste` log category says when each paste was read and which types the target took.
 
