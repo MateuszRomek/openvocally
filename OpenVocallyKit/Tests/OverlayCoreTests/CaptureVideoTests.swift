@@ -42,6 +42,36 @@ struct CaptureVideoTests {
     }
   }
 
+  @Test func aStopFromTheMenuBarKeepsTheVideo() async throws {
+    let recording = FakeRecording([.started, .finished])
+    try await recording.run()
+    #expect(recording.stops == 1)
+  }
+
+  @Test func ourStopWaitsForTheFileToFinish() async throws {
+    let recording = FakeRecording([.started, .stop], onStop: { $0.yield(.finished) })
+    try await recording.run()
+    #expect(recording.stops == 1)
+  }
+
+  @Test func ourStopWithNoFinishedFileFails() async {
+    let recording = FakeRecording([.started, .stop])
+    await #expect(throws: CaptureVideo.DeadlinePassed.self) { try await recording.run() }
+  }
+
+  @Test func aStopBeforeTheFirstFrameFails() async {
+    let recording = FakeRecording([.stop], onStop: { $0.yield(.finished) })
+    await #expect(throws: CaptureVideo.StoppedBeforeFirstFrame.self) {
+      try await recording.run()
+    }
+  }
+
+  @Test func aFailedRecordingStopsTheStreamAndFails() async {
+    let recording = FakeRecording([.started, .failed(Broken()), .finished])
+    await #expect(throws: Broken.self) { try await recording.run() }
+    #expect(recording.stops == 1)
+  }
+
   @Test func thePillStopsCountingWhenTheVideoEnds() {
     let start = Date(timeIntervalSince1970: 100)
     var pill = CapturePillState()
@@ -80,5 +110,35 @@ struct CaptureVideoTests {
     pill.videoEnded()
     pill.videoStarted(at: Date(timeIntervalSince1970: 100))
     #expect(pill.tally.shown == nil)
+  }
+}
+
+private struct Broken: Error {}
+
+private final class FakeRecording {
+  typealias Feed = AsyncStream<CaptureVideo.Event>.Continuation
+  private let events: AsyncStream<CaptureVideo.Event>
+  private let feed: Feed
+  private let onStop: (Feed) -> Void
+  private(set) var stops = 0
+
+  init(_ script: [CaptureVideo.Event], onStop: @escaping (Feed) -> Void = { _ in }) {
+    (events, feed) = AsyncStream.makeStream()
+    self.onStop = onStop
+    for event in script { feed.yield(event) }
+  }
+
+  func run() async throws {
+    let hangGuard = Task { [feed] in
+      try await Task.sleep(for: .milliseconds(200))
+      feed.yield(.stop)
+    }
+    defer { hangGuard.cancel() }
+    try await CaptureVideo.untilFinished(
+      events, deadline: .milliseconds(100), onStart: {},
+      stopCapture: {
+        stops += 1
+        onStop(feed)
+      })
   }
 }
