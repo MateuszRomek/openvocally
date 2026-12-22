@@ -4,7 +4,7 @@ import SwiftUI
 /// icon of the mode it switches to. A drag adds its size in a chip. Fills one display's overlay;
 /// `pointer` is in its top-left points. Never animates: it answers a key and the pointer.
 public struct CapturePointerLabel: View {
-  let edge: CaptureStyle.Edge
+  let mode: CaptureStyle.Mode
   let keyLabel: String?
   let pointer: CGPoint
   let area: CGSize?
@@ -15,10 +15,10 @@ public struct CapturePointerLabel: View {
 
   /// `increasedContrast` overrides the environment, as in `CaptureScrim`.
   public init(
-    edge: CaptureStyle.Edge, keyLabel: String?, pointer: CGPoint, area: CGSize? = nil,
+    mode: CaptureStyle.Mode, keyLabel: String?, pointer: CGPoint, area: CGSize? = nil,
     tooSmall: Bool = false, increasedContrast: Bool? = nil
   ) {
-    self.edge = edge
+    self.mode = mode
     self.keyLabel = keyLabel
     self.pointer = pointer
     self.area = area
@@ -26,10 +26,10 @@ public struct CapturePointerLabel: View {
     self.increasedContrast = increasedContrast
   }
 
-  private var ic: Bool { increasedContrast ?? (contrast == .increased) }
-
   public var body: some View {
-    let style = CaptureStyle.resolve(edge, increasedContrast: ic, reduceTransparency: reduceTransparency)
+    let style = CaptureStyle.resolve(
+      mode, increasedContrast: increasedContrast ?? (contrast == .increased),
+      reduceTransparency: reduceTransparency)
     PointerLayout(pointer: pointer) {
       label(style)
       if let area { chip(Self.text(for: area, tooSmall: tooSmall), style) }
@@ -41,7 +41,7 @@ public struct CapturePointerLabel: View {
   }
 
   private func label(_ style: CaptureStyle) -> some View {
-    let video = edge == .video
+    let video = mode == .video
     let shape = RoundedRectangle(cornerRadius: CaptureStyle.labelRadius, style: .continuous)
     return HStack(spacing: CaptureStyle.labelSpacing) {
       icon("camera", or: "video.fill", video)
@@ -53,7 +53,7 @@ public struct CapturePointerLabel: View {
         if let keyLabel { Text(keyLabel) }
         icon("video", or: "camera", video)
       }
-      .opacity(CaptureStyle.labelHint(increasedContrast: ic))
+      .opacity(style.hintOpacity)
     }
     .textStyle(.body).fontWeight(.medium)
     .lineLimit(1)

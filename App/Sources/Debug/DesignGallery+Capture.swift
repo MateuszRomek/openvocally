@@ -152,13 +152,13 @@
         SectionTitle(text: "Capture scrim")
         sample("Open", nil, pointer: CGPoint(x: 60, y: 40))
         sample("Area drag", Self.area, pointer: CGPoint(x: 124, y: 72))
-        sample("Video, area drag", Self.area, edge: .video, pointer: CGPoint(x: 124, y: 72))
+        sample("Video, area drag", Self.area, mode: .video, pointer: CGPoint(x: 124, y: 72))
         sample(
           "Too small, flipped at the corner", CGRect(x: 281, y: 103, width: 2, height: 2), tooSmall: true,
           pointer: CGPoint(x: 283, y: 105))
         frame(
           "Video recording",
-          CaptureScrim(area: Self.area, edge: .video, dimmed: false, increasedContrast: increasedContrast))
+          CaptureScrim(area: Self.area, mode: .video, dimmed: false, increasedContrast: increasedContrast))
         GalleryCaptureFlash(
           title: "After pick (click)", reduceMotion: false, increasedContrast: increasedContrast)
         GalleryCaptureFlash(
@@ -167,16 +167,16 @@
     }
 
     private func sample(
-      _ title: String, _ area: CGRect?, tooSmall: Bool = false, edge: CaptureStyle.Edge = .screenshot,
+      _ title: String, _ area: CGRect?, tooSmall: Bool = false, mode: CaptureStyle.Mode = .screenshot,
       pointer: CGPoint
     ) -> some View {
       frame(
         title,
         ZStack {
           CaptureScrim(
-            area: area, tooSmall: tooSmall, edge: edge, increasedContrast: increasedContrast)
+            area: area, tooSmall: tooSmall, mode: mode, increasedContrast: increasedContrast)
           CapturePointerLabel(
-            edge: edge, keyLabel: "⌥S", pointer: pointer, area: area?.size, tooSmall: tooSmall,
+            mode: mode, keyLabel: "⌥S", pointer: pointer, area: area?.size, tooSmall: tooSmall,
             increasedContrast: increasedContrast)
         })
     }

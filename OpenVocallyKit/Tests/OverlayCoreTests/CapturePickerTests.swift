@@ -19,8 +19,8 @@ private func opened(_ keys: CaptureKey...) -> CapturePicker {
 
 extension CapturePicker {
   fileprivate mutating func drag(from start: CGPoint, to end: CGPoint) -> CaptureSelection? {
-    pointerDown(at: start)
-    return pointerUp(at: end, displays: displays)
+    pointerDown(at: start, displays: displays)
+    return pointerUp(at: end)
   }
 }
 
@@ -70,10 +70,10 @@ struct CapturePickerTests {
 
   @Test func `the key during a drag switches the mode and keeps the drag`() {
     var picker = opened()
-    picker.pointerDown(at: start)
+    picker.pointerDown(at: start, displays: displays)
     #expect(picker.handle(.capture) == .show(.video))
     #expect(picker.drag(to: end)?.area == area.rect)
-    #expect(picker.pointerUp(at: end, displays: displays) == CaptureSelection(mode: .video, target: area))
+    #expect(picker.pointerUp(at: end) == CaptureSelection(mode: .video, target: area))
   }
 
   @Test func `a click takes nothing and leaves the overlay up`() {
@@ -86,18 +86,18 @@ struct CapturePickerTests {
 
   @Test func `Esc closes and drops the drag`() {
     var picker = opened()
-    picker.pointerDown(at: start)
+    picker.pointerDown(at: start, displays: displays)
     #expect(picker.handle(.close) == .close)
     #expect(picker.phase == .idle)
-    #expect(picker.pointerUp(at: end, displays: displays) == nil)
+    #expect(picker.pointerUp(at: end) == nil)
   }
 
   @Test func `a button still down from before the overlay reopened takes nothing`() {
     var picker = opened()
-    picker.pointerDown(at: start)
+    picker.pointerDown(at: start, displays: displays)
     _ = picker.handle(.close)
     _ = picker.handle(.capture)
-    #expect(picker.pointerUp(at: end, displays: displays) == nil)
+    #expect(picker.pointerUp(at: end) == nil)
   }
 
   @Test func `one open takes one pick`() {
@@ -128,5 +128,25 @@ struct CapturePickerTests {
         == .init(CGRect(x: 3500, y: 200, width: 100, height: 100), display: 2))
     var outside = opened()
     #expect(outside.drag(from: CGPoint(x: -100, y: -100), to: CGPoint(x: -10, y: -10)) == nil)
+    outside.pointerDown(at: CGPoint(x: -100, y: -100), displays: displays)
+    #expect(outside.drag(to: end) == nil)
+  }
+
+  @Test func `the drawn area is the picked area when a drag crosses displays`() throws {
+    var picker = opened()
+    let release = CGPoint(x: 3600, y: 200)
+    picker.pointerDown(at: CGPoint(x: 3300, y: 100), displays: displays)
+    let drawn = try #require(picker.drag(to: release)?.area)
+    #expect(drawn == CGRect(x: 3300, y: 100, width: 140, height: 100))
+    #expect(picker.pointerUp(at: release)?.target == .init(drawn, display: 1))
+  }
+
+  @Test func `a flat drag is too small and takes nothing`() {
+    var picker = opened()
+    let release = CGPoint(x: 150, y: 100)
+    picker.pointerDown(at: start, displays: displays)
+    #expect(picker.drag(to: release)?.isTooSmall == true)
+    #expect(picker.pointerUp(at: release) == nil)
+    #expect(picker.phase == .picking(.screenshot))
   }
 }

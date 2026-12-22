@@ -17,10 +17,9 @@ private let signposter = OSSignposter(subsystem: "com.openvocally.app", category
   public var onSelect: (CaptureSelection) -> Void = { _ in }
   /// The Capture key, while a video records.
   public var onStopVideo: () -> Void = {}
-  /// The overlay went up or down: the hotkey tap takes its keys only while it is up.
+  /// The overlay went up or down: the hotkey tap takes its keys only while it is up. After a
+  /// screenshot it goes down once the pick's flash is over.
   public var onShownChange: (Bool) -> Void = { _ in }
-  /// The dimming panels are gone. After a screenshot this follows the pick's flash.
-  public var onDismiss: () -> Void = {}
   /// The Capture key's binding, shown at the pointer.
   public var keyLabel: String?
   public private(set) var picker = CapturePicker()
@@ -30,7 +29,7 @@ private let signposter = OSSignposter(subsystem: "com.openvocally.app", category
   private var displays: [CGDirectDisplayID: CGRect] = [:]
   /// Front to back, to name an area's source.
   private var windows: [CaptureWindow] = []
-  private var isDimmed = false
+  private var isUp = false
   private var windowLoad: Task<Void, Never>?
   private var screenWatch: Task<Void, Never>?
   private var flashEnd: Task<Void, Never>?
@@ -49,7 +48,7 @@ private let signposter = OSSignposter(subsystem: "com.openvocally.app", category
     case .none: break
     case .open: open(pressedAt: pressedAt)
     case .show(let mode):
-      for entry in panels.values { entry.model.edge = Self.edge(mode) }
+      for entry in panels.values { entry.model.mode = Self.style(mode) }
       logger.notice("Capture overlay \(mode.rawValue, privacy: .public)")
     case .close: dismiss()
     case .stopVideo: onStopVideo()
@@ -61,7 +60,6 @@ private let signposter = OSSignposter(subsystem: "com.openvocally.app", category
   public func dismiss() {
     picker.reset()
     takeDown()
-    onShownChange(false)
   }
 
   /// The video ended: its red edge goes.
@@ -76,7 +74,7 @@ private let signposter = OSSignposter(subsystem: "com.openvocally.app", category
 
   private func open(pressedAt: HostTime) {
     takeDown()
-    isDimmed = true
+    isUp = true
     displays = Self.currentDisplays()
     let pointer = Self.topLeft(NSEvent.mouseLocation)
     for (id, bounds) in displays {
@@ -105,10 +103,10 @@ private let signposter = OSSignposter(subsystem: "com.openvocally.app", category
     for entry in panels.values { entry.panel.orderOut(nil) }
     panels = [:]
     windows = []
-    guard isDimmed else { return }
-    isDimmed = false
+    guard isUp else { return }
+    isUp = false
     NSCursor.arrow.set()
-    onDismiss()
+    onShownChange(false)
   }
 
   public func pointerMoved(to point: CGPoint) {
@@ -122,11 +120,11 @@ private let signposter = OSSignposter(subsystem: "com.openvocally.app", category
   }
 
   public func pointerDown(at point: CGPoint) {
-    picker.pointerDown(at: point)
+    picker.pointerDown(at: point, displays: displays)
   }
 
   public func pointerUp(at point: CGPoint) {
-    if let selection = picker.pointerUp(at: point, displays: displays) {
+    if let selection = picker.pointerUp(at: point) {
       picked(selection)
     } else {
       pointerMoved(to: point)
@@ -145,7 +143,6 @@ private let signposter = OSSignposter(subsystem: "com.openvocally.app", category
       showEdge(selection.target)
     }
     onSelect(selection)
-    onShownChange(false)
   }
 
   /// Confirms a screenshot at once, before it is taken, then the panels go. They are left out
@@ -166,7 +163,7 @@ private let signposter = OSSignposter(subsystem: "com.openvocally.app", category
   private func showEdge(_ target: CaptureSelection.Target) {
     let model = ScrimModel()
     model.dimmed = false
-    model.edge = .video
+    model.mode = .video
     model.area = local(target)
     present(model, on: target.display, takesPointer: false)
     watchScreens(edge: (target.display, model))
@@ -213,7 +210,7 @@ private let signposter = OSSignposter(subsystem: "com.openvocally.app", category
     }
   }
 
-  private static func edge(_ mode: CaptureMode) -> CaptureStyle.Edge {
+  private static func style(_ mode: CaptureMode) -> CaptureStyle.Mode {
     mode == .video ? .video : .screenshot
   }
 
@@ -249,7 +246,7 @@ private let signposter = OSSignposter(subsystem: "com.openvocally.app", category
 
 /// What one display's panel shows, in the panel's own top-left points.
 @MainActor @Observable private final class ScrimModel {
-  var edge = CaptureStyle.Edge.screenshot
+  var mode = CaptureStyle.Mode.screenshot
   var dimmed = true
   var area: CGRect?
   var tooSmall = false
@@ -288,7 +285,7 @@ private struct ScrimLayer: View {
   let model: ScrimModel
   var body: some View {
     CaptureScrim(
-      area: model.area, tooSmall: model.tooSmall, edge: model.edge, dimmed: model.dimmed,
+      area: model.area, tooSmall: model.tooSmall, mode: model.mode, dimmed: model.dimmed,
       flash: model.flash, increasedContrast: ScrimHost.increasedContrast)
   }
 }
@@ -298,7 +295,7 @@ private struct PointerLayer: View {
   var body: some View {
     if let pointer = model.pointer {
       CapturePointerLabel(
-        edge: model.edge, keyLabel: model.keyLabel, pointer: pointer, area: model.area?.size,
+        mode: model.mode, keyLabel: model.keyLabel, pointer: pointer, area: model.area?.size,
         tooSmall: model.tooSmall, increasedContrast: ScrimHost.increasedContrast)
     }
   }

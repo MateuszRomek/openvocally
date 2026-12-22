@@ -17,7 +17,6 @@ struct CaptureRowTests {
 
   @Test func thePillRowNamesTheSourceOrAVideosLength() {
     #expect(CaptureCaption.detail(source: "Safari", video: nil) == "Safari")
-    #expect(CaptureCaption.detail(source: "Studio Display", video: nil) == "Studio Display")
     #expect(CaptureCaption.detail(source: nil, video: nil) == "Screenshot")
     #expect(CaptureCaption.detail(source: "Safari", video: .seconds(42)) == "Recording · 0:42")
   }

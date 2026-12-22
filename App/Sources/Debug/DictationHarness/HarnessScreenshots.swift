@@ -115,8 +115,11 @@
         if index > 0 {
           try? await Task.sleep(for: Self.stoppedVideoLength)
           guard !Task.isCancelled else { return }
-          logger.notice("harness video stopped")
-          overlay.handle(.capture, at: .now())
+          // After the cap the same press would open the overlay.
+          if recorder != nil {
+            logger.notice("harness video stopped")
+            overlay.handle(.capture, at: .now())
+          }
           while recorder != nil, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
         }
         overlay.handle(.capture, at: .now())

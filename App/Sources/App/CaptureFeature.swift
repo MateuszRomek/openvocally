@@ -35,11 +35,10 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
   @ObservationIgnored private var session: SessionID?
   /// The video recording now, from its pick until it ends. A dictation records any number of
   /// videos, one at a time.
-  @ObservationIgnored private var video: VideoRecorder?
+  @ObservationIgnored private var video: (id: UUID, recorder: VideoRecorder)?
   @ObservationIgnored private var shown = CapturePillState()
 
   init() {
-    overlay.onDismiss = { CaptureSource.discard() }
     overlay.onStopVideo = { [weak self] in self?.stopVideo() }
     overlay.onSelect = { [weak self] selection in
       guard let self, let pipeline, let session else { return }
@@ -48,14 +47,16 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
         Self.shoot(selection, into: pipeline, session: session)
       case .video:
         shown.videoPicked()
-        video = Self.record(
+        let id = UUID()
+        let recorder = Self.record(
           selection, into: pipeline, session: session,
           onStart: { [weak self] startedAt in
-            Task { @MainActor in self?.videoDidStart(at: startedAt, in: session) }
+            Task { @MainActor in self?.videoDidStart(id, at: startedAt) }
           },
           onEnd: { [weak self] in
-            Task { @MainActor in self?.videoDidEnd(in: session) }
+            Task { @MainActor in self?.videoDidEnd(id) }
           })
+        video = (id, recorder)
       }
     }
   }
@@ -148,12 +149,12 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
 
   /// The Stop wing or the Capture key: the video ends and is pasted with the dictation.
   private func stopVideo() {
-    video?.stop()
+    video?.recorder.stop()
   }
 
   /// The Stop wing's trash, confirmed: the video ends and its file is deleted.
   private func discardVideo() {
-    video?.discard()
+    video?.recorder.discard()
   }
 
   private func capturesChanged(_ captures: [DictationCore.ScreenCapture]) {
@@ -161,16 +162,17 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     capturesDidChange(shown.tally)
   }
 
-  private func videoDidStart(at date: Date, in session: SessionID) {
-    guard video != nil, session == self.session else { return }
+  private func videoDidStart(_ id: UUID, at date: Date) {
+    guard video?.id == id else { return }
     shown.videoStarted(at: date)
     capturesDidChange(shown.tally)
   }
 
   /// The cap, the Stop in the macOS menu bar or a failure ends the video while the dictation goes
-  /// on; the pill stops counting.
-  private func videoDidEnd(in session: SessionID) {
-    guard session == self.session else { return }
+  /// on; the pill stops counting. A video still ending after the capture switch went off and on
+  /// must not end the next one.
+  private func videoDidEnd(_ id: UUID) {
+    guard video?.id == id else { return }
     video = nil
     overlay.endRecording()
     shown.videoEnded()
@@ -189,7 +191,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
 
   private func endDictationCapture() {
     overlay.dismiss()
-    video?.stop()
+    video?.recorder.stop()
     video = nil
     shown = CapturePillState()
     pill.update(.empty)

@@ -21,7 +21,8 @@ public struct CapturePicker: Sendable, Equatable {
   }
 
   public private(set) var phase = Phase.idle
-  private var dragStart: CGPoint?
+  /// The drag in progress, still at its start.
+  private var pressed: CaptureDrag?
 
   public init() {}
 
@@ -51,26 +52,28 @@ public struct CapturePicker: Sendable, Equatable {
     return .show(mode)
   }
 
-  public mutating func pointerDown(at point: CGPoint) {
+  /// Starts a drag on the display under `point`, and none outside every display.
+  public mutating func pointerDown(at point: CGPoint, displays: [CGDirectDisplayID: CGRect]) {
     guard case .picking = phase else { return }
-    dragStart = point
+    pressed = displays.first { $0.value.contains(point) }
+      .map { CaptureDrag(display: $0.key, bounds: $0.value, start: point, end: point) }
   }
 
   /// The drag in progress, with the pointer at `point`.
   public func drag(to point: CGPoint) -> CaptureDrag? {
-    dragStart.map { CaptureDrag(from: $0, to: point) }
+    var drag = pressed
+    drag?.end = point
+    return drag
   }
 
   /// Ends the drag. One pick per open; a drag that takes nothing leaves the overlay up.
-  public mutating func pointerUp(
-    at point: CGPoint, displays: [CGDirectDisplayID: CGRect]
-  ) -> CaptureSelection? {
-    defer { dragStart = nil }
-    guard case .picking(let mode) = phase, let target = drag(to: point)?.target(on: displays) else {
+  public mutating func pointerUp(at point: CGPoint) -> CaptureSelection? {
+    defer { pressed = nil }
+    guard case .picking(let mode) = phase, let drag = drag(to: point), !drag.isTooSmall else {
       return nil
     }
     phase = mode == .video ? .recording : .idle
-    return CaptureSelection(mode: mode, target: target)
+    return CaptureSelection(mode: mode, target: .init(drag.area, display: drag.display))
   }
 
   /// The overlay closed, or the video ended.
@@ -79,32 +82,26 @@ public struct CapturePicker: Sendable, Equatable {
   }
 }
 
-/// A pointer drag over the capture overlay.
+/// A pointer drag over the capture overlay, on the display it started on.
 public struct CaptureDrag: Sendable, Equatable {
   /// A press and release closer than this is a click, so a shaky click never takes a sliver.
   static let threshold: CGFloat = 4
 
+  let display: CGDirectDisplayID
+  let bounds: CGRect
   let start: CGPoint
-  let end: CGPoint
+  var end: CGPoint
 
-  init(from start: CGPoint, to end: CGPoint) {
-    self.start = start
-    self.end = end
-  }
-
-  public var isTooSmall: Bool { hypot(end.x - start.x, end.y - start.y) < Self.threshold }
-
+  /// What a release takes, clipped to the display.
   public var area: CGRect {
     CGRect(
       x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x),
-      height: abs(end.y - start.y))
+      height: abs(end.y - start.y)
+    ).intersection(bounds)
   }
 
-  /// The area, clipped to the display the drag started on; nil when it takes nothing.
-  func target(on displays: [CGDirectDisplayID: CGRect]) -> CaptureSelection.Target? {
-    guard !isTooSmall, let display = displays.first(where: { $0.value.contains(start) }) else { return nil }
-    let clipped = area.intersection(display.value)
-    guard !clipped.isEmpty else { return nil }
-    return CaptureSelection.Target(clipped, display: display.key)
+  /// A release takes nothing.
+  public var isTooSmall: Bool {
+    hypot(end.x - start.x, end.y - start.y) < Self.threshold || area.isEmpty
   }
 }

@@ -5,10 +5,10 @@ import SwiftUI
 /// The capture overlay's colours, strokes and opacities for one mode and one contrast setting.
 /// Every value is a token: the overlay itself holds no literal opacity or width.
 public struct CaptureStyle: Equatable, Sendable {
-  /// The edge colour: white for a screenshot, system red for a video.
-  public enum Edge: Sendable, Equatable { case screenshot, video }
+  /// A screenshot's edge is white, a video's system red.
+  public enum Mode: Sendable, Equatable { case screenshot, video }
 
-  public var edge: Edge
+  public var mode: Mode
   var dim: Double
   var edgeOpacity: Double
   var edgeWidth: CGFloat
@@ -19,22 +19,25 @@ public struct CaptureStyle: Equatable, Sendable {
   var chipFill: Double
   var chipBorderOpacity: Double
   var chipBorderWidth: CGFloat
+  /// The key and the other mode's icon in the label, quieter than the mode.
+  var hintOpacity: Double
   var flashPeak: Double
 
   public static func resolve(
-    _ edge: Edge, increasedContrast: Bool, reduceTransparency: Bool = false
+    _ mode: Mode, increasedContrast: Bool, reduceTransparency: Bool = false
   ) -> CaptureStyle {
     let ic = increasedContrast
     return CaptureStyle(
-      edge: edge,
+      mode: mode,
       dim: ic ? 0.55 : 0.35,
-      edgeOpacity: edge == .video || ic ? 1 : 0.95,
+      edgeOpacity: mode == .video || ic ? 1 : 0.95,
       edgeWidth: ic ? 3 : 2,
       hairlineOpacity: ic ? 0.7 : 0.35,
       hairlineWidth: ic ? 1.5 : 1,
       chipFill: ic || reduceTransparency ? 1 : 0.72,
       chipBorderOpacity: ic ? 0.6 : 0,
       chipBorderWidth: ic ? 1 : 0,
+      hintOpacity: ic ? 1 : 0.7,
       flashPeak: ic ? 0.4 : 0.25)
   }
 
@@ -44,8 +47,6 @@ public struct CaptureStyle: Equatable, Sendable {
   static let labelRadius: CGFloat = 8
   static let labelPadding: CGFloat = 10
   static let labelSpacing: CGFloat = 6
-  /// The key and the other mode's icon, quieter than the mode.
-  static func labelHint(increasedContrast: Bool) -> Double { increasedContrast ? 1 : 0.7 }
   /// From the pointer to the label's near corner, clear of the crosshair.
   static let labelOffset = CGSize(width: 16, height: 18)
   static let chipHeight: CGFloat = 22

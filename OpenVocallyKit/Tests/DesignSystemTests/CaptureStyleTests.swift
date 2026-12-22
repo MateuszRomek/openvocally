@@ -45,20 +45,21 @@ private func frames(at x: CGFloat, _ y: CGFloat) -> (label: CGRect, chip: CGRect
   #expect(style.dim == 0.35 && style.edgeOpacity == 0.95 && style.edgeWidth == 2)
   #expect(style.hairlineOpacity == 0.35 && style.hairlineWidth == 1)
   #expect(style.chipFill == 0.72 && style.chipBorderWidth == 0 && style.flashPeak == 0.25)
+  #expect(style.hintOpacity == 0.7)
 }
 
 @Test func `video mode is an opaque red edge`() {
   let style = CaptureStyle.resolve(.video, increasedContrast: false)
-  #expect(style.edge == .video && style.edgeOpacity == 1 && style.edgeWidth == 2)
+  #expect(style.mode == .video && style.edgeOpacity == 1 && style.edgeWidth == 2)
 }
 
 @Test func `increase contrast thickens and darkens`() {
-  for edge in [CaptureStyle.Edge.screenshot, .video] {
-    let style = CaptureStyle.resolve(edge, increasedContrast: true)
+  for mode in [CaptureStyle.Mode.screenshot, .video] {
+    let style = CaptureStyle.resolve(mode, increasedContrast: true)
     #expect(style.dim == 0.55 && style.edgeOpacity == 1 && style.edgeWidth == 3)
     #expect(style.hairlineOpacity == 0.7 && style.hairlineWidth == 1.5)
     #expect(style.chipFill == 1 && style.chipBorderWidth == 1 && style.chipBorderOpacity == 0.6)
-    #expect(style.flashPeak == 0.4)
+    #expect(style.flashPeak == 0.4 && style.hintOpacity == 1)
   }
 }
 

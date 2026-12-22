@@ -96,7 +96,7 @@ struct CaptureOverlayKeyTests {
   }
 
   @Test func otherKeysReachTheAppWithTheOverlayUp() {
-    for code in [KeyCode.a, .w, .d, .return] {
+    for code in [KeyCode.d, .l, .space] {
       var m = live(overlayUp: true)
       #expect(m.handle(.down(code, [])) == .pass)
     }

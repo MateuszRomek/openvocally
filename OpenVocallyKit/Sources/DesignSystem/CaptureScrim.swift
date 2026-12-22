@@ -6,7 +6,7 @@ import SwiftUI
 public struct CaptureScrim: View {
   let area: CGRect?
   let tooSmall: Bool
-  let edge: CaptureStyle.Edge
+  let mode: CaptureStyle.Mode
   let dimmed: Bool
   let flash: CGRect?
   let forcesReduceMotion: Bool
@@ -18,12 +18,12 @@ public struct CaptureScrim: View {
   /// `flash` flashes that region. `forcesReduceMotion` and `increasedContrast` override the
   /// environment, for the gallery and for hosting views that do not see the system setting.
   public init(
-    area: CGRect?, tooSmall: Bool = false, edge: CaptureStyle.Edge = .screenshot, dimmed: Bool = true,
+    area: CGRect?, tooSmall: Bool = false, mode: CaptureStyle.Mode = .screenshot, dimmed: Bool = true,
     flash: CGRect? = nil, forcesReduceMotion: Bool = false, increasedContrast: Bool? = nil
   ) {
     self.area = area
     self.tooSmall = tooSmall
-    self.edge = edge
+    self.mode = mode
     self.dimmed = dimmed
     self.flash = flash
     self.forcesReduceMotion = forcesReduceMotion
@@ -31,7 +31,7 @@ public struct CaptureScrim: View {
   }
 
   private var style: CaptureStyle {
-    .resolve(edge, increasedContrast: increasedContrast ?? (contrast == .increased))
+    .resolve(mode, increasedContrast: increasedContrast ?? (contrast == .increased))
   }
 
   public var body: some View {
@@ -79,7 +79,7 @@ public struct CaptureScrim: View {
       context.stroke(
         Path(roundedRect: ring.insetBy(dx: -out, dy: -out), cornerRadius: out + style.edgeWidth / 2),
         with: .color(.black.opacity(style.hairlineOpacity * factor)), lineWidth: style.hairlineWidth)
-      let color: Color = style.edge == .video ? .token(.recording) : .white
+      let color: Color = style.mode == .video ? .token(.recording) : .white
       context.stroke(
         Path(roundedRect: ring, cornerRadius: style.edgeWidth / 2),
         with: .color(color.opacity(style.edgeOpacity * factor)), lineWidth: style.edgeWidth)
