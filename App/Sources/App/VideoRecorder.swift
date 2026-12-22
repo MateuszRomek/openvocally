@@ -17,7 +17,7 @@ private let signposter = OSSignposter(subsystem: "com.openvocally.app", category
 final class VideoRecorder: NSObject, SCRecordingOutputDelegate, SCStreamDelegate, Sendable {
   static let cap: Duration = .seconds(5 * 60)
   /// How long ScreenCaptureKit gets to report the file finished after the stop. It never
-  /// reports for a stop before the first frame or a window that delivers none.
+  /// reports for a stop before the first frame.
   static let finishDeadline: Duration = .seconds(3)
 
   enum Failure: Error {
@@ -105,14 +105,13 @@ final class VideoRecorder: NSObject, SCRecordingOutputDelegate, SCStreamDelegate
   }
 
   private func setUp() async throws -> (SCContentFilter, SCStreamConfiguration) {
-    let content = try await CaptureSource.content(for: selection.target)
-    let (filter, frame, sourceRect) = try CaptureSource.resolve(selection.target, in: content)
+    let (filter, sourceRect) = try await CaptureSource.filter(for: selection.target)
     let configuration = SCStreamConfiguration()
     configuration.showsCursor = true
     configuration.capturesAudio = false
     configuration.minimumFrameInterval = CMTime(value: 1, timescale: 60)
-    if let sourceRect { configuration.sourceRect = sourceRect }
-    let size = CaptureVideo.pixelSize(points: frame.size, scale: CGFloat(filter.pointPixelScale))
+    configuration.sourceRect = sourceRect
+    let size = CaptureVideo.pixelSize(points: sourceRect.size, scale: CGFloat(filter.pointPixelScale))
     configuration.width = size.width
     configuration.height = size.height
     return (filter, configuration)

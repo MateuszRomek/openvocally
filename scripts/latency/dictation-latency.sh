@@ -12,7 +12,7 @@ signposts), and prints n, median, p95 (nearest rank) and max in milliseconds for
   LB-01                    press to visible recording feedback
   LB-01-hold               the same for a one-key hold; not counted against --runs
   LB-02                    release to pasted text
-  CAP-01                   Debug: Capture key press to the bar and overlay drawn
+  CAP-01                   Debug: Capture key press to the overlay drawn
   CAP-02                   Debug: capture overlay pick to saved screenshot
   CAP-03                   Debug: Video-mode pick to the first recorded frame
   CAP-04                   Debug: video stop request to the sealed file

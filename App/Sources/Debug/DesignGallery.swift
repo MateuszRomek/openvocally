@@ -97,7 +97,6 @@
     case capturePill = "capture-pill"
     case captureScrim = "capture-scrim"
     case captureStrip = "capture-strip"
-    case captureBar = "capture-bar"
     case captureStopWing = "capture-stop-wing"
   }
 
@@ -174,7 +173,6 @@
           case .capturePill: CapturePillSection()
           case .captureScrim: CaptureScrimSection(increasedContrast: increasedContrast)
           case .captureStrip: CaptureStripSection(increasedContrast: increasedContrast)
-          case .captureBar: CaptureBarSection(increasedContrast: increasedContrast)
           case .captureStopWing: CaptureStopWingSection()
           }
         }
@@ -337,12 +335,6 @@
             .padding(.horizontal, Space.m)
             .padding(.vertical, Space.s)
             .surface(.control, in: Capsule())
-          Label("Dark control", systemImage: "camera")
-            .textStyle(.overlayLabel)
-            .padding(.horizontal, Space.m)
-            .padding(.vertical, Space.s)
-            .surface(.darkControl, in: Capsule())
-            .environment(\.colorScheme, .dark)
           Label("Recording", systemImage: "mic.fill")
             .textStyle(.overlayLabel)
             .padding(.horizontal, Space.m)
@@ -628,7 +620,6 @@
       case .onboardingExit: "The step that leaves, faster than the one that arrives."
       case .hoverExpand: "A control widens in place on hover. No bounce."
       case .lift: "A capture tile lifts 1 pt under the pointer."
-      case .slide: "A selection slides to the clicked item. Keys jump."
       case .collapse: "A removed row fades and the rows below close up."
       }
     }

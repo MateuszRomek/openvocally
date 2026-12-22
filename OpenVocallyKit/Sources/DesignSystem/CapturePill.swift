@@ -167,11 +167,11 @@ private struct CaptureListRow: View {
       Spacer(minLength: 0)
       Button(action: remove) {
         Image(systemName: "trash").textStyle(.body).fontWeight(.medium)
-          .foregroundStyle(hot ? AnyShapeStyle(CaptureBarStyle.redText) : AnyShapeStyle(.secondary))
+          .foregroundStyle(hot ? AnyShapeStyle(StopWingStyle.redText) : AnyShapeStyle(.secondary))
           .frame(width: CapturePillStyle.trashSize, height: CapturePillStyle.trashSize)
           .background(
-            RoundedRectangle(cornerRadius: CaptureBarStyle.itemRadius)
-              .fill(CaptureBarStyle.red.opacity(hot ? CapturePillStyle.trashHover : 0))
+            RoundedRectangle(cornerRadius: StopWingStyle.itemRadius)
+              .fill(StopWingStyle.red.opacity(hot ? CapturePillStyle.trashHover : 0))
           )
           .contentShape(Rectangle())
       }

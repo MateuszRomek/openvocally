@@ -36,16 +36,9 @@ public struct Verdict: Sendable, Equatable {
   /// In order. Two only when a key-down both ends a one-key hold and fires its own chord,
   /// such as Right ⌘ held, then ⌘K bound to toggle: [.holdAbort, .toggle].
   public let emits: [DictationCommand]
-  /// The Capture key fired. Kept apart from `emits`: it never reaches the dictation machine.
-  public internal(set) var capture = false
-  /// A capture bar key, taken while the bar is up. Kept apart from `emits` as `capture` is.
-  var bar: CaptureBarKey?
-
-  static let capture: Verdict = {
-    var verdict = Verdict(.consume)
-    verdict.capture = true
-    return verdict
-  }()
+  /// A key for the capture overlay. Kept apart from `emits`: it never reaches the dictation
+  /// machine.
+  private(set) var capture: CaptureKey?
 
   public init(_ disposition: Disposition, emit: DictationCommand? = nil) {
     self.init(disposition, emits: emit.map { [$0] } ?? [])
@@ -61,13 +54,12 @@ public struct Verdict: Sendable, Equatable {
   func prepending(_ commands: [DictationCommand]) -> Verdict {
     var verdict = Verdict(disposition, emits: commands + emits)
     verdict.capture = capture
-    verdict.bar = bar
     return verdict
   }
 
-  static func bar(_ key: CaptureBarKey, _ disposition: Disposition = .consume) -> Verdict {
-    var verdict = Verdict(disposition)
-    verdict.bar = key
+  func capturing(_ key: CaptureKey?) -> Verdict {
+    var verdict = self
+    verdict.capture = key
     return verdict
   }
 }
@@ -92,8 +84,8 @@ public struct HotkeyMatcher: Sendable {
   /// The screen capture switch is on. The Capture key also needs a toggle dictation.
   private var captureEnabled = false
   private var captureArmed = false
-  /// The capture bar is on screen: its keys are taken before any binding.
-  private var barUp = false
+  /// The capture overlay is on screen: its keys are taken before any binding.
+  private var overlayUp = false
   /// The ⌘V watcher. Armed only while the manual paste window is open, so every way
   /// out of that phase removes it.
   private var manualPasteArmed = false
@@ -137,19 +129,14 @@ public struct HotkeyMatcher: Sendable {
   public mutating func handle(_ event: KeyEvent, at time: HostTime) -> Verdict {
     switch event {
     case .modifiersChanged(let next):
-      let commandChanged = next.modifiers.contains(.command) != held.modifiers.contains(.command)
       var emits = holdFlagsChanged(next)
       var action: HotkeyAction?
       if let key = doubleTap.modifiersChanged(next.modifiers, at: time), mode == .live {
         action = bindings.actionByTrigger[.doubleTap(key)]
         if let command = doubleTapCommand(action) { emits.append(command) }
       }
-      var verdict = Verdict(.pass, emits: emits)
-      verdict.capture = action == .capture && captureLive
-      if barLive, commandChanged {
-        verdict.bar = .commandHeld(next.modifiers.contains(.command))
-      }
-      return verdict
+      return Verdict(.pass, emits: emits)
+        .capturing(action == .capture && captureLive ? .capture : nil)
     case .pointerDown:
       doubleTap.reset()
       return Verdict(.pass, emits: abortAlone())
@@ -250,7 +237,9 @@ public struct HotkeyMatcher: Sendable {
 
   private mutating func freshDown(_ key: KeyCode, _ modifiers: Modifiers) -> Verdict {
     guard mode == .live else { return .pass }
-    if barLive, modifiers.isEmpty, let barKey = Self.barKeys[key] { return .bar(barKey) }
+    if overlayUp, captureLive, modifiers.isEmpty, let overlayKey = Self.overlayKeys[key] {
+      return Verdict(.consume).capturing(overlayKey)
+    }
     let chord = KeyChord(key, modifiers)
     switch bindings.actionByTrigger[.chord(chord)] {
     case nil where manualPasteArmed && chord == .paste:
@@ -271,7 +260,7 @@ public struct HotkeyMatcher: Sendable {
     case .pasteLast:
       return Verdict(.consume, emit: .pasteLast)
     case .capture:
-      return captureLive ? .capture : .pass
+      return captureLive ? Verdict(.consume).capturing(.capture) : .pass
     }
   }
 
@@ -307,7 +296,7 @@ public struct HotkeyMatcher: Sendable {
     cancelArmed = phase.intent(for: .cancel) != .ignore
     manualPasteArmed = phase.intent(for: .manualPaste) != .ignore
     captureArmed = phase.admitsCapture
-    if !captureArmed { barUp = false }
+    if !captureArmed { overlayUp = false }
   }
 
   public mutating func setCaptureEnabled(_ enabled: Bool) {
@@ -316,18 +305,15 @@ public struct HotkeyMatcher: Sendable {
 
   private var captureLive: Bool { captureArmed && captureEnabled }
 
-  /// The bar went up or down. It counts only while the Capture key is live, so a stale "up"
-  /// after the dictation ended never eats a letter.
-  public mutating func setCaptureBarUp(_ up: Bool) {
-    barUp = up
+  /// The capture overlay went up or down. It counts only while the Capture key is live, so a
+  /// stale "up" after the dictation ended never eats a letter.
+  public mutating func setCaptureOverlayUp(_ up: Bool) {
+    overlayUp = up
   }
 
-  private var barLive: Bool { barUp && captureLive }
-
-  /// Plain presses only: ⌘S, ⇧A and the like still reach the focused app.
-  static let barKeys: [KeyCode: CaptureBarKey] = [
-    .s: .mode(.screenshot), .v: .mode(.video), .a: .target(.area), .w: .target(.window),
-    .d: .target(.display), .return: .confirm, .escape: .close,
+  /// Plain presses only: ⌘S, ⇧V and the like still reach the focused app.
+  static let overlayKeys: [KeyCode: CaptureKey] = [
+    .s: .mode(.screenshot), .v: .mode(.video), .escape: .close,
   ]
 
   /// Ends in `.none`, never `.spent`: the release that would clear `.spent` may be the event

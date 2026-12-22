@@ -3,53 +3,41 @@ import Testing
 
 @testable import DesignSystem
 
-@Test func `chip sizes are whole points`() {
-  #expect(CaptureChipText.size(CGSize(width: 1439.6, height: 900.2)) == "1440×900")
+@Test func `an area chip reads whole points, or Too small under the pick size`() {
+  #expect(
+    CapturePointerLabel.text(for: CGSize(width: 1439.6, height: 900.2), tooSmall: false) == "1440×900")
+  #expect(CapturePointerLabel.text(for: CGSize(width: 3, height: 2), tooSmall: true) == "Too small")
 }
 
-@Test func `a window chip names its app only when known`() {
-  let size = CGSize(width: 800, height: 600)
-  #expect(CaptureChipText.window(size, app: "Safari") == "Safari · 800×600")
-  #expect(CaptureChipText.window(size, app: nil) == "800×600")
-  #expect(CaptureChipText.window(size, app: "") == "800×600")
+private let label = CGSize(width: 160, height: 28)
+private let chip = CGSize(width: 60, height: 22)
+
+private func frames(at x: CGFloat, _ y: CGFloat) -> (label: CGRect, chip: CGRect) {
+  CapturePointerLabel.frames(
+    label: label, chip: chip, at: CGPoint(x: x, y: y), in: CGSize(width: 1000, height: 800))
 }
 
-@Test func `an area chip reads Too small under the pick size`() {
-  let size = CGSize(width: 3, height: 2)
-  #expect(CaptureChipText.area(size, tooSmall: true) == "Too small")
-  #expect(CaptureChipText.area(size, tooSmall: false) == "3×2")
-  #expect(CaptureChipText.display(CGSize(width: 1512, height: 982)) == "Display · 1512×982")
-  #expect(CaptureChipText.added(1) == "✓ Added")
-  #expect(CaptureChipText.added(2) == "✓ 2 added")
+@Test func `the label sits below and right of the pointer with the chip under it`() {
+  let f = frames(at: 500, 400)
+  #expect(f.label.origin == CGPoint(x: 516, y: 418))
+  #expect(f.chip.origin == CGPoint(x: 516, y: 450))
 }
 
-private let display = CGRect(x: 0, y: 0, width: 1000, height: 800)
-private let chip = CGSize(width: 100, height: 22)
-
-@Test func `a chip sits centred below its target`() {
-  let origin = CaptureScrim.chipOrigin(
-    chip, beside: CGRect(x: 100, y: 100, width: 300, height: 200), in: display)
-  #expect(origin == CGPoint(x: 200, y: 308))
+@Test func `the label flips to the other side at the right and bottom edges`() {
+  let f = frames(at: 995, 795)
+  #expect(f.label.origin == CGPoint(x: 819, y: 749))
+  #expect(f.chip.origin == CGPoint(x: 919, y: 723))
 }
 
-@Test func `a chip flips above a target at the display bottom`() {
-  let origin = CaptureScrim.chipOrigin(
-    chip, beside: CGRect(x: 100, y: 500, width: 300, height: 290), in: display)
-  #expect(origin == CGPoint(x: 200, y: 470))
-}
-
-@Test func `a chip goes inside a target that fills the display height`() {
-  let origin = CaptureScrim.chipOrigin(
-    chip, beside: CGRect(x: 100, y: 0, width: 300, height: 800), in: display)
-  #expect(origin == CGPoint(x: 200, y: 770))
-}
-
-@Test func `a chip stays inside the left and right edges`() {
-  let left = CaptureScrim.chipOrigin(chip, beside: CGRect(x: 0, y: 100, width: 20, height: 20), in: display)
-  let right = CaptureScrim.chipOrigin(
-    chip, beside: CGRect(x: 980, y: 100, width: 20, height: 20), in: display)
-  #expect(left.x == 8)
-  #expect(right.x == 892)
+@Test func `label and chip stay on the display and apart at every edge`() {
+  let display = CGRect(x: 0, y: 0, width: 1000, height: 800)
+  for x in stride(from: 0.0, through: 999, by: 27) {
+    for y in stride(from: 0.0, through: 799, by: 17) {
+      let f = frames(at: x, y)
+      #expect(display.contains(f.label) && display.contains(f.chip))
+      #expect(!f.label.intersects(f.chip) && !f.label.contains(CGPoint(x: x, y: y)))
+    }
+  }
 }
 
 @Test func `screenshot mode is a white edge with a hairline`() {
@@ -57,20 +45,21 @@ private let chip = CGSize(width: 100, height: 22)
   #expect(style.dim == 0.35 && style.edgeOpacity == 0.95 && style.edgeWidth == 2)
   #expect(style.hairlineOpacity == 0.35 && style.hairlineWidth == 1)
   #expect(style.chipFill == 0.72 && style.chipBorderWidth == 0 && style.flashPeak == 0.25)
+  #expect(style.hintOpacity == 0.7)
 }
 
 @Test func `video mode is an opaque red edge`() {
   let style = CaptureStyle.resolve(.video, increasedContrast: false)
-  #expect(style.edge == .video && style.edgeOpacity == 1 && style.edgeWidth == 2)
+  #expect(style.mode == .video && style.edgeOpacity == 1 && style.edgeWidth == 2)
 }
 
 @Test func `increase contrast thickens and darkens`() {
-  for edge in [CaptureStyle.Edge.screenshot, .video] {
-    let style = CaptureStyle.resolve(edge, increasedContrast: true)
+  for mode in [CaptureStyle.Mode.screenshot, .video] {
+    let style = CaptureStyle.resolve(mode, increasedContrast: true)
     #expect(style.dim == 0.55 && style.edgeOpacity == 1 && style.edgeWidth == 3)
     #expect(style.hairlineOpacity == 0.7 && style.hairlineWidth == 1.5)
     #expect(style.chipFill == 1 && style.chipBorderWidth == 1 && style.chipBorderOpacity == 0.6)
-    #expect(style.flashPeak == 0.4)
+    #expect(style.flashPeak == 0.4 && style.hintOpacity == 1)
   }
 }
 

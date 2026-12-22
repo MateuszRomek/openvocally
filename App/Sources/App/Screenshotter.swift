@@ -13,15 +13,14 @@ enum Screenshotter {
   }
 
   @concurrent static func take(_ selection: CaptureSelection) async throws -> CGImage {
-    let content = try await CaptureSource.content(for: selection.target)
-    let (filter, frame, sourceRect) = try CaptureSource.resolve(selection.target, in: content)
+    let (filter, sourceRect) = try await CaptureSource.filter(for: selection.target)
     let configuration = SCStreamConfiguration()
     configuration.showsCursor = false
     configuration.captureResolution = .best
-    if let sourceRect { configuration.sourceRect = sourceRect }
+    configuration.sourceRect = sourceRect
     let scale = CGFloat(filter.pointPixelScale)
-    configuration.width = Int((frame.width * scale).rounded())
-    configuration.height = Int((frame.height * scale).rounded())
+    configuration.width = Int((sourceRect.width * scale).rounded())
+    configuration.height = Int((sourceRect.height * scale).rounded())
     return try await SCScreenshotManager.captureImage(
       contentFilter: filter, configuration: configuration)
   }

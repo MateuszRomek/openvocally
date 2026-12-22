@@ -12,16 +12,15 @@ import os
 private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
 
 /// Everything screen capture adds to the app: the switch, the capture store and its folder, the
-/// Capture key, its toolbar and the capture pill. The key is armed by the hotkey matcher only
-/// during a toggle dictation with the switch on; it opens the toolbar armed with the last mode and
-/// target, and while a video records it stops it. The toolbar and the pill go away as soon as
-/// that dictation leaves recording, whether it stopped, was canceled with Esc or failed.
+/// Capture key, its overlay and the capture pill. The key is armed by the hotkey matcher only
+/// during a toggle dictation with the switch on; `CapturePicker` says what each press does. The
+/// overlay and the pill go away as soon as that dictation leaves recording, whether it stopped,
+/// was canceled with Esc or failed.
 @MainActor @Observable final class CaptureFeature {
   let screenCapture = ScreenCapture()
   /// The one captures folder, injected into the views that show captures. nil without a store.
   private(set) var folder: URL?
-  @ObservationIgnored let toolbar: CaptureToolbar
-  private var overlay: CaptureOverlay { toolbar.overlay }
+  @ObservationIgnored let overlay = CaptureOverlay()
   @ObservationIgnored private var pipeline: DictationPipeline?
   @ObservationIgnored private var tasks: [Task<Void, Never>] = []
   @ObservationIgnored private var gate = CaptureGate(enabled: false)
@@ -36,29 +35,28 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
   @ObservationIgnored private var session: SessionID?
   /// The video recording now, from its pick until it ends. A dictation records any number of
   /// videos, one at a time.
-  @ObservationIgnored private var video: VideoRecorder?
+  @ObservationIgnored private var video: (id: UUID, recorder: VideoRecorder)?
   @ObservationIgnored private var shown = CapturePillState()
 
   init() {
-    toolbar = CaptureToolbar(memory: CaptureBarMemory(.standard))
-    toolbar.overlay.onDismiss = { CaptureSource.discard() }
-    toolbar.onSelect = { [weak self] selection in
+    overlay.onStopVideo = { [weak self] in self?.stopVideo() }
+    overlay.onSelect = { [weak self] selection in
       guard let self, let pipeline, let session else { return }
       switch selection.mode {
       case .screenshot:
         Self.shoot(selection, into: pipeline, session: session)
       case .video:
-        guard video == nil else { return }
-        overlay.holdRecording()
         shown.videoPicked()
-        video = Self.record(
+        let id = UUID()
+        let recorder = Self.record(
           selection, into: pipeline, session: session,
           onStart: { [weak self] startedAt in
-            Task { @MainActor in self?.videoDidStart(at: startedAt, in: session) }
+            Task { @MainActor in self?.videoDidStart(id, at: startedAt) }
           },
           onEnd: { [weak self] in
-            Task { @MainActor in self?.videoDidEnd(in: session) }
+            Task { @MainActor in self?.videoDidEnd(id) }
           })
+        video = (id, recorder)
       }
     }
   }
@@ -110,17 +108,13 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
       self?.setEnabled(on)
       if !on { self?.endDictationCapture() }
     }
-    toolbar.onShownChange = { [weak hotkeys] up in hotkeys?.setCaptureBarUp(up) }
+    overlay.onShownChange = { [weak hotkeys] up in
+      hotkeys?.setCaptureOverlayUp(up)
+      if up { CaptureSource.prefetch() }
+    }
     tasks.append(
       Task { [weak self] in
-        for await pressedAt in hotkeys.captureKeys { self?.press(at: pressedAt) }
-      })
-    tasks.append(
-      Task { [weak self] in
-        for await key in hotkeys.barKeys {
-          guard let self, gate.admitsPress else { continue }
-          toolbar.handle(key)
-        }
+        for await (key, pressedAt) in hotkeys.captureKeys { self?.handle(key, at: pressedAt) }
       })
     tasks.append(
       Task { [weak self] in
@@ -145,28 +139,22 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     if !gate.admitsPress { endDictationCapture() }
   }
 
-  /// A Capture key press.
-  private func press(at pressedAt: HostTime) {
+  private func handle(_ key: CaptureKey, at pressedAt: HostTime) {
     guard gate.admitsPress else { return }
-    switch toolbar.state.press(recordingVideo: video != nil) {
-    case .stopVideo: stopVideo()
-    case .close: toolbar.close()
-    case .open:
-      pill.keyLabel = hotkeys?.bindings.trigger(for: .capture)?.label
-      let wasShown = overlay.isShown
-      toolbar.open(pressedAt: pressedAt)
-      if !wasShown { CaptureSource.prefetch() }
-    }
+    let label = hotkeys?.bindings.trigger(for: .capture)?.label
+    overlay.keyLabel = label
+    pill.keyLabel = label
+    overlay.handle(key, at: pressedAt)
   }
 
   /// The Stop wing or the Capture key: the video ends and is pasted with the dictation.
   private func stopVideo() {
-    video?.stop()
+    video?.recorder.stop()
   }
 
   /// The Stop wing's trash, confirmed: the video ends and its file is deleted.
   private func discardVideo() {
-    video?.discard()
+    video?.recorder.discard()
   }
 
   private func capturesChanged(_ captures: [DictationCore.ScreenCapture]) {
@@ -174,15 +162,17 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     capturesDidChange(shown.tally)
   }
 
-  private func videoDidStart(at date: Date, in session: SessionID) {
-    guard video != nil, session == self.session else { return }
+  private func videoDidStart(_ id: UUID, at date: Date) {
+    guard video?.id == id else { return }
     shown.videoStarted(at: date)
     capturesDidChange(shown.tally)
   }
 
-  /// The cap or a failure ends the video while the dictation goes on; the pill stops counting.
-  private func videoDidEnd(in session: SessionID) {
-    guard session == self.session else { return }
+  /// The cap, the Stop in the macOS menu bar or a failure ends the video while the dictation goes
+  /// on; the pill stops counting. A video still ending after the capture switch went off and on
+  /// must not end the next one.
+  private func videoDidEnd(_ id: UUID) {
+    guard video?.id == id else { return }
     video = nil
     overlay.endRecording()
     shown.videoEnded()
@@ -200,9 +190,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
   }
 
   private func endDictationCapture() {
-    overlay.endRecording()
-    toolbar.close()
-    video?.stop()
+    overlay.dismiss()
+    video?.recorder.stop()
     video = nil
     shown = CapturePillState()
     pill.update(.empty)

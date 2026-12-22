@@ -120,56 +120,6 @@
     }
   }
 
-  /// The capture bar in Screenshot and Video, with the ⌘-held keycap badges, on the column's
-  /// window and on a light page, where its glass is hardest to read.
-  struct CaptureBarSection: View {
-    let increasedContrast: Bool
-
-    var body: some View {
-      VStack(alignment: .leading, spacing: Space.s.points) {
-        SectionTitle(text: "Capture bar")
-        SectionHeader(title: "Screenshot, Area", detail: "Armed with the last mode and target")
-        bar(video: false, target: .area)
-        SectionHeader(title: "Light page", detail: "Window hovered; worst case for the glass")
-        bar(video: false, target: .area, hovered: .window).background(LightPage()).clipped()
-        SectionHeader(title: "Video, Window", detail: "Record in red, in Capture's slot")
-        bar(video: true, target: .window).background(LightPage()).clipped()
-        SectionHeader(title: "⌘ held", detail: "Keycap badges in the reserved strip; the bar does not move")
-        bar(video: false, target: .display, hints: true)
-        SectionHeader(title: "Reduce Motion", detail: "No press scale; the selection fades")
-        bar(video: false, target: .area, reduceMotion: true)
-      }
-    }
-
-    private func bar(
-      video: Bool, target: CaptureBarItem, hints: Bool = false, hovered: CaptureBarItem? = nil,
-      reduceMotion: Bool = false
-    ) -> some View {
-      CaptureBar(
-        video: video, target: target, showsHints: hints, increasedContrast: increasedContrast,
-        reduceMotion: reduceMotion, hovered: hovered
-      )
-      .fixedSize()
-      .scaleEffect(0.42, anchor: .topLeading)  // allowed: a 0.5 sample clipped the narrowest column
-      .frame(width: 290, height: 52, alignment: .topLeading)
-    }
-  }
-
-  /// A white page with blue and grey text lines, as under a bar over a browser.
-  struct LightPage: View {
-    var body: some View {
-      VStack(alignment: .leading, spacing: Space.xs.points) {
-        ForEach(0..<6, id: \.self) { line in
-          Capsule().fill(Color(nsColor: line == 0 ? .systemBlue : .darkGray))
-            .frame(width: CGFloat(120 + line * 23 % 140), height: Space.xs.points)
-        }
-      }
-      .padding(Space.s.points)
-      .frame(width: 400, height: 60, alignment: .topLeading)
-      .background(Color(nsColor: .white))
-    }
-  }
-
   /// The Stop wing of a recording video: at rest, hovered and confirming a discard.
   struct CaptureStopWingSection: View {
     var body: some View {
@@ -194,119 +144,87 @@
 
   /// Every capture overlay state, on a stand-in desktop with one window.
   struct CaptureScrimSection: View {
-    private static let window = CGRect(x: 30, y: 22, width: 90, height: 52)
+    private static let area = CGRect(x: 14, y: 12, width: 110, height: 60)
     let increasedContrast: Bool
 
     var body: some View {
       VStack(alignment: .leading, spacing: Space.s.points) {
         SectionTitle(text: "Capture scrim")
-        HStack(spacing: Space.s.points) {
-          sample("Idle", CaptureScrim(highlight: nil))
-          sample(
-            "Window, app known",
-            CaptureScrim(
-              highlight: CaptureHighlight(rect: Self.window, kind: .window, chip: "Safari · 1440×900")))
-        }
-        HStack(spacing: Space.s.points) {
-          sample(
-            "Window, no app name",
-            CaptureScrim(highlight: CaptureHighlight(rect: Self.window, kind: .window, chip: "1440×900")))
-          sample(
-            "Area drag",
-            CaptureScrim(
-              highlight: CaptureHighlight(
-                rect: CGRect(x: 20, y: 20, width: 60, height: 40), kind: .area, chip: "640×360",
-                anchor: CGPoint(x: 80, y: 60))))
-        }
-        HStack(spacing: Space.s.points) {
-          sample(
-            "Too small",
-            CaptureScrim(
-              highlight: CaptureHighlight(
-                rect: CGRect(x: 60, y: 40, width: 3, height: 2), kind: .area, chip: "Too small",
-                tooSmall: true)))
-          sample(
-            "Full display",
-            CaptureScrim(
-              highlight: CaptureHighlight(
-                rect: CGRect(x: 0, y: 0, width: 150, height: 110), kind: .display,
-                chip: "Display · 1512×982")))
-        }
-        HStack(spacing: Space.s.points) {
-          GalleryCaptureFlash(
-            title: "After pick (click)", reduceMotion: false, increasedContrast: increasedContrast)
-          GalleryCaptureFlash(
-            title: "After pick, Reduce Motion", reduceMotion: true, increasedContrast: increasedContrast)
-        }
-        HStack(spacing: Space.s.points) {
-          sample(
-            "Video mode",
-            CaptureScrim(
-              highlight: CaptureHighlight(rect: Self.window, kind: .window, chip: "Safari · 1440×900"),
-              edge: .video))
-          sample(
-            "Video recording",
-            CaptureScrim(
-              highlight: CaptureHighlight(rect: Self.window, kind: .window), edge: .video, dimmed: false))
-        }
+        sample("Open", nil, pointer: CGPoint(x: 60, y: 40))
+        sample("Area drag", Self.area, pointer: CGPoint(x: 124, y: 72))
+        sample("Video, area drag", Self.area, mode: .video, pointer: CGPoint(x: 124, y: 72))
         sample(
-          "Shown while recording",
-          CaptureScrim(
-            highlight: CaptureHighlight(
-              rect: CGRect(x: 0, y: 0, width: 150, height: 110), kind: .display, chip: "Display · 1512×982"),
-            recording: CaptureHighlight(rect: Self.window, kind: .window)))
+          "Too small, flipped at the corner", CGRect(x: 281, y: 103, width: 2, height: 2), tooSmall: true,
+          pointer: CGPoint(x: 283, y: 105))
+        frame(
+          "Video recording",
+          CaptureScrim(area: Self.area, mode: .video, dimmed: false, increasedContrast: increasedContrast))
+        GalleryCaptureFlash(
+          title: "After pick (click)", reduceMotion: false, increasedContrast: increasedContrast)
+        GalleryCaptureFlash(
+          title: "After pick, Reduce Motion", reduceMotion: true, increasedContrast: increasedContrast)
       }
     }
 
-    private func sample(_ title: String, _ scrim: CaptureScrim) -> some View {
+    private func sample(
+      _ title: String, _ area: CGRect?, tooSmall: Bool = false, mode: CaptureStyle.Mode = .screenshot,
+      pointer: CGPoint
+    ) -> some View {
+      frame(
+        title,
+        ZStack {
+          CaptureScrim(
+            area: area, tooSmall: tooSmall, mode: mode, increasedContrast: increasedContrast)
+          CapturePointerLabel(
+            mode: mode, keyLabel: "⌥S", pointer: pointer, area: area?.size, tooSmall: tooSmall,
+            increasedContrast: increasedContrast)
+        })
+    }
+
+    private func frame(_ title: String, _ content: some View) -> some View {
       VStack(alignment: .leading, spacing: Space.xs.points) {
         Text(title).textStyle(.footnote).foregroundStyle(.secondary)
-        scrim.increasedContrast(increasedContrast).frame(width: 150, height: 110).background(
-          GalleryDesktop())
+        content.frame(width: 290, height: 130).background(GalleryDesktop())
       }
     }
   }
 
-  /// A stand-in desktop: a tinted backdrop with one window where the samples ring it.
+  /// A stand-in desktop: a tinted backdrop with one window.
   struct GalleryDesktop: View {
     var body: some View {
       ZStack(alignment: .topLeading) {
         Color(nsColor: .systemTeal)
-        RoundedRectangle(cornerRadius: CaptureStyle.windowRadius, style: .continuous)
+        Radius.card.shape
           .fill(.background)
-          .frame(width: 90, height: 52)
+          .frame(width: 180, height: 84)
           .offset(x: 30, y: 22)
       }
     }
   }
 
-  /// Flashes the ringed region on each click, as a pick does.
+  /// Flashes the picked area on each click, as a screenshot does.
   struct GalleryCaptureFlash: View {
     let title: String
     let reduceMotion: Bool
     let increasedContrast: Bool
-    @State private var flashes = 0
-    private let region = CGRect(x: 30, y: 22, width: 90, height: 52)
+    @State private var flash: CGRect?
 
     var body: some View {
       VStack(alignment: .leading, spacing: Space.xs.points) {
         Text(title).textStyle(.footnote).foregroundStyle(.secondary)
-        scrim
+        CaptureScrim(
+          area: nil, flash: flash, forcesReduceMotion: reduceMotion, increasedContrast: increasedContrast
+        )
+        .frame(width: 290, height: 130)
+        .background(GalleryDesktop())
+        .contentShape(Rectangle())
+        .onTapGesture {
+          flash = nil
+          Task { flash = CGRect(x: 30, y: 22, width: 180, height: 84) }
+        }
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel("Flash the capture")
       }
-    }
-
-    private var scrim: some View {
-      CaptureScrim(
-        highlight: CaptureHighlight(rect: region, kind: .window, chip: CaptureChipText.added(1)),
-        flash: CaptureHighlight(rect: region, kind: .window), flashes: flashes,
-        forcesReduceMotion: reduceMotion, increasedContrast: increasedContrast
-      )
-      .frame(width: 150, height: 110)
-      .background(GalleryDesktop())
-      .contentShape(Rectangle())
-      .onTapGesture { flashes += 1 }
-      .accessibilityAddTraits(.isButton)
-      .accessibilityLabel("Flash the capture")
     }
   }
 #endif

@@ -14,7 +14,8 @@ enum CaptureSource {
   private static let cached = Mutex<Task<Snapshot, any Error>?>(nil)
 
   /// Starts the one shareable content query of an overlay session, so a pick does not wait
-  /// for it.
+  /// for it. Each open replaces the last listing, and a display change closes the overlay, so a
+  /// pick never reads a listing from before the change.
   static func prefetch() {
     cached.withLock { $0 = Task.detached { try await query() } }
   }
@@ -28,67 +29,33 @@ enum CaptureSource {
       content: try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true))
   }
 
-  /// Drops the overlay session's content, so the next session lists the screen afresh.
-  static func discard() {
-    cached.withLock { $0 = nil }
+  /// The filter for `target` and the region of its display to keep. This whole app is left out,
+  /// so windows it opens after the listing (the pill and overlay panels) stay out too.
+  static func filter(for target: CaptureSelection.Target) async throws
+    -> (filter: SCContentFilter, sourceRect: CGRect)
+  {
+    let content = try await content(for: target)
+    guard let display = content.displays.first(where: { $0.displayID == target.display }) else {
+      throw Failure.targetGone
+    }
+    let pid = ProcessInfo.processInfo.processIdentifier
+    let own = content.applications.filter { $0.processID == pid }
+    return (
+      SCContentFilter(display: display, excludingApplications: own, exceptingWindows: []),
+      target.rect.intersection(display.frame)
+        .offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)
+    )
   }
 
-  /// The prefetched content, queried again when it misses the target or when a picked window
-  /// moved or resized since.
-  static func content(for target: CaptureSelection.Target) async throws -> SCShareableContent {
-    if let content = try? await cached.withLock({ $0 })?.value.content {
-      let served = target.isServed(
-        byWindows: Dictionary(content.windows.map { ($0.windowID, $0.frame) }) { first, _ in first },
-        displays: Set(content.displays.map(\.displayID)), liveFrame: liveFrame(target))
-      if served { return content }
+  /// The prefetched content, queried again when it misses the target's display.
+  private static func content(for target: CaptureSelection.Target) async throws -> SCShareableContent {
+    if let content = try? await cached.withLock({ $0 })?.value.content,
+      content.displays.contains(where: { $0.displayID == target.display })
+    {
+      return content
     }
     let task = Task.detached { try await query() }
     cached.withLock { $0 = task }
     return try await task.value.content
-  }
-
-  /// The frame of a window target now; nil for a display or area, or a window that is gone.
-  private static func liveFrame(_ target: CaptureSelection.Target) -> CGRect? {
-    guard case .window(let id) = target,
-      let info = (CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[CFString: Any]])?.first,
-      info[kCGWindowNumber] as? CGWindowID == id, let bounds = info[kCGWindowBounds] as? NSDictionary
-    else { return nil }
-    return CGRect(dictionaryRepresentation: bounds as CFDictionary)
-  }
-
-  /// The filter for `target`, the target's frame in global points and, for an area, the
-  /// region of its display to keep. A display or area leaves out this whole app, so windows it
-  /// opens after the listing (the bar, pill and dimming panels) stay out too.
-  static func resolve(_ target: CaptureSelection.Target, in content: SCShareableContent)
-    throws(Failure) -> (filter: SCContentFilter, frame: CGRect, sourceRect: CGRect?)
-  {
-    switch target {
-    case .window(let id):
-      guard let window = content.windows.first(where: { $0.windowID == id }) else { throw .targetGone }
-      return (SCContentFilter(desktopIndependentWindow: window), window.frame, nil)
-    case .display(let id):
-      let display = try display(id, in: content)
-      return (filter(display, content), display.frame, nil)
-    case .area(let rect, let id):
-      let display = try display(id, in: content)
-      let frame = rect.intersection(display.frame)
-      return (
-        filter(display, content), frame,
-        frame.offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)
-      )
-    }
-  }
-
-  private static func display(_ id: CGDirectDisplayID, in content: SCShareableContent) throws(Failure)
-    -> SCDisplay
-  {
-    guard let display = content.displays.first(where: { $0.displayID == id }) else { throw .targetGone }
-    return display
-  }
-
-  private static func filter(_ display: SCDisplay, _ content: SCShareableContent) -> SCContentFilter {
-    let pid = ProcessInfo.processInfo.processIdentifier
-    let own = content.applications.filter { $0.processID == pid }
-    return SCContentFilter(display: display, excludingApplications: own, exceptingWindows: [])
   }
 }
