@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 import Synchronization
 
-/// The pure parts of a capture video: its encoded size and the bound on its finish.
+/// The pure parts of a capture video: its encoded size, its end and the bound on its finish.
 public enum CaptureVideo {
   /// 3840 by 2160 at 60 fps stays within H.264 Level 5.2 (2,073,600 macroblocks a second);
   /// 4096 by 2304 at 60 fps does not. A larger pick is scaled down to fit.
@@ -20,11 +20,62 @@ public enum CaptureVideo {
     return (even(width), even(height))
   }
 
+  /// What happens to a recording, from ScreenCaptureKit and from the app.
+  public enum Event: Sendable {
+    case started
+    /// The file is complete.
+    case finished
+    case failed(any Error)
+    /// The recording should end; its file is not complete yet.
+    case stop
+  }
+
+  /// Returns once the recording's file is complete. Throws if the recording fails, ends before
+  /// its first frame or does not finish within `deadline` of its stop.
+  public static func untilFinished(
+    _ events: AsyncStream<Event>, deadline: Duration, onStart: () -> Void,
+    stopCapture: () async -> Void
+  ) async throws {
+    var started = false
+    waiting: for await event in events {
+      switch event {
+      case .started:
+        started = true
+        onStart()
+      case .stop:
+        break waiting
+      case .failed(let error):
+        await stopCapture()
+        throw error
+      case .finished:
+        // The Stop in the macOS menu bar only finishes the file: the stream runs on, and
+        // stopping it reports no second finish.
+        await stopCapture()
+        guard started else { throw StoppedBeforeFirstFrame() }
+        return
+      }
+    }
+    await stopCapture()
+    try await within(deadline) {
+      for await event in events {
+        switch event {
+        case .finished: return
+        case .failed(let error): throw error
+        case .started, .stop: continue
+        }
+      }
+      throw CancellationError()
+    }
+    guard started else { throw StoppedBeforeFirstFrame() }
+  }
+
+  struct StoppedBeforeFirstFrame: Error {}
+
   struct DeadlinePassed: Error {}
 
   /// Runs `body` and throws `DeadlinePassed` if it has not returned within `deadline`. `body`
   /// is cancelled then, so it must end on cancellation, as an `AsyncStream` loop does.
-  public static func within<T: Sendable>(
+  static func within<T: Sendable>(
     _ deadline: Duration, _ body: @escaping @Sendable () async throws -> T
   ) async throws -> T {
     try await withThrowingTaskGroup(of: T?.self) { group in

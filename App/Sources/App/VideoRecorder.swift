@@ -13,7 +13,7 @@ private let signposter = OSSignposter(subsystem: "com.openvocally.app", category
 /// One video of a capture overlay pick, recorded with ScreenCaptureKit into an H.264 MP4 with
 /// no audio. Every window of this app is left out, the overlay and the pill included, also
 /// those that appear after the start; the cursor stays in, since a video often shows a flow.
-/// It records until `stop()` or `cap`, whichever comes first.
+/// It records until `stop()`, `cap` or the Stop in the macOS menu bar, whichever comes first.
 final class VideoRecorder: NSObject, SCRecordingOutputDelegate, SCStreamDelegate, Sendable {
   static let cap: Duration = .seconds(5 * 60)
   /// How long ScreenCaptureKit gets to report the file finished after the stop. It never
@@ -21,29 +21,21 @@ final class VideoRecorder: NSObject, SCRecordingOutputDelegate, SCStreamDelegate
   static let finishDeadline: Duration = .seconds(3)
 
   enum Failure: Error {
-    case stoppedBeforeFirstFrame
     /// The user discarded it from the Stop wing; the capture store deletes the file.
     case discarded
-  }
-
-  private enum Event {
-    case started
-    case finished
-    case failed(any Error)
-    case stop
   }
 
   private let selection: CaptureSelection
   private let cap: Duration
   private let onStart: @Sendable (Date) -> Void
   private let onEnd: @Sendable () -> Void
-  private let events: AsyncStream<Event>
-  private let feed: AsyncStream<Event>.Continuation
+  private let events: AsyncStream<CaptureVideo.Event>
+  private let feed: AsyncStream<CaptureVideo.Event>.Continuation
   private let stopRequestedAt = Mutex<HostTime?>(nil)
   private let discarded = Mutex(false)
 
   /// `onStart` gets the time of the first frame, for the pill's elapsed time. `onEnd` runs
-  /// once the recording ends for any reason: the stop, the cap or a failure.
+  /// once the recording ends for any reason: a stop, the cap or a failure.
   init(
     _ selection: CaptureSelection, cap: Duration = VideoRecorder.cap,
     onStart: @escaping @Sendable (Date) -> Void, onEnd: @escaping @Sendable () -> Void
@@ -68,7 +60,8 @@ final class VideoRecorder: NSObject, SCRecordingOutputDelegate, SCStreamDelegate
     stop()
   }
 
-  /// When `stop()` was first called, for the CAP-04 mark.
+  /// When `stop()` was first called, for the CAP-04 mark. Nil when macOS ended the recording,
+  /// which then has no mark.
   var stoppedAt: HostTime? { stopRequestedAt.withLock { $0 } }
 
   /// Writes the video to `url` and returns its length once the file is complete.
@@ -87,11 +80,9 @@ final class VideoRecorder: NSObject, SCRecordingOutputDelegate, SCStreamDelegate
 
     var capTimer: Task<Void, Never>?
     defer { capTimer?.cancel() }
-    var started = false
-    waiting: for await event in events {
-      switch event {
-      case .started:
-        started = true
+    try await CaptureVideo.untilFinished(
+      events, deadline: Self.finishDeadline,
+      onStart: {
         let ms = HostTime.now().milliseconds(since: selectedAt)
         signposter.emitEvent("CAP-03", "ms=\(ms, format: .fixed(precision: 2), privacy: .public)")
         onStart(.now)
@@ -101,29 +92,15 @@ final class VideoRecorder: NSObject, SCRecordingOutputDelegate, SCStreamDelegate
           logger.notice("Video reached its cap")
           self.stop()
         }
-      case .stop:
-        break waiting
-      case .failed(let error):
-        try? await stream.stopCapture()
-        throw error
-      case .finished:
-        break
-      }
-    }
-    try await stream.stopCapture()
-    let events = events
-    try await CaptureVideo.within(Self.finishDeadline) {
-      for await event in events {
-        switch event {
-        case .finished: return
-        case .failed(let error): throw error
-        case .started, .stop: continue
+      },
+      stopCapture: {
+        do {
+          try await stream.stopCapture()
+        } catch {
+          logger.error("Video stream did not stop: \(error, privacy: .private)")
         }
-      }
-      throw CancellationError()
-    }
+      })
     guard !discarded.withLock({ $0 }) else { throw Failure.discarded }
-    guard started else { throw Failure.stoppedBeforeFirstFrame }
     return .seconds(output.recordedDuration.seconds)
   }
 
@@ -160,6 +137,12 @@ final class VideoRecorder: NSObject, SCRecordingOutputDelegate, SCStreamDelegate
   }
 
   func stream(_ stream: SCStream, didStopWithError error: any Error) {
-    feed.yield(.failed(error))
+    switch (error as? SCStreamError)?.code {
+    case .userStopped, .systemStoppedStream:
+      logger.notice("macOS stopped the video stream: \(error, privacy: .private)")
+      feed.yield(.stop)
+    default:
+      feed.yield(.failed(error))
+    }
   }
 }
