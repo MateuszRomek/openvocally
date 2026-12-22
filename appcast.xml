@@ -6,6 +6,26 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>OpenVocally</title>
         <item>
+            <title>1.3</title>
+            <pubDate>Tue, 22 Dec 2026 21:41:15 +0100</pubDate>
+            <sparkle:version>9</sparkle:version>
+            <sparkle:shortVersionString>1.3</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description sparkle:format="markdown"><![CDATA[## OpenVocally 1.3
+
+**Faster screen capture.** The Capture key (⌥S) now always starts with a screenshot. Press it again to record a video instead, even while you drag. S and V pick a mode directly.
+
+**Removed:** the capture bar, and the window and display modes. You now always drag an area.
+
+**Fixes**
+- Stopping a recording from the macOS menu bar now keeps the video.
+- The frame shows exactly what will be captured when you drag across displays.
+- Pressing Esc right after a screenshot no longer cancels the dictation.
+]]></description>
+            <enclosure url="https://github.com/MateuszRomek/openvocally/releases/download/v1.3/OpenVocally-1.3.zip" length="11896773" type="application/octet-stream" sparkle:edSignature="OiNK1e9+CkegkzmM25FX3j1ymsIcUEvfcaG5aAja7+C7wyvVxAjAKt2XEZX3Us5Jpeo3uYeIg3ntMvbjk8WuBg=="/>
+        </item>
+        <item>
             <title>1.2</title>
             <pubDate>Thu, 10 Dec 2026 15:05:12 +0100</pubDate>
             <sparkle:version>8</sparkle:version>
@@ -118,6 +138,6 @@ Requires a Mac with Apple Silicon and macOS 15 or newer.
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: WQ65pQSNFbQFR5HX8DZhXwNkNY+8XcuX/S/tk6LhVUV9sh30ffaL3CCTchSwzt2sxpWb+HmImbNUdDsL2rOZBg==
-length: 8969
+edSignature: w8N14s164KGb3/az9jG0e8NbsRsrBOb3G+bB44pl+usGZiU+cflSTGjd0vhWIdNUU4tnJKuAArGc3ivIHQUYCw==
+length: 10255
 -->
