@@ -263,7 +263,7 @@ extension HotkeyAction {
     case .pushToTalk: "Hold to record, release to stop."
     case .cancel: "Stops a recording or a transcription in progress."
     case .pasteLast: "Pastes your latest transcript where you're typing."
-    case .capture: "While dictating, picks a window, an area or the screen."
+    case .capture: "While dictating, takes a screenshot. Press twice for a video."
     }
   }
 

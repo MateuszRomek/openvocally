@@ -147,7 +147,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
         return
       }
       if CaptureProbe.isRequested {
-        await CaptureProbe.run(captureFeature.toolbar)
+        await CaptureProbe.run(captureFeature.overlay)
         return
       }
       if DiagnosticsHarness.isRequested {

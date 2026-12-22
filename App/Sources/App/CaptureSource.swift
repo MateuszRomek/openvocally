@@ -33,57 +33,32 @@ enum CaptureSource {
     cached.withLock { $0 = nil }
   }
 
-  /// The prefetched content, queried again when it misses the target or when a picked window
-  /// moved or resized since.
+  /// The prefetched content, queried again when it misses the target's display.
   static func content(for target: CaptureSelection.Target) async throws -> SCShareableContent {
-    if let content = try? await cached.withLock({ $0 })?.value.content {
-      let served = target.isServed(
-        byWindows: Dictionary(content.windows.map { ($0.windowID, $0.frame) }) { first, _ in first },
-        displays: Set(content.displays.map(\.displayID)), liveFrame: liveFrame(target))
-      if served { return content }
+    if let content = try? await cached.withLock({ $0 })?.value.content,
+      content.displays.contains(where: { $0.displayID == target.display })
+    {
+      return content
     }
     let task = Task.detached { try await query() }
     cached.withLock { $0 = task }
     return try await task.value.content
   }
 
-  /// The frame of a window target now; nil for a display or area, or a window that is gone.
-  private static func liveFrame(_ target: CaptureSelection.Target) -> CGRect? {
-    guard case .window(let id) = target,
-      let info = (CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[CFString: Any]])?.first,
-      info[kCGWindowNumber] as? CGWindowID == id, let bounds = info[kCGWindowBounds] as? NSDictionary
-    else { return nil }
-    return CGRect(dictionaryRepresentation: bounds as CFDictionary)
-  }
-
-  /// The filter for `target`, the target's frame in global points and, for an area, the
-  /// region of its display to keep. A display or area leaves out this whole app, so windows it
-  /// opens after the listing (the bar, pill and dimming panels) stay out too.
+  /// The filter for `target`, its frame in global points and the region of its display to keep.
+  /// This whole app is left out, so windows it opens after the listing (the pill and overlay
+  /// panels) stay out too.
   static func resolve(_ target: CaptureSelection.Target, in content: SCShareableContent)
     throws(Failure) -> (filter: SCContentFilter, frame: CGRect, sourceRect: CGRect?)
   {
-    switch target {
-    case .window(let id):
-      guard let window = content.windows.first(where: { $0.windowID == id }) else { throw .targetGone }
-      return (SCContentFilter(desktopIndependentWindow: window), window.frame, nil)
-    case .display(let id):
-      let display = try display(id, in: content)
-      return (filter(display, content), display.frame, nil)
-    case .area(let rect, let id):
-      let display = try display(id, in: content)
-      let frame = rect.intersection(display.frame)
-      return (
-        filter(display, content), frame,
-        frame.offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)
-      )
+    guard let display = content.displays.first(where: { $0.displayID == target.display }) else {
+      throw .targetGone
     }
-  }
-
-  private static func display(_ id: CGDirectDisplayID, in content: SCShareableContent) throws(Failure)
-    -> SCDisplay
-  {
-    guard let display = content.displays.first(where: { $0.displayID == id }) else { throw .targetGone }
-    return display
+    let frame = target.rect.intersection(display.frame)
+    return (
+      filter(display, content), frame,
+      frame.offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)
+    )
   }
 
   private static func filter(_ display: SCDisplay, _ content: SCShareableContent) -> SCContentFilter {

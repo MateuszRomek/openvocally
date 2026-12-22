@@ -34,7 +34,7 @@ the fixture's reference. The overlay shows briefly on screen; no key event is po
              flashed in the overlay, taken and saved with the run's transcript. Needs Screen
              Recording for the Dev app. captures.txt in the evidence lists the files in the
              scratch Captures folder and the captures rows with their transcript id, and the
-             latency table adds CAP-01, the simulated key press to the bar and overlay drawn
+             latency table adds CAP-01, the simulated key press to the overlay drawn
              (no event tap), and CAP-02, pick to saved file. CAP-02 adds the Screen Recording
              check and ScreenCaptureKit setup to each pick. CAPTURE_SHAREABLE=1 saves
              the main display with the overlay into flash-N.png right after each pick and
@@ -44,8 +44,8 @@ the fixture's reference. The overlay shows briefly on screen; no key event is po
              check what arrived. all keeps every capture file, drop-one deletes one first and
              expects the other captures then the text, drop-all deletes every one first and
              expects the text alone.
-  --video    Debug, toggle only: at the start of each run, pick the whole main
-             display in Video mode and record it until the run stops or CAP seconds pass (1 to
+  --video    Debug, toggle only: at the start of each run, drag over the
+             whole main display in Video mode and record it until the run stops or CAP seconds pass (1 to
              300; 300 is the app's cap). Videos are kept in the evidence with captures.txt, and
              the latency table adds CAP-03 (pick to first frame) and CAP-04 (stop to sealed).
   --videos   with --video: record N videos (1 to 5, default 1) one after another in each run;

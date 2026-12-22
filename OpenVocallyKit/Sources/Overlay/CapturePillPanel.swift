@@ -6,9 +6,8 @@ import SwiftUI
 
 /// Shows the capture pill just under the dictation notch, on the display that shows it. Its
 /// panel sits one level above the capture overlay's panels, so the pill stays clickable while
-/// the overlay dims the screen. Hovering opens the list of captures (the
-/// Capture key, not a click, opens the bar); while a video records the pill is the Stop wing. Either way the
-/// panel is sized for the widest state so a hover never moves it, and takes clicks only on the
+/// the overlay dims the screen. Hovering opens the list of captures; while a video records the
+/// pill is the Stop wing. Either way the panel is sized for the widest state so a hover never moves it, and takes clicks only on the
 /// drawn shape. It never becomes key, so the app being dictated into keeps focus.
 @MainActor public final class CapturePillPanel {
   private var panel: NSPanel?
