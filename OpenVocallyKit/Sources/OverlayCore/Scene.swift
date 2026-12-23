@@ -1,4 +1,5 @@
 import DictationCore
+import Foundation
 
 /// The live dictation state the strip shows.
 package enum Voice: Sendable, Equatable {
@@ -40,11 +41,67 @@ package enum Footprint: Int, Comparable, CaseIterable, Sendable {
   }
 }
 
-/// What the notch shows on one display.
+package struct VideoScene: Sendable, Equatable {
+  package enum Face: Sendable, Equatable {
+    case voice
+    /// Nobody has spoken for `NotchCore.silenceDelay`, or the microphone does not record yet.
+    case clock
+    /// Stop, the clock and the trash, under the pointer.
+    case controls
+    /// The trash was pressed. It stays until an answer, even when the pointer leaves.
+    case discardQuestion
+  }
+
+  package let firstFrameAt: Date
+  package let face: Face
+}
+
+/// The captures collected so far, in the drop beside the pill. It exists only while there is at
+/// least one, so it leaves the pill with the first and returns with the last.
+package struct CaptureDrop: Sendable, Equatable {
+  /// In pick order, never empty.
+  package let captures: [CaptureTally.Item]
+  package let isListOpen: Bool
+
+  init?(_ captures: [CaptureTally.Item], isListOpen: Bool) {
+    guard !captures.isEmpty else { return nil }
+    self.captures = captures
+    self.isListOpen = isListOpen
+  }
+}
+
+/// What sets the pill's width. It holds still through a whole video, whatever the video's face.
+package enum PillForm: Sendable, Equatable {
+  case hidden, voice, connecting, video, check, notice
+}
+
+/// What dictation shows on one display: `strip` and `video` in the pill, `drop` beside it.
 package struct NotchScene: Sendable, Equatable {
   package let strip: StripLead?
+  /// Only while the strip shows a starting, connecting or recording voice. A video can start before
+  /// the microphone does.
+  package let video: VideoScene?
+  /// Only while the strip shows a voice.
+  package let drop: CaptureDrop?
+
+  init(strip: StripLead?, video: VideoScene? = nil, drop: CaptureDrop? = nil) {
+    self.strip = strip
+    self.video = video
+    self.drop = drop
+  }
 
   package static let hidden = NotchScene(strip: nil)
+
+  package var form: PillForm {
+    switch strip {
+    case nil: .hidden
+    case .voice where video != nil: .video
+    case .voice(.connecting): .connecting
+    case .voice: .voice
+    case .flash: .check
+    case .notice: .notice
+    }
+  }
 
   package var footprint: Footprint {
     switch strip {

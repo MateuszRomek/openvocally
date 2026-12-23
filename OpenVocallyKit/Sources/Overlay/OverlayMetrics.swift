@@ -15,6 +15,12 @@ public enum OverlayMetrics {
   static let barMinHeight: CGFloat = 3
   static let barMaxHeight: CGFloat = 16
 
+  static let pillHeight: CGFloat = 36
+  /// Between the resting pill and the housing or menu bar above it.
+  static let pillGap: CGFloat = 8
+  /// macOS reports a Dynamic Island as a notch. An island is about 70 wide, a notch about 185.
+  static let islandMaxWidth: CGFloat = 120
+
   /// How much smaller than the hardware notch the idle shape draws.
   static let notchIdleShrink = CGSize(width: 4, height: 2)
   /// Width added on each side of the notch at the compact level.
