@@ -143,6 +143,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
     // Cleared at both ends, because the next press shows the voice before its recording starts.
     if records != isRecording { voice.hear(0) }
     isRecording = records
+    // The frame may take the shape from under the pointer.
+    if !core.scene.takesPointer { holdPointer() }
     draw(outcome)
     track()
     scheduleTick()
@@ -190,7 +192,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
     guard core.scene.takesPointer else {
       thumbnails.stop()
       forgetImages()
-      return letPointerGo()
+      if hold == nil || !core.scene.isLive { stopWatching() }
+      return
     }
     thumbnails.load(core.scene.drop?.captures ?? [])
     guard !watch.isRunning || hold != nil else { return takePointer() }
@@ -201,29 +204,26 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
   }
 
   /// When the last thing to press goes on a click, the second click of a double click would land in
-  /// the app below. So a live pill keeps the pointer until it leaves the shape or can no longer
-  /// double-click.
-  private func letPointerGo() {
-    guard watch.isRunning else { return }
-    guard core.scene.isLive, isPointerTaken else { return stopWatching() }
-    guard hold == nil else { return takePointer() }
+  /// the app below. So a live pill keeps the pointer until it moves off the shape or can no longer
+  /// double-click, even if the shape is gone from under it.
+  private func holdPointer() {
+    guard hold == nil, watch.isRunning, core.scene.isLive, let shownOn, let panel = panels[shownOn],
+      !panel.panel.ignoresMouseEvents
+    else { return }
+    panel.model.pointer = nil
     hold = Task { [weak self] in
       try? await Task.sleep(for: .seconds(NSEvent.doubleClickInterval))
       guard !Task.isCancelled else { return }
       self?.stopWatching()
     }
-    takePointer()
   }
 
   private func stopWatching() {
+    guard watch.isRunning else { return }
     hold?.cancel()
     hold = nil
     watch.stop()
     takePointer()
-  }
-
-  private var isPointerTaken: Bool {
-    shownOn.flatMap { panels[$0] }.map { !$0.panel.ignoresMouseEvents } ?? false
   }
 
   private func forgetImages() {
@@ -237,8 +237,11 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
   func pointerMoved() {
     guard watch.isRunning, !isPressed() else { return }
     lastPointer = pointer()
-    guard hold == nil else { return takePointer() }
     let target = targetUnderPointer
+    if hold != nil {
+      if target == nil { stopWatching() }
+      return
+    }
     let left = hovered
     hovered = target
     takePointer()
@@ -255,11 +258,11 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
   /// Lets the one panel under the pointer take it, and only while a drawn shape is there. While a
   /// button is down nothing changes, so a drag that crosses the pill stays with the window it began in.
   private func takePointer() {
+    guard hold == nil else { return }
     let isOn = watch.isRunning
     guard !isOn || !isPressed() else { return }
     let point = isOn ? pointer() : nil
-    for (id, panel) in panels { panel.takePointer(at: id == shownOn ? point : nil, lights: hold == nil) }
-    if hold != nil, !isPointerTaken { stopWatching() }
+    for (id, panel) in panels { panel.takePointer(at: id == shownOn ? point : nil) }
   }
 
   private func scheduleTick() {

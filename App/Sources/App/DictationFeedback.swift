@@ -7,8 +7,8 @@ import Observation
 import Overlay
 
 /// What the user sees of a dictation outside the window: the pill, the phase the menus title
-/// themselves by and the LB-01 feedback mark. `PillCore` decides what the pill shows;
-/// here it only never hears of a hold that is not confirmed yet.
+/// themselves by and the LB-01 feedback mark. `PillCore` decides what the pill
+/// shows, but it never hears of a one-key hold before that is confirmed.
 @MainActor @Observable final class DictationFeedback {
   private(set) var phase = DictationPhase.idle
 

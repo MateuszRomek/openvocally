@@ -16,8 +16,10 @@ extension PillWindowTests {
     static let displays = [Desk.notch, Desk.island, Desk.bare]
     static let rest = Duration.milliseconds(900)
 
-    static func desk(on display: OverlayDisplay = Desk.notch, _ events: [PillEvent]) async throws -> Desk {
-      let desk = Desk()
+    static func desk(
+      on display: OverlayDisplay = Desk.notch, reduceMotion: Bool = false, _ events: [PillEvent]
+    ) async throws -> Desk {
+      let desk = Desk(reduceMotion: reduceMotion)
       desk.point(at: display)
       desk.host.show(.recording(.toggle))
       for event in events { desk.host.send(event) }
@@ -184,12 +186,13 @@ extension PillWindowTests {
       ([PillTests.shots(1), .hover(.drop)], PillTests.shots(0)),
     ]
 
-    @Test(arguments: 0..<3)
+    /// Under Reduce Motion a shape is gone from under the pointer at once.
+    @Test(arguments: 0..<3, [false, true])
     func `the second click of a double click stays on the pill, and the pointer goes once it leaves`(
-      index: Int
+      index: Int, reduceMotion: Bool
     ) async throws {
       let (events, end) = Self.lastPresses[index]
-      let desk = try await Self.desk(events)
+      let desk = try await Self.desk(reduceMotion: reduceMotion, events)
       let panel = try #require(desk.host.windows[1])
       let shapes = try Self.shapes(desk)
       let under = try #require(end == .video(.ended) ? shapes.pill : shapes.drop)

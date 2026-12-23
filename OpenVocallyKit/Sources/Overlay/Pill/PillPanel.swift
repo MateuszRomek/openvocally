@@ -42,17 +42,15 @@ import SwiftUI
     CGPoint(x: point.x - panel.frame.minX, y: panel.frame.maxY - point.y)
   }
 
-  /// `point` is in global screen points, nil when the pointer is not this panel's to take. `lights`
-  /// tells the pill where it is, so what is there lights up.
-  func takePointer(at point: CGPoint?, lights: Bool) {
+  /// `point` is in global screen points, nil when the pointer is not this panel's to take.
+  func takePointer(at point: CGPoint?) {
     let location = point.map(inView).flatMap { shapes.target(at: $0) == nil ? nil : $0 }
     let takes = location != nil
     if panel.ignoresMouseEvents == takes {
       panel.ignoresMouseEvents = !takes
       relay.follow(takes, in: hosting)
     }
-    let lit = lights ? location : nil
-    if model.pointer != lit { model.pointer = lit }
+    if model.pointer != location { model.pointer = location }
   }
 
   func place(on screen: ScreenGeometry, fallbackMenuBarHeight: CGFloat) {
