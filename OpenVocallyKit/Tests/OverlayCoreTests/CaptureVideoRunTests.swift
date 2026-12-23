@@ -3,11 +3,9 @@ import Testing
 
 @testable import OverlayCore
 
-/// The red on the pill ends with `onEnd`, so its order against the file and the stream is what counts.
 struct CaptureVideoRunTests {
   private struct Broken: Error {}
 
-  /// Notes what happens in order. The stream reports a finished file only once it was told to stop.
   private final class Log: Sendable {
     private let entries = Mutex<[String]>([])
     var all: [String] { entries.withLock { $0 } }

@@ -9,8 +9,6 @@ struct PillControls: View {
   let isStill: Bool
   let isPointerInside: Bool
   let actions: PillActions
-  /// The title of the button under the pointer, one for all. A panel that lets the pointer go may
-  /// report the next button it is on and never the exit from the last.
   @State private var hovered: String?
 
   var body: some View {

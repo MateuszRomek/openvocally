@@ -24,7 +24,6 @@ import OverlayCore
     }
   }
 
-  /// A load that ends after the release would change a pill that stands still.
   func stop() {
     guard !loads.isEmpty else { return }
     for load in loads.values { load.cancel() }

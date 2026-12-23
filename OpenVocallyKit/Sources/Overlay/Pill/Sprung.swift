@@ -4,7 +4,6 @@ import SwiftUI
 struct Sprung<Value: VectorArithmetic & Sendable, Content: View>: View {
   let value: Value
   let animation: Animation?
-  /// Ends a move at once, where it was going. The next one starts from there.
   let isCut: Bool
   let content: (Value) -> Content
 

@@ -94,7 +94,6 @@ public enum CaptureVideo {
 
 /// One recording between the app that ends it and the recorder that seals its file.
 public final class CaptureVideoRun: Sendable {
-  /// The user discarded it on the pill; the capture store deletes the file.
   struct Discarded: Error {}
 
   private let onEnd: @Sendable () -> Void

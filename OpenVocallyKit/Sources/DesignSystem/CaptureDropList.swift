@@ -51,8 +51,8 @@ public struct CaptureDropList: View {
   let holdsHover: Bool
   let remove: (String) -> Void
   @State private var edges: ScrollEdges
-  /// One for the whole list. A window that lets the pointer go may report the next row it is on and
-  /// never the exit from the last.
+  /// One for the whole list, because SwiftUI keeps the last row hovered when a window that let the
+  /// pointer go reports its return without an exit.
   @State private var hover: Hover?
 
   fileprivate struct Hover: Equatable {

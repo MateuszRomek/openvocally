@@ -200,7 +200,6 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
     pointerMoved()
   }
 
-  /// Keeps images of the user's screen no longer than the pill that shows them.
   private func forgetImages() {
     guard core.scene == .hidden, !panels.values.contains(where: { $0.shapes != .none }) else { return }
     thumbnails.clear()

@@ -237,7 +237,6 @@ extension PillWindowTests {
       #expect(desk.host.images.isEmpty)
     }
 
-    /// What was still on its way at the release.
     static let underway: [(name: String, first: [NotchEvent], last: NotchEvent)] = [
       ("the drop", [], PillTests.shots(1)),
       ("the list", [PillTests.shots(3)], .hover(.drop)),
@@ -262,7 +261,6 @@ extension PillWindowTests {
       #expect(apart(still.drop, next.drop) < 2, "\(Self.underway[index].name)")
     }
 
-    /// Tells the panel's view what AppKit reports of a pointer, which SwiftUI turns into hovers.
     static func report(_ type: NSEvent.EventType, at point: CGPoint, to desk: Desk) throws {
       let panel = try #require(desk.host.windows[Desk.notch.id])
       let view = try #require(panel.contentView)
@@ -276,7 +274,6 @@ extension PillWindowTests {
       if type == .mouseEntered { view.mouseEntered(with: event) } else { view.mouseExited(with: event) }
     }
 
-    /// How light each spot of the panel is, once a highlight has faded in or out.
     static func light(_ desk: Desk, at points: [CGPoint]) async throws -> [CGFloat] {
       try await Task.sleep(for: .milliseconds(250))
       let image = try PillShots.capture(try #require(desk.host.windows[Desk.notch.id]))
@@ -285,7 +282,6 @@ extension PillWindowTests {
       }
     }
 
-    /// A panel that lets the pointer go may hear of the next arrival without ever hearing of the exit.
     @Test func `one row is lit after the pointer left the list and came back to another`() async throws {
       let desk = try await Self.desk([PillTests.shots(3), .hover(.drop)])
       let list = try #require(try Self.shapes(desk).drop)
@@ -349,7 +345,6 @@ extension PillWindowTests {
       return (own.map { [($0, root)] } ?? []) + children.flatMap { elements($0 as AnyObject) }
     }
 
-    /// The custom actions anywhere below `root`, labelled or not.
     static func actions(_ root: AnyObject) -> [NSAccessibilityCustomAction] {
       let own = (root.accessibilityCustomActions?()).flatMap(\.self) ?? []
       let children = (root.accessibilityChildren?()).flatMap(\.self) ?? []
