@@ -184,14 +184,9 @@ private struct PillClock: View {
 
   var body: some View {
     TimelineView(.periodic(from: since, by: 1)) { context in
-      Text(PillClock.text(since: since, at: context.date))
+      Text(CaptureCaption.length(.seconds(max(0, context.date.timeIntervalSince(since)))))
         .textStyle(.body).fontWeight(.semibold).monospacedDigit().fixedSize()
     }
-  }
-
-  static func text(since: Date, at date: Date) -> String {
-    Duration.seconds(max(0, date.timeIntervalSince(since)).rounded(.down))
-      .formatted(.time(pattern: .minuteSecond))
   }
 }
 
