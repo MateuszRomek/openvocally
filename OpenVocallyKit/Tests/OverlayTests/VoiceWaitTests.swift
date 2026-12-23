@@ -1,4 +1,5 @@
 import AppKit
+import DictationCore
 import SwiftUI
 import Testing
 
@@ -197,6 +198,20 @@ extension PillWindowTests {
       #expect(Self.sweep(in: desk.window) == nil)
       #expect(PillFitTests.brightestVoice(image) > 0.9)
       try await desk.waitForFrames(6)
+    }
+
+    /// A one-key hold is hidden at first, so its first phase on the pill can be the recording.
+    @Test(arguments: [DictationPhase.starting(.pushToTalk), .recording(.pushToTalk)])
+    func `a dictation that starts during the check shows the voice at full opacity at once`(
+      start: DictationPhase
+    ) async throws {
+      let desk = Desk()
+      defer { desk.window.close() }
+      _ = try await desk.release()
+      desk.player.send(.dictation(.complete))
+      try await Task.sleep(for: .milliseconds(500))
+      desk.player.send(.dictation(start))
+      #expect(PillFitTests.brightestVoice(try PillShots.capture(desk.window)) > 0.9)
     }
 
     @Test func `a release after a long wait and a new press holds its bars again`() async throws {

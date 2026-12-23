@@ -7,16 +7,18 @@ private let two = DisplayID(rawValue: 2)
 private let three = DisplayID(rawValue: 3)
 private let manualPasteEnd = HostTime(ticks: 9_000_000_000)
 
-private func pill(_ cue: MotionCue, _ lead: PillLead, on display: UInt32 = 1) -> RecordedFrame {
-  RecordedFrame(display: display, footprint: .pill, cue: cue, lead: lead)
+private enum Swap { case atOnce, animated }
+
+private func shown(_ swap: Swap, _ lead: PillLead, on display: UInt32 = 1) -> RecordedFrame {
+  RecordedFrame(display: display, isInstant: swap == .atOnce, lead: lead)
 }
 
-private func notice(_ cue: MotionCue, _ notice: Notice, on display: UInt32 = 1) -> RecordedFrame {
-  RecordedFrame(display: display, footprint: .notice, cue: cue, lead: .notice(notice))
+private func notice(_ swap: Swap, _ notice: Notice, on display: UInt32 = 1) -> RecordedFrame {
+  shown(swap, .notice(notice), on: display)
 }
 
-private func hidden(_ cue: MotionCue, on display: UInt32 = 1) -> RecordedFrame {
-  RecordedFrame(display: display, footprint: .hidden, cue: cue, lead: nil)
+private func hidden(_ swap: Swap, on display: UInt32 = 1) -> RecordedFrame {
+  RecordedFrame(display: display, isInstant: swap == .atOnce, lead: nil)
 }
 
 struct Row: CustomTestStringConvertible, Sendable {
@@ -49,7 +51,7 @@ private let failureRows: [Row] = failureReasons.map { reason in
       (.dictation(.idle), .seconds(2)),
     ],
     expected: [
-      pill(.appear, .voice(.recording)), notice(.grow, .failure(reason)), hidden(.shrink),
+      shown(.atOnce, .voice(.recording)), notice(.animated, .failure(reason)), hidden(.animated),
     ])
 }
 
@@ -64,29 +66,29 @@ private let rows: [Row] =
         (.dictation(.idle), .seconds(1)),
       ],
       expected: [
-        pill(.appear, .voice(.starting)), pill(.content, .voice(.recording)),
-        pill(.content, .voice(.transcribing)), pill(.content, .voice(.pasting)),
-        pill(.content, .flash(.pasted)), hidden(.shrink),
+        shown(.atOnce, .voice(.starting)), shown(.animated, .voice(.recording)),
+        shown(.animated, .voice(.transcribing)), shown(.animated, .voice(.pasting)),
+        shown(.animated, .flash(.pasted)), hidden(.animated),
       ]),
     Row(
       name: "slow mic",
       events: [(onOne, .zero), (press, .zero), (recording, .milliseconds(450))],
       expected: [
-        pill(.appear, .voice(.starting)), pill(.content, .voice(.connecting)),
-        pill(.content, .voice(.recording)),
+        shown(.atOnce, .voice(.starting)), shown(.animated, .voice(.connecting)),
+        shown(.animated, .voice(.recording)),
       ]),
     Row(
       name: "fast mic",
       events: [(onOne, .zero), (press, .zero), (recording, .milliseconds(120))],
-      expected: [pill(.appear, .voice(.starting)), pill(.content, .voice(.recording))]),
+      expected: [shown(.atOnce, .voice(.starting)), shown(.animated, .voice(.recording))]),
     Row(
       name: "a repeated start keeps the original deadline",
       events: [(onOne, .zero), (press, .zero), (press, .milliseconds(200)), (.tick, .milliseconds(100))],
-      expected: [pill(.appear, .voice(.starting)), pill(.content, .voice(.connecting))]),
+      expected: [shown(.atOnce, .voice(.starting)), shown(.animated, .voice(.connecting))]),
     Row(
       name: "cancel",
       events: [(onOne, .zero), (recording, .zero), (.dictation(.failed(.aborted)), .seconds(1))],
-      expected: [pill(.appear, .voice(.recording)), hidden(.keyboard)]),
+      expected: [shown(.atOnce, .voice(.recording)), hidden(.atOnce)]),
     Row(
       name: "manual paste",
       events: [
@@ -95,21 +97,35 @@ private let rows: [Row] =
         (.dictation(.complete), .seconds(1)), (.dictation(.idle), .seconds(1)),
       ],
       expected: [
-        pill(.appear, .voice(.transcribing)), notice(.grow, .manualPaste(until: manualPasteEnd)),
-        pill(.shrink, .flash(.pasted)), hidden(.shrink),
+        shown(.atOnce, .voice(.transcribing)), notice(.animated, .manualPaste(until: manualPasteEnd)),
+        shown(.animated, .flash(.pasted)), hidden(.animated),
       ]),
     Row(
       name: "press during a notice",
       events: [
         (onOne, .zero), (.dictation(.failed(.noSpeech)), .zero), (press, .seconds(1)),
       ],
-      expected: [notice(.appear, .failure(.noSpeech)), pill(.keyboard, .voice(.starting))]),
+      expected: [notice(.atOnce, .failure(.noSpeech)), shown(.atOnce, .voice(.starting))]),
+    Row(
+      name: "a press during the check, then a capture before the microphone records",
+      events: [
+        (onOne, .zero), (.dictation(.complete), .zero), (press, .milliseconds(100)),
+        (.captures([CaptureItem(fileName: "a")]), .milliseconds(50)), (recording, .milliseconds(50)),
+      ],
+      expected: [
+        shown(.atOnce, .flash(.pasted)), shown(.atOnce, .voice(.starting)),
+        shown(.atOnce, .voice(.starting)), shown(.animated, .voice(.recording)),
+      ]),
+    Row(
+      name: "a one-key hold confirmed during the check",
+      events: [(onOne, .zero), (.dictation(.complete), .zero), (recording, .milliseconds(100))],
+      expected: [shown(.atOnce, .flash(.pasted)), shown(.atOnce, .voice(.recording))]),
     Row(
       name: "display hand-off",
       events: [(onOne, .zero), (recording, .zero), (.pointer(movedOnto: two), .seconds(1))],
       expected: [
-        pill(.appear, .voice(.recording)), hidden(.shrink, on: 1),
-        pill(.appear, .voice(.recording), on: 2),
+        shown(.atOnce, .voice(.recording)), hidden(.animated, on: 1),
+        shown(.atOnce, .voice(.recording), on: 2),
       ]),
     Row(
       name: "pointer moves while hidden",
@@ -118,15 +134,15 @@ private let rows: [Row] =
     Row(
       name: "ticks with nothing due change nothing",
       events: [(onOne, .zero), (recording, .zero), (.tick, .seconds(1)), (.tick, .zero)],
-      expected: [pill(.appear, .voice(.recording))]),
+      expected: [shown(.atOnce, .voice(.recording))]),
     Row(
       name: "pointer onto a display without a menu bar while recording",
       events: [(onOne, .zero), (recording, .zero), (onThree, .seconds(1))],
-      expected: [pill(.appear, .voice(.recording)), hidden(.shrink, on: 1)]),
+      expected: [shown(.atOnce, .voice(.recording)), hidden(.animated, on: 1)]),
     Row(
       name: "press on a display without a menu bar shows once the pointer reaches one",
       events: [(onThree, .zero), (recording, .zero), (onTwo, .seconds(1))],
-      expected: [pill(.appear, .voice(.recording), on: 2)]),
+      expected: [shown(.atOnce, .voice(.recording), on: 2)]),
     Row(
       name: "the active display is unplugged mid-recording",
       events: [
@@ -134,8 +150,8 @@ private let rows: [Row] =
         (onTwo, .milliseconds(150)),
       ],
       expected: [
-        pill(.appear, .voice(.recording)), hidden(.shrink, on: 1),
-        pill(.appear, .voice(.recording), on: 2),
+        shown(.atOnce, .voice(.recording)), hidden(.animated, on: 1),
+        shown(.atOnce, .voice(.recording), on: 2),
       ]),
     Row(
       name: "a display gains a menu bar under the pointer while recording",
@@ -143,20 +159,20 @@ private let rows: [Row] =
         (.displays(withMenuBar: [one]), .zero), (onTwo, .zero), (recording, .zero),
         (.displays(withMenuBar: [one, two]), .seconds(1)),
       ],
-      expected: [pill(.appear, .voice(.recording), on: 2)]),
+      expected: [shown(.atOnce, .voice(.recording), on: 2)]),
     Row(
       name: "notice hand-off between displays with a menu bar",
       events: [(onOne, .zero), (.dictation(.failed(.noSpeech)), .zero), (onTwo, .seconds(1))],
       expected: [
-        notice(.appear, .failure(.noSpeech)), hidden(.shrink, on: 1),
-        notice(.appear, .failure(.noSpeech), on: 2),
+        notice(.atOnce, .failure(.noSpeech)), hidden(.animated, on: 1),
+        notice(.atOnce, .failure(.noSpeech), on: 2),
       ]),
   ] + failureRows
 
 struct PillCoreTests {
   @Test(arguments: rows)
   func `events produce exactly the expected frames`(row: Row) {
-    var rig = CueRig()
+    var rig = FrameRig()
     for (event, delay) in row.events {
       rig.send(event, after: delay)
     }

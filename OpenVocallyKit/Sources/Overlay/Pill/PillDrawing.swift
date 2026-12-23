@@ -18,7 +18,9 @@ enum PillContent: Equatable {
 /// one before it.
 @MainActor struct PillDrawing: Equatable {
   let scene: PillScene
-  let motion: MotionCue
+  let isInstant: Bool
+  /// Only `hidden`: a pill hidden by prewarming must not play an exit.
+  let isPrewarmed: Bool
   let content: PillContent?
   let accessibilityLabel: String
   /// The pill's width at rest. Hidden is as wide as it is high, so the pill leaves as a drop.
@@ -31,7 +33,8 @@ enum PillContent: Equatable {
 
   private init() {
     scene = .hidden
-    motion = .content
+    isInstant = false
+    isPrewarmed = true
     content = nil
     accessibilityLabel = ""
     width = OverlayMetrics.pillHeight
@@ -44,7 +47,8 @@ enum PillContent: Equatable {
     _ frame: PillFrame, after previous: PillDrawing = .hidden, now: Date = .now, hostNow: HostTime = .now()
   ) {
     scene = frame.scene
-    motion = frame.motion
+    isInstant = frame.isInstant
+    isPrewarmed = false
     captures = scene.drop?.captures ?? previous.captures
     isNewDrop = previous.scene.drop == nil && scene.drop != nil
     let activity = scene.lead.flatMap { OverlayActivity(lead: $0, now: now, hostNow: hostNow) }
@@ -71,14 +75,8 @@ enum PillContent: Equatable {
 
   var standsStill: Bool { scene.standsStill }
 
-  /// A press's feedback is at full opacity in its first frame, and so is a pill that just came.
-  /// A press during the check resizes nothing in the core's terms, so its cue alone does not say so.
-  var answersAtOnce: Bool {
-    scene.lead == .voice(.starting) || motion == .appear || motion == .keyboard
-  }
-
-  /// The core never hides on a content cue. Only prewarming does, and that must not play as an exit.
-  var isPrewarmed: Bool { !isShown && motion == .content }
+  /// The content takes its place without an animation.
+  var swapsAtOnce: Bool { isInstant || standsStill }
 
   var dropSize: CGSize {
     guard let drop = scene.drop, drop.isListOpen else {

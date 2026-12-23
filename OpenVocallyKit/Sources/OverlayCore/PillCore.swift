@@ -12,7 +12,7 @@ package struct PillCore: Sendable {
   package static let hoverGrace: Duration = .milliseconds(160)
 
   var inputs = PillInputs()
-  /// The scene last shown on the active display, kept only to choose the next motion.
+  /// The scene last shown on the active display, kept only to compare the next one with.
   private(set) var committed = PillScene.hidden
 
   package init() {}
@@ -51,23 +51,29 @@ package struct PillCore: Sendable {
 
     if let display, display == oldDisplay {
       guard scene != committed else { return PillOutcome(frames: [:]) }
-      let motion = MotionCue.choose(
-        from: committed.footprint, to: scene.footprint, cause: event.cause)
+      let frame = PillFrame(scene: scene, isInstant: isInstant(scene, on: event))
       committed = scene
-      return PillOutcome(frames: [display: PillFrame(scene: scene, motion: motion)])
+      return PillOutcome(frames: [display: frame])
     }
 
     var frames: [DisplayID: PillFrame] = [:]
     if let oldDisplay, committed != .hidden {
-      frames[oldDisplay] = PillFrame(
-        scene: .hidden,
-        motion: .choose(from: committed.footprint, to: .hidden, cause: event.cause))
+      frames[oldDisplay] = PillFrame(scene: .hidden, isInstant: false)
     }
     if let display, scene != .hidden {
-      frames[display] = PillFrame(
-        scene: scene, motion: .choose(from: .hidden, to: scene.footprint, cause: event.cause))
+      frames[display] = PillFrame(scene: scene, isInstant: true)
     }
     committed = display == nil ? .hidden : scene
     return PillOutcome(frames: frames)
+  }
+
+  /// A pill that comes out holds its content already. So does one that a key press starts a dictation
+  /// in, whatever it showed, or takes away. A microphone that records after the wait only swaps the
+  /// word for the voice.
+  private func isInstant(_ scene: PillScene, on event: PillEvent) -> Bool {
+    if committed == .hidden || scene.lead == .voice(.starting) { return true }
+    guard event.isKey else { return false }
+    if case .voice = committed.lead { return scene == .hidden }
+    return true
   }
 }

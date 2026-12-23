@@ -127,7 +127,7 @@ extension PillWindowTests {
       #expect(desk.host.drawnDisplays == [3])
       #expect(desk.host.shownPanel?.display == 3)
       #expect(desk.host.drawings[1]?.content == .voice(.leaving, nil))
-      #expect(desk.host.drawings[3]?.answersAtOnce == true)
+      #expect(desk.host.drawings[3]?.isInstant == true)
       #expect(desk.host.drawings[2] == .hidden)
     }
 

@@ -44,7 +44,7 @@ struct PillSceneTests {
     #expect(rig.scene.lead == one.lead)
     #expect(rig.scene.form == one.form)
     #expect(rig.scene.drop?.isListOpen == false)
-    #expect(rig.frames.last?.motion == .content)
+    #expect(rig.frames.last?.isInstant == false)
   }
 
   @Test func `hovering the drop opens the list until the pointer has been gone for 160 ms`() {
@@ -369,7 +369,7 @@ struct PillRig {
   struct Frame {
     let display: UInt32
     let scene: PillScene
-    let motion: MotionCue
+    let isInstant: Bool
   }
 
   private var core = PillCore()
@@ -399,7 +399,7 @@ struct PillRig {
 
   private mutating func deliver(_ event: PillEvent) {
     for (display, frame) in core.send(event, at: now).frames {
-      frames.append(Frame(display: display.rawValue, scene: frame.scene, motion: frame.motion))
+      frames.append(Frame(display: display.rawValue, scene: frame.scene, isInstant: frame.isInstant))
     }
   }
 }

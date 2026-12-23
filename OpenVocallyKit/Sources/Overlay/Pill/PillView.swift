@@ -43,9 +43,7 @@ struct PillView: View {
   }
 
   private var crossfade: Animation? {
-    drawing.answersAtOnce || drawing.isPrewarmed || drawing.standsStill
-      ? nil
-      : Motion.pillExit.resolved(reduceMotion: true)
+    drawing.swapsAtOnce || drawing.isPrewarmed ? nil : Motion.pillExit.resolved(reduceMotion: true)
   }
 
   private func springs(to rest: PillPose) -> some View {

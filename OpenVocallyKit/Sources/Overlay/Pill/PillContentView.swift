@@ -14,9 +14,7 @@ struct PillContentView: View {
         .transition(isStill ? .opacity : AnyTransition(PillSwap()))
     }
     .fixedSize()
-    .animation(
-      drawing.answersAtOnce || drawing.standsStill ? nil : Motion.pillSwap.resolved(reduceMotion: isStill),
-      value: key)
+    .animation(drawing.swapsAtOnce ? nil : Motion.pillSwap.resolved(reduceMotion: isStill), value: key)
   }
 
   @ViewBuilder private var content: some View {
@@ -28,7 +26,7 @@ struct PillContentView: View {
     case .connecting: padded(PillWord.connecting, by: OverlayMetrics.pillInset)
     case .check:
       padded(
-        PillCheck(isStill: isStill || drawing.answersAtOnce),
+        PillCheck(isStill: isStill || drawing.isInstant),
         by: (OverlayMetrics.pillHeight - OverlayMetrics.glyphSize) / 2)
     case .notice(let activity): padded(PillNotice(activity: activity), by: OverlayMetrics.pillInset)
     case nil: EmptyView()

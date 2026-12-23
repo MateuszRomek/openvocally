@@ -41,15 +41,6 @@ package enum PillLead: Sendable, Equatable {
   case flash(Flash)
 }
 
-/// How much room the pill takes, smallest first.
-package enum Footprint: Int, Comparable, CaseIterable, Sendable {
-  case hidden, pill, notice
-
-  package static func < (lhs: Footprint, rhs: Footprint) -> Bool {
-    lhs.rawValue < rhs.rawValue
-  }
-}
-
 package struct VideoScene: Sendable, Equatable {
   package enum Face: Sendable, Equatable {
     case voice
@@ -121,20 +112,13 @@ package struct PillScene: Sendable, Equatable {
   }
 
   package var takesPointer: Bool { isLive && (video != nil || drop != nil) }
-
-  package var footprint: Footprint {
-    switch lead {
-    case nil: .hidden
-    case .voice, .flash: .pill
-    case .notice: .notice
-    }
-  }
 }
 
-/// A scene to show on a display and how to move into it.
+/// A scene to show on a display.
 package struct PillFrame: Sendable, Equatable {
   package let scene: PillScene
-  package let motion: MotionCue
+  /// The content is there in the first frame, without a swap.
+  package let isInstant: Bool
 }
 
 /// The frames one event produced, empty when nothing visible changed.

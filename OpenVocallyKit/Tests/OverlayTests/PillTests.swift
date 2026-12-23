@@ -81,14 +81,6 @@ import Testing
     #expect(PillShapes(PillPose(resting: .hidden), placement: stage.placement) == .none)
   }
 
-  @Test func `a key press answers in its first frame, also during the check`() throws {
-    #expect(Self.drawing([Self.press]).answersAtOnce)
-    let duringCheck = Self.drawing([Self.recording, .dictation(.complete), Self.press])
-    #expect(duringCheck.motion == .content)
-    #expect(duringCheck.answersAtOnce)
-    #expect(!Self.drawing([Self.recording, .dictation(.complete)]).answersAtOnce)
-  }
-
   @Test func `the pill leaves with what it held, but without the red`() {
     let left = Self.drawing(Self.filming + [Self.shots(2), .dictation(.failed(.aborted))])
     #expect(!left.isShown)

@@ -27,16 +27,12 @@ package enum PillEvent: Sendable, Equatable {
   case leave(HoverTarget)
   case tick
 
-  var cause: Cause {
+  /// A key press or its release, which the pill answers at once.
+  var isKey: Bool {
     switch self {
-    case .dictation(let phase):
-      switch phase {
-      case .starting, .recording, .stopping, .failed(.aborted): .key
-      case .transcribing, .pasting, .complete, .failed, .awaitingManualPaste, .idle: .arrival
-      }
-    case .captures, .video(.picked), .video(.started), .video(.ended): .arrival
-    case .pointer, .displays, .hover, .leave, .video(.trashPressed), .video(.keepPressed): .pointer
-    case .level, .tick: .timer
+    case .dictation(.starting), .dictation(.recording), .dictation(.stopping), .dictation(.failed(.aborted)):
+      true
+    default: false
     }
   }
 }
@@ -53,9 +49,4 @@ package enum VideoEvent: Sendable, Equatable {
 
 package enum HoverTarget: Sendable, Equatable {
   case pill, drop
-}
-
-/// Why the scene changed, which decides how the change moves.
-package enum Cause: Sendable, CaseIterable {
-  case key, pointer, arrival, timer
 }
