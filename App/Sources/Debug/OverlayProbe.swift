@@ -36,7 +36,7 @@
           if wanted != shown {
             shown = wanted
             logger.info("probe shown \(wanted, privacy: .public)")
-            OverlayDemo.show(wanted ? .recording(.toggle) : .idle, on: overlay)
+            overlay.show(wanted ? .recording(.toggle) : .idle)
           }
         }
         try? await Task.sleep(for: .milliseconds(50))

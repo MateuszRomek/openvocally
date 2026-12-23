@@ -19,7 +19,6 @@ public struct NotchAnchor: Equatable, Sendable {
       top: screen.frame.maxY)
   }
 
-  /// A rectangle of `size` centered under the pill, `gap` below it.
   func frame(below size: CGSize, gap: CGFloat) -> CGRect {
     CGRect(x: midX - size.width / 2, y: bottom - gap - size.height, width: size.width, height: size.height)
   }

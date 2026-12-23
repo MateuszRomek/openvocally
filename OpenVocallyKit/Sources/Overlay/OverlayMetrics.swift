@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// The dictation pill's geometry.
 enum OverlayMetrics {
   static let glyphSize: CGFloat = 14
 
@@ -47,7 +46,8 @@ enum OverlayMetrics {
   static let notchCornerRadius: CGFloat = 12
   /// The opacity of the one-pixel backing that keeps an idle panel unoccluded. Too faint to see.
   static let occlusionAnchorOpacity = 0.01
-  /// A 14 and 16 inch MacBook Pro notch, for previews on a Mac without one. Its height stands in for
-  /// a menu bar whose height is unknown.
+  /// For a display whose menu bar height is unknown.
+  static let menuBarFallbackHeight: CGFloat = 32
+  /// A 14 and 16 inch MacBook Pro notch, for previews on a Mac without one.
   static let notchSimulated = CGSize(width: 185, height: 32)
 }

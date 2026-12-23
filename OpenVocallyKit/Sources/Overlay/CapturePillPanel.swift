@@ -123,7 +123,7 @@ import SwiftUI
     guard let screen = NSScreen.screens.first else { return nil }
     let reported = NSApp.mainMenu?.menuBarHeight ?? 0
     return NotchAnchor(
-      screen, fallbackMenuBarHeight: reported > 0 ? reported : OverlayMetrics.notchSimulated.height)
+      screen, fallbackMenuBarHeight: reported > 0 ? reported : OverlayMetrics.menuBarFallbackHeight)
   }
 }
 

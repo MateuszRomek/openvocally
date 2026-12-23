@@ -61,7 +61,6 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
     return (shownOn, panel.panel.windowNumber)
   }
 
-  /// Every display's panel, for tests.
   var windows: [CGDirectDisplayID: NSPanel] { panels.mapValues(\.panel) }
   var drawings: [CGDirectDisplayID: PillDrawing] { panels.mapValues(\.model.drawing) }
   var isWaiting: Bool { tick != nil || follow != nil || check != nil }
@@ -268,7 +267,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
     // `NSStatusBar.system.thickness` reports 22 where the menu bar is 30, so the main menu's
     // height is the fallback for a menu bar that leaves no gap.
     let reported = NSApplication.shared.mainMenu?.menuBarHeight ?? 0
-    let fallback = reported > 0 ? reported : OverlayMetrics.notchSimulated.height
+    let fallback = reported > 0 ? reported : OverlayMetrics.menuBarFallbackHeight
     let ids = Set(displays.map(\.id))
     for (id, panel) in panels where !ids.contains(id) {
       panel.panel.orderOut(nil)

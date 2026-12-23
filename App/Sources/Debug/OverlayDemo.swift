@@ -35,7 +35,7 @@
           await loopPaste(overlay)
           await loopManualPaste(overlay)
         case .recording:
-          show(.recording(.toggle), on: overlay)
+          overlay.show(.recording(.toggle))
           await feedMeter(overlay, for: .seconds(60))
         }
       }
@@ -60,7 +60,7 @@
 
     private static func recordWithMeter(_ overlay: NotchHost) async {
       await step("starting", .starting(.pushToTalk), for: .milliseconds(150), overlay)
-      show(.recording(.pushToTalk), on: overlay)
+      overlay.show(.recording(.pushToTalk))
       logger.info("recording with meter")
       await feedMeter(overlay, for: .milliseconds(2500))
     }
@@ -73,9 +73,9 @@
       await step("hidden", .idle, for: .seconds(1), overlay)
 
       logger.info("connecting bluetooth mic")
-      show(.starting(.pushToTalk), on: overlay)
+      overlay.show(.starting(.pushToTalk))
       try? await Task.sleep(for: .milliseconds(1800))
-      show(.recording(.pushToTalk), on: overlay)
+      overlay.show(.recording(.pushToTalk))
       await feedMeter(overlay, for: .milliseconds(1500))
       await step("hidden", .idle, for: .seconds(1), overlay)
 
@@ -95,14 +95,8 @@
       _ scene: String, _ phase: DictationPhase, for duration: Duration, _ overlay: NotchHost
     ) async {
       logger.info("\(scene, privacy: .public)")
-      show(phase, on: overlay)
-      try? await Task.sleep(for: duration)
-    }
-
-    /// A waking microphone needs no call of its own: the core shows Connecting
-    /// once the start outlasts the delay.
-    static func show(_ phase: DictationPhase, on overlay: NotchHost) {
       overlay.show(phase)
+      try? await Task.sleep(for: duration)
     }
 
     private static func feedMeter(_ overlay: NotchHost, for duration: Duration) async {
