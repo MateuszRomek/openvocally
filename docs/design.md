@@ -206,16 +206,18 @@ Window motion follows the research rules. Animate only to keep the user's place 
 `PillView` draws the pill and its drop from one `PillDrawing`, a `NotchCore` frame resolved with what the pill held before, so an exit still shows it. The scene's `form` sets the width, never the motion cue, so the pill is 98 pt wide from a video's first frame to its end.
 
 - **Where it starts.** `PillPlacement`: cut by a notch's lower edge, whole behind a Dynamic Island, or above the top edge of a display with neither. Until the pill is clear of an island it is never wider than the island. Content comes out from under the housing, never over it.
-- **How it moves.** Each value has its own spring: how far the pill has emerged, its width, how far the drop is out and the list's size. An interrupted spring keeps its velocity. A settled pill redraws nothing but the voice mark.
+- **How it moves.** Each value has its own spring: how far the pill has emerged, its width, how far the drop is out and the list's size. An interrupted spring keeps its velocity. A settled pill redraws nothing but the voice mark, and that only while it listens.
+- **How it waits.** A drawing in the app slows the speech model that runs beside it. From the release on the voice mark holds its last bars and draws nothing. If the text is not there after `pillWorkDelay`, the bars dim and a wave runs through them from the middle outward, every 0.67 s. Core Animation runs that wave in the render server (`VoiceSweep`), so the app still draws nothing. The mark starts no wave once the check or a notice takes its place. A press brings the live voice back at full opacity in its first frame. Under Reduce Motion the bars are still and dim at the release.
 - **What never gets cut.** Words fade with the pill's width and are gone before its edge reaches them. The voice shrinks to fit and keeps its opacity. When a pill at rest leaves, its content is gone before the housing cuts the pill (`PillPlacement.clear`). A pill called back halfway out is already cut, so its content fades as it goes.
 - **What is instant.** The content after a press that starts a dictation is at full opacity in its first frame, also during an exit or the check. A release swaps the content like any other change. Under Reduce Motion so is the pill.
 - **Discarding a video.** The trash turns the pill into two answers, Discard and Keep. "Discard recording?" does not fit 98 pt, and a pill that grows under the pointer is not calm. Keep takes the trash's place, so a double click loses nothing. VoiceOver reads the question.
 - **Increase Contrast.** The rim goes from a 0.5 pt hairline at 13 % white to 1 pt at 60 %.
 
-| Value | pt | Meaning |
+| Value | pt, or as given | Meaning |
 | --- | --- | --- |
 | `pillHeight`, `pillGap` | 36, 8 | The pill, and the gap above it and beside it |
 | `pillMark` | 47 by 22 | The voice mark: nine 3 pt bars |
+| `pillWorkDelay` | 300 ms | How long the voice mark holds still after the release. A short dictation pastes in 150 to 250 ms, and a model of the 500 ms tier still shows that it works |
 | `pillInset`, `pillVideoInset` | 16, 14 | Side padding of the pill: 79 pt with a voice, 98 pt with a video |
 | `pillVoiceInset`, `pillAnswerInset` | 6, 6 | Room beside the voice in a pill too narrow for it, and beside the words Discard and Keep |
 | `pillDot`, `pillDotSlot`, `pillVideoSlot` | 9, 16, 54 | The red dot, its room, and the place the voice, the clock and the trash share |

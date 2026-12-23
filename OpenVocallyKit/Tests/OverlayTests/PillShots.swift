@@ -136,7 +136,44 @@ struct PillShots {
     try Self.write(Self.sheet(frames, columns: 10, width: 130), "voice-real-speech")
   }
 
-  static let loudness: Float = 0.9
+  /// From the release to the end of the check, one frame per 50 ms.
+  @Test(arguments: [loudness, 0]) func release(loudness: Float) async throws {
+    let player = Player()
+    player.meter.hear(loudness)
+    let stage = PlayerStage(player: player, stage: .notch).frame(width: 130, height: 84, alignment: .top)
+      .clipped().environment(player.meter).environment(\.reduceMotionOverride, false)
+    let window = Self.window(stage, appearance: .aqua)
+    for event in [PillTests.press, PillTests.recording] { player.send(event) }
+    try await Task.sleep(for: .milliseconds(700))
+    let clock = ContinuousClock()
+    let released = clock.now
+    var frames: [Frame] = [(0, try Self.capture(window))]
+    player.send(.dictation(.transcribing))
+    for index in 1...40 {
+      if index == 31 { player.send(.dictation(.complete)) }
+      try await Task.sleep(until: released.advanced(by: .milliseconds(50 * index)))
+      if let sweep = PillWindowTests.VoiceWaitTests.sweep(in: window) { Self.freeze(sweep) }
+      frames.append(((clock.now - released) / .milliseconds(1), try Self.capture(window)))
+    }
+    window.close()
+    try Self.write(
+      Self.sheet(frames, columns: 8, width: 130), "release-to-check\(loudness > 0 ? "" : "-silent")")
+  }
+
+  /// A capture draws a layer without its animations, so this gives it the values they have now.
+  static func freeze(_ sweep: VoiceSweepView) {
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    for bar in sweep.bars {
+      guard let shown = bar.presentation() else { continue }
+      bar.bounds = shown.bounds
+      bar.opacity = shown.opacity
+      bar.shadowOpacity = shown.shadowOpacity
+    }
+    CATransaction.commit()
+  }
+
+  nonisolated static let loudness: Float = 0.9
 
   static let thumbnail = NSImage(size: CGSize(width: 92, height: 60), flipped: false) { rect in
     NSColor.systemTeal.setFill()
@@ -148,6 +185,7 @@ struct PillShots {
 
   @MainActor @Observable final class Player {
     private(set) var drawing = PillDrawing.hidden
+    let meter = VoiceMeter()
     private var core = NotchCore()
 
     init() {
@@ -161,7 +199,6 @@ struct PillShots {
     }
 
     func view(reduceMotion: Bool) -> some View {
-      let meter = VoiceMeter()
       meter.hear(PillShots.loudness)
       return HStack(spacing: 4) {
         ForEach(PillStage.allCases, id: \.self) { PlayerStage(player: self, stage: $0) }

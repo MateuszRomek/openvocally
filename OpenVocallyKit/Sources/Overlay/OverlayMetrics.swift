@@ -37,6 +37,14 @@ enum OverlayMetrics {
   static let pillTrash = 0.7
   static let pillHovered = 0.08
   static let pillPressed = 0.16
+  static let pillGlow = 0.55
+  static let pillGlowFrom = 0.25
+  static let pillGlowRadius: CGFloat = 4
+  /// How long the voice mark holds still after the release. A short dictation pastes in 150 to
+  /// 250 ms and must not pay for a drawing. A model that takes up to 500 ms still shows it works.
+  static let pillWorkDelay = Duration.milliseconds(300)
+  /// The bars between two waves of the sweep.
+  static let pillWorkRest = 0.4
   /// The voice mark while it transcribes under Reduce Motion.
   static let pillStillWorking = 0.55
   /// macOS reports a Dynamic Island as a notch. An island is about 70 wide, a notch about 185.
