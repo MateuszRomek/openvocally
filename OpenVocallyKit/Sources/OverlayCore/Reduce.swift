@@ -88,7 +88,7 @@ extension NotchInputs {
 extension DictationInput {
   fileprivate mutating func apply(_ event: VideoEvent) {
     switch (event, video) {
-    case (.picked, .none) where voice == .recording: video = .awaitingFirstFrame
+    case (.picked, .none) where voice.admitsVideo: video = .awaitingFirstFrame
     case (.started(let date), .awaitingFirstFrame): video = .recording(since: date, asksToDiscard: false)
     case (.trashPressed, .recording(let since, _)): video = .recording(since: since, asksToDiscard: true)
     case (.keepPressed, .recording(let since, _)): video = .recording(since: since, asksToDiscard: false)
@@ -111,6 +111,15 @@ extension DictationInput {
     guard case .recording(let since, let asksToDiscard) = video else { return nil }
     if asksToDiscard { return VideoScene(firstFrameAt: since, face: .discardQuestion) }
     if isHovered { return VideoScene(firstFrameAt: since, face: .controls) }
-    return VideoScene(firstFrameAt: since, face: isQuiet ? .clock : .voice)
+    return VideoScene(firstFrameAt: since, face: voice != .recording || isQuiet ? .clock : .voice)
+  }
+}
+
+extension Voice {
+  fileprivate var admitsVideo: Bool {
+    switch self {
+    case .starting, .connecting, .recording: true
+    case .transcribing, .pasting: false
+    }
   }
 }

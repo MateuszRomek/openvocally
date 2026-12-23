@@ -44,7 +44,7 @@ package enum Footprint: Int, Comparable, CaseIterable, Sendable {
 package struct VideoScene: Sendable, Equatable {
   package enum Face: Sendable, Equatable {
     case voice
-    /// Nobody has spoken for `NotchCore.silenceDelay`.
+    /// Nobody has spoken for `NotchCore.silenceDelay`, or the microphone does not record yet.
     case clock
     /// Stop, the clock and the trash, under the pointer.
     case controls
@@ -78,7 +78,8 @@ package enum PillForm: Sendable, Equatable {
 /// What dictation shows on one display: `strip` and `video` in the pill, `drop` beside it.
 package struct NotchScene: Sendable, Equatable {
   package let strip: StripLead?
-  /// Only while the strip shows a recording voice.
+  /// Only while the strip shows a starting, connecting or recording voice. A video can start before
+  /// the microphone does.
   package let video: VideoScene?
   /// Only while the strip shows a voice.
   package let drop: CaptureDrop?
@@ -94,8 +95,9 @@ package struct NotchScene: Sendable, Equatable {
   package var form: PillForm {
     switch strip {
     case nil: .hidden
+    case .voice where video != nil: .video
     case .voice(.connecting): .connecting
-    case .voice: video == nil ? .voice : .video
+    case .voice: .voice
     case .flash: .check
     case .notice: .notice
     }

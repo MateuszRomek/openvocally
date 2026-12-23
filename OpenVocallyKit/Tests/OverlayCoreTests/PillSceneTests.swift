@@ -100,6 +100,71 @@ struct PillSceneTests {
     #expect(rig.scene.video == VideoScene(firstFrameAt: Self.started, face: .voice))
   }
 
+  /// A press whose microphone is still starting `delay` later, when a video is picked.
+  static func picking(after delay: Duration) -> PillRig {
+    var rig = PillRig()
+    rig.send(press)
+    rig.send(.video(.picked), after: delay)
+    return rig
+  }
+
+  @Test(arguments: [Duration.milliseconds(100), .milliseconds(900)])
+  func `a video picked before the microphone records shows from its first frame`(delay: Duration) {
+    var rig = Self.picking(after: delay)
+    #expect(rig.scene.video == nil)
+    rig.send(Self.recording, after: .milliseconds(200))
+    #expect(rig.scene.video == nil)
+    rig.send(.video(.started(firstFrameAt: Self.started)), after: .milliseconds(100))
+    #expect(rig.scene.form == .video)
+    #expect(rig.scene.video == VideoScene(firstFrameAt: Self.started, face: .voice))
+  }
+
+  @Test(arguments: [Duration.milliseconds(100), .milliseconds(900)])
+  func `a first frame before the microphone records shows the clock, then the voice`(delay: Duration) {
+    var rig = Self.picking(after: delay)
+    rig.send(.video(.started(firstFrameAt: Self.started)), after: .milliseconds(100))
+    #expect(rig.scene.form == .video)
+    #expect(rig.scene.video == VideoScene(firstFrameAt: Self.started, face: .clock))
+    rig.send(Self.recording, after: .milliseconds(200))
+    #expect(rig.scene.form == .video)
+    #expect(rig.scene.video?.face == .voice)
+    rig.send(.level(0), after: .milliseconds(800))
+    #expect(rig.scene.video?.face == .clock)
+  }
+
+  @Test func `the connecting deadline leaves a video as it is`() {
+    var rig = Self.picking(after: .milliseconds(100))
+    rig.send(.video(.started(firstFrameAt: Self.started)), after: .milliseconds(100))
+    let video = rig.scene.video
+    rig.wait(.seconds(1))
+    #expect(video != nil)
+    #expect(rig.scene.video == video)
+    #expect(rig.scene.form == .video)
+    rig.send(.video(.ended))
+    #expect(rig.scene.form == .connecting)
+  }
+
+  @Test func `a video has its controls and question before the microphone records`() {
+    var rig = Self.picking(after: .milliseconds(900))
+    rig.send(.video(.started(firstFrameAt: Self.started)))
+    rig.send(.hover(.pill))
+    #expect(rig.scene.video?.face == .controls)
+    rig.send(.video(.trashPressed))
+    #expect(rig.scene.video?.face == .discardQuestion)
+    rig.send(Self.recording)
+    #expect(rig.scene.video?.face == .discardQuestion)
+    rig.send(.video(.ended))
+    #expect(rig.scene.video == nil)
+    #expect(rig.scene.form == .voice)
+  }
+
+  @Test(arguments: [DictationPhase.stopping, .transcribing, .pasting])
+  func `a video picked after the recording is ignored`(phase: DictationPhase) {
+    let rig = Self.dictating(
+      .dictation(phase), .video(.picked), .video(.started(firstFrameAt: Self.started)))
+    #expect(rig.scene.video == nil)
+  }
+
   @Test func `a video can be the first capture`() {
     var rig = Self.filming()
     #expect(rig.scene.drop == nil)
