@@ -6,7 +6,6 @@ import Testing
 @testable import Overlay
 @testable import OverlayCore
 
-/// What the pill hears, in order, and what the app is asked to do.
 @MainActor struct LiveCapturesTests {
   final class FakeVideo: CaptureRecording {
     let calls = Mutex<[String]>([])

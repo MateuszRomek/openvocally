@@ -8,12 +8,9 @@
 
   private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay-demo")
 
-  /// A dictation that never ends, with three captures and a running video, on the real pill and the
-  /// real capture overlay. Only the recorder and the paste are missing: a stopped video joins the
-  /// drop after 300 ms, a discarded one does not, and a row's trash takes its capture out. Three
-  /// seconds after a video ends the next one starts, and three seconds after the last capture went
-  /// three new ones come. It logs every request and where the shapes are drawn, in global top-left
-  /// points, so a script can aim a pointer and check what it hit.
+  /// A dictation that never ends, with captures and a video, on the real pill and capture overlay.
+  /// It logs every request and where the shapes are drawn, in global top-left points, so a script
+  /// can aim a pointer and check what it hit.
   @MainActor final class PillPlayground {
     private final class FakeVideo: CaptureRecording {
       private let end: @Sendable (_ isKept: Bool) -> Void

@@ -25,7 +25,6 @@ extension PillWindowTests {
       return desk
     }
 
-    /// Moves the pointer to a point of a display's panel, from its top left corner.
     static func move(_ desk: Desk, to point: CGPoint, on display: OverlayDisplay = Desk.notch) throws {
       let frame = try #require(desk.host.windows[display.id]).frame
       desk.pointer = CGPoint(x: frame.minX + point.x, y: frame.maxY - point.y)

@@ -11,7 +11,6 @@ import Overlay
 @MainActor @Observable final class DictationFeedback {
   private(set) var phase = DictationPhase.idle
 
-  /// nil until `prepare()`.
   @ObservationIgnored private(set) var overlay: NotchHost?
   @ObservationIgnored private var shownSession: SessionID?
 

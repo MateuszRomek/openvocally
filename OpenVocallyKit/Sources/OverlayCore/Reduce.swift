@@ -6,7 +6,6 @@ extension NotchInputs {
     case .dictation(let phase): apply(phase, at: now)
     case .pointer(let display): pointerDisplay = display
     case .displays(let displays): menuBarDisplays = displays
-    // From the release to the paste the pill stands still, and after it nothing needs the change.
     case .captures(let captures): if isLive { dictation?.captures = captures }
     case .video(let event): dictation?.apply(event)
     case .level(let level): dictation?.hear(level, at: now)

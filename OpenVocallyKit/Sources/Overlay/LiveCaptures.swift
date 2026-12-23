@@ -15,7 +15,6 @@ public protocol CaptureRecording: Sendable {
 /// The Capture key is armed on the event tap's thread, so `CaptureGate` decides again here. The
 /// overlay goes away as soon as the dictation leaves recording; the drop stays until it ends.
 @MainActor public final class LiveCaptures {
-  /// How the app takes and drops a capture of a session.
   public struct Taker {
     let shoot: @MainActor (CaptureSelection, SessionID) -> Void
     let record:
@@ -78,10 +77,7 @@ public protocol CaptureRecording: Sendable {
     gate.phaseDidChange(to: phase)
     guard !gate.admitsPress else { return }
     overlay.dismiss()
-    // The pill hears of this end through its own phase. An event here would draw once more after
-    // the release.
-    video?.recorder.stop()
-    video = nil
+    stopVideoWithoutDrawing()
   }
 
   public func handle(_ key: CaptureKey, at pressedAt: HostTime, keyLabel: String?) {
@@ -123,6 +119,11 @@ public protocol CaptureRecording: Sendable {
     }
   }
 
+  private func stopVideoWithoutDrawing() {
+    video?.recorder.stop()
+    video = nil
+  }
+
   private func videoStarted(_ id: UUID, at date: Date) {
     guard video?.id == id else { return }
     tell(.video(.started(firstFrameAt: date)))
@@ -138,7 +139,6 @@ public protocol CaptureRecording: Sendable {
   }
 }
 
-/// What the user asks for on the pill.
 enum CaptureRequest: Sendable, Equatable {
   case stopVideo, discardVideo
   case remove(fileName: String)

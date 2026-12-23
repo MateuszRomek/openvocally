@@ -26,7 +26,6 @@ enum CaptureDropListStyle {
 /// source and a video's length. The row under the pointer trades the length for its trash. The
 /// caller draws the black shape around it.
 public struct CaptureDropList: View {
-  /// One capture as a row shows it.
   public struct Item: Identifiable, Equatable {
     public let id: String
     let thumbnail: NSImage?
@@ -175,7 +174,6 @@ private struct CaptureDropRow: View {
   }
 }
 
-/// A capture's thumbnail; a video's poster carries ▶ on a dark dot.
 private struct CaptureThumb: View {
   let item: CaptureDropList.Item
 

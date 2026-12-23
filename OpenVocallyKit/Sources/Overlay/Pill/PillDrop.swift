@@ -28,7 +28,6 @@ struct PillDrop: View {
       }
       .scaleEffect(pose.dropScale)
       .opacity(pose.numberOpacity)
-      // Under Reduce Motion it dissolves where it is.
       .frame(
         width: isStill ? OverlayMetrics.pillHeight : frame.width,
         height: isStill ? OverlayMetrics.pillHeight : frame.height

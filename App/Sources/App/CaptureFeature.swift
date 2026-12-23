@@ -62,7 +62,6 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     return store
   }
 
-  /// Starts listening to the Capture key and the session's captures, and shows them on `pill`.
   func attach(hotkeys: Hotkeys, pipeline: DictationPipeline, pill: NotchHost?) {
     self.hotkeys = hotkeys
     let live = Self.live(overlay: overlay, pill: pill, pipeline: pipeline)
@@ -99,7 +98,6 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     live?.follow(update.phase, of: update.session)
   }
 
-  /// The one wiring of the overlay and the pill to a pipeline, shared with the dictation harness.
   static func live(overlay: CaptureOverlay, pill: NotchHost?, pipeline: DictationPipeline) -> LiveCaptures {
     LiveCaptures(
       overlay: overlay, pill: pill,

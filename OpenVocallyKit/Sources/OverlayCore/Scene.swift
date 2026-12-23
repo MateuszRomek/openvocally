@@ -116,7 +116,6 @@ package struct NotchScene: Sendable, Equatable {
     if case .voice(let voice) = strip { !voice.isLive } else { false }
   }
 
-  /// There is something to press or to open. Without it the pill lets every click through.
   package var takesPointer: Bool {
     guard case .voice(let voice) = strip, voice.isLive else { return false }
     return video != nil || drop != nil

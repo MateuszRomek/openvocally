@@ -174,7 +174,6 @@ private struct VoiceOrClock: View {
 
   private var swap: AnyTransition { isStill ? .identity : AnyTransition(PillSwap()) }
 
-  /// Under Reduce Motion the whole content crossfades instead. A release swaps at once.
   private func animation(_ motion: Motion) -> Animation? {
     isStill || phase == .working ? nil : motion.animation
   }

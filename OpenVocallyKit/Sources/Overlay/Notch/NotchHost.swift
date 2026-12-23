@@ -13,7 +13,6 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
   private var panels: [CGDirectDisplayID: PillPanel] = [:]
   private let voice = VoiceMeter()
   private let thumbnails = PillThumbnails()
-  /// Runs only while the pill has something to press.
   private let watch = PointerWatch()
   /// The shape the core was last told the pointer is on. VoiceOver can open the list too, and a
   /// pointer that was never on it must not close it.
@@ -79,7 +78,6 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
   var images: [String: NSImage] { thumbnails.images }
   var voiceLevel: Double { voice.level }
 
-  /// The pill's Stop, its confirmed discard and a row's trash.
   var onCaptureRequest: (@MainActor (CaptureRequest) -> Void)?
 
   /// Where the pill and its drop or open list are drawn now, in global top-left points, for a Debug
@@ -138,7 +136,6 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
     }
   }
 
-  /// Everything that changes the pill except the meter comes through here.
   func send(_ event: NotchEvent) {
     let outcome = core.send(event, at: .now())
     let records = core.scene.strip == .voice(.recording)
@@ -417,9 +414,7 @@ struct OverlayDisplay: Sendable {
 @MainActor private final class PillPanel {
   let panel: NSPanel
   let model: PillPanelModel
-  /// The shapes moved, at every step of an animation.
   var onShapes: () -> Void = {}
-  /// The pointer moved over the panel while it takes the pointer.
   var onPointer: () -> Void = {}
   private let hosting: PillHostingView
   private lazy var relay = PointerRelay { [weak self] in self?.onPointer() }

@@ -15,9 +15,9 @@
   /// each time, so each pick flashes and closes the overlay and the screenshots are saved with the
   /// run's transcript. `-harnessWholeDisplay YES` drags over the whole main display instead, so a
   /// screenshot covers the place of the pill. The pointer is simulated; the real cursor never moves.
-  /// The pill shows every capture, as in a real dictation. `-harnessVideo YES`
-  /// presses the key twice, drags over the whole main display and records it until the run stops; `-captureVideoCap S` shortens the cap. `-harnessVideos N`
-  /// records N videos one after another in the same dictation: each but the last is stopped
+  /// The pill shows every capture, as in a real dictation. `-harnessVideo YES` presses the key
+  /// twice, drags over the whole main display and records it until the run stops;
+  /// `-captureVideoCap S` shortens the cap. `-harnessVideos N` records N videos one after another in the same dictation: each but the last is stopped
   /// after two seconds, as the Capture key stops it.
   @MainActor final class HarnessScreenshots {
     static var count: Int { UserDefaults.standard.integer(forKey: "harnessScreenshots") }
@@ -46,7 +46,6 @@
       saves = Task { for await captures in pipeline.sessionCaptures { live.saved(captures, in: folder) } }
     }
 
-    /// Call it before the overlay hears of the update, as the app does.
     func observe(_ update: DictationUpdate) {
       live.follow(update.phase, of: update.session)
       guard case .recording(.toggle) = update.phase else {

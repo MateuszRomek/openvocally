@@ -1,13 +1,11 @@
 import DictationCore
 import Foundation
 
-/// One saved capture of the running dictation, as the pill lists it.
 package struct CaptureItem: Sendable, Equatable, Identifiable {
   /// The bare name inside the captures folder. A row's trash removes the capture by it.
   package let fileName: String
   /// The file, for the thumbnail. nil without a captures folder.
   package let file: URL?
-  /// Set for a video: its recorded length.
   package let video: Duration?
   package let source: String?
 
