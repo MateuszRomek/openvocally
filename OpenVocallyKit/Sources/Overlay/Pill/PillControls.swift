@@ -9,27 +9,27 @@ struct PillControls: View {
   let isStill: Bool
   let isPointerInside: Bool
   let actions: PillActions
-  @State private var hovered: String?
+  @State private var hover = SoleHover<String>()
 
   var body: some View {
     HStack(spacing: 0) {
       switch drawing.scene.video?.face {
       case .discardQuestion:
         PillButton(
-          "Discard recording", isStill: isStill, highlightsHover: isPointerInside, hovered: $hovered,
+          "Discard recording", isStill: isStill, highlightsHover: isPointerInside, hover: $hover,
           action: actions.discard
         )
         .frame(width: OverlayMetrics.pillDiscardWidth)
         PillButton(
-          "Keep recording", isStill: isStill, highlightsHover: isPointerInside, hovered: $hovered,
+          "Keep recording", isStill: isStill, highlightsHover: isPointerInside, hover: $hover,
           action: actions.keep)
       case let face?:
         PillButton(
-          "Stop recording", isStill: isStill, highlightsHover: false, hovered: $hovered, action: actions.stop
+          "Stop recording", isStill: isStill, highlightsHover: false, hover: $hover, action: actions.stop
         )
         .accessibilityAction(named: "Discard recording", actions.trash)
         if face == .controls {
-          PillButton("Discard recording", isStill: isStill, hovered: $hovered, action: actions.trash)
+          PillButton("Discard recording", isStill: isStill, hover: $hover, action: actions.trash)
             .frame(width: OverlayMetrics.pillTrashWidth)
         }
       case nil: Color.clear
@@ -50,23 +50,23 @@ private struct PillButton: View {
   let isStill: Bool
   let highlightsHover: Bool
   let action: () -> Void
-  @Binding var hovered: String?
+  @Binding var hover: SoleHover<String>
 
   init(
-    _ title: String, isStill: Bool, highlightsHover: Bool = true, hovered: Binding<String?>,
+    _ title: String, isStill: Bool, highlightsHover: Bool = true, hover: Binding<SoleHover<String>>,
     action: @escaping () -> Void
   ) {
     self.title = title
     self.isStill = isStill
     self.highlightsHover = highlightsHover
-    _hovered = hovered
+    _hover = hover
     self.action = action
   }
 
   var body: some View {
     Button(action: action) { Color.clear }
-      .buttonStyle(Lightened(isStill: isStill, isHovered: hovered == title && highlightsHover))
-      .onHover { if $0 { hovered = title } else if hovered == title { hovered = nil } }
+      .buttonStyle(Lightened(isStill: isStill, isHovered: hover.current == title && highlightsHover))
+      .onHover { hover.report(title, isOn: $0) }
       .help(title)
       .accessibilityLabel(title)
   }
