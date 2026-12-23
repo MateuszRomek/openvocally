@@ -39,7 +39,7 @@ import Testing
     }
   }
 
-  @Test(arguments: PillSample.failures)
+  @Test(arguments: DictationFailureReason.shown)
   func `every failure fits its pill on one line`(reason: DictationFailureReason) throws {
     try Self.expectOneLine(Self.drawing([Self.recording, .dictation(.failed(reason))]))
   }
@@ -47,6 +47,14 @@ import Testing
   @Test func `the manual paste prompt fits its pill on one line`() throws {
     let deadline = HostTime.now().advanced(by: .seconds(10))
     try Self.expectOneLine(Self.drawing([Self.recording, .dictation(.awaitingManualPaste(until: deadline))]))
+  }
+
+  @Test func `the warm-up measures every width the pill's copy needs`() {
+    PillCopyWidths.prewarm()
+    let warm = PillCopyWidths.measured
+    for sample in PillSample.voice + PillSample.notices { _ = sample.drawing }
+    #expect(PillCopyWidths.measured == warm)
+    #expect(warm.count == DictationFailureReason.shown.count + 2)
   }
 
   static func expectOneLine(_ drawing: PillDrawing) throws {

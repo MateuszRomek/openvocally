@@ -105,10 +105,13 @@ extension PillContent {
 /// The widths of the pill's fixed copy. The first measurement of each kind takes 3 to 6 ms on the
 /// main actor, so the host takes them all before the first press.
 @MainActor enum PillCopyWidths {
-  private static var measured: [String: CGFloat] = [:]
+  private(set) static var measured: [String: CGFloat] = [:]
 
   static func prewarm() {
-    for sample in PillSample.voice + PillSample.notices { _ = sample.drawing }
+    let notices = [Notice.manualPaste(until: .now())] + DictationFailureReason.shown.map(Notice.failure)
+    for content in [.connecting] + notices.map({ PillContent.notice($0.alert()) }) {
+      _ = content.restingWidth
+    }
   }
 
   fileprivate static func width(of content: some View, saying copy: String) -> CGFloat {

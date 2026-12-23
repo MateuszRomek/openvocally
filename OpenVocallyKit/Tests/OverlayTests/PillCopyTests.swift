@@ -34,6 +34,7 @@ struct PillCopyTests {
 
   @Test func `a cancel has no copy`() {
     #expect(DictationFailureReason.aborted.overlayMessage?.description == nil)
+    #expect(!DictationFailureReason.shown.contains(.aborted))
   }
 
   @Test(arguments: [
@@ -55,6 +56,7 @@ struct PillCopyTests {
   func `each failure has its copy`(reason: DictationFailureReason, copy: String) {
     #expect(reason.overlayMessage?.description == copy)
     #expect(Notice.failure(reason).alert().message == copy)
+    #expect(DictationFailureReason.shown.contains(reason))
   }
 
   @Test func `manual paste asks for command V with a countdown`() {

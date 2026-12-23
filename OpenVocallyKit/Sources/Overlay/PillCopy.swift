@@ -37,6 +37,14 @@ extension Notice {
 }
 
 extension DictationFailureReason {
+  /// Every reason with an overlay line.
+  static let shown: [DictationFailureReason] = [
+    .microphonePermissionDenied, .captureError(.noInputDevice), .captureError(.startTimedOut),
+    .captureError(.stopTimedOut), .captureError(.deviceLost), .captureError(.captureFailed),
+    .transcriptionError, .noSpeech, .modelNotInstalled, .pasteNotSupported, .pastePermissionDenied,
+    .pasteRuntimeError, .nothingToPaste, .manualPasteExpired,
+  ]
+
   /// The overlay line for this failure, nil for a cancel, which shows nothing.
   var overlayMessage: StaticString? {
     switch self {
