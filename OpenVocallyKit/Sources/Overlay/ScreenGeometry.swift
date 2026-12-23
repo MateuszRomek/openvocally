@@ -25,6 +25,19 @@ extension ScreenGeometry {
   }
 }
 
+/// A connected display, keyed by its Core Graphics display ID.
+struct OverlayDisplay: Sendable {
+  let id: CGDirectDisplayID
+  let screen: ScreenGeometry
+
+  @MainActor static func connected() -> [OverlayDisplay] {
+    NSScreen.screens.compactMap { screen in
+      let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
+      return number.map { OverlayDisplay(id: $0.uint32Value, screen: ScreenGeometry(screen)) }
+    }
+  }
+}
+
 enum MenuBarPresence {
   /// The displays that have a menu bar, from `ordered` with the primary display first. Without
   /// separate Spaces only the primary display has one.
