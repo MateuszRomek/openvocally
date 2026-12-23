@@ -24,7 +24,23 @@ struct PillPlacementTests {
     let first = try #require(Self.island.visiblePill(width: 98, emerged: 0.0001))
     #expect(first.height == 36)
     #expect(first.minY >= 0 && first.maxY <= 47.5)
+    #expect(first.minX >= -35 && first.maxX <= 35)
+    #expect(first.width.rounded() == 36)
     #expect(Self.island.visiblePill(width: 98, emerged: 1) == CGRect(x: -49, y: 55.5, width: 98, height: 36))
+  }
+
+  @Test(arguments: [36, 79, 98, 260] as [CGFloat])
+  func `no pill shows beside the island until it is clear of it`(width: CGFloat) throws {
+    for step in 1...120 {
+      let emerged = CGFloat(step) / 100
+      let pill = try #require(Self.island.visiblePill(width: width, emerged: emerged))
+      #expect(pill.width <= width)
+      if pill.minY < Self.island.origin { #expect(pill.minX >= -35 && pill.maxX <= 35, "at \(emerged)") }
+    }
+  }
+
+  @Test func `a spring that swings past hidden leaves the pill where it hides`() {
+    #expect(Self.island.top(emerged: -0.1) == Self.island.hiddenTop)
   }
 
   @Test func `without a housing the pill comes from the top edge and rests 8 under the menu bar`() {

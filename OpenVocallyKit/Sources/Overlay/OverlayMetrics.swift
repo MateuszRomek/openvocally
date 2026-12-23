@@ -18,6 +18,35 @@ public enum OverlayMetrics {
   static let pillHeight: CGFloat = 36
   /// Between the resting pill and the housing or menu bar above it.
   static let pillGap: CGFloat = 8
+  static let pillInset: CGFloat = 16
+  static let pillVideoInset: CGFloat = 14
+  static let pillDot: CGFloat = 9
+  static let pillDotSlot: CGFloat = 16
+  static let pillVideoSlot: CGFloat = 54
+  static let pillVideoWidth = pillDotSlot + pillVideoSlot + 2 * pillVideoInset
+  static let pillTrashWidth: CGFloat = 32
+  static let pillDiscardWidth: CGFloat = 55
+  static let pillDiscardFill = 0.22
+  static let pillCheckWidth: CGFloat = 2.4
+  static let pillCheckStroke = StrokeStyle(
+    lineWidth: pillCheckWidth, lineCap: .round, lineJoin: .round)
+  static let pillCountdownDrop: CGFloat = 12
+  static let pillCountdownLift: CGFloat = 2.5
+  static let pillMark = CGSize(width: 47, height: 22)
+  /// Room for the widest pill, or for a recording pill with its open list and their shadows.
+  static let pillCanvas = CGSize(width: 520, height: 270)
+  static let pillRim = 0.13
+  static let pillRimContrast = 0.6
+  static let pillRimWidth: CGFloat = 0.5
+  static let pillRimWidthContrast: CGFloat = 1
+  static let pillShadow = 0.28
+  static let pillShadowRadius: CGFloat = 10
+  static let pillShadowDrop: CGFloat = 4
+  static let pillTrash = 0.7
+  static let pillHovered = 0.08
+  static let pillPressed = 0.16
+  /// The voice mark while it transcribes under Reduce Motion.
+  static let pillStillWorking = 0.55
   /// macOS reports a Dynamic Island as a notch. An island is about 70 wide, a notch about 185.
   static let islandMaxWidth: CGFloat = 120
 

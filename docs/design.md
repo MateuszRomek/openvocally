@@ -36,7 +36,7 @@ make onboarding STEP=overlay                               # opens it on one ste
 make onboarding FRESH=1                                    # with an empty model folder (.build/onboarding-models): the welcome starts the Parakeet v3 download
 ```
 
-Sections are `type`, `spacing`, `radius`, `color`, `surface`, `options`, `components`, `panels` and `motion`. Each section below matches one gallery section; Icon size renders in the `radius` section. Screenshots are not committed because they go stale. Open the gallery to see the current rendering.
+Sections are `type`, `spacing`, `radius`, `color`, `surface`, `options`, `components`, `panels`, `motion` and the pill sections. Each section below matches one gallery section; Icon size renders in the `radius` section. Screenshots are not committed because they go stale. Open the gallery to see the current rendering.
 
 Each column hosts its views with a forced `NSAppearance`, so system colors, materials and glass resolve the way they do in a real window. Reduce Transparency is different. Materials and Liquid Glass read it from the system, and no view can force it. To check the fallback, turn it on in System Settings › Accessibility › Display and reopen the gallery. The gallery prints the current Reduce Transparency, Increase Contrast and Reduce Motion settings at the top.
 
@@ -86,6 +86,7 @@ SF Pro through the system text styles. Do not ship a custom UI font (rule 1). ma
 | `overlayLabel` | 12 medium | Status word in the overlay |
 | `overlayGlyph` | 11 semibold | SF Symbols in the overlay |
 | `captureBadge` | 11 medium, monospaced digits | A video's length over its capture tile |
+| `dropCount` | 14 semibold, rounded, monospaced digits | The number of captures in the drop beside the dictation pill |
 
 Sizes are the HIG macOS text style table, quoted in section 3 of the research note. Avoid Ultralight, Thin and Light at these sizes.
 
@@ -180,6 +181,16 @@ Use `.motion(.content, value: phase)`. It plays the token's Reduce Motion varian
 | `onboardingExit` | ease-out curve (0.23, 1, 0.32, 1), 0.18 s | 0.15 s fade | The onboarding step leaving (to the leading side, or the trailing side going Back), faster than the next one enters (emil-design-eng, asymmetric timing). |
 | `hoverExpand` | spring, response 0.3, damping 1.0 | 0.15 s fade; the Stop wing widens with no animation | A control widening in place on hover to show more, such as the capture Stop wing showing "Stop recording" and its trash. No bounce, so the shape never overshoots the fixed panel (capture design review). |
 | `collapse` | ease-out, 0.2 s | 0.15 s ease-out | A removed row fading out while the rows under it close the gap, such as a capture trashed from the pill's list. |
+| `pillEnter` | spring, duration 0.4, bounce 0.24 | none on a key press or on a new display, which is every entry | The dictation pill flows out of the notch, the island or the top edge. |
+| `pillExit` | spring, duration 0.28, bounce 0 | 0.2 s crossfade, none on a key press | The pill goes back in. No overshoot, so it never comes out again. |
+| `pillResize` | spring, duration 0.38, bounce 0.2 | 0.2 s crossfade between the two shapes | The pill's width follows its form: voice, connecting, video, check or notice. |
+| `pillSwap` | ease-out, 0.2 s, with `PillSwap` (fade, 6 pt blur, 0.9 scale) | 0.2 s crossfade | The pill's content changes in place, and the drop's number gives way to the list. |
+| `pillHover` | ease-out, 0.14 s | 0.15 s crossfade | The red dot squares off into Stop and the trash appears under the pointer. |
+| `pillCheck` | ease-out, 0.26 s after 0.04 s | drawn at once | The checkmark draws while the pill shrinks around it. |
+| `dropLeave` | spring, duration 0.5, bounce 0.3 | 0.2 s crossfade | The drop leaves the pill with the first capture. The small shape takes more bounce than the pill. |
+| `dropReturn` | spring, duration 0.3, bounce 0 | 0.2 s crossfade | The drop flows back with the last capture, faster than it left. |
+| `dropCount` | ease-out, 0.24 s | 0.2 s crossfade | The number rolls. The drop itself stands still. |
+| `listUnfold` | spring, duration 0.36, bounce 0.14 | 0.2 s crossfade | The drop opens into the list and follows its rows. |
 | `lift` | ease-out, 0.12 s | none | A capture tile lifting 1 pt with a shadow under the pointer. Fast enough to follow the pointer along a row; decoration, so instant under Reduce Motion (captures view lab). |
 
 Under Reduce Motion, views that move or resize switch to an opacity transition, and the meter bars freeze. A test fails if a token other than the decoration and `keyboard` has no Reduce Motion variant.
@@ -206,6 +217,26 @@ The dictation notch (`NotchFrameView`), the overlay every dictation shows, draws
 | `canvas` | 600 by 180 | The fixed panel the notch animates inside, one per display |
 | `barCount`, `barWidth`, `barSpacing` | 16, 2, 2 | The meter bars |
 | `barMinHeight`, `barMaxHeight` | 3, 16 | A silent and a full bar |
+
+### The dictation pill
+
+`PillView` draws the pill and its drop from one `PillDrawing`, a `NotchCore` frame resolved with what the pill held before, so an exit still shows it. Only the Design Gallery uses it today. The scene's `form` sets the width, never the motion cue, so the pill is 98 pt wide from a video's first frame to its end.
+
+- **Where it starts.** `PillPlacement`: cut by a notch's lower edge, whole behind a Dynamic Island, or above the top edge of a display with neither. Until the pill is clear of an island it is never wider than the island. Content comes out from under the housing, never over it.
+- **How it moves.** Each value has its own spring: how far the pill has emerged, its width, how far the drop is out and the list's size. An interrupted spring keeps its velocity. A settled pill redraws nothing but the voice mark.
+- **What is instant.** The content after a key press is at full opacity in its first frame. Under Reduce Motion so is the pill.
+- **Discarding a video.** The trash turns the pill into two answers, Discard and Keep. "Discard recording?" does not fit 98 pt, and a pill that grows under the pointer is not calm. Keep takes the trash's place, so a double click loses nothing. VoiceOver reads the question.
+- **Increase Contrast.** The rim goes from a 0.5 pt hairline at 13 % white to 1 pt at 60 %.
+
+| Value | pt | Meaning |
+| --- | --- | --- |
+| `pillHeight`, `pillGap` | 36, 8 | The pill, and the gap above it and beside it |
+| `pillMark` | 47 by 22 | The voice mark: nine 3 pt bars |
+| `pillInset`, `pillVideoInset` | 16, 14 | Side padding of the pill: 79 pt with a voice, 98 pt with a video |
+| `pillDot`, `pillDotSlot`, `pillVideoSlot` | 9, 16, 54 | The red dot, its room, and the place the voice, the clock and the trash share |
+| `pillTrashWidth`, `pillDiscardWidth` | 32, 55 | The click areas at the pill's ends |
+| `pillCountdownDrop`, `pillCountdownLift` | 12, 2.5 | The manual paste line below the text, and the text's shift up |
+| `pillCanvas` | 520 by 270 | The fixed area the pill and its open list move inside |
 
 One shape stays mounted at every level: hidden, it sits inside the hardware notch, so appearing and hiding grow out of and back into the camera housing. Strip content sits beside the camera in two equal wings: a mic or result glyph on the left, the meter or status word on the right. Notices drop below the camera.
 
@@ -239,6 +270,8 @@ Ready-made views in the `DesignSystem` module, built only from the tokens on thi
 | `CaptureScrim(area:tooSmall:mode:dimmed:flash:…)` | The capture overlay on one display, while dictating | Dims the screen and cuts out the dragged area with an edge and a black hairline outside it, so a white edge reads on a white window. Every value comes from `CaptureStyle.resolve(_:increasedContrast:reduceTransparency:)`: white edge for a screenshot, system red for a video. A pulled-in edge stays a hairline inside the bezel. While a video records, the same view with `dimmed: false` keeps only the red edge. The area never animates, since it follows the pointer. A screenshot flashes its area at `flashPeak` and fades over `flashFade`; under Reduce Motion it holds for `flashHoldReduced` with no fade. Increase Contrast darkens the dim and thickens the edge and hairline; the panels pass the system setting through `increasedContrast:`, since their hosting views miss it. The panels never take focus and are left out of every capture. |
 | `CapturePointerLabel(mode:keyLabel:pointer:area:…)` | The capture mode, at the pointer | A dark "Screenshot" or a red "Video" with the mode's icon, then the user's Capture key and the other mode's icon, quieter. A drag adds its size, or "Too small", in a chip on the label's far side from the pointer. The label sits below and right of the pointer and flips to the other side near a display edge; the chip's room always counts, so starting a drag never moves it. It is as wide in either mode. It never animates: it answers a key used many times a day. Increase Contrast adds a border, an opaque fill and full-strength hints; Reduce Transparency makes the dark fill opaque. Every value is a `CaptureStyle` token. Renders with `CaptureScrim` in the flagged `capture-scrim` gallery section. |
 | `CapturePill(_:hovering:remove:…)` | What a dictation will paste besides its text, under the notch while the Capture key is on | One line on the notch's black: the latest capture's thumbnail (a video's poster with ▶ on a 55 % black dot) and the count of all captures. The pill is for the list: a click does nothing and VoiceOver's press opens the list. Hovering springs it open (`hoverExpand`) into a 280 pt list of 40 pt rows: a 32 pt thumbnail in a 56 pt slot, "N · Source" or "N · Recording · 0:42", and a ghost trash that turns red on hover; five rows, then it scrolls. Trash takes the capture out of the dictation; the row collapses with `collapse`. Every literal is a `CapturePillStyle` token from the capture polish lab. While a video records, `CaptureStopWing` takes its place. Renders in its own flagged `capture-pill` gallery section. |
+| `PillView` (via `PillPreview(_:on:)`) | The dictation pill and its drop, drawn from one `PillDrawing` | See [The dictation pill](#the-dictation-pill). It reports the shapes it draws through `onShapes`, so a panel takes clicks only there. The pill and the drop are one hover area each, the open list included. Renders in the `pill`, `pill-video`, `pill-captures`, `pill-notices` and `pill-reduce-motion` gallery sections. |
+| `CaptureDropList(_:hoveredRow:reduceMotion:remove:)` | The captures in the opened drop beside the pill | 172 pt wide, 40 pt rows: a 46 by 30 pt thumbnail, the source and a video's length. The row under the pointer lightens by 10 % white and trades the length for its trash. Four rows, then it scrolls, and the fifth row's edge says so. VoiceOver reads a row like a capture tile and has a Remove action. Every literal is a `CaptureDropListStyle` value. |
 | `CaptureRow(count:tiles:)`, `CaptureTile(image:aspect:kind:number:source:missing:…)` | A transcript's captures under its text in the Transcripts detail | "Captures · N", then one row in capture order that bleeds to the pane edges and fades 48 pt at each end that hides content by masking the content. `aspect` sizes a tile before its image loads, so the row never shifts. Tiles are 96 pt high with the image's aspect kept between 64 and 267 pt wide, captioned "N · Source" (the number alone under 80 pt). A video has a "▶ 0:42" badge; a missing file is a quiet "File deleted" tile. Hover lifts 1 pt (`Motion.lift`), the focus ring is instant. Every value is a `CaptureTileStyle` token. Renders in the flagged `capture-strip` gallery section. |
 | `CaptureStopWing(since:keyLabel:…)` | The Stop control of a recording video, in the capture pill's place | A red square and the timer; on hover it springs wider (0.3 s, no bounce) with "Stop recording", the Capture key and a trash button that asks before it discards. Its panel is sized for the widest state and takes clicks only on the shape, so nothing shifts. Reduce Motion widens it without the spring. Renders in the flagged `capture-stop-wing` gallery section. |
 | `IconButton(_:systemImage:action:)` | Quiet icon-only actions beside a `CopyButton`, such as Delete and Close in a detail header | A secondary symbol with the title as its help tag and label; shrinks under `press`, or dims under Reduce Motion, like the copy button. |

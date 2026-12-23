@@ -36,6 +36,12 @@
         CapturePill(Self.items(2), forcesOpen: true, forcesTrash: "1")
         SectionHeader(title: "Seven captures", detail: "Five rows, then it scrolls")
         CapturePill(Self.items(7, latestVideo: true), forcesOpen: true)
+        SectionHeader(title: "List beside the pill", detail: "Rest, row hovered, more than four")
+        ForEach([(2, nil), (3, "2"), (6, nil)] as [(Int, String?)], id: \.0) { count, hovered in
+          CaptureDropList(Self.items(count, latestVideo: true), hoveredRow: hovered, reduceMotion: false)
+            .surface(.notch, in: Radius.panel.shape)
+            .environment(\.colorScheme, .dark)
+        }
       }
     }
   }
