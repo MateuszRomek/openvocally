@@ -116,10 +116,11 @@ package struct PillScene: Sendable, Equatable {
     if case .voice(let voice) = lead { !voice.isLive } else { false }
   }
 
-  package var takesPointer: Bool {
-    guard case .voice(let voice) = lead, voice.isLive else { return false }
-    return video != nil || drop != nil
+  package var isLive: Bool {
+    if case .voice(let voice) = lead { voice.isLive } else { false }
   }
+
+  package var takesPointer: Bool { isLive && (video != nil || drop != nil) }
 
   package var footprint: Footprint {
     switch lead {

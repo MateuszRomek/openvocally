@@ -28,6 +28,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
   private var tick: Task<Void, Never>?
   private var follow: Task<Void, Never>?
   private var check: Task<Void, Never>?
+  /// Runs while the pill keeps the pointer although nothing is left to press.
+  private var hold: Task<Void, Never>?
   /// The cursor in global screen points, swappable so a Debug harness can aim at a display
   /// without moving the real cursor.
   private let pointer: @MainActor () -> CGPoint
@@ -189,19 +191,44 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
     guard core.scene.takesPointer else {
       thumbnails.stop()
       forgetImages()
-      guard watch.isRunning else { return }
-      watch.stop()
-      takePointer()
-      return
+      return letPointerGo()
     }
     thumbnails.load(core.scene.drop?.captures ?? [])
-    guard !watch.isRunning else { return takePointer() }
+    guard !watch.isRunning || hold != nil else { return takePointer() }
+    hold?.cancel()
+    hold = nil
     watch.start { [weak self] in self?.pointerMoved() }
     pointerMoved()
   }
 
+  /// When the last thing to press goes on a click, the second click of a double click would land in
+  /// the app below. So a live pill keeps the pointer until it leaves the shape or can no longer
+  /// double-click.
+  private func letPointerGo() {
+    guard watch.isRunning else { return }
+    guard core.scene.isLive, isPointerTaken else { return stopWatching() }
+    guard hold == nil else { return takePointer() }
+    hold = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(NSEvent.doubleClickInterval))
+      guard !Task.isCancelled else { return }
+      self?.stopWatching()
+    }
+    takePointer()
+  }
+
+  private func stopWatching() {
+    hold?.cancel()
+    hold = nil
+    watch.stop()
+    takePointer()
+  }
+
+  private var isPointerTaken: Bool {
+    shownOn.flatMap { panels[$0] }.map { !$0.panel.ignoresMouseEvents } ?? false
+  }
+
   private func forgetImages() {
-    guard core.scene == .hidden, !panels.values.contains(where: { $0.shapes != .none }) else { return }
+    guard core.scene.drop == nil, !panels.values.contains(where: { $0.shapes.drop != nil }) else { return }
     thumbnails.clear()
   }
 
@@ -211,6 +238,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
   func pointerMoved() {
     guard watch.isRunning, !isPressed() else { return }
     lastPointer = pointer()
+    guard hold == nil else { return takePointer() }
     let target = targetUnderPointer
     let left = hovered
     hovered = target
@@ -231,7 +259,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
     let isOn = watch.isRunning
     guard !isOn || !isPressed() else { return }
     let point = isOn ? pointer() : nil
-    for (id, panel) in panels { panel.takePointer(at: id == shownOn ? point : nil) }
+    for (id, panel) in panels { panel.takePointer(at: id == shownOn ? point : nil, lights: hold == nil) }
+    if hold != nil, !isPointerTaken { stopWatching() }
   }
 
   private func scheduleTick() {
@@ -460,15 +489,17 @@ struct OverlayDisplay: Sendable {
     CGPoint(x: point.x - panel.frame.minX, y: panel.frame.maxY - point.y)
   }
 
-  /// `point` is in global screen points, nil when the pointer is not this panel's to take.
-  func takePointer(at point: CGPoint?) {
+  /// `point` is in global screen points, nil when the pointer is not this panel's to take. `lights`
+  /// tells the pill where it is, so what is there lights up.
+  func takePointer(at point: CGPoint?, lights: Bool) {
     let location = point.map(inView).flatMap { shapes.target(at: $0) == nil ? nil : $0 }
     let takes = location != nil
     if panel.ignoresMouseEvents == takes {
       panel.ignoresMouseEvents = !takes
       relay.follow(takes, in: hosting)
     }
-    if model.pointer != location { model.pointer = location }
+    let lit = lights ? location : nil
+    if model.pointer != lit { model.pointer = lit }
   }
 
   func place(on screen: ScreenGeometry, fallbackMenuBarHeight: CGFloat) {

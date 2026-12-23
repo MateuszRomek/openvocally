@@ -166,19 +166,24 @@ extension PillWindowTests {
     }
 
     @Test func `a mark that is fading out when its delay ends never starts the sweep`() async throws {
-      let desk = Desk()
-      defer { desk.window.close() }
-      _ = try await desk.release()
-      try await Task.sleep(for: OverlayMetrics.pillWorkDelay - .milliseconds(100))
-      guard desk.sinceRelease < OverlayMetrics.pillWorkDelay else { return }
-      desk.player.send(.dictation(.complete))
-      while desk.sinceRelease < OverlayMetrics.pillWorkDelay + .milliseconds(400) {
-        #expect(Self.sweep(in: desk.window) == nil)
-        try await Task.sleep(for: .milliseconds(10))
+      try await Self.untilSeen(1) {
+        let desk = Desk()
+        defer { desk.window.close() }
+        _ = try await desk.release()
+        try await Task.sleep(for: OverlayMetrics.pillWorkDelay - .milliseconds(100))
+        guard desk.sinceRelease < OverlayMetrics.pillWorkDelay else { return 0 }
+        desk.player.send(.dictation(.complete))
+        var looks = 0
+        while desk.sinceRelease < OverlayMetrics.pillWorkDelay + .milliseconds(400) {
+          #expect(Self.sweep(in: desk.window) == nil)
+          looks += 1
+          try await Task.sleep(for: .milliseconds(10))
+        }
+        desk.player.send(.dictation(.idle))
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(desk.drawn.isEmpty)
+        return looks
       }
-      desk.player.send(.dictation(.idle))
-      try await Task.sleep(for: .milliseconds(400))
-      #expect(desk.drawn.isEmpty)
     }
 
     @Test(arguments: [false, true])
