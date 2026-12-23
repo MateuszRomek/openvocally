@@ -183,7 +183,9 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
           recordings: archive.sink)))
     self.pipeline = pipeline
     captureFeature.attach(hotkeys: hotkeys, pipeline: pipeline)
-    pipelineRun = Task.detached { await pipeline.run() }
+    // The user waits for it. At the default priority the model's many short CPU steps compete with
+    // other apps' work, and on a busy Mac the text came 20 to 30 ms later. A child task cannot raise it.
+    pipelineRun = Task.detached(priority: .userInitiated) { await pipeline.run() }
 
     for await update in pipeline.updates {
       captureFeature.didUpdate(update)

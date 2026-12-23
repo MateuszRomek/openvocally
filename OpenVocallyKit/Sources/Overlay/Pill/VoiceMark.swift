@@ -4,9 +4,8 @@ import SwiftUI
 
 /// The voice leaves the middle and travels outward, one bar after the other.
 ///
-/// A drawing in this process slows the speech model that runs beside it. So from the release on the
-/// mark holds its last bars and draws nothing, and a wait that gets long is animated by the render
-/// server (`VoiceSweep`).
+/// From the release on the mark holds its last bars and draws nothing. A wait that gets long is
+/// animated by the render server (`VoiceSweep`).
 struct VoiceMark: View {
   enum Phase: Equatable {
     case listening, working

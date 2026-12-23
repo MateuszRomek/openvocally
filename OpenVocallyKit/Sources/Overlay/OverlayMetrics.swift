@@ -41,7 +41,7 @@ enum OverlayMetrics {
   static let pillGlowFrom = 0.25
   static let pillGlowRadius: CGFloat = 4
   /// How long the voice mark holds still after the release. A short dictation pastes in 150 to
-  /// 250 ms and must not pay for a drawing. A model that takes up to 500 ms still shows it works.
+  /// 250 ms, before any wave starts. A model that takes up to 500 ms still shows it works.
   static let pillWorkDelay = Duration.milliseconds(300)
   /// The bars between two waves of the sweep.
   static let pillWorkRest = 0.4
