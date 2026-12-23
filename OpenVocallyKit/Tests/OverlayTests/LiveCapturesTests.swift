@@ -151,7 +151,7 @@ import Testing
     await desk.film()
     desk.live.perform(.stopVideo)
     await desk.film()
-    desk.videos[0].onEnd()
+    for _ in 0..<2 { desk.videos[0].onEnd() }
     desk.videos[0].onStart(.now)
     await desk.settle()
     #expect(desk.events == Self.filming + [.video(.ended)] + Self.filming)
@@ -166,6 +166,17 @@ import Testing
     desk.videos[0].onStart(Self.started)
     await desk.settle()
     #expect(desk.events == [.video(.picked), .video(.ended)])
+  }
+
+  @Test func `a video whose save fails ends once, however often it reports its end`() async {
+    let desk = Desk()
+    await desk.film()
+    for _ in 0..<2 {
+      desk.videos[0].onEnd()
+      await desk.settle()
+    }
+    #expect(desk.events == Self.filming + [.video(.ended)])
+    #expect(!desk.live.isRecordingVideo)
   }
 
   @Test func `a row's trash takes its file out of the session`() {

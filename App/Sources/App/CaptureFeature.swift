@@ -131,15 +131,14 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
       let seconds = UserDefaults.standard.double(forKey: "captureVideoCap")
       if seconds > 0 { cap = .seconds(seconds) }
     #endif
-    let end = CaptureVideoEnd(onEnd)
-    let recorder = VideoRecorder(selection, cap: cap, onStart: onStart, onEnd: { end() })
+    let recorder = VideoRecorder(selection, cap: cap, onStart: onStart, onEnd: onEnd)
     let task = pipeline.addVideo(
       to: session, source: selection.source,
       record: { url in try await recorder.record(to: url, selectedAt: selectedAt) })
     Task {
-      let saved = await task.value != nil
-      end.saveFinished(saved: saved)
-      guard saved, let stoppedAt = recorder.stoppedAt else { return }
+      // The recorder reports no end for a video that fails before it records.
+      guard await task.value != nil else { return onEnd() }
+      guard let stoppedAt = recorder.stoppedAt else { return }
       VideoRecorder.sealed(since: stoppedAt)
     }
     return recorder

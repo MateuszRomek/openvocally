@@ -143,27 +143,3 @@ public final class CaptureVideoRun: Sendable {
     guard !discarded.withLock({ $0 }) else { throw Discarded() }
   }
 }
-
-/// A video's end, run at most once. The recorder reports its own end, but a video that fails
-/// before it records reports none, so the video's save task ends it too.
-public final class CaptureVideoEnd: Sendable {
-  private let ended = Mutex(false)
-  private let action: @Sendable () -> Void
-
-  public init(_ action: @escaping @Sendable () -> Void) {
-    self.action = action
-  }
-
-  public func callAsFunction() {
-    let first = ended.withLock { ended in
-      defer { ended = true }
-      return !ended
-    }
-    if first { action() }
-  }
-
-  /// The video's save task finished; a failed one ends the video if nothing else did.
-  public func saveFinished(saved: Bool) {
-    if !saved { self() }
-  }
-}
