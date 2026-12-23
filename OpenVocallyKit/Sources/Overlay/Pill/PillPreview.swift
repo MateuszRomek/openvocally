@@ -30,9 +30,9 @@ public struct PillSample: Identifiable, Sendable {
 
 extension PillSample {
   private static let press: [NotchEvent] = [.dictation(.starting(.pushToTalk))]
-  private static let recording = press + [.dictation(.recording(.pushToTalk))]
+  private static let records = press + [.dictation(.recording(.pushToTalk))]
   private static var filming: [NotchEvent] {
-    recording + [.video(.picked), .video(.started(firstFrameAt: .now.addingTimeInterval(-83)))]
+    records + [.video(.picked), .video(.started(firstFrameAt: .now.addingTimeInterval(-83)))]
   }
 
   private static let captures: [CaptureTally.Item] = [
@@ -46,12 +46,14 @@ extension PillSample {
 
   private static func holding(_ count: Int) -> NotchEvent { .captures(Array(captures.prefix(count))) }
 
+  static let recording = PillSample(id: "Recording", events: records)
+
   public static let voice: [PillSample] = [
     PillSample(id: "Hidden", events: []),
-    PillSample(id: "Recording", events: recording),
+    recording,
     PillSample(id: "Connecting", events: press + [.tick]),
-    PillSample(id: "Transcribing", events: recording + [.dictation(.transcribing)]),
-    PillSample(id: "Pasted", events: recording + [.dictation(.complete)]),
+    PillSample(id: "Transcribing", events: records + [.dictation(.transcribing)]),
+    PillSample(id: "Pasted", events: records + [.dictation(.complete)]),
   ]
 
   /// The clocks run from the moment these are read.
@@ -66,12 +68,12 @@ extension PillSample {
   }
 
   public static let drop: [PillSample] = [
-    PillSample(id: "One capture", events: recording + [holding(1)]),
-    PillSample(id: "Six captures", events: recording + [holding(6)]),
-    PillSample(id: "One listed", events: recording + [holding(1), .hover(.drop)]),
+    PillSample(id: "One capture", events: records + [holding(1)]),
+    PillSample(id: "Six captures", events: records + [holding(6)]),
+    PillSample(id: "One listed", events: records + [holding(1), .hover(.drop)]),
     PillSample(
-      id: "Three listed, row hovered", events: recording + [holding(3), .hover(.drop)], hoveredRow: "2"),
-    PillSample(id: "Six listed", events: recording + [holding(6), .hover(.drop)]),
+      id: "Three listed, row hovered", events: records + [holding(3), .hover(.drop)], hoveredRow: "2"),
+    PillSample(id: "Six listed", events: records + [holding(6), .hover(.drop)]),
   ]
 
   static let failures: [DictationFailureReason] = [
@@ -85,11 +87,11 @@ extension PillSample {
   public static var notices: [PillSample] {
     let deadline = HostTime.now().advanced(by: .seconds(7))
     return [
-      PillSample(id: "Manual paste", events: recording + [.dictation(.awaitingManualPaste(until: deadline))])
+      PillSample(id: "Manual paste", events: records + [.dictation(.awaitingManualPaste(until: deadline))])
     ]
       + failures.map { reason in
         PillSample(
-          id: reason.overlayMessage?.description ?? "", events: recording + [.dictation(.failed(reason))])
+          id: reason.overlayMessage?.description ?? "", events: records + [.dictation(.failed(reason))])
       }
   }
 }
@@ -136,8 +138,8 @@ public enum PillStage: String, CaseIterable, Sendable {
       switch self {
       case .notch:
         UnevenRoundedRectangle(
-          bottomLeadingRadius: OverlayMetrics.notchHiddenRadii.bottom,
-          bottomTrailingRadius: OverlayMetrics.notchHiddenRadii.bottom
+          bottomLeadingRadius: OverlayMetrics.notchCornerRadius,
+          bottomTrailingRadius: OverlayMetrics.notchCornerRadius
         )
         .fill(Color(nsColor: .black)).frame(width: housing?.width, height: housing?.height)
       case .island:

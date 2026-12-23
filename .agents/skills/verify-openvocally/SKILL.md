@@ -35,7 +35,7 @@ Each script builds the app, launches it in the background with the arguments its
 | Dictation end to end | `make dictation-harness` or `scripts/latency/dictation-harness.sh --runs 3` | `results.jsonl` ends with a `"summary":true` line |
 | Screens of one feature | `make gallery-shots`, `make onboarding-shots`, `scripts/latency/transcripts-latency.sh --screenshots` | the script prints each PNG path |
 | Idle health | `make smoke-idle` | the script prints the settle time and the CPU percentage |
-| Notch on every display | `.agents/skills/verify-openvocally/notch-shots.sh` | the script prints each contact sheet path |
+| Pill on every display | `.agents/skills/verify-openvocally/notch-shots.sh` | the script prints each contact sheet path |
 | Overlay over full-screen apps | `.agents/skills/verify-openvocally/overlay-fullscreen.sh` | the script prints `PASS`, `FAIL` or `NOT REPRODUCED` |
 | Diagnostics export | `make diagnostics-export` | the script prints `PASS`, the log scope line and the build time |
 | Real paste into another app, in a VM | `make vm-check SCENARIO=terminal-paste` (after `make vm-golden`) | the script prints `PASS` or `FAIL` and the evidence path |
@@ -51,9 +51,9 @@ The app has no automation API. It is driven by launch arguments, read in the Deb
 - `-devDisplay main|secondary|<display id>` opens every window on that display.
 - `-designGallery YES -designGallerySection <section>` opens the Design Gallery on one section.
 - `-onboarding YES -onboardingStep <step>` opens onboarding on one step. `-modelFolder <dir>` swaps in an empty model folder.
-- `-overlayDemo YES` loops the notch through every state. Add `-overlayDemoScenario paste` to loop only a pasted dictation (starting, recording with the meter, transcribing, pasting, complete, hidden), `manualPaste` to loop only a manual paste whose countdown runs out on screen, or `pasteThenManualPaste` to alternate the two.
+- `-overlayDemo YES` loops the pill through every state. Add `-overlayDemoScenario paste` to loop only a pasted dictation (starting, recording with the meter, transcribing, pasting, complete, hidden), `manualPaste` to loop only a manual paste whose countdown runs out on screen, `pasteThenManualPaste` to alternate the two, or `recording` to keep recording with the meter, for a CPU measurement.
 - `-overlayProbe <file>` drives the overlay from a file a script rewrites, `<x> <y> <shown>`: the pointer in global screen points and 1 or 0. The overlay follows that pointer instead of the real cursor, so a script can aim at another display without moving the user's cursor. The log category is overlay-demo, and it logs `probe ready` once it reads the file.
-- `-notchProbe <file>` shows one notch scene at a time from `<x> <y> <scene>` and logs `notch probe shown <scene> display <id> window <n>`. `-notchAppearance aqua|darkAqua|highContrastAqua|highContrastDarkAqua` forces the notch's appearance and `-notchReduceMotion YES` its Reduce Motion variant.
+- `-notchProbe <file>` shows one pill scene at a time from `<x> <y> <scene>` and logs `notch probe shown <scene> display <id> window <n>`. `-notchAppearance aqua|darkAqua|highContrastAqua|highContrastDarkAqua` forces the pill's appearance and `-notchReduceMotion YES` its Reduce Motion variant.
 - `-diagnosticsExport <path>` writes the diagnostics file and quits. `-diagnosticsSecret <text>` first logs the text with default privacy, so the script can check the file leaves it out. `-diagnosticsSettings YES` shows Settings scrolled to the Support section without activating the app.
 - `-transcriptsHarness YES -seedTranscripts <rows> -harnessOutput <path>` seeds and times Transcripts. `scripts/latency/transcripts-latency.sh` builds it optimized and passes the rest.
 

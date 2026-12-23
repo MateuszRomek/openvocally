@@ -8,12 +8,12 @@
 
   /// Launch with `-overlayDemo YES` to drive the real overlay through a scripted loop instead of
   /// the hotkeys. `-overlayDemoScenario paste` or
-  /// `manualPaste` loops one dictation instead of every state, and `pasteThenManualPaste`
-  /// alternates the two.
+  /// `manualPaste` loops one dictation instead of every state, `pasteThenManualPaste`
+  /// alternates the two, and `recording` keeps recording with the meter, to measure its CPU.
   /// The pipeline never starts, so nothing is recorded or pasted.
   @MainActor enum OverlayDemo {
     private enum Scenario: String {
-      case all, paste, manualPaste, pasteThenManualPaste
+      case all, paste, manualPaste, pasteThenManualPaste, recording
     }
 
     static var isRequested: Bool {
@@ -34,6 +34,9 @@
         case .pasteThenManualPaste:
           await loopPaste(overlay)
           await loopManualPaste(overlay)
+        case .recording:
+          show(.recording(.toggle), on: overlay)
+          await feedMeter(overlay, for: .seconds(60))
         }
       }
     }
@@ -96,7 +99,7 @@
       try? await Task.sleep(for: duration)
     }
 
-    /// A waking microphone needs no call of its own on the notch: its core shows Connecting
+    /// A waking microphone needs no call of its own: the core shows Connecting
     /// once the start outlasts the delay.
     static func show(_ phase: DictationPhase, on overlay: NotchHost) {
       overlay.show(phase)
@@ -107,11 +110,11 @@
       while ContinuousClock.now - start < duration, !Task.isCancelled {
         let t = (ContinuousClock.now - start) / .seconds(1)
         let loudness = 0.5 + 0.4 * sin(t * 5)
-        overlay.meter(
-          (0..<20).map { band in
-            let centre = 1 - abs(Double(band) - 9.5) / 10
-            return Float(max(0, min(1, loudness * centre + 0.15 * sin(t * 17 + Double(band)))))
-          })
+        let bands = (0..<20).map { band in
+          let centre = 1 - abs(Double(band) - 9.5) / 10
+          return Float(max(0, min(1, loudness * centre + 0.15 * sin(t * 17 + Double(band)))))
+        }
+        overlay.meter(bands: bands, level: bands.max() ?? 0)
         try? await Task.sleep(for: .milliseconds(50))
       }
     }

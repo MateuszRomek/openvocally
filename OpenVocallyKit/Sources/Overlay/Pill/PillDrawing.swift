@@ -89,12 +89,27 @@ extension PillContent {
     case .voice(_, nil): OverlayMetrics.pillMark.width + 2 * OverlayMetrics.pillInset
     case .voice: OverlayMetrics.pillVideoWidth
     case .check: OverlayMetrics.pillHeight
-    case .connecting: Self.measure(PillWord.connecting)
-    case .notice(let activity): Self.measure(PillNotice(activity: activity))
+    case .connecting: PillCopyWidths.width(of: PillWord.connecting, saying: PillWord.connecting.text)
+    case .notice(let activity):
+      PillCopyWidths.width(of: PillNotice(activity: activity), saying: activity.accessibilityLabel)
     }
   }
+}
 
-  @MainActor private static func measure(_ content: some View) -> CGFloat {
-    NSHostingView(rootView: content).fittingSize.width.rounded(.up) + 2 * OverlayMetrics.pillInset
+/// The widths of the pill's fixed copy. The first measurement of each kind takes 3 to 6 ms on the
+/// main actor, so the host takes them all before the first press.
+@MainActor enum PillCopyWidths {
+  private static var measured: [String: CGFloat] = [:]
+
+  static func prewarm() {
+    for sample in PillSample.voice + PillSample.notices { _ = sample.drawing }
+  }
+
+  fileprivate static func width(of content: some View, saying copy: String) -> CGFloat {
+    if let width = measured[copy] { return width }
+    let width =
+      NSHostingView(rootView: content).fittingSize.width.rounded(.up) + 2 * OverlayMetrics.pillInset
+    measured[copy] = width
+    return width
   }
 }

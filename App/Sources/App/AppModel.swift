@@ -133,7 +133,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     feedback.onNotchAnchorChange { [captureFeature] in captureFeature.notchDidMove(to: $0) }
     Task {
       for await levels in capture.levels {
-        feedback.meter(levels.bands)
+        feedback.meter(levels)
         shortcuts.trialHeard(level: levels.level)
       }
     }

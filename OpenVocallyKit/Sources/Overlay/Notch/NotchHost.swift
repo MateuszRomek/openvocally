@@ -6,13 +6,13 @@ import os
 
 private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay")
 
-/// The dictation notch: one `NotchCore` and one fixed panel per display. The core decides every
+/// The dictation pill: one `NotchCore` and one fixed panel per display. The core decides every
 /// scene and how it moves; this host only delivers events and draws the frames it returns.
 @MainActor public final class NotchHost {
   private var core = NotchCore()
-  private var panels: [CGDirectDisplayID: NotchPanel] = [:]
-  private let bars = BarsModel()
-  private var meterIsLive = false
+  private var panels: [CGDirectDisplayID: PillPanel] = [:]
+  private let voice = VoiceMeter()
+  private var isRecording = false
   /// The display showing a visible scene, nil while hidden.
   private var shownOn: CGDirectDisplayID?
   private var announced: String?
@@ -28,14 +28,26 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
   private let reduceMotion: Bool?
   private let appearance: NSAppearance.Name?
   private let separateSpaces: Bool?
+  private let displays: @MainActor () -> [OverlayDisplay]
 
   /// `reduceMotion` forces the Reduce Motion variant on or off; nil follows the system.
   /// `appearance` forces the panels' appearance, such as Increase Contrast; nil follows the app.
   /// `separateSpaces` forces whether every display has a menu bar; nil follows the system.
-  public init(
+  public convenience init(
     pointer: @escaping @MainActor () -> CGPoint = { NSEvent.mouseLocation }, reduceMotion: Bool? = nil,
     appearance: NSAppearance.Name? = nil, separateSpaces: Bool? = nil
   ) {
+    self.init(
+      displays: OverlayDisplay.connected, pointer: pointer, reduceMotion: reduceMotion,
+      appearance: appearance, separateSpaces: separateSpaces)
+  }
+
+  /// `displays` lists the primary display first.
+  init(
+    displays: @escaping @MainActor () -> [OverlayDisplay], pointer: @escaping @MainActor () -> CGPoint,
+    reduceMotion: Bool? = nil, appearance: NSAppearance.Name? = nil, separateSpaces: Bool? = nil
+  ) {
+    self.displays = displays
     self.pointer = pointer
     self.reduceMotion = reduceMotion
     self.appearance = appearance
@@ -49,7 +61,13 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
     return (shownOn, panel.panel.windowNumber)
   }
 
-  /// Where the notch draws while it shows a scene, nil while hidden. It moves with the notch
+  /// Every display's panel, for tests.
+  var windows: [CGDirectDisplayID: NSPanel] { panels.mapValues(\.panel) }
+  var drawings: [CGDirectDisplayID: PillDrawing] { panels.mapValues(\.model.drawing) }
+  var isWaiting: Bool { tick != nil || follow != nil || check != nil }
+  var voiceLevel: Double { voice.level }
+
+  /// Where the pill draws while it shows a scene, nil while hidden. It moves with the pill
   /// when the pointer crosses to another display or a display changes.
   private(set) var anchor: NotchAnchor? {
     didSet { if anchor != oldValue { onAnchorChange?(anchor) } }
@@ -57,40 +75,62 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
   public var onAnchorChange: (@MainActor (NotchAnchor?) -> Void)?
 
   /// The displays whose panel draws a visible scene, for a Debug harness that proves at most
-  /// one display shows the notch.
+  /// one display shows the pill.
   public var drawnDisplays: [CGDirectDisplayID] {
-    panels.filter { $0.value.model.drawing.scene != .hidden }.keys.sorted()
+    panels.filter { $0.value.model.drawing.isShown }.keys.sorted()
   }
 
   /// Builds a panel for every display and draws a recording frame into each while invisible,
-  /// so the first press pays for neither the backing store nor the text and symbol caches.
+  /// so the first press pays for neither the backing store nor the text and symbol caches. Measures
+  /// the copy too, so no later scene pays for that.
   public func prewarm() {
     observeScreens()
+    PillCopyWidths.prewarm()
     rebuild()
   }
 
   /// Synchronous: on return the new frame is laid out and drawn into the panel, so only the
   /// compositor's next frame remains (LB-01).
   public func show(_ phase: DictationPhase) {
+    aim()
+    send(.dictation(phase))
+  }
+
+  /// Shows a gallery sample in the real panels, for a Debug harness. What a sample waits for, the
+  /// harness waits for: `meter` with silence turns a video's voice into its clock.
+  public func show(_ sample: PillSample) {
+    aim()
+    for event in sample.events where event != .tick && event != .level(0) { send(event) }
+  }
+
+  /// One microphone reading. Only while the pill records, so a stray one after release costs
+  /// nothing. Most change no scene and stop at the core.
+  public func meter(bands: [Float], level: Float) {
+    guard isRecording else { return }
+    voice.hear(bands)
+    let outcome = core.send(.level(level), at: .now())
+    if !outcome.frames.isEmpty { draw(outcome) }
+  }
+
+  private func aim() {
     if panels.isEmpty { rebuild() }
     if let display = pointerDisplay(), display != core.pointerDisplay?.rawValue {
       send(.pointer(movedOnto: DisplayID(rawValue: display)))
     }
-    send(.dictation(phase))
-  }
-
-  /// Writes the bars model only, and only while the notch shows the live meter, so a stray tick
-  /// after release costs nothing.
-  public func meter(_ bands: [Float]) {
-    guard meterIsLive else { return }
-    bars.bands = bands
   }
 
   private func send(_ event: NotchEvent) {
     let outcome = core.send(event, at: .now())
-    let live = core.scene.strip == .voice(.recording)
-    if live, !meterIsLive { bars.bands = [] }
-    meterIsLive = live
+    let records = core.scene.strip == .voice(.recording)
+    // Cleared at both ends, because the next press shows the voice before its recording starts.
+    if records != isRecording { voice.hear([]) }
+    isRecording = records
+    draw(outcome)
+    track()
+    scheduleTick()
+  }
+
+  private func draw(_ outcome: NotchOutcome) {
     let now = Date.now
     let hostNow = HostTime.now()
     for (display, frame) in outcome.frames {
@@ -98,12 +138,10 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
         logger.notice("Overlay skipped: no panel for display \(display.rawValue, privacy: .public)")
         continue
       }
-      panel.model.drawing = NotchDrawing(frame, now: now, hostNow: hostNow)
+      panel.model.drawing = PillDrawing(frame, after: panel.model.drawing, now: now, hostNow: hostNow)
       panel.draw()
     }
     if !outcome.frames.isEmpty { announceIfNewNotice() }
-    track()
-    scheduleTick()
   }
 
   private func track() {
@@ -161,12 +199,14 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
 
   /// The display under the pointer, else the primary display, which always has a menu bar.
   private func pointerDisplay() -> CGDirectDisplayID? {
-    let screens = Self.screens()
-    let found = Displays.display(
-      containing: pointer(), in: screens.map { (id: $0.id, frame: $0.screen.frame) })
-    let target = found ?? screens.first?.id
+    let displays = displays()
+    let target = display(at: pointer(), in: displays) ?? displays.first?.id
     if target == nil { logger.notice("Overlay skipped: no display") }
     return target
+  }
+
+  private func display(at point: CGPoint, in displays: [OverlayDisplay]) -> CGDirectDisplayID? {
+    Displays.display(containing: point, in: displays.map { (id: $0.id, frame: $0.screen.frame) })
   }
 
   private func startFollowing() {
@@ -188,35 +228,29 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
   }
 
   private func followCursor() {
-    let screens = Self.screens()
-    guard
-      let to = Displays.display(
-        containing: pointer(), in: screens.map { (id: $0.id, frame: $0.screen.frame) }),
-      to != core.pointerDisplay?.rawValue
+    guard let to = display(at: pointer(), in: displays()), to != core.pointerDisplay?.rawValue
     else { return }
     send(.pointer(movedOnto: DisplayID(rawValue: to)))
   }
 
-  /// A shown notch the user cannot see leaves no trace in the log on its own. Once the scene has
+  /// A shown pill the user cannot see leaves no trace in the log on its own. Once the scene has
   /// had time to appear, this records what the window server reports for the panel, and the
   /// display of the cursor and of the focused window.
   private func checkVisible(on id: CGDirectDisplayID) {
     check?.cancel()
     check = Task { [weak self] in
       try? await Task.sleep(for: .milliseconds(500))
-      guard !Task.isCancelled, let self, self.shownOn == id, let notchPanel = self.panels[id]
+      guard !Task.isCancelled, let self, self.shownOn == id, let pillPanel = self.panels[id]
       else { return }
-      let panel = notchPanel.panel
-      let frames = Self.screens().map { (id: $0.id, frame: $0.screen.frame) }
-      let panelDisplay = Displays.display(
-        containing: CGPoint(x: panel.frame.midX, y: panel.frame.midY), in: frames)
-      let cursorDisplay = Displays.display(containing: self.pointer(), in: frames)
-      let focusDisplay = Displays.focusedWindowCentre().flatMap {
-        Displays.display(containing: $0, in: frames)
-      }
+      let panel = pillPanel.panel
+      let displays = self.displays()
+      let panelDisplay = self.display(
+        at: CGPoint(x: panel.frame.midX, y: panel.frame.midY), in: displays)
+      let cursorDisplay = self.display(at: self.pointer(), in: displays)
+      let focusDisplay = Displays.focusedWindowCentre().flatMap { self.display(at: $0, in: displays) }
       logger.notice(
         """
-        Overlay check on display \(id, privacy: .public): visible \(notchPanel.isShown, privacy: .public), \
+        Overlay check on display \(id, privacy: .public): visible \(pillPanel.isShown, privacy: .public), \
         unoccluded \(panel.occlusionState.contains(.visible), privacy: .public), \
         on active Space \(panel.isOnActiveSpace, privacy: .public), \
         panel display \(panelDisplay.map(String.init) ?? "none", privacy: .public), \
@@ -230,33 +264,43 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
   /// then tells the core which displays have a menu bar, which moves the scene off a display
   /// that disappeared.
   private func rebuild() {
-    let screens = Self.screens()
+    let displays = displays()
     // `NSStatusBar.system.thickness` reports 22 where the menu bar is 30, so the main menu's
     // height is the fallback for a menu bar that leaves no gap.
-    let reported = NSApp.mainMenu?.menuBarHeight ?? 0
+    let reported = NSApplication.shared.mainMenu?.menuBarHeight ?? 0
     let fallback = reported > 0 ? reported : OverlayMetrics.notchSimulated.height
-    let ids = Set(screens.map(\.id))
+    let ids = Set(displays.map(\.id))
     for (id, panel) in panels where !ids.contains(id) {
       panel.panel.orderOut(nil)
       panels[id] = nil
     }
-    for screen in screens {
-      if let panel = panels[screen.id] {
-        panel.place(on: screen.screen, fallbackMenuBarHeight: fallback)
+    let increasesContrast = increasesContrast
+    for display in displays {
+      if let panel = panels[display.id] {
+        panel.place(on: display.screen, fallbackMenuBarHeight: fallback)
       } else {
-        let panel = NotchPanel(
-          bars: bars, reduceMotion: reduceMotion, screen: screen.screen,
-          fallbackMenuBarHeight: fallback)
+        let panel = PillPanel(
+          voice: voice, reduceMotion: reduceMotion, increasesContrast: increasesContrast,
+          screen: display.screen, fallbackMenuBarHeight: fallback)
         panel.panel.appearance = appearance.flatMap(NSAppearance.init(named:))
         panel.prewarm()
-        panels[screen.id] = panel
+        panels[display.id] = panel
       }
     }
     let withMenuBar = MenuBarPresence.displays(
-      screens.map { DisplayID(rawValue: $0.id) },
+      displays.map { DisplayID(rawValue: $0.id) },
       separateSpaces: separateSpaces ?? NSScreen.screensHaveSeparateSpaces)
     send(.displays(withMenuBar: Set(withMenuBar)))
     anchor = shownOn.flatMap { panels[$0]?.anchor }
+  }
+
+  /// The panels' hosting views do not always hear of the system setting.
+  private var increasesContrast: Bool {
+    switch appearance {
+    case nil: NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+    case .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua: true
+    default: false
+    }
   }
 
   private func observeScreens() {
@@ -270,27 +314,44 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
         using: handler),
       NSWorkspace.shared.notificationCenter.addObserver(
         forName: NSWorkspace.didWakeNotification, object: nil, queue: .main, using: handler),
+      NSWorkspace.shared.notificationCenter.addObserver(
+        forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
+      ) { [weak self] _ in
+        MainActor.assumeIsolated {
+          guard let self else { return }
+          for panel in self.panels.values { panel.model.increasesContrast = self.increasesContrast }
+        }
+      },
     ]
   }
+}
 
-  private static func screens() -> [(id: CGDirectDisplayID, screen: NSScreen)] {
+struct OverlayDisplay: Sendable {
+  let id: CGDirectDisplayID
+  let screen: ScreenGeometry
+
+  @MainActor static func connected() -> [OverlayDisplay] {
     NSScreen.screens.compactMap { screen in
       let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
-      return number.map { (id: $0.uint32Value, screen: screen) }
+      return number.map { OverlayDisplay(id: $0.uint32Value, screen: ScreenGeometry(screen)) }
     }
   }
 }
 
-@MainActor private final class NotchPanel {
+@MainActor private final class PillPanel {
   let panel: NSPanel
-  let hosting: NSHostingView<NotchRoot>
-  let model: NotchPanelModel
+  let hosting: NSHostingView<PillRoot>
+  let model: PillPanelModel
 
-  init(bars: BarsModel, reduceMotion: Bool?, screen: NSScreen, fallbackMenuBarHeight: CGFloat) {
-    let panel = NonActivatingPanel.overlay(size: OverlayMetrics.canvas)
-    model = NotchPanelModel(
-      placement: NotchPlacement(screen, fallbackMenuBarHeight: fallbackMenuBarHeight))
-    let hosting = NSHostingView(rootView: NotchRoot(model: model, bars: bars, reduceMotion: reduceMotion))
+  init(
+    voice: VoiceMeter, reduceMotion: Bool?, increasesContrast: Bool, screen: ScreenGeometry,
+    fallbackMenuBarHeight: CGFloat
+  ) {
+    let panel = NonActivatingPanel.overlay(size: OverlayMetrics.pillCanvas)
+    model = PillPanelModel(
+      placement: PillPlacement(screen, fallbackMenuBarHeight: fallbackMenuBarHeight),
+      increasesContrast: increasesContrast)
+    let hosting = NSHostingView(rootView: PillRoot(model: model, voice: voice, reduceMotion: reduceMotion))
     hosting.sizingOptions = []
     panel.contentView = hosting
     self.panel = panel
@@ -298,12 +359,10 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
     panel.setFrame(model.placement.panelFrame(on: screen.frame), display: false)
   }
 
-  var anchor: NotchAnchor {
-    NotchAnchor(top: panel.frame.maxY, notch: model.placement.notch)
-  }
+  var anchor: NotchAnchor { NotchAnchor(under: model.placement, top: panel.frame.maxY) }
 
-  func place(on screen: NSScreen, fallbackMenuBarHeight: CGFloat) {
-    let placement = NotchPlacement(screen, fallbackMenuBarHeight: fallbackMenuBarHeight)
+  func place(on screen: ScreenGeometry, fallbackMenuBarHeight: CGFloat) {
+    let placement = PillPlacement(screen, fallbackMenuBarHeight: fallbackMenuBarHeight)
     panel.setFrame(placement.panelFrame(on: screen.frame), display: false)
     guard placement != model.placement else { return }
     model.placement = placement
@@ -318,14 +377,14 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
   func prewarm() {
     panel.alphaValue = 0
     panel.orderFrontRegardless()
-    model.drawing = .after([.recording(.pushToTalk)])
+    model.drawing = PillSample.recording.drawing
     draw()
     model.drawing = .hidden
     draw()
     panel.alphaValue = 1
   }
 
-  var isShown: Bool { panel.isVisible && panel.alphaValue > 0 && model.drawing.scene != .hidden }
+  var isShown: Bool { panel.isVisible && panel.alphaValue > 0 && model.drawing.isShown }
 
   func draw() {
     hosting.layoutSubtreeIfNeeded()
@@ -333,32 +392,36 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
   }
 }
 
-@MainActor @Observable private final class NotchPanelModel {
-  var drawing = NotchDrawing.hidden
-  var placement: NotchPlacement
+@MainActor @Observable private final class PillPanelModel {
+  /// Each drawing is made from the one before it, so every display keeps its own.
+  var drawing = PillDrawing.hidden
+  var placement: PillPlacement
+  var increasesContrast: Bool
 
-  init(placement: NotchPlacement) {
+  init(placement: PillPlacement, increasesContrast: Bool) {
     self.placement = placement
+    self.increasesContrast = increasesContrast
   }
 }
 
 /// The hosting root, created once per panel and never replaced.
-private struct NotchRoot: View {
-  let model: NotchPanelModel
-  let bars: BarsModel
+private struct PillRoot: View {
+  let model: PillPanelModel
+  let voice: VoiceMeter
   let reduceMotion: Bool?
 
   var body: some View {
-    NotchFrameView(drawing: model.drawing, placement: model.placement)
-      .frame(width: OverlayMetrics.canvas.width, height: OverlayMetrics.canvas.height, alignment: .top)
-      // A panel that draws no pixels reports itself occluded when the notch appears, and the
-      // entry spring then never shows: the notch pops in at full size.
-      .background(alignment: .bottomLeading) {
-        Color.black  // allowed: invisible pixel
-          .opacity(OverlayMetrics.occlusionAnchorOpacity)
-          .frame(width: 1, height: 1)
-      }
-      .environment(bars)
-      .environment(\.reduceMotionOverride, reduceMotion)
+    PillView(
+      drawing: model.drawing, placement: model.placement, increasedContrast: model.increasesContrast
+    )
+    // A panel that draws no pixels reports itself occluded when the pill appears, and the
+    // entry spring then never shows: the pill pops in at full size.
+    .background(alignment: .bottomLeading) {
+      Color.black  // allowed: invisible pixel
+        .opacity(OverlayMetrics.occlusionAnchorOpacity)
+        .frame(width: 1, height: 1)
+    }
+    .environment(voice)
+    .environment(\.reduceMotionOverride, reduceMotion)
   }
 }

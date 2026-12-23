@@ -4,7 +4,7 @@ import DictationCore
 import OverlayCore
 import SwiftUI
 
-/// Shows the capture pill just under the dictation notch, on the display that shows it. Its
+/// Shows the capture pill just under the dictation pill, on the display that shows it. Its
 /// panel sits one level above the capture overlay's panels, so the pill stays clickable while
 /// the overlay dims the screen. Hovering opens the list of captures; while a video records the
 /// pill is the Stop wing. Either way the panel is sized for the widest state so a hover never moves it, and takes clicks only on the
@@ -49,7 +49,7 @@ import SwiftUI
     present()
   }
 
-  /// Moves the pill with the notch; nil keeps it where it is.
+  /// Moves with the dictation pill; nil keeps it where it is.
   public func follow(_ anchor: NotchAnchor?) {
     guard let anchor, anchor != self.anchor else { return }
     self.anchor = anchor
@@ -86,7 +86,7 @@ import SwiftUI
   private func displayScale() -> CGFloat {
     let anchor = anchor ?? Self.primaryAnchor()
     let screen = anchor.flatMap { anchor in
-      NSScreen.screens.first { $0.frame.minX <= anchor.notch.midX && anchor.notch.midX < $0.frame.maxX }
+      NSScreen.screens.first { $0.frame.minX <= anchor.midX && anchor.midX < $0.frame.maxX }
     }
     return (screen ?? NSScreen.main)?.backingScaleFactor ?? 2
   }

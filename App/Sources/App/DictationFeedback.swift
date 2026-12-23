@@ -1,12 +1,13 @@
 import AppKit
+import AudioCapture
 import Dictation
 import DictationCore
 import Foundation
 import Observation
 import Overlay
 
-/// What the user sees of a dictation outside the window: the notch, the phase the menus title
-/// themselves by and the LB-01 feedback mark. Every rule about when the notch shows lives here.
+/// What the user sees of a dictation outside the window: the pill, the phase the menus title
+/// themselves by and the LB-01 feedback mark. Every rule about when the pill shows lives here.
 @MainActor @Observable final class DictationFeedback {
   private(set) var phase = DictationPhase.idle
 
@@ -21,7 +22,7 @@ import Overlay
   /// app finishes launching.
   func prepare() {
     #if DEBUG
-      // `-notchReduceMotion YES` or `NO` forces the notch's Reduce Motion variant.
+      // `-notchReduceMotion YES` or `NO` forces the pill's Reduce Motion variant.
       let defaults = UserDefaults.standard
       let reduceMotion =
         defaults.object(forKey: "notchReduceMotion") == nil ? nil : defaults.bool(forKey: "notchReduceMotion")
@@ -51,8 +52,8 @@ import Overlay
     self.overlay = overlay
   }
 
-  func meter(_ bands: [Float]) {
-    overlay?.meter(bands)
+  func meter(_ levels: AudioLevels) {
+    overlay?.meter(bands: levels.bands, level: levels.level)
   }
 
   /// One pipeline update that the Try it card did not take.

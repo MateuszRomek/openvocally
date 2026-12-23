@@ -39,6 +39,13 @@ struct PillPlacement: Equatable, Sendable {
     hiddenTop = origin - OverlayMetrics.pillHeight - depth
   }
 
+  /// The canvas pinned to the screen's top edge, centered on the pill.
+  func panelFrame(on screen: CGRect) -> CGRect {
+    let size = OverlayMetrics.pillCanvas
+    return CGRect(
+      x: midX - size.width / 2, y: screen.maxY - size.height, width: size.width, height: size.height)
+  }
+
   var clipTop: CGFloat { housing == .island ? 0 : origin }
 
   /// How far a pill has emerged when its top edge is on `origin`. Any less and the housing cuts it.
