@@ -27,7 +27,7 @@ extension PillWindowTests {
         drawing: drawing, pose: pose, placement: placement, thumbnails: [:], isStill: false, crossfade: nil,
         increasedContrast: false, hoveredRow: nil, actions: PillActions())
       let meter = VoiceMeter()
-      meter.hear([0.8])
+      meter.hear(0.8)
       let renderer = ImageRenderer(content: canvas.environment(meter).environment(\.colorScheme, .dark))
       let pixels = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
       let middle = OverlayMetrics.pillCanvas.width / 2

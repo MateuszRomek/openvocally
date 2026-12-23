@@ -28,7 +28,8 @@ struct VoiceMark: View {
   private static let pitch: CGFloat = 5.5
   private static let glow = 0.55
   private static let bleed: CGFloat = 8
-  /// The sweep is slow, so it needs no more.
+  /// The texture and the sweep are slow, so neither needs the display's full rate.
+  private static let listeningInterval = 1.0 / 60
   private static let workingInterval = 1.0 / 30
 
   var body: some View {
@@ -37,7 +38,8 @@ struct VoiceMark: View {
         // Bars that never move say "working" by dimming.
         bars(Self.stillHeights).opacity(phase == .working ? OverlayMetrics.pillStillWorking : 1)
       } else {
-        TimelineView(.animation(minimumInterval: phase == .working ? Self.workingInterval : nil)) { context in
+        let interval = phase == .working ? Self.workingInterval : Self.listeningInterval
+        TimelineView(.animation(minimumInterval: interval)) { context in
           bars(Self.heights(follower.reading(meter, at: context.date, phase: phase)))
         }
       }
@@ -153,14 +155,14 @@ struct VoiceTrace {
   }
 }
 
-/// Takes the meter bands as they come. Any number of `VoiceMark`s read it, each on its own clock,
-/// so a band invalidates no view.
+/// Takes the loudness as it comes. Any number of `VoiceMark`s read it, each on its own clock, so a
+/// reading invalidates no view.
 @MainActor @Observable final class VoiceMeter {
   @ObservationIgnored private(set) var level = 0.0
 
-  /// Send no bands when a recording starts, so it does not open on the last one's level.
-  func hear(_ bands: [Float]) {
-    level = Double(min(1, max(0, bands.max() ?? 0)))
+  /// Send 0 when a recording starts, so it does not open on the last one's level.
+  func hear(_ loudness: Float) {
+    level = Double(min(1, max(0, loudness)))
   }
 }
 

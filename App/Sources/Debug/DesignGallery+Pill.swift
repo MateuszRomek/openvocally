@@ -10,7 +10,7 @@
     let increasedContrast: Bool
 
     private static let thumbnail = CaptureStripSection.sample(width: 92, height: 60)
-    private static let bands: [Float] = [0.4, 0.9, 0.6]
+    private static let loudness: Float = 0.9
 
     var body: some View {
       VStack(alignment: .leading, spacing: Space.s.points) {
@@ -22,7 +22,7 @@
             HStack(spacing: Space.xs.points) {
               ForEach(PillStage.allCases, id: \.self) { stage in
                 PillPreview(
-                  sample, on: stage, bands: Self.bands, thumbnail: Self.thumbnail,
+                  sample, on: stage, loudness: Self.loudness, thumbnail: Self.thumbnail,
                   reduceMotion: reduceMotion, increasedContrast: increasedContrast
                 )
                 .accessibilityLabel("\(sample.id), \(stage.rawValue)")

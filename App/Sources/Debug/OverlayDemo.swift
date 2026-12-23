@@ -103,12 +103,7 @@
       let start = ContinuousClock.now
       while ContinuousClock.now - start < duration, !Task.isCancelled {
         let t = (ContinuousClock.now - start) / .seconds(1)
-        let loudness = 0.5 + 0.4 * sin(t * 5)
-        let bands = (0..<20).map { band in
-          let centre = 1 - abs(Double(band) - 9.5) / 10
-          return Float(max(0, min(1, loudness * centre + 0.15 * sin(t * 17 + Double(band)))))
-        }
-        overlay.meter(bands: bands, level: bands.max() ?? 0)
+        overlay.meter(loudness: Float(0.5 + 0.4 * sin(t * 5)))
         try? await Task.sleep(for: .milliseconds(50))
       }
     }

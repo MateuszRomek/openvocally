@@ -53,7 +53,7 @@ import Overlay
   }
 
   func meter(_ levels: AudioLevels) {
-    overlay?.meter(bands: levels.bands, level: levels.level)
+    overlay?.meter(loudness: levels.loudness)
   }
 
   /// One pipeline update that the Try it card did not take.

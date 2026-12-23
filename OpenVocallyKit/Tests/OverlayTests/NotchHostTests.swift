@@ -159,7 +159,7 @@ extension PillWindowTests {
     @Test func `the meter is heard only while recording, and each recording starts silent`() {
       let desk = Desk()
       func hear() -> Double {
-        desk.host.meter(bands: [0.4, 0.8], level: 0.8)
+        desk.host.meter(loudness: 0.8)
         return desk.host.voiceLevel
       }
       #expect(hear() == 0)
@@ -178,12 +178,12 @@ extension PillWindowTests {
       let desk = Desk()
       desk.host.show(try #require(PillSample.video.first))
       #expect(desk.host.drawings[1]?.scene.video?.face == .voice)
-      desk.host.meter(bands: [0], level: 0)
+      desk.host.meter(loudness: 0)
       #expect(desk.host.drawings[1]?.scene.video?.face == .voice)
       try await Task.sleep(for: NotchCore.silenceDelay + .milliseconds(50))
-      desk.host.meter(bands: [0], level: 0)
+      desk.host.meter(loudness: 0)
       #expect(desk.host.drawings[1]?.scene.video?.face == .clock)
-      desk.host.meter(bands: [1], level: 1)
+      desk.host.meter(loudness: 1)
       #expect(desk.host.drawings[1]?.scene.video?.face == .voice)
     }
 

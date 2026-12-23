@@ -10,6 +10,10 @@ struct NotchAnchorTests {
     (NotchGeometryTests.notched, CGRect(x: 824, y: 1013, width: 80, height: 24)),
     (NotchGeometryTests.screen, CGRect(x: 730, y: 828, width: 80, height: 24)),
     (
+      NotchGeometryTests.screen(width: 1512, height: 982, notch: 70, safeTop: 47.5),
+      CGRect(x: 716, y: 862.5, width: 80, height: 24)
+    ),
+    (
       MenuBarPlacementTests.display(x: 1540, width: 1920, height: 1080, menuBar: 0),
       CGRect(x: 2460, y: 978, width: 80, height: 24)
     ),

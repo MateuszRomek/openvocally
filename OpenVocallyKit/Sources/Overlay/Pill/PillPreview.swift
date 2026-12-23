@@ -162,9 +162,9 @@ public struct PillPreview: View {
   private let increasedContrast: Bool
   @State private var meter: VoiceMeter
 
-  /// `bands` is what the microphone hears, and `thumbnail` stands in for every capture.
+  /// `loudness` is how loud the voice is, and `thumbnail` stands in for every capture.
   public init(
-    _ sample: PillSample, on stage: PillStage, bands: [Float] = [], thumbnail: NSImage? = nil,
+    _ sample: PillSample, on stage: PillStage, loudness: Float = 0, thumbnail: NSImage? = nil,
     reduceMotion: Bool = false, increasedContrast: Bool = false
   ) {
     drawing = sample.drawing
@@ -174,7 +174,7 @@ public struct PillPreview: View {
     self.reduceMotion = reduceMotion
     self.increasedContrast = increasedContrast
     let meter = VoiceMeter()
-    meter.hear(bands)
+    meter.hear(loudness)
     _meter = State(initialValue: meter)
   }
 

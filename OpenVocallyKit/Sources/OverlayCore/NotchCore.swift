@@ -6,6 +6,7 @@ package struct NotchCore: Sendable {
   package static let connectingDelay: Duration = .milliseconds(300)
   /// Longer than the gap between words, so the clock never flickers inside a sentence.
   package static let silenceDelay: Duration = .milliseconds(800)
+  /// Of the voice's loudness. A room that swings by 6 dB reads up to 0.20.
   package static let speechThreshold: Float = 0.22
   /// How long a hover outlasts the pointer, so a slip off the edge closes nothing.
   package static let hoverGrace: Duration = .milliseconds(160)

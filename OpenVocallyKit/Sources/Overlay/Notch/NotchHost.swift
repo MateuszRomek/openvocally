@@ -102,12 +102,12 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
     for event in sample.events where event != .tick && event != .level(0) { send(event) }
   }
 
-  /// One microphone reading. Only while the pill records, so a stray one after release costs
-  /// nothing. Most change no scene and stop at the core.
-  public func meter(bands: [Float], level: Float) {
+  /// One reading of the voice's loudness in 0...1. Only while the pill records, so a stray one
+  /// after release costs nothing. Most change no scene and stop at the core.
+  public func meter(loudness: Float) {
     guard isRecording else { return }
-    voice.hear(bands)
-    let outcome = core.send(.level(level), at: .now())
+    voice.hear(loudness)
+    let outcome = core.send(.level(loudness), at: .now())
     if !outcome.frames.isEmpty { draw(outcome) }
   }
 
@@ -122,7 +122,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
     let outcome = core.send(event, at: .now())
     let records = core.scene.strip == .voice(.recording)
     // Cleared at both ends, because the next press shows the voice before its recording starts.
-    if records != isRecording { voice.hear([]) }
+    if records != isRecording { voice.hear(0) }
     isRecording = records
     draw(outcome)
     track()

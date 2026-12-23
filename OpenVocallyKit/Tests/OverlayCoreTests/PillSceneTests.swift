@@ -207,11 +207,11 @@ struct PillSceneTests {
 
   @Test func `the clock replaces the voice after 800 ms of silence and speech takes it back`() {
     var rig = Self.filming(.level(0.6))
-    rig.send(.level(0.1), after: .milliseconds(799))
+    rig.send(.level(NotchCore.speechThreshold), after: .milliseconds(799))
     #expect(rig.scene.video?.face == .voice)
-    rig.send(.level(0.1), after: .milliseconds(1))
+    rig.send(.level(NotchCore.speechThreshold), after: .milliseconds(1))
     #expect(rig.scene.video?.face == .clock)
-    rig.send(.level(0.23), after: .milliseconds(50))
+    rig.send(.level(NotchCore.speechThreshold + 0.01), after: .milliseconds(50))
     #expect(rig.scene.video?.face == .voice)
   }
 

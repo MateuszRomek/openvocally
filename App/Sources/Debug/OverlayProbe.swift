@@ -115,10 +115,10 @@
           for phase in phases ?? [] { overlay.show(phase) }
           if let sample { overlay.show(sample) }
           if scene == "recording" || sample != nil {
-            let bands = scene == "video-silence" ? [] : bands
+            let loudness: Float = scene == "video-silence" ? 0 : 0.86
             meter = Task {
               while !Task.isCancelled {
-                overlay.meter(bands: bands, level: bands.max() ?? 0)
+                overlay.meter(loudness: loudness)
                 try? await Task.sleep(for: .milliseconds(50))
               }
             }
@@ -136,10 +136,6 @@
         }
         try? await Task.sleep(for: .milliseconds(50))
       }
-    }
-
-    private static let bands: [Float] = (0..<20).map { band in
-      Float(max(0.05, 0.9 - abs(Double(band) - 9.5) / 11))
     }
   }
 #endif

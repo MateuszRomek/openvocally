@@ -169,7 +169,7 @@ struct VoiceTraceTests {
   /// Two displays draw at their own times and, while the pointer changes display, in other phases.
   @MainActor @Test func `marks that share a meter do not disturb each other`() {
     let meter = VoiceMeter()
-    meter.hear([0.8])
+    meter.hear(0.8)
     let alone = VoiceFollower()
     let first = VoiceFollower()
     let second = VoiceFollower()
