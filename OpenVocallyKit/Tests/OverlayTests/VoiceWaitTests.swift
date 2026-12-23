@@ -96,6 +96,17 @@ extension PillWindowTests {
       #expect(desk.drawn.isEmpty)
     }
 
+    @Test func `the wave runs from left to right through every bar`() throws {
+      let crests = try VoiceSweepView(held: Array(repeating: 0, count: VoiceMark.count)).bars.map { bar in
+        let sweep = try #require(bar.animation(forKey: "sweep") as? CAAnimationGroup)
+        let height = try #require(sweep.animations?.first as? CAKeyframeAnimation)
+        let heights = try #require(height.values as? [CGFloat])
+        return try #require(heights.indices.max { heights[$0] < heights[$1] })
+      }
+      #expect(crests == crests.sorted())
+      #expect(Set(crests).count == VoiceMark.count)
+    }
+
     @Test func `a mark that is fading out when its delay ends never starts the sweep`() async throws {
       let desk = Desk()
       defer { desk.window.close() }

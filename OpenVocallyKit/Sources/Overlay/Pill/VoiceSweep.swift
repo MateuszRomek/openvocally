@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// The sign of a long wait: the bars the voice left behind dim, and a wave runs through them from
-/// the middle outward. Core Animation runs it in the render server, so this process draws nothing.
+/// left to right. Core Animation runs it in the render server, so this process draws nothing.
 struct VoiceSweep: NSViewRepresentable {
   let held: [Double]
 
@@ -15,16 +15,15 @@ final class VoiceSweepView: NSView {
 
   private static let period = 1 / 1.5
   private static let samples = 24
-  /// Where the wave's crest starts and ends, in bars from the middle, so both ends of a loop are
-  /// out of sight.
+  /// The bar the wave's crest starts and ends at, so both ends of a loop are out of sight.
   private static let start = -3.0
-  private static let end = Double(VoiceMark.count / 2) + 3
+  private static let end = Double(VoiceMark.count) + 2
   private static let lift = 0.5
 
   init(held: [Double]) {
     let began = CACurrentMediaTime()
     bars = held.enumerated().map { index, value in
-      Self.bar(value, distance: VoiceMark.distance(index), began: began)
+      Self.bar(value, at: Double(index), began: began)
     }
     super.init(frame: CGRect(origin: .zero, size: OverlayMetrics.pillMark))
     wantsLayer = true
@@ -44,7 +43,7 @@ final class VoiceSweepView: NSView {
     CATransaction.commit()
   }
 
-  private static func bar(_ value: Double, distance: Double, began: CFTimeInterval) -> CALayer {
+  private static func bar(_ value: Double, at index: Double, began: CFTimeInterval) -> CALayer {
     let bar = CALayer()
     let size = CGSize(width: VoiceMark.barWidth, height: VoiceMark.barHeight(value))
     bar.bounds.size = size
@@ -54,7 +53,7 @@ final class VoiceSweepView: NSView {
 
     // Every loop is the same but the first, which also dims the bar and lets its glow go.
     let held = VoiceMark.strength(value)
-    let first = loop(value, distance: distance) {
+    let first = loop(value, at: index) {
       held + (OverlayMetrics.pillWorkRest - held) * min(1, $0 * 3)
     }
     if value > OverlayMetrics.pillGlowFrom {
@@ -74,7 +73,7 @@ final class VoiceSweepView: NSView {
     first.isRemovedOnCompletion = false
     bar.add(first, forKey: "first")
 
-    let next = loop(value, distance: distance) { _ in OverlayMetrics.pillWorkRest }
+    let next = loop(value, at: index) { _ in OverlayMetrics.pillWorkRest }
     next.beginTime = began + period
     next.repeatCount = .infinity
     bar.add(next, forKey: "sweep")
@@ -83,10 +82,10 @@ final class VoiceSweepView: NSView {
 
   /// One wave through a bar. `rest` is the bar's opacity without the wave, over the loop's 0...1.
   private static func loop(
-    _ value: Double, distance: Double, rest: (Double) -> Double
+    _ value: Double, at index: Double, rest: (Double) -> Double
   ) -> CAAnimationGroup {
     let shares = (0...samples).map { Double($0) / Double(samples) }
-    let waves = shares.map { exp(-pow(distance - start - (end - start) * $0, 2) / 2.2) }
+    let waves = shares.map { exp(-pow(index - start - (end - start) * $0, 2) / 2.2) }
     let height = CAKeyframeAnimation(keyPath: "bounds.size.height")
     height.values = waves.map { VoiceMark.barHeight(value + (1 - value) * lift * $0) }
     let opacity = CAKeyframeAnimation(keyPath: "opacity")

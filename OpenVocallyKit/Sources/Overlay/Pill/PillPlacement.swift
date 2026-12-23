@@ -1,4 +1,5 @@
 import CoreGraphics
+import DesignSystem
 
 /// Where the pill starts and rests on one display. Every y is a distance down from the screen's
 /// top edge.
@@ -45,6 +46,9 @@ struct PillPlacement: Equatable, Sendable {
     return CGRect(
       x: midX - size.width / 2, y: screen.maxY - size.height, width: size.width, height: size.height)
   }
+
+  var enter: Motion { housing == .none ? .pillEnterFar : .pillEnter }
+  var exit: Motion { housing == .none ? .pillExitFar : .pillExit }
 
   var clipTop: CGFloat { housing == .island ? 0 : origin }
 
