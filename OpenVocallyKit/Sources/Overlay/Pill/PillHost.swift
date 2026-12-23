@@ -6,10 +6,10 @@ import os
 
 private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay")
 
-/// The dictation pill: one `NotchCore` and one fixed panel per display. The core decides every
+/// The dictation pill: one `PillCore` and one fixed panel per display. The core decides every
 /// scene and how it moves; this host only delivers events and draws the frames it returns.
-@MainActor public final class NotchHost {
-  private var core = NotchCore()
+@MainActor public final class PillHost {
+  private var core = PillCore()
   private var panels: [CGDirectDisplayID: PillPanel] = [:]
   private let voice = VoiceMeter()
   private let thumbnails = PillThumbnails()
@@ -136,9 +136,9 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
     }
   }
 
-  func send(_ event: NotchEvent) {
+  func send(_ event: PillEvent) {
     let outcome = core.send(event, at: .now())
-    let records = core.scene.strip == .voice(.recording)
+    let records = core.scene.lead == .voice(.recording)
     // Cleared at both ends, because the next press shows the voice before its recording starts.
     if records != isRecording { voice.hear(0) }
     isRecording = records
@@ -147,7 +147,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
     scheduleTick()
   }
 
-  private func draw(_ outcome: NotchOutcome) {
+  private func draw(_ outcome: PillOutcome) {
     let now = Date.now
     let hostNow = HostTime.now()
     for (display, frame) in outcome.frames {
@@ -248,7 +248,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
 
   /// The panel never takes focus, so VoiceOver would miss a notice unless it is announced.
   private func announceIfNewNotice() {
-    guard case .notice(let notice)? = core.scene.strip,
+    guard case .notice(let notice)? = core.scene.lead,
       let label = OverlayActivity(lead: .notice(notice))?.accessibilityLabel
     else {
       announced = nil

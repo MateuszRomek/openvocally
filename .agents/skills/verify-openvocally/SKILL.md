@@ -35,7 +35,7 @@ Each script builds the app, launches it in the background with the arguments its
 | Dictation end to end | `make dictation-harness` or `scripts/latency/dictation-harness.sh --runs 3` | `results.jsonl` ends with a `"summary":true` line |
 | Screens of one feature | `make gallery-shots`, `make onboarding-shots`, `scripts/latency/transcripts-latency.sh --screenshots` | the script prints each PNG path |
 | Idle health | `make smoke-idle` | the script prints the settle time and the CPU percentage |
-| Pill on every display | `.agents/skills/verify-openvocally/notch-shots.sh` | the script prints each contact sheet path |
+| Pill on every display | `.agents/skills/verify-openvocally/pill-panel-shots.sh` | the script prints each contact sheet path |
 | Overlay over full-screen apps | `.agents/skills/verify-openvocally/overlay-fullscreen.sh` | the script prints `PASS`, `FAIL` or `NOT REPRODUCED` |
 | Diagnostics export | `make diagnostics-export` | the script prints `PASS`, the log scope line and the build time |
 | Real paste into another app, in a VM | `make vm-check SCENARIO=terminal-paste` (after `make vm-golden`) | the script prints `PASS` or `FAIL` and the evidence path |
@@ -51,9 +51,9 @@ The app has no automation API. It is driven by launch arguments, read in the Deb
 - `-devDisplay main|secondary|<display id>` opens every window on that display.
 - `-designGallery YES -designGallerySection <section>` opens the Design Gallery on one section.
 - `-onboarding YES -onboardingStep <step>` opens onboarding on one step. `-modelFolder <dir>` swaps in an empty model folder.
-- `-overlayDemo YES` loops the pill through every state. Add `-overlayDemoScenario paste` to loop only a pasted dictation (starting, recording with the meter, transcribing, pasting, complete, hidden), `manualPaste` to loop only a manual paste whose countdown runs out on screen, `pasteThenManualPaste` to alternate the two, `recording` to keep recording with the meter, for a CPU measurement, or `captures` and `capturesUnderOverlay` to keep captures and a video on the pill for a pointer to try (`features/notch.md`).
+- `-overlayDemo YES` loops the pill through every state. Add `-overlayDemoScenario paste` to loop only a pasted dictation (starting, recording with the meter, transcribing, pasting, complete, hidden), `manualPaste` to loop only a manual paste whose countdown runs out on screen, `pasteThenManualPaste` to alternate the two, `recording` to keep recording with the meter, for a CPU measurement, or `captures` and `capturesUnderOverlay` to keep captures and a video on the pill for a pointer to try (`features/pill.md`).
 - `-overlayProbe <file>` drives the overlay from a file a script rewrites, `<x> <y> <shown>`: the pointer in global screen points and 1 or 0. The overlay follows that pointer instead of the real cursor, so a script can aim at another display without moving the user's cursor. The log category is overlay-demo, and it logs `probe ready` once it reads the file.
-- `-notchProbe <file>` shows one pill scene at a time from `<x> <y> <scene>` and logs `notch probe shown <scene> display <id> window <n>`. `-notchAppearance aqua|darkAqua|highContrastAqua|highContrastDarkAqua` forces the pill's appearance and `-notchReduceMotion YES` its Reduce Motion variant.
+- `-pillProbe <file>` shows one pill scene at a time from `<x> <y> <scene>` and logs `pill probe shown <scene> display <id> window <n>`. `-pillAppearance aqua|darkAqua|highContrastAqua|highContrastDarkAqua` forces the pill's appearance and `-pillReduceMotion YES` its Reduce Motion variant.
 - `-diagnosticsExport <path>` writes the diagnostics file and quits. `-diagnosticsSecret <text>` first logs the text with default privacy, so the script can check the file leaves it out. `-diagnosticsSettings YES` shows Settings scrolled to the Support section without activating the app.
 - `-transcriptsHarness YES -seedTranscripts <rows> -harnessOutput <path>` seeds and times Transcripts. `scripts/latency/transcripts-latency.sh` builds it optimized and passes the rest.
 
@@ -71,7 +71,7 @@ Every script writes its proof under `.build`, and the proof outlives cleanup:
 | `transcripts-latency.sh` | `.build/transcripts-latency/` |
 | `diagnostics-export.sh` | `.build/diagnostics-export/diagnostics.txt` |
 | `smoke-idle.sh` | its output only, so copy the last lines into your report |
-| `notch-shots.sh` | `.build/notch-shots/<display>-<variant>.png` contact sheets and `<display>-<variant>/<scene>.png` |
+| `pill-panel-shots.sh` | `.build/pill-panel-shots/<display>-<variant>.png` contact sheets and `<display>-<variant>/<scene>.png` |
 | `scripts/vm/check.sh` | `.build/vm-check/<timestamp>-<scenario>/` with `verdict.txt`, `pasted.txt`, `results.jsonl`, `screen.png` (the guest screen) and `app.log` |
 | `overlay-fullscreen.sh` | `.build/overlay-fullscreen/log.txt` (the overlay log for the last press) and `shot.png` |
 

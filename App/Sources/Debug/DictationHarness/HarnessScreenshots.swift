@@ -36,7 +36,7 @@
     private var picking: Task<Void, Never>?
     private var saves: Task<Void, Never>?
 
-    init?(pipeline: DictationPipeline, pill: NotchHost?) {
+    init?(pipeline: DictationPipeline, pill: PillHost?) {
       guard Self.isRequested else { return nil }
       self.pipeline = pipeline
       let live = CaptureFeature.live(overlay: overlay, pill: pill, pipeline: pipeline)

@@ -24,7 +24,7 @@ import Testing
 
   @MainActor final class Desk {
     let overlay = CaptureOverlay()
-    var events: [NotchEvent] = []
+    var events: [PillEvent] = []
     var videos: [FakeVideo] = []
     var shots: [SessionID] = []
     var removed: [String] = []
@@ -62,7 +62,7 @@ import Testing
   }
 
   nonisolated static let started = Date(timeIntervalSince1970: 100)
-  static let filming: [NotchEvent] = [.video(.picked), .video(.started(firstFrameAt: started))]
+  static let filming: [PillEvent] = [.video(.picked), .video(.started(firstFrameAt: started))]
 
   static func shot(_ name: String) -> ScreenCapture {
     ScreenCapture(fileName: name, kind: .screenshot, createdAt: 0)
@@ -70,7 +70,7 @@ import Testing
 
   static let clip = ScreenCapture(fileName: "clip.mp4", kind: .video(duration: .seconds(4)), createdAt: 0)
 
-  static func items(_ captures: ScreenCapture...) -> NotchEvent {
+  static func items(_ captures: ScreenCapture...) -> PillEvent {
     .captures(captures.map { CaptureItem($0, in: nil) })
   }
 

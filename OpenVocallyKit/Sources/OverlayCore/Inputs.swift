@@ -25,8 +25,8 @@ struct HoverInput: Sendable, Equatable {
   var endsAt: HostTime?
 }
 
-/// The notch's inputs, grouped by the source that changes them.
-struct NotchInputs: Sendable, Equatable {
+/// The pill's inputs, grouped by the source that changes them.
+struct PillInputs: Sendable, Equatable {
   var dictation: DictationInput?
   var notice: Notice?
   var flash: Flash?

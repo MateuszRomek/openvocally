@@ -21,7 +21,7 @@
 
     private static let rest = Duration.seconds(3)
 
-    private let pill: NotchHost
+    private let pill: PillHost
     private let overlay = CaptureOverlay()
     private let folder = FileManager.default.temporaryDirectory.appending(
       path: "pill-playground", directoryHint: .isDirectory)
@@ -29,7 +29,7 @@
     private var captures: [DictationCore.ScreenCapture] = []
     private var made = 0
 
-    init(_ pill: NotchHost) { self.pill = pill }
+    init(_ pill: PillHost) { self.pill = pill }
 
     /// `-playgroundRelease FILE`: once FILE exists, the dictation is let go and waits for its text.
     private var isReleased: Bool {

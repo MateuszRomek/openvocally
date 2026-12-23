@@ -9,14 +9,14 @@ extension PillWindowTests {
   /// The real host on displays far outside the desktop, with a pointer that only these tests move.
   /// Clicks go straight to the panel, so nothing is posted to the system.
   @MainActor struct PillPointerTests {
-    typealias Desk = NotchHostTests.Desk
+    typealias Desk = PillHostTests.Desk
 
-    static let recording = NotchEvent.dictation(.recording(.toggle))
-    static let film: [NotchEvent] = [.video(.picked), .video(.started(firstFrameAt: .now))]
+    static let recording = PillEvent.dictation(.recording(.toggle))
+    static let film: [PillEvent] = [.video(.picked), .video(.started(firstFrameAt: .now))]
     static let displays = [Desk.notch, Desk.island, Desk.bare]
     static let rest = Duration.milliseconds(900)
 
-    static func desk(on display: OverlayDisplay = Desk.notch, _ events: [NotchEvent]) async throws -> Desk {
+    static func desk(on display: OverlayDisplay = Desk.notch, _ events: [PillEvent]) async throws -> Desk {
       let desk = Desk()
       desk.point(at: display)
       desk.host.show(.recording(.toggle))
@@ -124,7 +124,7 @@ extension PillWindowTests {
       try Self.move(desk, to: CGPoint(x: drop.midX, y: drop.midY))
       #expect(desk.host.drawings[1]?.scene.drop?.isListOpen == true)
       try Self.move(desk, to: CGPoint(x: 5, y: 5))
-      try await Task.sleep(for: NotchCore.hoverGrace + .milliseconds(60))
+      try await Task.sleep(for: PillCore.hoverGrace + .milliseconds(60))
       #expect(desk.host.drawings[1]?.scene.drop?.isListOpen == false)
     }
 
@@ -237,7 +237,7 @@ extension PillWindowTests {
       #expect(desk.host.images.isEmpty)
     }
 
-    static let underway: [(name: String, first: [NotchEvent], last: NotchEvent)] = [
+    static let underway: [(name: String, first: [PillEvent], last: PillEvent)] = [
       ("the drop", [], PillTests.shots(1)),
       ("the list", [PillTests.shots(3)], .hover(.drop)),
     ]
@@ -308,7 +308,7 @@ extension PillWindowTests {
       let actions = Self.actions(try #require(desk.host.windows[1]?.contentView))
       let close = try #require(actions.first { $0.name == "Close list" })
       #expect(close.handler?() == true)
-      try await Task.sleep(for: NotchCore.hoverGrace + .milliseconds(300))
+      try await Task.sleep(for: PillCore.hoverGrace + .milliseconds(300))
       #expect(desk.host.drawings[1]?.scene.drop?.isListOpen == false)
       try await press("Stop recording")
       #expect(requests == [.remove(fileName: "1"), .stopVideo])

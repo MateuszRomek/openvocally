@@ -7,14 +7,14 @@ import SwiftUI
 /// A state of the pill for the Design Gallery, reached through the events a real dictation sends.
 public struct PillSample: Identifiable, Sendable {
   public let id: String
-  let events: [NotchEvent]
+  let events: [PillEvent]
   var hoveredRow: String?
 
   @MainActor var drawing: PillDrawing { drawings.last ?? .hidden }
 
   /// Every frame on the way to the state. A quiet second passes before each silent level.
   @MainActor var drawings: [PillDrawing] {
-    var core = NotchCore()
+    var core = PillCore()
     var now = HostTime.now()
     var drawings: [PillDrawing] = []
     let display = DisplayID(rawValue: 0)
@@ -29,9 +29,9 @@ public struct PillSample: Identifiable, Sendable {
 }
 
 extension PillSample {
-  private static let press: [NotchEvent] = [.dictation(.starting(.pushToTalk))]
+  private static let press: [PillEvent] = [.dictation(.starting(.pushToTalk))]
   private static let records = press + [.dictation(.recording(.pushToTalk))]
-  private static var filming: [NotchEvent] {
+  private static var filming: [PillEvent] {
     records + [.video(.picked), .video(.started(firstFrameAt: .now.addingTimeInterval(-83)))]
   }
 
@@ -44,7 +44,7 @@ extension PillSample {
     CaptureItem(fileName: "6", source: "Mail"),
   ]
 
-  private static func holding(_ count: Int) -> NotchEvent { .captures(Array(captures.prefix(count))) }
+  private static func holding(_ count: Int) -> PillEvent { .captures(Array(captures.prefix(count))) }
 
   static let recording = PillSample(id: "Recording", events: records)
 

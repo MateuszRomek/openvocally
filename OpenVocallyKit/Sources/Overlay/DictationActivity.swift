@@ -7,7 +7,7 @@ extension OverlayActivity {
   /// feedback.
   /// `now` and `hostNow` convert the manual paste deadline from the dictation clock.
   /// `wakingMicrophone` names a start that is still waiting for the mic after
-  /// `NotchCore.connectingDelay`; a faster start shows no label of its own, so it never flashes.
+  /// `PillCore.connectingDelay`; a faster start shows no label of its own, so it never flashes.
   init?(
     dictation phase: DictationPhase, wakingMicrophone: Bool = false, now: Date = .now,
     hostNow: HostTime = .now()
@@ -77,7 +77,7 @@ extension DictationFailureReason {
 extension OverlayActivity {
   /// Each lead as the phase that led to it, so there is one copy table. The recording mode changes
   /// nothing that is drawn.
-  init?(lead: StripLead, now: Date = .now, hostNow: HostTime = .now()) {
+  init?(lead: PillLead, now: Date = .now, hostNow: HostTime = .now()) {
     switch lead {
     case .voice(.starting): self.init(dictation: .starting(.pushToTalk))
     case .voice(.connecting): self.init(dictation: .starting(.pushToTalk), wakingMicrophone: true)

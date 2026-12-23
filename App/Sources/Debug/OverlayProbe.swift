@@ -15,13 +15,13 @@
 
     static var path: String? { UserDefaults.standard.string(forKey: "overlayProbe") }
     static var isRequested: Bool {
-      if NotchProbe.path != nil { return true }
+      if PillProbe.path != nil { return true }
       return path != nil
     }
 
-    static func run(_ overlay: NotchHost) async {
-      if NotchProbe.path != nil {
-        await NotchProbe.run(overlay)
+    static func run(_ overlay: PillHost) async {
+      if PillProbe.path != nil {
+        await PillProbe.run(overlay)
         return
       }
       guard let path else { return }
@@ -44,12 +44,12 @@
     }
   }
 
-  /// Launch with `-notchProbe <file>` to show one pill scene at a time from a file a script
+  /// Launch with `-pillProbe <file>` to show one pill scene at a time from a file a script
   /// rewrites: `<x> <y> <scene>`, the pointer in global screen points and a scene name from
   /// `phases` or `sample`. Once the scene has settled it logs the display and the panel's window number,
   /// so the script can capture that panel alone.
-  @MainActor enum NotchProbe {
-    static var path: String? { UserDefaults.standard.string(forKey: "notchProbe") }
+  @MainActor enum PillProbe {
+    static var path: String? { UserDefaults.standard.string(forKey: "pillProbe") }
 
     private static let failures: [(String, DictationFailureReason)] = [
       ("microphonePermissionDenied", .microphonePermissionDenied),
@@ -94,11 +94,11 @@
       }
     }
 
-    static func run(_ overlay: NotchHost) async {
+    static func run(_ overlay: PillHost) async {
       guard let path else { return }
       var current: [String] = []
       var meter: Task<Void, Never>?
-      logger.info("notch probe ready")
+      logger.info("pill probe ready")
       while !Task.isCancelled {
         let fields = ((try? String(contentsOfFile: path, encoding: .utf8)) ?? "")
           .split(whereSeparator: \.isWhitespace).map(String.init)
@@ -129,7 +129,7 @@
           let drawn = overlay.drawnDisplays.map(String.init).joined(separator: ",")
           logger.info(
             """
-            notch probe shown \(scene, privacy: .public) display \(shown.map { String($0.display) } ?? "none", privacy: .public) \
+            pill probe shown \(scene, privacy: .public) display \(shown.map { String($0.display) } ?? "none", privacy: .public) \
             drawn \(drawn.isEmpty ? "none" : drawn, privacy: .public) \
             window \(shown.map { String($0.window) } ?? "none", privacy: .public)
             """)

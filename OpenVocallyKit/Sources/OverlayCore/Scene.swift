@@ -1,11 +1,11 @@
 import DictationCore
 import Foundation
 
-/// The live dictation state the strip shows.
+/// The live dictation state the pill shows.
 package enum Voice: Sendable, Equatable {
-  /// Pulse bars under "Recording": feedback never waits for the mic.
+  /// Looks like `recording`: feedback never waits for the mic.
   case starting
-  /// Still starting `NotchCore.connectingDelay` after the press.
+  /// Still starting `PillCore.connectingDelay` after the press.
   case connecting
   case recording
   /// Covers both stopping and transcribing.
@@ -34,16 +34,16 @@ package enum Flash: Sendable, Equatable {
   case pasted
 }
 
-/// What leads the strip. A voice outranks a notice, and a notice outranks a flash.
-package enum StripLead: Sendable, Equatable {
+/// What the pill shows. A voice outranks a notice, and a notice outranks a flash.
+package enum PillLead: Sendable, Equatable {
   case voice(Voice)
   case notice(Notice)
   case flash(Flash)
 }
 
-/// How much room the notch takes, smallest first.
+/// How much room the pill takes, smallest first.
 package enum Footprint: Int, Comparable, CaseIterable, Sendable {
-  case hidden, strip, noticeStrip
+  case hidden, pill, notice
 
   package static func < (lhs: Footprint, rhs: Footprint) -> Bool {
     lhs.rawValue < rhs.rawValue
@@ -53,7 +53,7 @@ package enum Footprint: Int, Comparable, CaseIterable, Sendable {
 package struct VideoScene: Sendable, Equatable {
   package enum Face: Sendable, Equatable {
     case voice
-    /// Nobody has spoken for `NotchCore.silenceDelay`, or the microphone does not record yet.
+    /// Nobody has spoken for `PillCore.silenceDelay`, or the microphone does not record yet.
     case clock
     /// Stop, the clock and the trash, under the pointer.
     case controls
@@ -84,25 +84,25 @@ package enum PillForm: Sendable, Equatable {
   case hidden, voice, connecting, video, check, notice
 }
 
-/// What dictation shows on one display: `strip` and `video` in the pill, `drop` beside it.
-package struct NotchScene: Sendable, Equatable {
-  package let strip: StripLead?
-  /// Only while the strip shows a starting, connecting or recording voice. A video can start before
+/// What dictation shows on one display: `lead` and `video` in the pill, `drop` beside it.
+package struct PillScene: Sendable, Equatable {
+  package let lead: PillLead?
+  /// Only while the pill shows a starting, connecting or recording voice. A video can start before
   /// the microphone does.
   package let video: VideoScene?
-  /// Only while the strip shows a voice.
+  /// Only while the pill shows a voice.
   package let drop: CaptureDrop?
 
-  init(strip: StripLead?, video: VideoScene? = nil, drop: CaptureDrop? = nil) {
-    self.strip = strip
+  init(lead: PillLead?, video: VideoScene? = nil, drop: CaptureDrop? = nil) {
+    self.lead = lead
     self.video = video
     self.drop = drop
   }
 
-  package static let hidden = NotchScene(strip: nil)
+  package static let hidden = PillScene(lead: nil)
 
   package var form: PillForm {
-    switch strip {
+    switch lead {
     case nil: .hidden
     case .voice where video != nil: .video
     case .voice(.connecting): .connecting
@@ -113,30 +113,30 @@ package struct NotchScene: Sendable, Equatable {
   }
 
   package var standsStill: Bool {
-    if case .voice(let voice) = strip { !voice.isLive } else { false }
+    if case .voice(let voice) = lead { !voice.isLive } else { false }
   }
 
   package var takesPointer: Bool {
-    guard case .voice(let voice) = strip, voice.isLive else { return false }
+    guard case .voice(let voice) = lead, voice.isLive else { return false }
     return video != nil || drop != nil
   }
 
   package var footprint: Footprint {
-    switch strip {
+    switch lead {
     case nil: .hidden
-    case .voice, .flash: .strip
-    case .notice: .noticeStrip
+    case .voice, .flash: .pill
+    case .notice: .notice
     }
   }
 }
 
 /// A scene to show on a display and how to move into it.
-package struct NotchFrame: Sendable, Equatable {
-  package let scene: NotchScene
+package struct PillFrame: Sendable, Equatable {
+  package let scene: PillScene
   package let motion: MotionCue
 }
 
 /// The frames one event produced, empty when nothing visible changed.
-package struct NotchOutcome: Sendable, Equatable {
-  package let frames: [DisplayID: NotchFrame]
+package struct PillOutcome: Sendable, Equatable {
+  package let frames: [DisplayID: PillFrame]
 }

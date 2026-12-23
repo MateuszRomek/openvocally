@@ -12,12 +12,12 @@ enum PillContent: Equatable {
   case notice(OverlayActivity)
 }
 
-/// One `NotchFrame` as the pill draws it, resolved once when the frame arrives.
+/// One `PillFrame` as the pill draws it, resolved once when the frame arrives.
 ///
 /// On the way out the pill and the drop still show what they held, so each drawing is made from the
 /// one before it.
 @MainActor struct PillDrawing: Equatable {
-  let scene: NotchScene
+  let scene: PillScene
   let motion: MotionCue
   let content: PillContent?
   let accessibilityLabel: String
@@ -41,16 +41,16 @@ enum PillContent: Equatable {
 
   /// `now` and `hostNow` convert the manual paste deadline from the dictation clock.
   init(
-    _ frame: NotchFrame, after previous: PillDrawing = .hidden, now: Date = .now, hostNow: HostTime = .now()
+    _ frame: PillFrame, after previous: PillDrawing = .hidden, now: Date = .now, hostNow: HostTime = .now()
   ) {
     scene = frame.scene
     motion = frame.motion
     captures = scene.drop?.captures ?? previous.captures
     isNewDrop = previous.scene.drop == nil && scene.drop != nil
-    let activity = scene.strip.flatMap { OverlayActivity(lead: $0, now: now, hostNow: hostNow) }
+    let activity = scene.lead.flatMap { OverlayActivity(lead: $0, now: now, hostNow: hostNow) }
     accessibilityLabel = activity?.accessibilityLabel ?? ""
     content =
-      switch scene.strip {
+      switch scene.lead {
       case nil: previous.content?.leaving
       case .voice(.connecting) where scene.video == nil: .connecting
       case .voice(let voice): .voice(VoiceMark.Phase(voice), scene.video)
@@ -74,7 +74,7 @@ enum PillContent: Equatable {
   /// A press's feedback is at full opacity in its first frame, and so is a pill that just came.
   /// A press during the check resizes nothing in the core's terms, so its cue alone does not say so.
   var answersAtOnce: Bool {
-    scene.strip == .voice(.starting) || motion == .appear || motion == .keyboard
+    scene.lead == .voice(.starting) || motion == .appear || motion == .keyboard
   }
 
   /// The core never hides on a content cue. Only prewarming does, and that must not play as an exit.

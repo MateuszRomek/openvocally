@@ -55,11 +55,11 @@ struct PillShots {
     }
   }
 
-  static func shots(_ count: Int) -> NotchEvent {
+  static func shots(_ count: Int) -> PillEvent {
     .captures((0..<count).map { CaptureItem(fileName: "\($0)", source: "Safari") })
   }
 
-  static let script: [(name: String, event: NotchEvent)] = [
+  static let script: [(name: String, event: PillEvent)] = [
     ("01-enter", .dictation(.starting(.pushToTalk))),
     ("02-recording", .dictation(.recording(.pushToTalk))),
     ("03-drop-leaves", shots(1)),
@@ -102,7 +102,7 @@ struct PillShots {
     let window = Self.window(player.view(reduceMotion: false), appearance: .aqua)
     try await Task.sleep(for: .milliseconds(300))
     var frames: [Frame] = []
-    let press = NotchEvent.dictation(.starting(.pushToTalk))
+    let press = PillEvent.dictation(.starting(.pushToTalk))
     for event in [press, .dictation(.idle), press, .dictation(.complete), press] {
       player.send(event)
       frames += try await Self.record(window, count: 4)
@@ -186,14 +186,14 @@ struct PillShots {
   @MainActor @Observable final class Player {
     private(set) var drawing = PillDrawing.hidden
     let meter = VoiceMeter()
-    private var core = NotchCore()
+    private var core = PillCore()
 
     init() {
       _ = core.send(.displays(withMenuBar: [DisplayID(rawValue: 0)]), at: .now())
       _ = core.send(.pointer(movedOnto: DisplayID(rawValue: 0)), at: .now())
     }
 
-    func send(_ event: NotchEvent) {
+    func send(_ event: PillEvent) {
       guard let frame = core.send(event, at: .now()).frames[DisplayID(rawValue: 0)] else { return }
       drawing = PillDrawing(frame, after: drawing)
     }

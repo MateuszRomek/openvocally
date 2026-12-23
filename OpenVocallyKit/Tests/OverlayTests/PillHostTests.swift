@@ -8,12 +8,12 @@ import Testing
 extension PillWindowTests {
   /// The real host and its real panels, on displays far outside the desktop, so nothing shows on
   /// screen.
-  @MainActor struct NotchHostTests {
+  @MainActor struct PillHostTests {
     @MainActor final class Desk {
       var displays: [OverlayDisplay]
       var pointer: CGPoint
       var isPressed = false
-      let host: NotchHost
+      let host: PillHost
 
       init(reduceMotion: Bool? = false, separateSpaces: Bool = true) {
         _ = NSApplication.shared
@@ -21,7 +21,7 @@ extension PillWindowTests {
         self.displays = displays
         pointer = Desk.centre(of: displays[0])
         var desk: Desk?
-        host = NotchHost(
+        host = PillHost(
           displays: { desk?.displays ?? displays },
           pointer: { desk?.pointer ?? Desk.centre(of: displays[0]) },
           isPressed: { desk?.isPressed ?? false }, reduceMotion: reduceMotion,
@@ -178,7 +178,7 @@ extension PillWindowTests {
       #expect(desk.host.drawings[1]?.scene.video?.face == .voice)
       desk.host.meter(loudness: 0)
       #expect(desk.host.drawings[1]?.scene.video?.face == .voice)
-      try await Task.sleep(for: NotchCore.silenceDelay + .milliseconds(50))
+      try await Task.sleep(for: PillCore.silenceDelay + .milliseconds(50))
       desk.host.meter(loudness: 0)
       #expect(desk.host.drawings[1]?.scene.video?.face == .clock)
       desk.host.meter(loudness: 1)
@@ -190,7 +190,7 @@ extension PillWindowTests {
       #expect(!desk.host.isWaiting)
       desk.host.show(Self.press)
       #expect(desk.host.isWaiting)
-      try await Task.sleep(for: NotchCore.connectingDelay + .milliseconds(100))
+      try await Task.sleep(for: PillCore.connectingDelay + .milliseconds(100))
       #expect(desk.host.drawings[1]?.content == .connecting)
       desk.host.show(.idle)
       #expect(!desk.host.isWaiting)

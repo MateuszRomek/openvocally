@@ -5,7 +5,7 @@ final class NonActivatingPanel: NSPanel {
   override var canBecomeKey: Bool { false }
   override var canBecomeMain: Bool { false }
 
-  /// The notch canvas covers the menu bar, where AppKit would otherwise push a window down.
+  /// The pill and the capture overlay cover the menu bar, where AppKit would otherwise push a window down.
   override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
     frameRect
   }

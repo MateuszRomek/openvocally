@@ -90,7 +90,7 @@ extension PillWindowTests {
     }
 
     /// What the pill can hold when the user lets go. The last is still on its way.
-    static let held: [(name: String, events: [NotchEvent], rest: Duration)] = [
+    static let held: [(name: String, events: [PillEvent], rest: Duration)] = [
       ("two captures", [PillTests.shots(2)], .milliseconds(900)),
       ("an open list", [PillTests.shots(3), .hover(.drop)], .milliseconds(900)),
       ("a video", film, .milliseconds(900)),
@@ -98,7 +98,7 @@ extension PillWindowTests {
       ("a video's question", film + [.hover(.pill), .video(.trashPressed)], .milliseconds(900)),
       ("a drop that just left", [PillTests.shots(1)], .milliseconds(100)),
     ]
-    static let film: [NotchEvent] = [.video(.picked), .video(.started(firstFrameAt: .now))]
+    static let film: [PillEvent] = [.video(.picked), .video(.started(firstFrameAt: .now))]
 
     @Test(arguments: 0..<6, [false, true])
     func `the whole pill stands still from the release to the paste`(index: Int, reduceMotion: Bool)

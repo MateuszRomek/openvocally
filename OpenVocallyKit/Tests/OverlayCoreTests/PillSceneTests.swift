@@ -5,8 +5,8 @@ import Testing
 @testable import OverlayCore
 
 struct PillSceneTests {
-  static let press: NotchEvent = .dictation(.starting(.toggle))
-  static let recording: NotchEvent = .dictation(.recording(.toggle))
+  static let press: PillEvent = .dictation(.starting(.toggle))
+  static let recording: PillEvent = .dictation(.recording(.toggle))
   static let started = Date(timeIntervalSince1970: 100)
 
   static func shots(_ count: Int) -> [CaptureItem] {
@@ -15,13 +15,13 @@ struct PillSceneTests {
 
   static let clip = CaptureItem(fileName: "clip.mp4", video: .seconds(4))
 
-  static func dictating(_ events: NotchEvent...) -> PillRig {
+  static func dictating(_ events: PillEvent...) -> PillRig {
     var rig = PillRig()
     for event in [press, recording] + events { rig.send(event) }
     return rig
   }
 
-  static func filming(_ events: NotchEvent...) -> PillRig {
+  static func filming(_ events: PillEvent...) -> PillRig {
     var rig = dictating(.video(.picked), .video(.started(firstFrameAt: started)))
     for event in events { rig.send(event) }
     return rig
@@ -41,7 +41,7 @@ struct PillSceneTests {
     var rig = Self.dictating(.captures(Self.shots(1)))
     let one = rig.scene
     rig.send(.captures(Self.shots(2)))
-    #expect(rig.scene.strip == one.strip)
+    #expect(rig.scene.lead == one.lead)
     #expect(rig.scene.form == one.form)
     #expect(rig.scene.drop?.isListOpen == false)
     #expect(rig.frames.last?.motion == .content)
@@ -86,7 +86,7 @@ struct PillSceneTests {
     let released = (rig.scene, rig.frames.count)
     #expect(released.0.drop?.isListOpen == true)
     rig.wait(.seconds(1))
-    for event in [.captures(Self.shots(3)), .leave(.drop), .hover(.pill), .captures([])] as [NotchEvent] {
+    for event in [.captures(Self.shots(3)), .leave(.drop), .hover(.pill), .captures([])] as [PillEvent] {
       rig.send(event, after: .milliseconds(50))
     }
     rig.wait(.seconds(1))
@@ -227,7 +227,7 @@ struct PillSceneTests {
     var rig = Self.dictating(
       .captures(Self.shots(1)), .video(.picked), .video(.started(firstFrameAt: Self.started)))
     rig.send(.video(.ended))
-    #expect(rig.scene.strip == .voice(.recording))
+    #expect(rig.scene.lead == .voice(.recording))
     #expect(rig.scene.video == nil)
     #expect(rig.scene.drop?.captures == Self.shots(1))
   }
@@ -241,16 +241,16 @@ struct PillSceneTests {
     var rig = Self.filming()
     rig.send(.dictation(.stopping))
     #expect(rig.scene.video == nil)
-    #expect(rig.scene.strip == .voice(.transcribing))
+    #expect(rig.scene.lead == .voice(.transcribing))
   }
 
   @Test func `the clock replaces the voice after 800 ms of silence and speech takes it back`() {
     var rig = Self.filming(.level(0.6))
-    rig.send(.level(NotchCore.speechThreshold), after: .milliseconds(799))
+    rig.send(.level(PillCore.speechThreshold), after: .milliseconds(799))
     #expect(rig.scene.video?.face == .voice)
-    rig.send(.level(NotchCore.speechThreshold), after: .milliseconds(1))
+    rig.send(.level(PillCore.speechThreshold), after: .milliseconds(1))
     #expect(rig.scene.video?.face == .clock)
-    rig.send(.level(NotchCore.speechThreshold + 0.01), after: .milliseconds(50))
+    rig.send(.level(PillCore.speechThreshold + 0.01), after: .milliseconds(50))
     #expect(rig.scene.video?.face == .voice)
   }
 
@@ -310,7 +310,7 @@ struct PillSceneTests {
   @Test func `the width changes once when a video starts and once when it ends`() {
     var rig = Self.dictating(.video(.picked), .video(.started(firstFrameAt: Self.started)), .level(0.6))
     rig.send(.level(0), after: .seconds(1))
-    let rest: [NotchEvent] = [
+    let rest: [PillEvent] = [
       .hover(.pill), .video(.trashPressed), .video(.keepPressed), .captures(Self.shots(1)), .video(.ended),
       .captures(Self.shots(1) + [Self.clip]),
     ]
@@ -325,7 +325,7 @@ struct PillSceneTests {
     #expect(rig.scene.form == .check)
     let before = rig.frames.count
     rig.send(Self.press, after: .milliseconds(50))
-    #expect(rig.scene == NotchScene(strip: .voice(.starting)))
+    #expect(rig.scene == PillScene(lead: .voice(.starting)))
     #expect(rig.frames.count == before + 1)
   }
 
@@ -336,8 +336,8 @@ struct PillSceneTests {
       ([.dictation(.failed(.noSpeech))], .notice),
       ([.dictation(.awaitingManualPaste(until: HostTime(ticks: 9_000_000_000)))], .notice),
       ([recording, .dictation(.failed(.aborted))], .hidden),
-    ] as [([NotchEvent], PillForm)])
-  func `every phase has its form`(events: [NotchEvent], form: PillForm) {
+    ] as [([PillEvent], PillForm)])
+  func `every phase has its form`(events: [PillEvent], form: PillForm) {
     var rig = PillRig()
     for event in events { rig.send(event) }
     #expect(rig.scene.form == form)
@@ -368,22 +368,22 @@ struct PillSceneTests {
 struct PillRig {
   struct Frame {
     let display: UInt32
-    let scene: NotchScene
+    let scene: PillScene
     let motion: MotionCue
   }
 
-  private var core = NotchCore()
+  private var core = PillCore()
   private var now = HostTime(ticks: 1_000_000_000)
   private(set) var frames: [Frame] = []
 
-  var scene: NotchScene { core.scene }
+  var scene: PillScene { core.scene }
 
   init() {
     send(.displays(withMenuBar: [DisplayID(rawValue: 1), DisplayID(rawValue: 2)]))
     send(.pointer(movedOnto: DisplayID(rawValue: 1)))
   }
 
-  mutating func send(_ event: NotchEvent, after delay: Duration = .zero) {
+  mutating func send(_ event: PillEvent, after delay: Duration = .zero) {
     wait(delay)
     deliver(event)
   }
@@ -397,7 +397,7 @@ struct PillRig {
     now = target
   }
 
-  private mutating func deliver(_ event: NotchEvent) {
+  private mutating func deliver(_ event: PillEvent) {
     for (display, frame) in core.send(event, at: now).frames {
       frames.append(Frame(display: display.rawValue, scene: frame.scene, motion: frame.motion))
     }

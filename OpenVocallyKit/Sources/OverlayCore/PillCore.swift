@@ -1,7 +1,7 @@
 import DictationCore
 
-/// The dictation notch as a reducer: events in, frames for each display out.
-package struct NotchCore: Sendable {
+/// The dictation pill as a reducer: events in, frames for each display out.
+package struct PillCore: Sendable {
   /// How long `.starting` shows as recording before it admits the mic is still connecting.
   package static let connectingDelay: Duration = .milliseconds(300)
   /// Longer than the gap between words, so the clock never flickers inside a sentence.
@@ -11,21 +11,21 @@ package struct NotchCore: Sendable {
   /// How long a hover outlasts the pointer, so a slip off the edge closes nothing.
   package static let hoverGrace: Duration = .milliseconds(160)
 
-  var inputs = NotchInputs()
+  var inputs = PillInputs()
   /// The scene last shown on the active display, kept only to choose the next motion.
-  private(set) var committed = NotchScene.hidden
+  private(set) var committed = PillScene.hidden
 
   package init() {}
 
-  package var scene: NotchScene { inputs.scene }
+  package var scene: PillScene { inputs.scene }
 
   /// A shape is under the pointer, or was within `hoverGrace`.
   package var isHovered: Bool { inputs.hover != nil }
 
-  /// The display under the pointer, whether or not the notch may show there.
+  /// The display under the pointer, whether or not the pill may show there.
   package var pointerDisplay: DisplayID? { inputs.pointerDisplay }
 
-  /// The display under the pointer when it has a menu bar, where the notch shows.
+  /// The display under the pointer when it has a menu bar, where the pill shows.
   package var activeDisplay: DisplayID? {
     guard let display = inputs.pointerDisplay, inputs.menuBarDisplays.contains(display) else {
       return nil
@@ -42,7 +42,7 @@ package struct NotchCore: Sendable {
   ///
   /// Send a `.displays` and a `.pointer` event before anything can show: until the pointer is on a
   /// display with a menu bar, events update the state but show nothing.
-  package mutating func send(_ event: NotchEvent, at now: HostTime) -> NotchOutcome {
+  package mutating func send(_ event: PillEvent, at now: HostTime) -> PillOutcome {
     let oldDisplay = activeDisplay
     inputs.apply(event, at: now)
     let display = activeDisplay
@@ -50,24 +50,24 @@ package struct NotchCore: Sendable {
     let scene = inputs.scene
 
     if let display, display == oldDisplay {
-      guard scene != committed else { return NotchOutcome(frames: [:]) }
+      guard scene != committed else { return PillOutcome(frames: [:]) }
       let motion = MotionCue.choose(
         from: committed.footprint, to: scene.footprint, cause: event.cause)
       committed = scene
-      return NotchOutcome(frames: [display: NotchFrame(scene: scene, motion: motion)])
+      return PillOutcome(frames: [display: PillFrame(scene: scene, motion: motion)])
     }
 
-    var frames: [DisplayID: NotchFrame] = [:]
+    var frames: [DisplayID: PillFrame] = [:]
     if let oldDisplay, committed != .hidden {
-      frames[oldDisplay] = NotchFrame(
+      frames[oldDisplay] = PillFrame(
         scene: .hidden,
         motion: .choose(from: committed.footprint, to: .hidden, cause: event.cause))
     }
     if let display, scene != .hidden {
-      frames[display] = NotchFrame(
+      frames[display] = PillFrame(
         scene: scene, motion: .choose(from: .hidden, to: scene.footprint, cause: event.cause))
     }
     committed = display == nil ? .hidden : scene
-    return NotchOutcome(frames: frames)
+    return PillOutcome(frames: frames)
   }
 }
