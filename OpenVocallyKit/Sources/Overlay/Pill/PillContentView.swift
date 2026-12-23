@@ -184,14 +184,9 @@ private struct PillClock: View {
 
   var body: some View {
     TimelineView(.periodic(from: since, by: 1)) { context in
-      Text(PillClock.text(since: since, at: context.date))
+      Text(CaptureCaption.length(.seconds(max(0, context.date.timeIntervalSince(since)))))
         .textStyle(.body).fontWeight(.semibold).monospacedDigit().fixedSize()
     }
-  }
-
-  static func text(since: Date, at date: Date) -> String {
-    Duration.seconds(max(0, date.timeIntervalSince(since)).rounded(.down))
-      .formatted(.time(pattern: .minuteSecond))
   }
 }
 
@@ -243,9 +238,9 @@ struct PillNotice: View {
   let activity: OverlayActivity
 
   var body: some View {
-    if case .alert(let alert) = activity.body {
+    if case .alert(let alert) = activity {
       HStack(spacing: Space.s.points) {
-        if let glyph = activity.glyph { GlyphSlot(glyph: glyph) }
+        if alert.needsAttention { AttentionGlyph().transition(.blurReplace) }
         Text(alert.message).textStyle(.body).fontWeight(.medium).lineLimit(1)
         ForEach(alert.keys, id: \.self) { KeyCap($0) }
       }

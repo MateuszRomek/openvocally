@@ -27,7 +27,7 @@
       UserDefaults.standard.string(forKey: "overlayDemoScenario").flatMap(Scenario.init) ?? .all
     }
 
-    static func run(_ overlay: NotchHost) async {
+    static func run(_ overlay: PillHost) async {
       let scenario = Self.scenario
       if scenario == .captures || scenario == .capturesUnderOverlay {
         await PillPlayground(overlay).run(underOverlay: scenario == .capturesUnderOverlay)
@@ -49,7 +49,7 @@
       }
     }
 
-    private static func loopPaste(_ overlay: NotchHost) async {
+    private static func loopPaste(_ overlay: PillHost) async {
       await recordWithMeter(overlay)
       await step("transcribing", .transcribing, for: .milliseconds(700), overlay)
       await step("pasting", .pasting, for: .milliseconds(200), overlay)
@@ -57,7 +57,7 @@
       await step("hidden", .idle, for: .milliseconds(1500), overlay)
     }
 
-    private static func loopManualPaste(_ overlay: NotchHost) async {
+    private static func loopManualPaste(_ overlay: PillHost) async {
       await recordWithMeter(overlay)
       await step("transcribing", .transcribing, for: .milliseconds(500), overlay)
       let window = DictationMachine.manualPasteWindow
@@ -66,14 +66,14 @@
       await step("hidden", .idle, for: .milliseconds(1500), overlay)
     }
 
-    private static func recordWithMeter(_ overlay: NotchHost) async {
+    private static func recordWithMeter(_ overlay: PillHost) async {
       await step("starting", .starting(.pushToTalk), for: .milliseconds(150), overlay)
       overlay.show(.recording(.pushToTalk))
       logger.info("recording with meter")
       await feedMeter(overlay, for: .milliseconds(2500))
     }
 
-    private static func loopAll(_ overlay: NotchHost) async {
+    private static func loopAll(_ overlay: PillHost) async {
       await recordWithMeter(overlay)
       await step("transcribing", .transcribing, for: .milliseconds(700), overlay)
       await step("pasting", .pasting, for: .milliseconds(200), overlay)
@@ -100,14 +100,14 @@
     }
 
     private static func step(
-      _ scene: String, _ phase: DictationPhase, for duration: Duration, _ overlay: NotchHost
+      _ scene: String, _ phase: DictationPhase, for duration: Duration, _ overlay: PillHost
     ) async {
       logger.info("\(scene, privacy: .public)")
       overlay.show(phase)
       try? await Task.sleep(for: duration)
     }
 
-    private static func feedMeter(_ overlay: NotchHost, for duration: Duration) async {
+    private static func feedMeter(_ overlay: PillHost, for duration: Duration) async {
       let start = ContinuousClock.now
       while ContinuousClock.now - start < duration, !Task.isCancelled {
         let t = (ContinuousClock.now - start) / .seconds(1)

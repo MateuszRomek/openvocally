@@ -241,7 +241,6 @@
       switch style {
       case .numeral: "1,284"
       case .code: "~/Library/Application Support"
-      case .overlayLabel: "Transcribing"
       case .overlayGlyph: "Paste ⌘V"
       case .captureBadge: "▶ 0:42"
       case .dropCount: "3"
@@ -322,7 +321,7 @@
         }
         .tint(.token(.accent))
         Text("Paste ⌘V")
-          .textStyle(.overlayLabel)
+          .textStyle(.callout).fontWeight(.medium)
           .foregroundStyle(.token(.onAccent))
           .padding(.horizontal, Space.m)
           .padding(.vertical, Space.s)
@@ -362,15 +361,10 @@
         .surface(.card, in: Radius.card.shape)
         VStack(alignment: .leading, spacing: Space.s.points) {
           Label("Control", systemImage: "slider.horizontal.3")
-            .textStyle(.overlayLabel)
+            .textStyle(.callout).fontWeight(.medium)
             .padding(.horizontal, Space.m)
             .padding(.vertical, Space.s)
             .surface(.control, in: Capsule())
-          Label("Recording", systemImage: "mic.fill")
-            .textStyle(.overlayLabel)
-            .padding(.horizontal, Space.m)
-            .padding(.vertical, Space.s)
-            .surface(.notch, in: Capsule())
         }
       }
     }
@@ -635,11 +629,6 @@
 
     private var purpose: String {
       switch motion {
-      case .grow: "The notch appears, or grows for a result."
-      case .shrink: "The notch shrinks or leaves. No overshoot."
-      case .keyboard: "The notch answers a key press. Instant under Reduce Motion."
-      case .content: "Notch content changes within one size."
-      case .meter: "Notch meter bars follow the microphone. Frozen under Reduce Motion."
       case .windowReveal: "A banner or row appears in a window."
       case .windowUnfold: "A row or section opens in place."
       case .press: "A pressed control shrinks a little. Dims under Reduce Motion."

@@ -8,8 +8,8 @@ public enum CaptureCaption {
 
   static func kind(isVideo: Bool) -> String { isVideo ? "Recording" : "Screenshot" }
 
-  /// A video's length as "0:42", whole seconds.
-  static func length(_ duration: Duration) -> String {
+  /// A video's length as "0:42", whole seconds. The pill's clock counts in the same format.
+  public static func length(_ duration: Duration) -> String {
     Duration.seconds(duration.components.seconds).formatted(.time(pattern: .minuteSecond))
   }
 

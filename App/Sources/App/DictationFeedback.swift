@@ -11,24 +11,24 @@ import Overlay
 @MainActor @Observable final class DictationFeedback {
   private(set) var phase = DictationPhase.idle
 
-  @ObservationIgnored private(set) var overlay: NotchHost?
+  @ObservationIgnored private(set) var overlay: PillHost?
   @ObservationIgnored private var shownSession: SessionID?
 
   /// Launch. The overlay is made here rather than at init, because the model is built before the
   /// app finishes launching.
   func prepare() {
     #if DEBUG
-      // `-notchReduceMotion YES` or `NO` forces the pill's Reduce Motion variant.
+      // `-pillReduceMotion YES` or `NO` forces the pill's Reduce Motion variant.
       let defaults = UserDefaults.standard
       let reduceMotion =
-        defaults.object(forKey: "notchReduceMotion") == nil ? nil : defaults.bool(forKey: "notchReduceMotion")
+        defaults.object(forKey: "pillReduceMotion") == nil ? nil : defaults.bool(forKey: "pillReduceMotion")
       let separateSpaces =
-        defaults.object(forKey: "notchSeparateSpaces") == nil
-        ? nil : defaults.bool(forKey: "notchSeparateSpaces")
-      // `-notchAppearance aqua`, `darkAqua`, `highContrastAqua` or `highContrastDarkAqua` forces
+        defaults.object(forKey: "pillSeparateSpaces") == nil
+        ? nil : defaults.bool(forKey: "pillSeparateSpaces")
+      // `-pillAppearance aqua`, `darkAqua`, `highContrastAqua` or `highContrastDarkAqua` forces
       // the panels' appearance.
       let appearance: NSAppearance.Name? =
-        switch defaults.string(forKey: "notchAppearance") {
+        switch defaults.string(forKey: "pillAppearance") {
         case "aqua": .aqua
         case "darkAqua": .darkAqua
         case "highContrastAqua": .accessibilityHighContrastAqua
@@ -37,12 +37,12 @@ import Overlay
         }
       let overlay =
         OverlayProbe.isRequested
-        ? NotchHost(
+        ? PillHost(
           pointer: { OverlayProbe.pointer }, reduceMotion: reduceMotion, appearance: appearance,
           separateSpaces: separateSpaces)
-        : NotchHost(reduceMotion: reduceMotion, appearance: appearance, separateSpaces: separateSpaces)
+        : PillHost(reduceMotion: reduceMotion, appearance: appearance, separateSpaces: separateSpaces)
     #else
-      let overlay = NotchHost()
+      let overlay = PillHost()
     #endif
     overlay.prewarm()
     self.overlay = overlay

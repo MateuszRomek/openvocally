@@ -97,7 +97,7 @@ struct VoiceLevelTests {
   @Test(arguments: noises)
   func `a room without speech rests at zero and reads as silence`(noise: Float) {
     let readings = Self.readings(Self.adding(noise, to: Self.silence(10)))
-    #expect(readings.allSatisfy { $0 <= NotchCore.speechThreshold })
+    #expect(readings.allSatisfy { $0 <= PillCore.speechThreshold })
     #expect(readings.dropFirst(20).allSatisfy { $0 < 0.05 })
   }
 
@@ -105,7 +105,7 @@ struct VoiceLevelTests {
     let quiet = Self.adding(-60, to: Self.silence(5))
     let readings = Self.readings(quiet + Self.adding(-40, to: Self.silence(10)))
     let start = quiet.count / Self.hop
-    #expect(readings[start..<start + 5].contains { $0 > NotchCore.speechThreshold })
+    #expect(readings[start..<start + 5].contains { $0 > PillCore.speechThreshold })
     #expect(readings[(start + 30)...].allSatisfy { $0 < 0.05 })
   }
 
@@ -127,10 +127,10 @@ struct VoiceLevelTests {
 
   /// What a running video shows after each reading.
   static func faces(_ readings: [Float]) throws -> [VideoScene.Face] {
-    var core = NotchCore()
+    var core = PillCore()
     let display = DisplayID(rawValue: 0)
     var now = HostTime.now()
-    let events: [NotchEvent] = [
+    let events: [PillEvent] = [
       .displays(withMenuBar: [display]), .pointer(movedOnto: display),
       .dictation(.starting(.pushToTalk)), .dictation(.recording(.pushToTalk)), .video(.picked),
       .video(.started(firstFrameAt: Date(timeIntervalSince1970: 0))),

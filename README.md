@@ -29,7 +29,7 @@ Hold a shortcut, speak and release. OpenVocally transcribes your speech on your 
 - **Local speech models.** Choose Parakeet v3, Parakeet Ultra or Whisper Turbo. The Parakeet models detect the language on their own across 25 languages and add punctuation and capitals.
 - **Pastes where you type.** The text lands in the frontmost app, and your clipboard is restored afterwards. ⌃⌥V pastes the last transcript again.
 - **Screenshots and videos while you dictate.** In a toggle dictation, press ⌥S and drag an area for a screenshot. Press ⌥S twice for a video of up to 5 minutes, and once more to stop it. The captures paste with the text and stay with the transcript. It is off until you turn it on in **Settings**.
-- **A small recording indicator.** It grows out of the notch, or out of the top edge of a display without one.
+- **A small dictation pill.** It comes out of the notch, the Dynamic Island or the top edge of the display you point at. It shows your voice while you speak, then a checkmark when the text is pasted. A drop beside it counts your captures.
 - **History and stats.** Transcripts keeps every dictation, so you can copy or delete one later. Home shows your word counts, activity over time and the apps you dictate into most. You can delete transcripts automatically after 7, 30 or 90 days.
 - **A native Mac app.** It is written in Swift and SwiftUI, with light and dark appearance, a menu bar item you can hide, and sound cues you can turn off.
 
@@ -52,7 +52,7 @@ The app has no account and no analytics. It keeps your transcripts in a local da
 
 ## Install
 
-Download [OpenVocally.dmg](https://github.com/MateuszRomek/openvocally/releases/latest/download/OpenVocally.dmg), open it and drag OpenVocally to Applications. The app is signed with a Developer ID and notarized by Apple. On first launch, a short setup asks for the permissions, sets up the shortcut and the overlay, and downloads a speech model.
+Download [OpenVocally.dmg](https://github.com/MateuszRomek/openvocally/releases/latest/download/OpenVocally.dmg), open it and drag OpenVocally to Applications. The app is signed with a Developer ID and notarized by Apple. On first launch, a short setup asks for the permissions, sets up the shortcut, and downloads a speech model.
 
 Release builds update themselves with [Sparkle](https://sparkle-project.org). Each update is signed, and the app checks the signature before it installs.
 

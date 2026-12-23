@@ -1,7 +1,7 @@
 import DictationCore
 
-extension NotchInputs {
-  mutating func apply(_ event: NotchEvent, at now: HostTime) {
+extension PillInputs {
+  mutating func apply(_ event: PillEvent, at now: HostTime) {
     switch event {
     case .dictation(let phase): apply(phase, at: now)
     case .pointer(let display): pointerDisplay = display
@@ -11,7 +11,7 @@ extension NotchInputs {
     case .level(let level): dictation?.hear(level, at: now)
     case .hover(let target): if isLive { hover = HoverInput(target: target) }
     case .leave(let target):
-      if isLive, hover?.target == target { hover?.endsAt = now.advanced(by: NotchCore.hoverGrace) }
+      if isLive, hover?.target == target { hover?.endsAt = now.advanced(by: PillCore.hoverGrace) }
     case .tick:
       if let deadline = connectingDeadline, now >= deadline { dictation?.voice = .connecting }
       if let end = hover?.endsAt, now >= end { hover = nil }
@@ -26,23 +26,23 @@ extension NotchInputs {
     guard let dictation, dictation.voice == .starting, let startedAt = dictation.startedAt else {
       return nil
     }
-    return startedAt.advanced(by: NotchCore.connectingDelay)
+    return startedAt.advanced(by: PillCore.connectingDelay)
   }
 
-  var scene: NotchScene {
+  var scene: PillScene {
     if let dictation {
-      return NotchScene(
-        strip: .voice(dictation.voice), video: dictation.videoFace(isHovered: hover?.target == .pill),
+      return PillScene(
+        lead: .voice(dictation.voice), video: dictation.videoFace(isHovered: hover?.target == .pill),
         drop: CaptureDrop(dictation.captures, isListOpen: hover?.target == .drop))
     }
-    if let notice { return NotchScene(strip: .notice(notice)) }
-    if let flash { return NotchScene(strip: .flash(flash)) }
+    if let notice { return PillScene(lead: .notice(notice)) }
+    if let flash { return PillScene(lead: .flash(flash)) }
     return .hidden
   }
 
   private func shows(_ target: HoverTarget) -> Bool {
     switch target {
-    case .pill: scene.strip != nil
+    case .pill: scene.lead != nil
     case .drop: scene.drop != nil
     }
   }
@@ -102,11 +102,11 @@ extension DictationInput {
 
   fileprivate mutating func hear(_ level: Float, at now: HostTime) {
     guard voice == .recording, let heardAt else { return }
-    if level > NotchCore.speechThreshold {
+    if level > PillCore.speechThreshold {
       self.heardAt = now
       isQuiet = false
     } else {
-      isQuiet = now >= heardAt.advanced(by: NotchCore.silenceDelay)
+      isQuiet = now >= heardAt.advanced(by: PillCore.silenceDelay)
     }
   }
 

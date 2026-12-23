@@ -7,8 +7,8 @@ extension OverlayActivity {
   /// feedback.
   /// `now` and `hostNow` convert the manual paste deadline from the dictation clock.
   /// `wakingMicrophone` names a start that is still waiting for the mic after
-  /// `NotchCore.connectingDelay`; a faster start shows no label of its own, so it never flashes.
-  public init?(
+  /// `PillCore.connectingDelay`; a faster start shows no label of its own, so it never flashes.
+  init?(
     dictation phase: DictationPhase, wakingMicrophone: Bool = false, now: Date = .now,
     hostNow: HostTime = .now()
   ) {
@@ -16,37 +16,25 @@ extension OverlayActivity {
     case .idle:
       return nil
     case .starting:
-      if wakingMicrophone {
-        self.init(glyph: nil, status: "Connecting", body: .compact(.status))
-      } else {
-        self.init(glyph: nil, status: "Recording", body: .compact(.bars(.pulse)))
-      }
+      self = .status(wakingMicrophone ? "Connecting" : "Recording")
     case .recording:
-      self.init(glyph: nil, status: "Recording", body: .compact(.bars(.live)))
+      self = .status("Recording")
     case .stopping, .transcribing:
-      self.init(glyph: nil, status: "Transcribing", body: .compact(.bars(.sweep)))
+      self = .status("Transcribing")
     case .pasting:
-      self.init(glyph: nil, status: "Pasting", body: .compact(.bars(.sweep)))
+      self = .status("Pasting")
     case .complete:
-      self.init(glyph: .success, status: "Pasted", body: .compact(.status))
+      self = .status("Pasted")
     case .awaitingManualPaste(let until):
-      let alert = OverlayAlert(
-        "Copied. Paste with", keys: ["⌘V"],
-        countdown: Countdown(
-          ends: Self.wallClock(until, now: now, hostNow: hostNow),
-          total: DictationMachine.manualPasteWindow))
-      self.init(glyph: nil, status: "Ready to paste", body: .alert(alert))
+      self = .alert(
+        OverlayAlert(
+          "Copied. Paste with", keys: ["⌘V"],
+          countdown: Countdown(
+            ends: Self.wallClock(until, now: now, hostNow: hostNow),
+            total: DictationMachine.manualPasteWindow)))
     case .failed(let reason):
       guard let message = Self.message(for: reason) else { return nil }
-      let alert = OverlayAlert(message)
-      switch reason {
-      case .manualPasteExpired:
-        self.init(glyph: nil, status: "Not pasted", body: .alert(alert))
-      case .nothingToPaste:
-        self.init(glyph: .attention, status: "Nothing to paste", body: .alert(alert))
-      default:
-        self.init(glyph: .attention, status: "Failed", body: .alert(alert))
-      }
+      self = .alert(OverlayAlert(message, needsAttention: reason != .manualPasteExpired))
     }
   }
 
@@ -89,7 +77,7 @@ extension DictationFailureReason {
 extension OverlayActivity {
   /// Each lead as the phase that led to it, so there is one copy table. The recording mode changes
   /// nothing that is drawn.
-  init?(lead: StripLead, now: Date = .now, hostNow: HostTime = .now()) {
+  init?(lead: PillLead, now: Date = .now, hostNow: HostTime = .now()) {
     switch lead {
     case .voice(.starting): self.init(dictation: .starting(.pushToTalk))
     case .voice(.connecting): self.init(dictation: .starting(.pushToTalk), wakingMicrophone: true)

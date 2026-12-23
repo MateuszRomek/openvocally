@@ -3,21 +3,21 @@ set -euo pipefail
 
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
   cat <<'HELP'
-Usage: .agents/skills/verify-openvocally/notch-shots.sh [variant ...]
+Usage: .agents/skills/verify-openvocally/pill-panel-shots.sh [variant ...]
 
 Captures the real dictation pill's panel on every connected display for every scene, and
 stitches each display and variant into one labelled contact sheet.
 
 Holds the Debug app lock, builds the Debug app, and opens it in the background
-once per variant with -notchProbe. For each display it aims the probe pointer at the display's
+once per variant with -pillProbe. For each display it aims the probe pointer at the display's
 top centre, walks the scenes (hidden, connecting, starting, recording, stopping, transcribing,
 pasting, complete, each video face, one and six captures with their open lists, manual-paste
 and one failed-<reason> per failure) and captures only the pill panel's window with screencapture -l, so nothing else on screen is captured. Posts no
 clicks or keys, never takes focus and never moves the cursor.
 
-Variants default to: default, light (-notchAppearance aqua), dark (darkAqua),
+Variants default to: default, light (-pillAppearance aqua), dark (darkAqua),
 increase-contrast-light (highContrastAqua), increase-contrast-dark (highContrastDarkAqua) and
-reduce-motion (-notchReduceMotion YES). no-menu-bar (-notchSeparateSpaces NO) gives only the
+reduce-motion (-pillReduceMotion YES). no-menu-bar (-pillSeparateSpaces NO) gives only the
 primary display a menu bar, so every display but the primary must show nothing. Join names
 with + to combine them, such as dark+no-menu-bar.
 
@@ -26,8 +26,8 @@ SCENES="recording six-listed" captures only those scenes.
 After each scene it checks which displays' panels actually draw a scene, and fails when more
 than one does, or when the drawn display is not the one the pill reports showing on.
 
-Writes .build/notch-shots/<display>-<variant>/<scene>.png and the contact sheet
-.build/notch-shots/<display>-<variant>.png, and prints each sheet path. Needs Screen Recording
+Writes .build/pill-panel-shots/<display>-<variant>/<scene>.png and the contact sheet
+.build/pill-panel-shots/<display>-<variant>.png, and prints each sheet path. Needs Screen Recording
 for the terminal. Quits only the Debug app it opened.
 HELP
   exit 0
@@ -35,7 +35,7 @@ fi
 
 cd "$(dirname "$0")/../../.."
 if [[ "${DEBUG_APP_LOCK_HELD:-}" != 1 ]]; then
-  exec scripts/with-debug-app.sh .agents/skills/verify-openvocally/notch-shots.sh "$@"
+  exec scripts/with-debug-app.sh .agents/skills/verify-openvocally/pill-panel-shots.sh "$@"
 fi
 
 variants=("$@")
@@ -55,7 +55,7 @@ scripts/dev-instances.sh guard "$executable"
 display=()
 chosen="$(scripts/lib/dev-display.sh)"
 [[ -z "$chosen" ]] || display=(-devDisplay "$chosen")
-out="$PWD/.build/notch-shots"
+out="$PWD/.build/pill-panel-shots"
 mkdir -p "$out"
 swiftc -O scripts/lib/screens.swift -o "$PWD/.build/screens"
 swiftc -O scripts/lib/contact-sheet.swift -o "$PWD/.build/contact-sheet"
@@ -98,14 +98,14 @@ variant_args() {
 single_variant_args() {
   case "$1" in
     default) ;;
-    light) echo -notchAppearance aqua ;;
-    dark) echo -notchAppearance darkAqua ;;
-    increase-contrast-light) echo -notchAppearance highContrastAqua ;;
-    increase-contrast-dark) echo -notchAppearance highContrastDarkAqua ;;
-    reduce-motion) echo -notchReduceMotion YES ;;
-    no-menu-bar) echo -notchSeparateSpaces NO ;;
+    light) echo -pillAppearance aqua ;;
+    dark) echo -pillAppearance darkAqua ;;
+    increase-contrast-light) echo -pillAppearance highContrastAqua ;;
+    increase-contrast-dark) echo -pillAppearance highContrastDarkAqua ;;
+    reduce-motion) echo -pillReduceMotion YES ;;
+    no-menu-bar) echo -pillSeparateSpaces NO ;;
     *)
-      echo "notch-shots: unknown variant $1" >&2
+      echo "pill-panel-shots: unknown variant $1" >&2
       exit 2
       ;;
   esac
@@ -138,9 +138,9 @@ for variant in "${variants[@]}"; do
   sleep 1
   read -r _ x y w h _ < <("$PWD/.build/screens" | head -n 1)
   echo "$((x + w / 2)) $((y + h - 1)) none" >"$probe"
-  open -g "$app" --args ${display[@]+"${display[@]}"} -notchProbe "$probe" -ApplePersistenceIgnoreState YES ${extra[@]+"${extra[@]}"}
-  if ! wait_for "notch probe ready" 0 >/dev/null; then
-    echo "notch-shots: the Debug app never logged notch probe ready for $variant" >&2
+  open -g "$app" --args ${display[@]+"${display[@]}"} -pillProbe "$probe" -ApplePersistenceIgnoreState YES ${extra[@]+"${extra[@]}"}
+  if ! wait_for "pill probe ready" 0 >/dev/null; then
+    echo "pill-panel-shots: the Debug app never logged pill probe ready for $variant" >&2
     exit 1
   fi
   while read -r display x y w h _ _ _ _ notch; do
@@ -153,8 +153,8 @@ for variant in "${variants[@]}"; do
     for scene in "${scenes[@]}"; do
       seen="$(wc -l <"$log")"
       echo "$((x + w / 2)) $((y + h - 1)) $scene" >"$probe"
-      if ! line="$(wait_for "notch probe shown $scene display" "$seen")"; then
-        echo "notch-shots: no notch probe shown line for $scene on $name ($variant)" >&2
+      if ! line="$(wait_for "pill probe shown $scene display" "$seen")"; then
+        echo "pill-panel-shots: no pill probe shown line for $scene on $name ($variant)" >&2
         rows+=("$scene=")
         continue
       fi
@@ -164,11 +164,11 @@ for variant in "${variants[@]}"; do
       shown_on="${line##* display }"
       shown_on="${shown_on%% *}"
       if [[ "$drawn" == *,* ]]; then
-        echo "notch-shots: $scene on $name ($variant) drew on more than one display: $drawn" >&2
+        echo "pill-panel-shots: $scene on $name ($variant) drew on more than one display: $drawn" >&2
         exit 1
       fi
       if [[ "$drawn" != "$shown_on" ]]; then
-        echo "notch-shots: $scene on $name ($variant) drew on $drawn but reports display $shown_on" >&2
+        echo "pill-panel-shots: $scene on $name ($variant) drew on $drawn but reports display $shown_on" >&2
         exit 1
       fi
       if [[ "$window" == none ]]; then

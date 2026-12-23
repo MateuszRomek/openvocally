@@ -32,15 +32,13 @@ make run                                                   # then Window › Des
 open "<Debug app>" --args -designGallery YES               # opens the gallery at launch
 open "<Debug app>" --args -designGallery YES -designGallerySection color   # one section
 make onboarding                                            # replays the first-run onboarding (-onboarding YES)
-make onboarding STEP=overlay                               # opens it on one step (welcome, permissions, overlay, shortcut, model, tryIt)
+make onboarding STEP=shortcut                              # opens it on one step (welcome, permissions, shortcut, model, tryIt)
 make onboarding FRESH=1                                    # with an empty model folder (.build/onboarding-models): the welcome starts the Parakeet v3 download
 ```
 
-Sections are `type`, `spacing`, `radius`, `color`, `surface`, `options`, `components`, `panels`, `motion` and the pill sections. Each section below matches one gallery section; Icon size renders in the `radius` section. Screenshots are not committed because they go stale. Open the gallery to see the current rendering.
+Sections are `type`, `spacing`, `radius`, `color`, `surface`, `components`, `sidebar`, `panels`, `motion`, `language`, the pill sections (`pill`, `pill-video`, `pill-captures`, `pill-notices`, `pill-reduce-motion`) and the capture sections (`capture-list`, `capture-scrim`, `capture-strip`). Each section below matches one gallery section; Icon size renders in the `radius` section. Screenshots are not committed because they go stale. Open the gallery to see the current rendering.
 
 Each column hosts its views with a forced `NSAppearance`, so system colors, materials and glass resolve the way they do in a real window. Reduce Transparency is different. Materials and Liquid Glass read it from the system, and no view can force it. To check the fallback, turn it on in System Settings › Accessibility › Display and reopen the gallery. The gallery prints the current Reduce Transparency, Increase Contrast and Reduce Motion settings at the top.
-
-Screenshots of each section are in [design/](design/).
 
 ## Color
 
@@ -83,7 +81,6 @@ SF Pro through the system text styles. Do not ship a custom UI font (rule 1). ma
 | `caption` | 10 | Labels under thumbnails and swatches |
 | `numeral` | 28 semibold, monospaced digits | One big number with a grey label, for stats (rule 3, Things "16 Tomorrow") |
 | `code` | 10 monospaced | Paths and identifiers the user may copy |
-| `overlayLabel` | 12 medium | Status word in the overlay |
 | `overlayGlyph` | 11 semibold | SF Symbols in the overlay |
 | `captureBadge` | 11 medium, monospaced digits | A video's length over its capture tile |
 | `dropCount` | 14 semibold, rounded, monospaced digits | The number of captures in the drop beside the dictation pill |
@@ -130,7 +127,7 @@ Continuous (squircle) corners. Use `Radius.card.shape`. Capsules use `Capsule()`
 | --- | --- | --- |
 | `small` | 6 | Thumbnails, badges, inline code |
 | `card` | 12 | Stat cards, chart panels, grouped lists |
-| `panel` | 18 | Floating panels and popovers. The overlay has its own radii (see The overlay). |
+| `panel` | 18 | Floating panels and popovers. The dictation pill, its drop and the open list round their corners by half the pill's height, 18 pt. |
 
 Bigger surfaces get bigger radii, so nested shapes stay roughly concentric. Window corners belong to the system.
 
@@ -141,12 +138,11 @@ Use `.surface(.card, in: Radius.card.shape)` or `.surface(.control, in: Capsule(
 | Token | Renders as | Use it for | Why |
 | --- | --- | --- | --- |
 | `control` | Liquid Glass (`.regular`), `.regularMaterial` before macOS 26 | Custom controls | The macOS 26 HIG keeps Liquid Glass in the control and navigation layer (rule 11). Standard controls, the sidebar and the toolbar already get it from the system. |
-| `notch` | Always black, white content | The notch overlay | The notch is hardware and always black, so anything that grows out of it is black too, like Apple's Dynamic Island. |
 | `card` | Regular material, plus a separator outline under Increase Contrast | Stat cards, chart panels, grouped lists | The HIG asks for standard materials in the content layer (rule 11). Liquid Glass reception is mixed for legibility, so content stays off it (section 3). |
 
 Never put glass on content. The lint rejects `glassEffect` and named materials outside the module, so `.surface` is the only way in.
 
-Floating rounded panels are for tools, not content (rule 12). `control` and `card` fall back to an opaque fill under Reduce Transparency, which the system applies. `notch` is already opaque.
+Floating rounded panels are for tools, not content (rule 12). `control` and `card` fall back to an opaque fill under Reduce Transparency, which the system applies.
 
 ## Window background
 
@@ -161,15 +157,10 @@ The gallery can't show it, because its columns host views inside one window. Che
 
 ## Motion
 
-Use `.motion(.content, value: phase)`. It plays the token's Reduce Motion variant when that setting is on. For an explicit change, use `withAnimation(Motion.windowUnfold.resolved(reduceMotion:))`.
+Use `.motion(.confirm, value: phase)`. It plays the token's Reduce Motion variant when that setting is on. For an explicit change, use `withAnimation(Motion.windowUnfold.resolved(reduceMotion:))`.
 
 | Token | Animation | Reduce Motion | Use it for |
 | --- | --- | --- | --- |
-| `grow` | spring, response 0.3, damping 0.9 | 0.2 s crossfade | The dictation notch appears from hidden, whatever the cause, or grows to a bigger footprint for anything but a key press, such as a notice arriving. An entry is instant under Reduce Motion. |
-| `shrink` | spring, response 0.25, damping 1.0 | 0.2 s crossfade | The dictation notch shrinks or leaves. No overshoot, so the shape never dips inside the notch. |
-| `keyboard` | spring, response 0.15, damping 1.0 | none (instant) | The dictation notch, already on screen, resizes because of a key press. A key's feedback never fades in, so under Reduce Motion it is instant, and the recording mark is on screen in the first frame. |
-| `content` | `.smooth(duration: 0.3)` with `.transition(.blurReplace)` | 0.2 s crossfade | Dictation notch content changes within one footprint. The shape does not move. |
-| `meter` | linear 0.05 s | none (static) | The dictation notch's live meter bars between 50 ms level ticks. Decoration. |
 | `windowReveal` | ease-out curve (0.23, 1, 0.32, 1), 0.2 s | 0.15 s fade | A banner or row appearing in a window |
 | `windowUnfold` | spring, response 0.35, damping 1.0 | 0.15 s fade | A row or section opening in place (rule 13, Things) |
 | `press` | ease-out curve (0.23, 1, 0.32, 1), 0.12 s, to `Motion.pressScale` (0.97) | 0.1 s dim to `Motion.pressDim` (0.6), no scale | A control answering the pointer going down. Feedback on the press, not the release (apple-design, response). |
@@ -194,24 +185,24 @@ Use `.motion(.content, value: phase)`. It plays the token's Reduce Motion varian
 | `listUnfold` | spring, duration 0.36, bounce 0.14 | 0.2 s crossfade | The drop opens into the list and follows its rows. |
 | `lift` | ease-out, 0.12 s | none | A capture tile lifting 1 pt with a shadow under the pointer. Fast enough to follow the pointer along a row; decoration, so instant under Reduce Motion (captures view lab). |
 
-Under Reduce Motion, views that move or resize switch to an opacity transition, and the meter bars freeze. A test fails if a token other than the decoration and `keyboard` has no Reduce Motion variant.
+Under Reduce Motion, views that move or resize switch to an opacity transition, and the voice mark stands still. A test fails if a token other than the decoration has no Reduce Motion variant.
 
 Window motion follows the research rules. Animate only to keep the user's place (rule 13). Keep it short and interruptible, and skip it on frequent actions (rule 14). Nothing animates on a keyboard shortcut except the overlay, which is the shortcut's feedback.
 
 ## The overlay
 
-`OverlayMetrics`, in the `Overlay` module, holds the overlay's geometry. `NotchHost` keeps one fixed panel per display and draws the dictation pill in it.
+`OverlayMetrics`, in the `Overlay` module, holds the overlay's geometry. `PillHost` keeps one fixed panel per display and draws the dictation pill in it.
 
 ### The dictation pill
 
-`PillView` draws the pill and its drop from one `PillDrawing`, a `NotchCore` frame resolved with what the pill held before, so an exit still shows it. The scene's `form` sets the width, never the motion cue, so the pill is 98 pt wide from a video's first frame to its end.
+`PillView` draws the pill and its drop from one `PillDrawing`, a `PillCore` frame resolved with what the pill held before, so an exit still shows it. The scene's `form` sets the width, never the motion cue, so the pill is 98 pt wide from a video's first frame to its end.
 
 - **Where it starts.** `PillPlacement`: cut by a notch's lower edge, whole behind a Dynamic Island, or above the top edge of a display with neither. Until the pill is clear of an island it is never wider than the island. Content comes out from under the housing, never over it.
 - **How it moves.** Each value has its own spring: how far the pill has emerged, its width, how far the drop is out and the list's size. An interrupted spring keeps its velocity. A settled pill redraws nothing but the voice mark, and that only while it listens.
 - **How it drips.** `LiquidNeck` draws the skin between the pill and the edge, and between the pill and the drop. It follows from the gap alone, so a press or a release halfway needs no memory. While the shapes overlap, fillets join them. Then the waist thins, breaks once at 55 % of the way to rest, and both ends draw back before the pill rests. On the way in the edge bulges first and reaches for the pill. `DripTests` steps every edge at 60 Hz and fails when anything appears or vanishes more than 2 pt beyond the pill's own movement.
 - **How it waits.** From the release on the voice mark holds its last bars and draws nothing. If the text is not there after `pillWorkDelay`, the bars dim and a wave runs through them from left to right, every 0.67 s. Core Animation runs that wave in the render server (`VoiceSweep`), so the app still draws nothing. The mark starts no wave once the check or a notice takes its place. A press brings the live voice back at full opacity in its first frame. Under Reduce Motion the bars are still and dim at the release.
 - **What stands still.** The rest of the pill waits like the voice mark, because the wait is short and a still picture keeps it calm. From the release to the paste it keeps its width, the drop keeps its number, an open list stays open and the pointer goes through to the app below. A running video loses its red and its clock in one step, and a drop on its way jumps to its place. Only a fade that already runs, of 0.2 s at most, ends by itself. A capture saved in that time changes nothing on the pill. The drop leaves when the dictation ends.
-- **What takes the pointer.** With a capture or a video there is something to press, so the panel takes a click, a hover or a scroll while the pointer is on a drawn shape (`PillShapes`), also while the shape moves. Everywhere else, and for a pill without either, the pointer goes through. A window takes the pointer over its whole frame or not at all, so `PointerWatch` hears the moves and `NotchHost` switches the one panel. It runs only in that time. A move opens or closes the list, and so does a pointer that already rests on the pill when a first capture or video gives it something to press. After that a shape that moves under a resting pointer opens and closes nothing. What is lit in it follows the place of the pointer at every moment (`onPointerInside`), also when a row scrolls or leaves under a resting pointer, because SwiftUI's own hover events get lost when a panel lets the pointer go and takes it back. The panel sits one level above the capture overlay and never becomes key.
+- **What takes the pointer.** With a capture or a video there is something to press, so the panel takes a click, a hover or a scroll while the pointer is on a drawn shape (`PillShapes`), also while the shape moves. Everywhere else, and for a pill without either, the pointer goes through. A window takes the pointer over its whole frame or not at all, so `PointerWatch` hears the moves and `PillHost` switches the one panel. It runs only in that time. A move opens or closes the list, and so does a pointer that already rests on the pill when a first capture or video gives it something to press. After that a shape that moves under a resting pointer opens and closes nothing. What is lit in it follows the place of the pointer at every moment (`onPointerInside`), also when a row scrolls or leaves under a resting pointer, because SwiftUI's own hover events get lost when a panel lets the pointer go and takes it back. The panel sits one level above the capture overlay and never becomes key.
 - **What never gets cut.** Words fade with the pill's width and are gone before its edge reaches them. The voice shrinks to fit and keeps its opacity. When a pill at rest leaves, its content is gone before the housing cuts the pill (`PillPlacement.clear`). A pill called back halfway out is already cut, so its content fades as it goes.
 - **What is instant.** The content after a press that starts a dictation is at full opacity in its first frame, also during an exit or the check. A release swaps the content at once. Under Reduce Motion so is the pill.
 - **Discarding a video.** The trash turns the pill into two answers, Discard and Keep. "Discard recording?" does not fit 98 pt, and a pill that grows under the pointer is not calm. Keep takes the trash's place, so a double click loses nothing. VoiceOver reads the question.
@@ -233,7 +224,7 @@ Window motion follows the research rules. Animate only to keep the user's place 
 
 Animations are scoped by structure, never by `withAnimation` or `withTransaction` (`scripts/check-overlay-motion.sh` rejects both under `Sources/Overlay`).
 
-The notch size itself comes from `NSScreen` (`safeAreaInsets` and the auxiliary top areas), never from a constant.
+The size of the hardware notch comes from `NSScreen` (`safeAreaInsets` and the auxiliary top areas), never from a constant.
 
 ## Components
 
@@ -241,7 +232,7 @@ Ready-made views in the `DesignSystem` module, built only from the tokens on thi
 
 | Component | Use it for | Notes |
 | --- | --- | --- |
-| `.appButton(_ variant:size:)` | Every button | `ButtonVariant`: `primary` (one per view, the mono accent fill), `secondary` (the default), `quiet` (inline, no bezel), `destructive` (red fill) and `card` (a whole card as a button, such as onboarding's notch or island choice: no bezel, shrinks to `Motion.pressScale` on press, dims under Reduce Motion). `ControlScale`: `small`, `regular` and `large`. Each except `card` wraps a system style, so press, focus and glass stay native; `card` is drawn by the module and keeps keyboard focus through the system focus ring of its content. The lint rejects `.buttonStyle(.bordered)` and the other system styles outside the module. |
+| `.appButton(_ variant:size:)` | Every button | `ButtonVariant`: `primary` (one per view, the mono accent fill), `secondary` (the default), `quiet` (inline, no bezel) and `destructive` (red fill). `ControlScale`: `small`, `regular` and `large`. Each wraps a system style, so press, focus and glass stay native. The lint rejects `.buttonStyle(.bordered)` and the other system styles outside the module. |
 | `Card { }` | Any grouped content | The native `GroupBox`, with padding `s` inside. |
 | `StatTile(value:label:detail:) { accessory }` | One number and its label | A secondary `callout` label, a `numeral` and an optional tertiary `subheadline` detail, on a card. The accessory, such as a change `Tag`, sits at the end of the detail line. Tiles in a row share its height. |
 | `TimeChart(_:points:unit:style:noun:detail:emptyText:) { accessory }` | Values per day, week or month | Swift Charts under a `SectionHeader`. `.area` in `accent` ink with a fading fill for words over many periods, and `.bars` with history in faded ink and the current period in full `accent` for a few periods. The average goes in the title's second line, and `.area` also draws it as a dashed line over the data, so no label covers a mark. Hovering names the period's value there instead. With no data, a faded skeleton of bars sits behind `emptyText`. |

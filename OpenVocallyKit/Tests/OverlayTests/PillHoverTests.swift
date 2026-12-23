@@ -9,7 +9,7 @@ extension PillWindowTests {
   /// What is lit under the pointer, read from the pixels of the real host's panel.
   @MainActor struct PillHoverTests {
     typealias Pointer = PillPointerTests
-    typealias Desk = NotchHostTests.Desk
+    typealias Desk = PillHostTests.Desk
 
     /// The longest highlight and the list's close-up are over by then.
     nonisolated static let settled = Duration.milliseconds(400)

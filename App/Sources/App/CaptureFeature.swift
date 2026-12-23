@@ -62,7 +62,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     return store
   }
 
-  func attach(hotkeys: Hotkeys, pipeline: DictationPipeline, pill: NotchHost?) {
+  func attach(hotkeys: Hotkeys, pipeline: DictationPipeline, pill: PillHost?) {
     self.hotkeys = hotkeys
     let live = Self.live(overlay: overlay, pill: pill, pipeline: pipeline)
     self.live = live
@@ -98,7 +98,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     live?.follow(update.phase, of: update.session)
   }
 
-  static func live(overlay: CaptureOverlay, pill: NotchHost?, pipeline: DictationPipeline) -> LiveCaptures {
+  static func live(overlay: CaptureOverlay, pill: PillHost?, pipeline: DictationPipeline) -> LiveCaptures {
     LiveCaptures(
       overlay: overlay, pill: pill,
       taker: .init(

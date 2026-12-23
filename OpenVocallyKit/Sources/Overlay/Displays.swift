@@ -1,6 +1,6 @@
 import AppKit
 
-/// Which display a point is on, for the notch to follow the cursor and to log where the user
+/// Which display a point is on, for the pill to follow the cursor and to log where the user
 /// was looking.
 @MainActor enum Displays {
   /// The display whose frame holds `point`. Edges follow `NSMouseInRect` for unflipped

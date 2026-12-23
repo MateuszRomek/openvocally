@@ -7,22 +7,22 @@ import Testing
 @testable import OverlayCore
 
 @MainActor struct PillTests {
-  static func drawings(_ events: NotchEvent...) -> [PillDrawing] {
+  static func drawings(_ events: PillEvent...) -> [PillDrawing] {
     PillSample(id: "", events: events).drawings
   }
 
-  static func drawing(_ events: [NotchEvent]) -> PillDrawing { PillSample(id: "", events: events).drawing }
+  static func drawing(_ events: [PillEvent]) -> PillDrawing { PillSample(id: "", events: events).drawing }
 
-  static let press = NotchEvent.dictation(.starting(.pushToTalk))
-  static let recording = NotchEvent.dictation(.recording(.pushToTalk))
+  static let press = PillEvent.dictation(.starting(.pushToTalk))
+  static let recording = PillEvent.dictation(.recording(.pushToTalk))
   static let filming = [recording, .video(.picked), .video(.started(firstFrameAt: .now))]
 
-  static func shots(_ count: Int) -> NotchEvent {
+  static func shots(_ count: Int) -> PillEvent {
     .captures((0..<count).map { CaptureItem(fileName: "\($0)") })
   }
 
   @Test func `the width holds still through a whole video, the discard question included`() {
-    let faces: [NotchEvent] = [
+    let faces: [PillEvent] = [
       .level(0), .level(1), .hover(.pill), .video(.trashPressed), .video(.keepPressed), Self.shots(1),
     ]
     let all = PillSample(
@@ -45,7 +45,7 @@ import Testing
   }
 
   static func expectOneLine(_ drawing: PillDrawing) throws {
-    guard case .notice(let activity) = drawing.content, case .alert(let alert) = activity.body else {
+    guard case .notice(let activity) = drawing.content, case .alert(let alert) = activity else {
       Issue.record("expected a notice")
       return
     }

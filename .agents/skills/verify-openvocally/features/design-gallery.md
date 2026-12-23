@@ -5,7 +5,6 @@ A Debug-only window that shows every design token and DesignSystem component in 
 ## Sub-features
 
 - `gallery-tokens` type, spacing, radius, color and surface sections.
-- `gallery-overlay` every overlay state.
 - `gallery-pill` the dictation pill in every state on a notch, a Dynamic Island and a display with neither, the four appearances in a grid per section: `pill` (hidden, recording, connecting, transcribing, pasted), `pill-video`, `pill-captures`, `pill-notices` (manual paste and every failure) and `pill-reduce-motion`.
 - `gallery-components` buttons, status, tags, copy button, icon buttons and key caps.
 - `gallery-panels` panel layouts.

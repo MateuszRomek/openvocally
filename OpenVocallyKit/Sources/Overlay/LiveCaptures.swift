@@ -42,18 +42,18 @@ public protocol CaptureRecording: Sendable {
 
   private let overlay: CaptureOverlay
   private let taker: Taker
-  private let tell: @MainActor (NotchEvent) -> Void
+  private let tell: @MainActor (PillEvent) -> Void
   private var gate = CaptureGate(enabled: false)
   private var session: SessionID?
   /// From its pick until it is told to end or ends by itself. Its file may be sealed later.
   private var video: (id: UUID, recorder: any CaptureRecording)?
 
-  public convenience init(overlay: CaptureOverlay, pill: NotchHost?, taker: Taker) {
+  public convenience init(overlay: CaptureOverlay, pill: PillHost?, taker: Taker) {
     self.init(overlay: overlay, taker: taker) { [weak pill] in pill?.send($0) }
     pill?.onCaptureRequest = { [weak self] in self?.perform($0) }
   }
 
-  init(overlay: CaptureOverlay, taker: Taker, tell: @escaping @MainActor (NotchEvent) -> Void) {
+  init(overlay: CaptureOverlay, taker: Taker, tell: @escaping @MainActor (PillEvent) -> Void) {
     self.overlay = overlay
     self.taker = taker
     self.tell = tell
