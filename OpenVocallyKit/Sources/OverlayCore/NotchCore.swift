@@ -4,6 +4,11 @@ import DictationCore
 package struct NotchCore: Sendable {
   /// How long `.starting` shows as recording before it admits the mic is still connecting.
   package static let connectingDelay: Duration = .milliseconds(300)
+  /// Longer than the gap between words, so the clock never flickers inside a sentence.
+  package static let silenceDelay: Duration = .milliseconds(800)
+  package static let speechThreshold: Float = 0.22
+  /// How long a hover outlasts the pointer, so a slip off the edge closes nothing.
+  package static let hoverGrace: Duration = .milliseconds(160)
 
   var inputs = NotchInputs()
   /// The scene last shown on the active display, kept only to choose the next motion.
@@ -25,7 +30,9 @@ package struct NotchCore: Sendable {
   }
 
   /// When the next `.tick` is due, or nil when nothing waits on time.
-  package var nextDeadline: HostTime? { inputs.connectingDeadline }
+  package var nextDeadline: HostTime? {
+    [inputs.connectingDeadline, inputs.hover?.endsAt].compactMap(\.self).min()
+  }
 
   /// Applies `event` and returns the frames to show.
   ///
@@ -34,8 +41,9 @@ package struct NotchCore: Sendable {
   package mutating func send(_ event: NotchEvent, at now: HostTime) -> NotchOutcome {
     let oldDisplay = activeDisplay
     inputs.apply(event, at: now)
-    let scene = inputs.scene
     let display = activeDisplay
+    if display != oldDisplay { inputs.hover = nil }
+    let scene = inputs.scene
 
     if let display, display == oldDisplay {
       guard scene != committed else { return NotchOutcome(frames: [:]) }

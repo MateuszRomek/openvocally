@@ -6,13 +6,18 @@ extension NotchInputs {
     case .dictation(let phase): apply(phase, at: now)
     case .pointer(let display): pointerDisplay = display
     case .displays(let displays): menuBarDisplays = displays
+    case .captures(let captures): dictation?.captures = captures
+    case .video(let event): dictation?.apply(event)
+    case .level(let level): dictation?.hear(level, at: now)
+    case .hover(let target): hover = HoverInput(target: target)
+    case .leave(let target):
+      if hover?.target == target { hover?.endsAt = now.advanced(by: NotchCore.hoverGrace) }
     case .tick:
-      if let dictation, dictation.voice == .starting, let deadline = connectingDeadline,
-        now >= deadline
-      {
-        self.dictation = DictationInput(voice: .connecting, startedAt: dictation.startedAt)
-      }
+      if let deadline = connectingDeadline, now >= deadline { dictation?.voice = .connecting }
+      if let end = hover?.endsAt, now >= end { hover = nil }
     }
+    // A shape that goes away under the pointer reports no exit.
+    if let hover, !shows(hover.target) { self.hover = nil }
   }
 
   var connectingDeadline: HostTime? {
@@ -23,10 +28,21 @@ extension NotchInputs {
   }
 
   var scene: NotchScene {
-    if let dictation { return NotchScene(strip: .voice(dictation.voice)) }
+    if let dictation {
+      return NotchScene(
+        strip: .voice(dictation.voice), video: dictation.videoFace(isHovered: hover?.target == .pill),
+        drop: CaptureDrop(dictation.captures, isListOpen: hover?.target == .drop))
+    }
     if let notice { return NotchScene(strip: .notice(notice)) }
     if let flash { return NotchScene(strip: .flash(flash)) }
     return .hidden
+  }
+
+  private func shows(_ target: HoverTarget) -> Bool {
+    switch target {
+    case .pill: scene.strip != nil
+    case .drop: scene.drop != nil
+    }
   }
 
   private mutating func apply(_ phase: DictationPhase, at now: HostTime) {
@@ -40,9 +56,9 @@ extension NotchInputs {
       dictation = DictationInput(voice: .starting, startedAt: now)
       notice = nil
       flash = nil
-    case .recording: dictation = DictationInput(voice: .recording)
-    case .stopping, .transcribing: dictation = DictationInput(voice: .transcribing)
-    case .pasting: dictation = DictationInput(voice: .pasting)
+    case .recording: enter(.recording, at: now)
+    case .stopping, .transcribing: enter(.transcribing, at: now)
+    case .pasting: enter(.pasting, at: now)
     case .complete:
       dictation = nil
       notice = nil
@@ -54,5 +70,47 @@ extension NotchInputs {
       dictation = nil
       notice = .manualPaste(until: until)
     }
+  }
+
+  private mutating func enter(_ voice: Voice, at now: HostTime) {
+    var next = dictation ?? DictationInput(voice: voice)
+    if voice != .recording {
+      next.video = .none
+    } else if next.heardAt == nil {
+      next.heardAt = now
+    }
+    next.voice = voice
+    next.startedAt = nil
+    dictation = next
+  }
+}
+
+extension DictationInput {
+  fileprivate mutating func apply(_ event: VideoEvent) {
+    switch (event, video) {
+    case (.picked, .none) where voice == .recording: video = .awaitingFirstFrame
+    case (.started(let date), .awaitingFirstFrame): video = .recording(since: date, asksToDiscard: false)
+    case (.trashPressed, .recording(let since, _)): video = .recording(since: since, asksToDiscard: true)
+    case (.keepPressed, .recording(let since, _)): video = .recording(since: since, asksToDiscard: false)
+    case (.ended, _): video = .none
+    case (.picked, _), (.started, _), (.trashPressed, _), (.keepPressed, _): break
+    }
+  }
+
+  fileprivate mutating func hear(_ level: Float, at now: HostTime) {
+    guard voice == .recording, let heardAt else { return }
+    if level > NotchCore.speechThreshold {
+      self.heardAt = now
+      isQuiet = false
+    } else {
+      isQuiet = now >= heardAt.advanced(by: NotchCore.silenceDelay)
+    }
+  }
+
+  fileprivate func videoFace(isHovered: Bool) -> VideoScene? {
+    guard case .recording(let since, let asksToDiscard) = video else { return nil }
+    if asksToDiscard { return VideoScene(firstFrameAt: since, face: .discardQuestion) }
+    if isHovered { return VideoScene(firstFrameAt: since, face: .controls) }
+    return VideoScene(firstFrameAt: since, face: isQuiet ? .clock : .voice)
   }
 }
