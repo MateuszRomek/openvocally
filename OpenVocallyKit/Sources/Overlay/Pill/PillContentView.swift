@@ -243,9 +243,9 @@ struct PillNotice: View {
   let activity: OverlayActivity
 
   var body: some View {
-    if case .alert(let alert) = activity.body {
+    if case .alert(let alert) = activity {
       HStack(spacing: Space.s.points) {
-        if let glyph = activity.glyph { GlyphSlot(glyph: glyph) }
+        if alert.needsAttention { AttentionGlyph().transition(.blurReplace) }
         Text(alert.message).textStyle(.body).fontWeight(.medium).lineLimit(1)
         ForEach(alert.keys, id: \.self) { KeyCap($0) }
       }

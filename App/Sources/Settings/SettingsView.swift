@@ -2,7 +2,6 @@ import AppKit
 import AudioCapture
 import DesignSystem
 import Diagnostics
-import Overlay
 import SoundCues
 import Storage
 import SwiftUI

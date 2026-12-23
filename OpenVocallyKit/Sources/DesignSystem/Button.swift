@@ -10,9 +10,6 @@ public enum ButtonVariant: String, CaseIterable, Sendable {
   case quiet
   /// Deletes or discards something the user can't get back.
   case destructive
-  /// A whole card the user picks, such as an option with a preview. No bezel; the card
-  /// shrinks to `Motion.pressScale` on press, or dims under Reduce Motion.
-  case card
 }
 
 /// The window default is `regular`; `small` fits rows and banners.
@@ -47,20 +44,7 @@ private struct AppButtonModifier: ViewModifier {
     case .secondary: content.buttonStyle(.bordered)
     case .quiet: content.buttonStyle(.borderless)
     case .destructive: content.buttonStyle(.borderedProminent).tint(.token(.destructive))
-    case .card: content.buttonStyle(CardPressStyle())
     }
-  }
-}
-
-private struct CardPressStyle: ButtonStyle {
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-  func makeBody(configuration: Configuration) -> some View {
-    let pressed = configuration.isPressed
-    configuration.label
-      .scaleEffect(pressed && !reduceMotion ? Motion.pressScale : 1)
-      .opacity(pressed && reduceMotion ? Motion.pressDim : 1)
-      .animation(Motion.press.resolved(reduceMotion: reduceMotion), value: pressed)
   }
 }
 

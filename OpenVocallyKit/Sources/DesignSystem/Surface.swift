@@ -1,13 +1,11 @@
 import SwiftUI
 
 /// What a view sits on. The macOS 26 HIG keeps Liquid Glass in the control layer, so content
-/// never gets `.control`. The notch is opaque and always black, like the hardware.
+/// never gets `.control`.
 public enum Surface: String, CaseIterable, Sendable {
   /// Liquid Glass, for custom controls, or the regular material before macOS 26. Standard
   /// controls, the sidebar and the toolbar get it from the system.
   case control
-  /// The notch overlay: always black, so it extends the hardware notch.
-  case notch
   /// A standard material, for stat cards, chart panels and grouped lists. It gains a
   /// separator outline under Increase Contrast.
   case card
@@ -37,10 +35,6 @@ private struct SurfaceModifier<S: Shape>: ViewModifier {
       } else {
         content.background(.regularMaterial, in: shape)
       }
-    case .notch:
-      content
-        .foregroundStyle(Color(nsColor: .white))
-        .background(Color(nsColor: .black), in: shape)
     case .card:
       content
         .background(.regularMaterial, in: shape)

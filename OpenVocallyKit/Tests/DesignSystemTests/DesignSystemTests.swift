@@ -13,12 +13,10 @@ import Testing
   #expect(radii == radii.sorted())
 }
 
-/// `keyboard` is not decoration, but a key's feedback is instant under Reduce Motion rather than
-/// faded in, so the first frame after a press already shows it.
-@Test func onlyDecorationAndKeyFeedbackStopUnderReduceMotion() {
-  #expect(Motion.allCases.filter { $0.reduced == nil } == [.keyboard, .meter, .lift])
-  #expect(Motion.grow.resolved(reduceMotion: true) == Motion.grow.reduced)
-  #expect(Motion.grow.resolved(reduceMotion: false) == Motion.grow.animation)
+@Test func onlyDecorationStopsUnderReduceMotion() {
+  #expect(Motion.allCases.filter { $0.reduced == nil } == [.lift])
+  #expect(Motion.pillResize.resolved(reduceMotion: true) == Motion.pillResize.reduced)
+  #expect(Motion.pillResize.resolved(reduceMotion: false) == Motion.pillResize.animation)
 }
 
 @Test func controlScaleMapsToTheSystemSizes() {

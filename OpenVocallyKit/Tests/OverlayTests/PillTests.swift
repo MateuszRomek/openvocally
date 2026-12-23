@@ -45,7 +45,7 @@ import Testing
   }
 
   static func expectOneLine(_ drawing: PillDrawing) throws {
-    guard case .notice(let activity) = drawing.content, case .alert(let alert) = activity.body else {
+    guard case .notice(let activity) = drawing.content, case .alert(let alert) = activity else {
       Issue.record("expected a notice")
       return
     }

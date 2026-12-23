@@ -15,50 +15,44 @@ struct DictationActivityTests {
   ]
 
   @Test(arguments: [
-    (
-      DictationPhase.starting(.pushToTalk), OverlayGlyph?.none,
-      OverlayActivity.Body.compact(.bars(.pulse)), "Recording"
-    ),
-    (.recording(.toggle), nil, .compact(.bars(.live)), "Recording"),
-    (.stopping, nil, .compact(.bars(.sweep)), "Transcribing"),
-    (.transcribing, nil, .compact(.bars(.sweep)), "Transcribing"),
-    (.pasting, nil, .compact(.bars(.sweep)), "Pasting"),
-    (.complete, .success, .compact(.status), "Pasted"),
+    (DictationPhase.starting(.pushToTalk), "Recording"),
+    (.recording(.toggle), "Recording"),
+    (.stopping, "Transcribing"),
+    (.transcribing, "Transcribing"),
+    (.pasting, "Pasting"),
+    (.complete, "Pasted"),
   ])
-  func `frequent phases stay compact`(
-    phase: DictationPhase, glyph: OverlayGlyph?, body: OverlayActivity.Body, status: String
-  ) throws {
+  func `frequent phases have a status word`(phase: DictationPhase, status: String) throws {
     let activity = try #require(OverlayActivity(dictation: phase))
-    #expect(activity.level == .compact)
-    #expect(activity.glyph == glyph)
-    #expect(activity.body == body)
-    #expect(activity.status.text == status)
+    #expect(Self.alert(of: activity) == nil)
+    #expect(activity.accessibilityLabel == status)
   }
 
   @Test func `a waking mic names the start and nothing else`() throws {
     let starting = try #require(OverlayActivity(dictation: .starting(.pushToTalk), wakingMicrophone: true))
-    #expect(starting.status.text == "Connecting")
-    #expect(starting.body == .compact(.status))
+    #expect(starting == .status("Connecting"))
     let recording = try #require(OverlayActivity(dictation: .recording(.pushToTalk), wakingMicrophone: true))
-    #expect(recording.status.text == "Recording")
+    #expect(recording == .status("Recording"))
   }
 
   @Test(arguments: [
-    (DictationPhase.awaitingManualPaste(until: until), OverlayGlyph?.none, "Ready to paste"),
-    (.failed(.manualPasteExpired), nil, "Not pasted"),
-    (.failed(.nothingToPaste), .attention, "Nothing to paste"),
-    (.failed(.microphonePermissionDenied), .attention, "Failed"),
-    (.failed(.captureError(.deviceLost)), .attention, "Failed"),
-    (.failed(.noSpeech), .attention, "Failed"),
-    (.failed(.pasteNotSupported), .attention, "Failed"),
+    (DictationPhase.awaitingManualPaste(until: until), false),
+    (.failed(.manualPasteExpired), false),
+    (.failed(.nothingToPaste), true),
+    (.failed(.microphonePermissionDenied), true),
+    (.failed(.captureError(.deviceLost)), true),
+    (.failed(.noSpeech), true),
+    (.failed(.pasteNotSupported), true),
   ])
-  func `rare phases grow to an alert`(phase: DictationPhase, glyph: OverlayGlyph?, status: String)
-    throws
-  {
+  func `rare phases show an alert, with a warning sign for a failure`(
+    phase: DictationPhase, needsAttention: Bool
+  ) throws {
     let activity = try #require(OverlayActivity(dictation: phase))
-    #expect(activity.level == .alert)
-    #expect(activity.glyph == glyph)
-    #expect(activity.status.text == status)
+    #expect(Self.alert(of: activity)?.needsAttention == needsAttention)
+  }
+
+  static func alert(of activity: OverlayActivity?) -> OverlayAlert? {
+    if case .alert(let alert) = activity { alert } else { nil }
   }
 
   @Test(arguments: [DictationPhase.idle, .failed(.aborted)])
@@ -88,7 +82,7 @@ struct DictationActivityTests {
   ])
   func `each failure has its copy`(reason: DictationFailureReason, copy: String) {
     #expect(OverlayActivity.message(for: reason)?.description == copy)
-    #expect(OverlayActivity(dictation: .failed(reason))?.level == .alert)
+    #expect(Self.alert(of: OverlayActivity(dictation: .failed(reason)))?.message == copy)
   }
 
   @Test func `manual paste asks for command V with a countdown`() throws {
@@ -97,10 +91,7 @@ struct DictationActivityTests {
       OverlayActivity(
         dictation: .awaitingManualPaste(until: Self.until.advanced(by: .seconds(4))), now: now,
         hostNow: Self.until))
-    guard case .alert(let alert) = activity.body else {
-      Issue.record("expected an alert")
-      return
-    }
+    let alert = try #require(Self.alert(of: activity))
     #expect(alert.message == "Copied. Paste with")
     #expect(alert.keys == ["⌘V"])
     #expect(abs((alert.countdown?.ends ?? now).timeIntervalSince(now) - 4) < 0.001)
@@ -109,10 +100,10 @@ struct DictationActivityTests {
   }
 
   @Test(arguments: phases)
-  func `compact status words are at most two words`(phase: DictationPhase) throws {
+  func `status words are at most two words`(phase: DictationPhase) throws {
     let activity = try #require(OverlayActivity(dictation: phase))
-    guard activity.level == .compact else { return }
-    #expect(activity.status.text.split(separator: " ").count <= 2)
+    guard case .status(let word) = activity else { return }
+    #expect(word.text.split(separator: " ").count <= 2)
   }
 }
 
