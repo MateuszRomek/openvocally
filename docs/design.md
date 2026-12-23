@@ -175,7 +175,7 @@ Use `.motion(.confirm, value: phase)`. It plays the token's Reduce Motion varian
 | `pillEnterFar` | spring, duration 0.5, bounce 0.15 | as `pillEnter` | The same out of a bare top edge, where the way is 70 pt instead of 46. The pill moves about as fast as under a notch. |
 | `pillExit` | spring, duration 0.3, bounce 0.15 | 0.2 s crossfade, none on a key press | The pill goes back in. It passes the edge at speed, so no sliver lingers there. What it overshoots is hidden, so it never comes out again. |
 | `pillExitFar` | spring, duration 0.4, bounce 0.2 | as `pillExit` | The same into a bare top edge. |
-| `pillResize` | spring, duration 0.38, bounce 0.2 | 0.2 s crossfade between the two shapes | The pill's width follows its form: voice, connecting, video, check or notice. |
+| `pillResize` | spring, duration 0.38, bounce 0.2 | 0.2 s crossfade between the two shapes | The pill's width follows its content: voice, connecting, video, check or notice. |
 | `pillSwap` | ease-out, 0.2 s, with `PillSwap` (fade, 6 pt blur, 0.9 scale) | 0.2 s crossfade | The pill's content changes in place, and the drop's number gives way to the list. |
 | `pillHover` | ease-out, 0.14 s | 0.15 s crossfade | The red dot squares off into Stop and the trash appears under the pointer. |
 | `pillCheck` | ease-out, 0.26 s after 0.04 s | drawn at once | The checkmark draws while the pill shrinks around it. |
@@ -195,7 +195,7 @@ Window motion follows the research rules. Animate only to keep the user's place 
 
 ### The dictation pill
 
-`PillView` draws the pill and its drop from one `PillDrawing`, a `PillCore` frame resolved with what the pill held before, so an exit still shows it. The scene's `form` sets the width, so the pill is 98 pt wide from a video's first frame to its end.
+`PillView` draws the pill and its drop from one `PillDrawing`, a `PillCore` frame resolved with what the pill held before, so an exit still shows it. `PillDrawing` takes the width from the content, whatever a video's face, so the pill is 98 pt wide from a video's first frame to its end.
 
 - **Where it starts.** `PillPlacement`: cut by a notch's lower edge, whole behind a Dynamic Island, or above the top edge of a display with neither. Until the pill is clear of an island it is never wider than the island. Content comes out from under the housing, never over it.
 - **How it moves.** Each value has its own spring: how far the pill has emerged, its width, how far the drop is out and the list's size. An interrupted spring keeps its velocity. A settled pill redraws nothing but the voice mark, and that only while it listens.

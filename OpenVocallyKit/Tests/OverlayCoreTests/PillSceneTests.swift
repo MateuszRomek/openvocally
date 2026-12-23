@@ -42,7 +42,7 @@ struct PillSceneTests {
     let one = rig.scene
     rig.send(.captures(Self.shots(2)))
     #expect(rig.scene.lead == one.lead)
-    #expect(rig.scene.form == one.form)
+    #expect(rig.scene.video == nil)
     #expect(rig.scene.drop?.isListOpen == false)
     #expect(rig.frames.last?.isInstant == false)
   }
@@ -154,7 +154,6 @@ struct PillSceneTests {
     rig.send(Self.recording, after: .milliseconds(200))
     #expect(rig.scene.video == nil)
     rig.send(.video(.started(firstFrameAt: Self.started)), after: .milliseconds(100))
-    #expect(rig.scene.form == .video)
     #expect(rig.scene.video == VideoScene(firstFrameAt: Self.started, face: .voice))
   }
 
@@ -162,10 +161,8 @@ struct PillSceneTests {
   func `a first frame before the microphone records shows the clock, then the voice`(delay: Duration) {
     var rig = Self.picking(after: delay)
     rig.send(.video(.started(firstFrameAt: Self.started)), after: .milliseconds(100))
-    #expect(rig.scene.form == .video)
     #expect(rig.scene.video == VideoScene(firstFrameAt: Self.started, face: .clock))
     rig.send(Self.recording, after: .milliseconds(200))
-    #expect(rig.scene.form == .video)
     #expect(rig.scene.video?.face == .voice)
     rig.send(.level(0), after: .milliseconds(800))
     #expect(rig.scene.video?.face == .clock)
@@ -178,9 +175,8 @@ struct PillSceneTests {
     rig.wait(.seconds(1))
     #expect(video != nil)
     #expect(rig.scene.video == video)
-    #expect(rig.scene.form == .video)
     rig.send(.video(.ended))
-    #expect(rig.scene.form == .connecting)
+    #expect(rig.scene == PillScene(lead: .voice(.connecting)))
   }
 
   @Test func `a video has its controls and question before the microphone records`() {
@@ -193,8 +189,7 @@ struct PillSceneTests {
     rig.send(Self.recording)
     #expect(rig.scene.video?.face == .discardQuestion)
     rig.send(.video(.ended))
-    #expect(rig.scene.video == nil)
-    #expect(rig.scene.form == .voice)
+    #expect(rig.scene == PillScene(lead: .voice(.recording)))
   }
 
   @Test(arguments: [DictationPhase.stopping, .transcribing, .pasting])
@@ -219,7 +214,7 @@ struct PillSceneTests {
     #expect(rig.scene.drop?.captures.count == 2)
     rig.send(.video(.ended))
     rig.send(.captures(Self.shots(2) + [Self.clip]))
-    #expect(rig.scene.form == .voice)
+    #expect(rig.scene.video == nil)
     #expect(rig.scene.drop?.captures == Self.shots(2) + [Self.clip])
   }
 
@@ -307,22 +302,9 @@ struct PillSceneTests {
     #expect(rig.scene.video?.face == .voice)
   }
 
-  @Test func `the width changes once when a video starts and once when it ends`() {
-    var rig = Self.dictating(.video(.picked), .video(.started(firstFrameAt: Self.started)), .level(0.6))
-    rig.send(.level(0), after: .seconds(1))
-    let rest: [PillEvent] = [
-      .hover(.pill), .video(.trashPressed), .video(.keepPressed), .captures(Self.shots(1)), .video(.ended),
-      .captures(Self.shots(1) + [Self.clip]),
-    ]
-    for event in rest { rig.send(event) }
-    var forms: [PillForm] = []
-    for frame in rig.frames where frame.scene.form != forms.last { forms.append(frame.scene.form) }
-    #expect(forms == [.voice, .video, .voice])
-  }
-
   @Test func `a press during the check starts a clean dictation in one frame`() {
     var rig = Self.filming(.captures(Self.shots(2)), .dictation(.complete))
-    #expect(rig.scene.form == .check)
+    #expect(rig.scene == PillScene(lead: .flash(.pasted)))
     let before = rig.frames.count
     rig.send(Self.press, after: .milliseconds(50))
     #expect(rig.scene == PillScene(lead: .voice(.starting)))
@@ -331,25 +313,29 @@ struct PillSceneTests {
 
   @Test(
     arguments: [
-      ([], .hidden), ([press], .voice), ([recording], .voice), ([.dictation(.transcribing)], .voice),
-      ([.dictation(.pasting)], .voice), ([.dictation(.complete)], .check),
-      ([.dictation(.failed(.noSpeech))], .notice),
-      ([.dictation(.awaitingManualPaste(until: HostTime(ticks: 9_000_000_000)))], .notice),
-      ([recording, .dictation(.failed(.aborted))], .hidden),
-    ] as [([PillEvent], PillForm)])
-  func `every phase has its form`(events: [PillEvent], form: PillForm) {
+      ([], nil), ([press], .voice(.starting)), ([recording], .voice(.recording)),
+      ([.dictation(.stopping)], .voice(.transcribing)), ([.dictation(.transcribing)], .voice(.transcribing)),
+      ([.dictation(.pasting)], .voice(.pasting)), ([.dictation(.complete)], .flash(.pasted)),
+      ([.dictation(.failed(.noSpeech))], .notice(.failure(.noSpeech))),
+      (
+        [.dictation(.awaitingManualPaste(until: HostTime(ticks: 9_000_000_000)))],
+        .notice(.manualPaste(until: HostTime(ticks: 9_000_000_000)))
+      ),
+      ([recording, .dictation(.failed(.aborted))], nil),
+    ] as [([PillEvent], PillLead?)])
+  func `every phase leads with its own content`(events: [PillEvent], lead: PillLead?) {
     var rig = PillRig()
     for event in events { rig.send(event) }
-    #expect(rig.scene.form == form)
+    #expect(rig.scene == PillScene(lead: lead))
   }
 
-  @Test func `a slow microphone gets its own form until it records`() {
+  @Test func `a slow microphone is named until it records`() {
     var rig = PillRig()
     rig.send(Self.press)
     rig.wait(.milliseconds(300))
-    #expect(rig.scene.form == .connecting)
+    #expect(rig.scene.lead == .voice(.connecting))
     rig.send(Self.recording)
-    #expect(rig.scene.form == .voice)
+    #expect(rig.scene.lead == .voice(.recording))
   }
 
   @Test func `captures and video follow the pointer to another display, the hover does not`() {

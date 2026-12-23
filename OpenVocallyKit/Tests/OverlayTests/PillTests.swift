@@ -21,17 +21,22 @@ import Testing
     .captures((0..<count).map { CaptureItem(fileName: "\($0)") })
   }
 
-  @Test func `the width holds still through a whole video, the discard question included`() {
+  @Test func `the width changes once when a video starts and once when it ends`() {
     let faces: [PillEvent] = [
       .level(0), .level(1), .hover(.pill), .video(.trashPressed), .video(.keepPressed), Self.shots(1),
     ]
     let all = PillSample(
-      id: "", events: Self.filming + faces + [.video(.ended), .dictation(.complete), .dictation(.idle)]
+      id: "",
+      events: Self.filming + faces + [
+        .video(.ended), Self.shots(2), .dictation(.complete), .dictation(.idle),
+      ]
     ).drawings
     var widths: [CGFloat] = []
     for drawing in all where drawing.width != widths.last { widths.append(drawing.width) }
     #expect(widths == [79, 98, 79, 36])
-    #expect(all.contains { $0.scene.video?.face == .discardQuestion })
+    for face in [VideoScene.Face.voice, .clock, .controls, .discardQuestion] {
+      #expect(all.contains { $0.scene.video?.face == face })
+    }
   }
 
   @Test(arguments: PillSample.failures)
