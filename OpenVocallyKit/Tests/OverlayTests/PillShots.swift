@@ -8,7 +8,8 @@ import Testing
 @testable import OverlayCore
 
 /// Not a check: draws the pill to PNG files without showing a window, when `PILL_SHOTS` names a
-/// folder. `states-*` hold every state on every edge, `motion-*` the running view about every 30 ms.
+/// folder. `states-*` hold every state on every edge, `motion-*` the running view about every
+/// 30 ms, `voice-*` the mark over 3 s of recorded speech.
 @MainActor
 @Suite(
   .enabled(
@@ -38,7 +39,7 @@ struct PillShots {
             HStack(spacing: 6) {
               ForEach(PillStage.allCases, id: \.self) { stage in
                 PillPreview(
-                  sample, on: stage, bands: Self.bands, thumbnail: Self.thumbnail,
+                  sample, on: stage, loudness: Self.loudness, thumbnail: Self.thumbnail,
                   reduceMotion: look.reduceMotion, increasedContrast: look.contrast)
               }
             }
@@ -110,7 +111,69 @@ struct PillShots {
     try Self.write(Self.sheet(frames), "motion-interrupted")
   }
 
-  static let bands: [Float] = [0.4, 0.9, 0.6]
+  @Test func voice() async throws {
+    let speech = try VoiceLevelTests.speech()
+    let start = max(0, try #require(VoiceLevelTests.voiced(speech).first) - 4)
+    let readings = VoiceLevelTests.readings(VoiceLevelTests.adding(-60, to: speech))
+    let meter = VoiceMeter()
+    let stage = PillStage.bare
+    let pill = stage.desktop
+      .overlay(alignment: .top) {
+        PillView(drawing: PillSample.recording.drawing, placement: stage.placement)
+      }
+      .frame(width: 130, height: 84, alignment: .top).clipped().environment(meter)
+    let window = Self.window(pill, appearance: .darkAqua)
+    try await Task.sleep(for: .milliseconds(300))
+    let clock = ContinuousClock()
+    let began = clock.now
+    var frames: [Frame] = []
+    for (index, reading) in readings[start...].prefix(60).enumerated() {
+      meter.hear(reading)
+      try await Task.sleep(until: began.advanced(by: .milliseconds(50 * (index + 1))))
+      if index % 2 == 1 { frames.append(((clock.now - began) / .milliseconds(1), try Self.capture(window))) }
+    }
+    window.close()
+    try Self.write(Self.sheet(frames, columns: 10, width: 130), "voice-real-speech")
+  }
+
+  /// From the release to the end of the check, one frame per 50 ms.
+  @Test(arguments: [loudness, 0]) func release(loudness: Float) async throws {
+    let player = Player()
+    player.meter.hear(loudness)
+    let stage = PlayerStage(player: player, stage: .notch).frame(width: 130, height: 84, alignment: .top)
+      .clipped().environment(player.meter).environment(\.reduceMotionOverride, false)
+    let window = Self.window(stage, appearance: .aqua)
+    for event in [PillTests.press, PillTests.recording] { player.send(event) }
+    try await Task.sleep(for: .milliseconds(700))
+    let clock = ContinuousClock()
+    let released = clock.now
+    var frames: [Frame] = [(0, try Self.capture(window))]
+    player.send(.dictation(.transcribing))
+    for index in 1...40 {
+      if index == 31 { player.send(.dictation(.complete)) }
+      try await Task.sleep(until: released.advanced(by: .milliseconds(50 * index)))
+      if let sweep = PillWindowTests.VoiceWaitTests.sweep(in: window) { Self.freeze(sweep) }
+      frames.append(((clock.now - released) / .milliseconds(1), try Self.capture(window)))
+    }
+    window.close()
+    try Self.write(
+      Self.sheet(frames, columns: 8, width: 130), "release-to-check\(loudness > 0 ? "" : "-silent")")
+  }
+
+  /// A capture draws a layer without its animations, so this gives it the values they have now.
+  static func freeze(_ sweep: VoiceSweepView) {
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    for bar in sweep.bars {
+      guard let shown = bar.presentation() else { continue }
+      bar.bounds = shown.bounds
+      bar.opacity = shown.opacity
+      bar.shadowOpacity = shown.shadowOpacity
+    }
+    CATransaction.commit()
+  }
+
+  nonisolated static let loudness: Float = 0.9
 
   static let thumbnail = NSImage(size: CGSize(width: 92, height: 60), flipped: false) { rect in
     NSColor.systemTeal.setFill()
@@ -122,6 +185,7 @@ struct PillShots {
 
   @MainActor @Observable final class Player {
     private(set) var drawing = PillDrawing.hidden
+    let meter = VoiceMeter()
     private var core = NotchCore()
 
     init() {
@@ -135,8 +199,7 @@ struct PillShots {
     }
 
     func view(reduceMotion: Bool) -> some View {
-      let meter = VoiceMeter()
-      meter.hear(PillShots.bands)
+      meter.hear(PillShots.loudness)
       return HStack(spacing: 4) {
         ForEach(PillStage.allCases, id: \.self) { PlayerStage(player: self, stage: $0) }
       }
@@ -170,8 +233,8 @@ struct PillShots {
     return frames
   }
 
-  static func sheet(_ frames: [Frame]) throws -> NSBitmapImageRep {
-    let grid = LazyVGrid(columns: Array(repeating: GridItem(.fixed(908)), count: 2), spacing: 4) {
+  static func sheet(_ frames: [Frame], columns: Int = 2, width: CGFloat = 908) throws -> NSBitmapImageRep {
+    let grid = LazyVGrid(columns: Array(repeating: GridItem(.fixed(width)), count: columns), spacing: 4) {
       ForEach(frames.indices, id: \.self) { index in
         Image(nsImage: image(frames[index].image)).overlay(alignment: .bottomLeading) {
           Text("\(Int(frames[index].at)) ms").foregroundStyle(.red)

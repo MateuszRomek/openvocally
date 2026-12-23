@@ -47,8 +47,9 @@ struct PillView: View {
   }
 
   private func springs(to rest: PillPose) -> some View {
-    Sprung(rest.emerged, on: drawing.isShown ? .pillEnter : .pillExit, isInstant: drawing.isPrewarmed) {
-      emerged in
+    Sprung(
+      rest.emerged, on: drawing.isShown ? placement.enter : placement.exit, isInstant: drawing.isPrewarmed
+    ) { emerged in
       Sprung(rest.width, on: .pillResize, isInstant: drawing.isPrewarmed) { width in
         Sprung(rest.dropOut, on: rest.dropOut > 0 ? .dropLeave : .dropReturn, isInstant: drawing.isPrewarmed)
         {
@@ -131,7 +132,7 @@ struct PillCanvas: View {
           .environment(\.pillWidth, isStill ? nil : pose.width)
           .opacity(isStill ? 1 : pose.contentOpacity(isShown: drawing.isShown, on: placement))
           // Without this the entrance's spring would fade a press in.
-          .animation(drawing.isShown ? nil : Motion.pillExit.animation, value: drawing.isShown)
+          .animation(drawing.isShown ? nil : placement.exit.animation, value: drawing.isShown)
           // A view on its way out keeps the place it had. In a group of one size that place moves
           // with the pill and never shifts sideways when the next content is narrower.
           .frame(width: OverlayMetrics.pillCanvas.width, height: OverlayMetrics.pillHeight)
@@ -170,13 +171,16 @@ struct PillCanvas: View {
   private var ink: some View {
     let isContrast = increasedContrast ?? (contrast == .increased)
     let shape = PillShape(pose: pose)
+    // A rim would cross the neck, so it comes as the neck goes.
+    let parted = LiquidNeck(edgeOf: placement, pillWidth: pose.width)
+      .cleared(gap: placement.top(emerged: pose.emerged) - placement.origin)
     return ZStack {
       shape
         .fill(Color(nsColor: .black))
         .overlay {
           shape.stroke(
             Color(nsColor: .white)
-              .opacity((isContrast ? OverlayMetrics.pillRimContrast : OverlayMetrics.pillRim) * pose.freedom),
+              .opacity((isContrast ? OverlayMetrics.pillRimContrast : OverlayMetrics.pillRim) * parted),
             lineWidth: isContrast ? OverlayMetrics.pillRimWidthContrast : OverlayMetrics.pillRimWidth)
         }
         .blendMode(isStill ? .plusLighter : .normal)

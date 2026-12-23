@@ -150,13 +150,17 @@ struct VoiceTraceTests {
     #expect(trace.reading.levels[0] > 0.8)
   }
 
-  @Test func `transcribing hears nothing and takes over from listening`() {
+  @Test func `transcribing stands still, and what comes after goes on from there`() {
     var trace = VoiceTrace()
     Self.run(&trace, from: 0, for: 0.3, level: 0.8)
-    Self.run(&trace, from: 0.3, for: 1, level: 0.8, phase: .working)
-    #expect(trace.reading.levels[0] < 0.01)
-    #expect(trace.reading.listening < 0.01)
-    #expect(trace.reading.working > 0.99)
+    let held = trace.reading
+    Self.run(&trace, from: 0.3, for: 1, level: 0, phase: .working)
+    #expect(trace.reading == held)
+    Self.run(&trace, from: 1.4, for: 0, level: 0)
+    #expect(trace.reading == held)
+    Self.run(&trace, from: 1.4, for: 0.1, level: 0)
+    #expect(trace.reading.levels[0] < held.levels[0])
+    #expect(trace.reading.levels[0] > 0.2)
   }
 
   @Test func `a mark that comes back starts at the level it finds`() {
@@ -169,15 +173,15 @@ struct VoiceTraceTests {
   /// Two displays draw at their own times and, while the pointer changes display, in other phases.
   @MainActor @Test func `marks that share a meter do not disturb each other`() {
     let meter = VoiceMeter()
-    meter.hear([0.8])
+    meter.hear(0.8)
     let alone = VoiceFollower()
     let first = VoiceFollower()
     let second = VoiceFollower()
     let dates = (0..<30).map { Self.start.addingTimeInterval(Double($0) / 60) }
-    let expected = dates.map { alone.reading(meter, at: $0, phase: .listening) }
+    let expected = dates.map { alone.heights(meter, at: $0, phase: .listening) }
     let shared = dates.map { date in
-      _ = second.reading(meter, at: date.addingTimeInterval(-0.004), phase: .leaving)
-      return first.reading(meter, at: date, phase: .listening)
+      _ = second.heights(meter, at: date.addingTimeInterval(-0.004), phase: .leaving)
+      return first.heights(meter, at: date, phase: .listening)
     }
     #expect(shared == expected)
   }

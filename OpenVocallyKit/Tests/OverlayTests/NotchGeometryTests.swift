@@ -36,7 +36,6 @@ struct NotchGeometryTests {
     let notch = try #require(NotchGeometry(Self.notched))
     #expect(notch.size == CGSize(width: 185, height: 32))
     #expect(notch.midX == 864)
-    #expect(notch.hiddenSize == CGSize(width: 181, height: 30))
   }
 
   @Test func `a 14 inch screen reads its own notch`() throws {

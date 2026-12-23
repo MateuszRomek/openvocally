@@ -45,8 +45,14 @@ public enum Motion: String, CaseIterable, Sendable {
   case collapse
   /// The dictation pill flows out of the housing or the top edge.
   case pillEnter
-  /// The pill goes back in. No bounce, so it never comes out again.
+  /// The same from a bare screen edge, where the pill falls half as far again. Slower to match, so it
+  /// moves about as fast as under a notch.
+  case pillEnterFar
+  /// The pill goes back in. It passes the edge at speed, so no sliver lingers there, and what it
+  /// overshoots is hidden.
   case pillExit
+  /// The same into a bare screen edge.
+  case pillExitFar
   /// The pill's width follows its form.
   case pillResize
   /// What the pill holds changes. Pair it with `PillSwap`.
@@ -83,16 +89,27 @@ public enum Motion: String, CaseIterable, Sendable {
     case .hoverExpand: .spring(response: 0.3, dampingFraction: 1)
     case .lift: .easeOut(duration: 0.12)
     case .collapse: .easeOut(duration: 0.2)
-    case .pillEnter: .spring(duration: 0.4, bounce: 0.24)
-    case .pillExit: .spring(duration: 0.28, bounce: 0)
-    case .pillResize: .spring(duration: 0.38, bounce: 0.2)
+    case .pillEnter, .pillEnterFar, .pillExit, .pillExitFar, .pillResize, .dropLeave, .dropReturn:
+      .spring(flow ?? Spring())
     case .pillSwap: .easeOut(duration: 0.2)
     case .pillHover: .easeOut(duration: 0.14)
     case .pillCheck: .easeOut(duration: 0.26).delay(0.04)
-    case .dropLeave: .spring(duration: 0.5, bounce: 0.3)
-    case .dropReturn: .spring(duration: 0.3, bounce: 0)
     case .dropCount: .easeOut(duration: 0.24)
     case .listUnfold: .spring(duration: 0.36, bounce: 0.14)
+    }
+  }
+
+  /// The springs that shape the dictation pill's outline, as values a test can step through.
+  var flow: Spring? {
+    switch self {
+    case .pillEnter: Spring(duration: 0.4, bounce: 0.24)
+    case .pillEnterFar: Spring(duration: 0.5, bounce: 0.15)
+    case .pillExit: Spring(duration: 0.3, bounce: 0.15)
+    case .pillExitFar: Spring(duration: 0.4, bounce: 0.2)
+    case .pillResize: Spring(duration: 0.38, bounce: 0.2)
+    case .dropLeave: Spring(duration: 0.5, bounce: 0.3)
+    case .dropReturn: Spring(duration: 0.3, bounce: 0)
+    default: nil
     }
   }
 
@@ -100,8 +117,8 @@ public enum Motion: String, CaseIterable, Sendable {
   /// for decoration or for a key's feedback. Views that move or resize switch to an opacity transition with it.
   var reduced: Animation? {
     switch self {
-    case .grow, .shrink, .content, .pillEnter, .pillExit, .pillResize, .pillSwap, .pillCheck, .dropLeave,
-      .dropReturn, .dropCount, .listUnfold:
+    case .grow, .shrink, .content, .pillEnter, .pillEnterFar, .pillExit, .pillExitFar, .pillResize,
+      .pillSwap, .pillCheck, .dropLeave, .dropReturn, .dropCount, .listUnfold:
       .easeInOut(duration: 0.2)
     case .windowReveal, .windowUnfold: .easeOut(duration: 0.15)
     case .press: .easeOut(duration: 0.1)

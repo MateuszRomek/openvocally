@@ -1,5 +1,6 @@
 import DictationCore
 import Foundation
+import OverlayCore
 
 extension OverlayActivity {
   /// nil when dictation shows nothing: idle, and a cancel, whose collapse and cue are the
@@ -63,8 +64,7 @@ extension OverlayActivity {
 }
 
 extension DictationFailureReason {
-  /// The overlay line for this failure, shared by the pill and the notch. nil for a cancel,
-  /// which shows nothing.
+  /// The overlay line for this failure, nil for a cancel, which shows nothing.
   var overlayMessage: StaticString? {
     switch self {
     case .aborted: nil
@@ -82,6 +82,24 @@ extension DictationFailureReason {
     case .pasteRuntimeError: "Couldn't paste"
     case .nothingToPaste: "Nothing to paste yet"
     case .manualPasteExpired: "Saved to Transcripts"
+    }
+  }
+}
+
+extension OverlayActivity {
+  /// Each lead as the phase that led to it, so there is one copy table. The recording mode changes
+  /// nothing that is drawn.
+  init?(lead: StripLead, now: Date = .now, hostNow: HostTime = .now()) {
+    switch lead {
+    case .voice(.starting): self.init(dictation: .starting(.pushToTalk))
+    case .voice(.connecting): self.init(dictation: .starting(.pushToTalk), wakingMicrophone: true)
+    case .voice(.recording): self.init(dictation: .recording(.pushToTalk))
+    case .voice(.transcribing): self.init(dictation: .transcribing)
+    case .voice(.pasting): self.init(dictation: .pasting)
+    case .flash(.pasted): self.init(dictation: .complete)
+    case .notice(.manualPaste(let until)):
+      self.init(dictation: .awaitingManualPaste(until: until), now: now, hostNow: hostNow)
+    case .notice(.failure(let reason)): self.init(dictation: .failed(reason))
     }
   }
 }

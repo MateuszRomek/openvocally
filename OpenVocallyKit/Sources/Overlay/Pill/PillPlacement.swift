@@ -1,4 +1,5 @@
 import CoreGraphics
+import DesignSystem
 
 /// Where the pill starts and rests on one display. Every y is a distance down from the screen's
 /// top edge.
@@ -38,6 +39,16 @@ struct PillPlacement: Equatable, Sendable {
     let depth: CGFloat = housing == .island ? 1 : 2
     hiddenTop = origin - OverlayMetrics.pillHeight - depth
   }
+
+  /// The canvas pinned to the screen's top edge, centered on the pill.
+  func panelFrame(on screen: CGRect) -> CGRect {
+    let size = OverlayMetrics.pillCanvas
+    return CGRect(
+      x: midX - size.width / 2, y: screen.maxY - size.height, width: size.width, height: size.height)
+  }
+
+  var enter: Motion { housing == .none ? .pillEnterFar : .pillEnter }
+  var exit: Motion { housing == .none ? .pillExitFar : .pillExit }
 
   var clipTop: CGFloat { housing == .island ? 0 : origin }
 

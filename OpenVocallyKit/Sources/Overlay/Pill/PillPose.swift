@@ -63,7 +63,7 @@ extension PillPose {
     isShown ? 1 : min(1, max(0, (emerged - placement.clear) / (1 - placement.clear)))
   }
 
-  /// The rim and the shadow belong to a pill that has left the edge.
+  /// The shadow belongs to a pill that has left the edge.
   var freedom: Double { min(1, max(0, (emerged - 0.6) / 0.4)) }
 }
 

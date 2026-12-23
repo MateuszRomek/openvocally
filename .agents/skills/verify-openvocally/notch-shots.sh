@@ -5,14 +5,14 @@ if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
   cat <<'HELP'
 Usage: .agents/skills/verify-openvocally/notch-shots.sh [variant ...]
 
-Captures the real dictation notch panel on every connected display for every scene, and
+Captures the real dictation pill's panel on every connected display for every scene, and
 stitches each display and variant into one labelled contact sheet.
 
 Holds the Debug app lock, builds the Debug app, and opens it in the background
 once per variant with -notchProbe. For each display it aims the probe pointer at the display's
 top centre, walks the scenes (hidden, connecting, starting, recording, stopping, transcribing,
-pasting, complete, manual-paste and one failed-<reason> per failure) and captures only the
-notch panel's window with screencapture -l, so nothing else on screen is captured. Posts no
+pasting, complete, each video face, one and six captures with their open lists, manual-paste
+and one failed-<reason> per failure) and captures only the pill panel's window with screencapture -l, so nothing else on screen is captured. Posts no
 clicks or keys, never takes focus and never moves the cursor.
 
 Variants default to: default, light (-notchAppearance aqua), dark (darkAqua),
@@ -21,8 +21,10 @@ reduce-motion (-notchReduceMotion YES). no-menu-bar (-notchSeparateSpaces NO) gi
 primary display a menu bar, so every display but the primary must show nothing. Join names
 with + to combine them, such as dark+no-menu-bar.
 
+SCENES="recording six-listed" captures only those scenes.
+
 After each scene it checks which displays' panels actually draw a scene, and fails when more
-than one does, or when the drawn display is not the one the notch reports showing on.
+than one does, or when the drawn display is not the one the pill reports showing on.
 
 Writes .build/notch-shots/<display>-<variant>/<scene>.png and the contact sheet
 .build/notch-shots/<display>-<variant>.png, and prints each sheet path. Needs Screen Recording
@@ -38,11 +40,14 @@ fi
 
 variants=("$@")
 ((${#variants[@]})) || variants=(default light dark increase-contrast-light increase-contrast-dark reduce-motion)
-scenes=(hidden connecting starting recording stopping transcribing pasting complete manual-paste
+scenes=(hidden connecting starting recording stopping transcribing pasting complete
+  video-voice video-silence video-hovered video-trash-pressed video-beside-captures
+  one-capture six-captures one-listed six-listed manual-paste
   failed-microphonePermissionDenied failed-noInputDevice failed-startTimedOut failed-stopTimedOut
   failed-deviceLost failed-captureFailed failed-transcriptionError failed-noSpeech
   failed-modelNotInstalled failed-pasteNotSupported failed-pastePermissionDenied
   failed-pasteRuntimeError failed-nothingToPaste failed-manualPasteExpired)
+[[ -z "${SCENES:-}" ]] || read -r -a scenes <<<"$SCENES"
 
 app="$PWD/.build/DerivedData/Build/Products/Debug/OpenVocally Dev.app"
 executable="$app/Contents/MacOS/OpenVocally"

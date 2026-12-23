@@ -23,7 +23,7 @@ Preconditions:
 
 - Screen Recording for the screenshots.
 
-- **All sections.** Run `make gallery-shots`. It prints 17 PNG paths, one per section: type, spacing, radius, color, surface, notch, notch-reduce-motion, pill, pill-video, pill-captures, pill-notices, pill-reduce-motion, components, sidebar, panels, motion and language.
+- **All sections.** Run `make gallery-shots`. It prints 15 PNG paths, one per section: type, spacing, radius, color, surface, pill, pill-video, pill-captures, pill-notices, pill-reduce-motion, components, sidebar, panels, motion and language.
 - **Some sections.** Run `scripts/design/gallery-shots.sh components panels`.
 - **The pill without a window.** Run `PILL_SHOTS="$PWD/.build/pill-shots" swift test --package-path OpenVocallyKit --filter PillShots`. It takes about a minute, shows nothing on screen and writes `states-*.png` (every state in light, dark, both Increase Contrast appearances and Reduce Motion) and `motion-*.png` (the running view about every 30 ms through each change). Stills don't prove smoothness, and the shadow falls the wrong way in them.
 - **Proof.** Open each `.build/design-gallery/<section>.png`. The window title reads `Design Gallery` and each column header names its appearance.
