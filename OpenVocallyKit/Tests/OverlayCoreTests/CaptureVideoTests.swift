@@ -71,46 +71,6 @@ struct CaptureVideoTests {
     await #expect(throws: Broken.self) { try await recording.run() }
     #expect(recording.stops == 1)
   }
-
-  @Test func thePillStopsCountingWhenTheVideoEnds() {
-    let start = Date(timeIntervalSince1970: 100)
-    var pill = CapturePillState()
-    let items = [CaptureTally.Item(fileName: "a.png"), CaptureTally.Item(fileName: "b.png")]
-    pill.capturesChanged(CaptureTally(items: items))
-    pill.videoPicked()
-    pill.videoStarted(at: start)
-    #expect(pill.tally.shown == .recording(since: start))
-    pill.videoEnded()
-    #expect(pill.tally.shown == .captures(items))
-  }
-
-  @Test func aFinishedVideoJoinsTheListAsTheLatestCapture() {
-    var pill = CapturePillState()
-    let shot = CaptureTally.Item(fileName: "a.png")
-    pill.capturesChanged(CaptureTally(items: [shot]))
-    pill.videoPicked()
-    pill.videoStarted(at: Date(timeIntervalSince1970: 100))
-    pill.videoEnded()
-    let video = CaptureTally.Item(fileName: "b.mp4", video: .seconds(4))
-    pill.capturesChanged(CaptureTally(items: [shot, video]))
-    #expect(pill.tally.shown == .captures([shot, video]))
-  }
-
-  @Test func thePillHidesAfterTheCapWithNoScreenshots() {
-    var pill = CapturePillState()
-    pill.videoPicked()
-    pill.videoStarted(at: Date(timeIntervalSince1970: 100))
-    pill.videoEnded()
-    #expect(pill.tally.shown == nil)
-  }
-
-  @Test func aStartReportedAfterTheEndIsIgnored() {
-    var pill = CapturePillState()
-    pill.videoPicked()
-    pill.videoEnded()
-    pill.videoStarted(at: Date(timeIntervalSince1970: 100))
-    #expect(pill.tally.shown == nil)
-  }
 }
 
 private struct Broken: Error {}

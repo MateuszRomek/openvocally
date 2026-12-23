@@ -10,10 +10,13 @@
   /// the hotkeys. `-overlayDemoScenario paste` or
   /// `manualPaste` loops one dictation instead of every state, `pasteThenManualPaste`
   /// alternates the two, and `recording` keeps recording with the meter, to measure its CPU.
+  /// `captures` keeps a dictation with captures and a video on screen for a pointer to try, and
+  /// `capturesUnderOverlay` does it with the capture overlay up (`PillPlayground`).
   /// The pipeline never starts, so nothing is recorded or pasted.
   @MainActor enum OverlayDemo {
     private enum Scenario: String {
       case all, paste, manualPaste, pasteThenManualPaste, recording
+      case captures, capturesUnderOverlay
     }
 
     static var isRequested: Bool {
@@ -26,6 +29,10 @@
 
     static func run(_ overlay: NotchHost) async {
       let scenario = Self.scenario
+      if scenario == .captures || scenario == .capturesUnderOverlay {
+        await PillPlayground(overlay).run(underOverlay: scenario == .capturesUnderOverlay)
+        return
+      }
       while !Task.isCancelled {
         switch scenario {
         case .all: await loopAll(overlay)
@@ -37,6 +44,7 @@
         case .recording:
           overlay.show(.recording(.toggle))
           await feedMeter(overlay, for: .seconds(60))
+        case .captures, .capturesUnderOverlay: return
         }
       }
     }

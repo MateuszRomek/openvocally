@@ -4,7 +4,7 @@ import Accelerate
 /// the microphone, both slower than a phrase, so syllables and pauses stay visible.
 struct VoiceLoudness {
   private static let silentDecibels: Float = -100
-  /// 1.2 s of readings. Speech dips between words more often than that, steady noise never does.
+  /// About 1.3 s: the app reads about 18 times a second. Speech dips between words more often than that, steady noise never does.
   private static let roomReadings = 24
   private static let roomMargin: Float = 6
   private static let span: Float = 26
@@ -13,7 +13,7 @@ struct VoiceLoudness {
   private static let adaptation: Float = 0.8
   private static let loudest: Float = -6
   private static let attack: Float = 0.3
-  /// 5 s at 20 readings a second, so a sentence that trails off still falls.
+  /// A time constant of about 5.5 s at 18 readings a second, so a sentence that trails off still falls.
   private static let release: Float = 0.01
 
   private var recent = [Float](repeating: -60, count: roomReadings)

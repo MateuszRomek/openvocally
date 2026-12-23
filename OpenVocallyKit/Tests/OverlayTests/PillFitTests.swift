@@ -132,28 +132,36 @@ extension PillWindowTests {
       player.send(.dictation(.idle))
       try await Task.sleep(for: .milliseconds(60))
       player.send(PillTests.press)
-      var brightest = 0.0
-      for _ in 0..<20 where brightest == 0 {
+      var voice = (brightest: 0.0, rows: 0)
+      // The edge can still cut the pill to a sliver of the voice, whose one row is half lit.
+      for _ in 0..<40 where voice.rows < 3 {
         try await Task.sleep(for: .milliseconds(10))
-        brightest = try Self.brightestVoice(PillShots.capture(window))
+        voice = try Self.litVoice(PillShots.capture(window))
       }
-      #expect(brightest > 0.9)
+      #expect(voice.rows >= 3)
+      #expect(voice.brightest > 0.9)
     }
 
     /// The brightest pixel under the simulated notch, wherever the pill is by then, 0 without a voice.
     /// One of the three middle bars is always solid white, so this is the voice's opacity. The desktop
     /// must be dark.
-    static func brightestVoice(_ image: NSBitmapImageRep) -> Double {
+    static func brightestVoice(_ image: NSBitmapImageRep) -> Double { litVoice(image).brightest }
+
+    /// `rows` counts the pixel rows that show any of the voice.
+    static func litVoice(_ image: NSBitmapImageRep) -> (brightest: Double, rows: Int) {
       let scale = image.pixelsWide / Int(image.size.width)
       let notch = Int(OverlayMetrics.notchSimulated.height)
       var brightest = 0.0
-      for x in (142 * scale)..<(158 * scale) {
-        for y in ((notch + 1) * scale)..<((notch + 44) * scale) {
-          guard let color = image.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
-          brightest = max(brightest, color.brightnessComponent)
-        }
+      var rows = 0
+      for y in ((notch + 1) * scale)..<((notch + 44) * scale) {
+        let row = ((142 * scale)..<(158 * scale)).compactMap { x in
+          image.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB)?.brightnessComponent
+        }.max()
+        guard let row, row > 0.3 else { continue }
+        brightest = max(brightest, row)
+        rows += 1
       }
-      return brightest > 0.3 ? brightest : 0
+      return (brightest, rows)
     }
 
     @Test func `a list that scrolls shows a good part of its next row`() {

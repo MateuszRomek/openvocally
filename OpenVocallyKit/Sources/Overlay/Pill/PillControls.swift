@@ -2,8 +2,8 @@ import DesignSystem
 import OverlayCore
 import SwiftUI
 
-/// The pill's one hover area, and while a video records its buttons. Stop is the whole pill and the
-/// trash its trailing end, so the drawn content below can blend freely.
+/// The pill's buttons while a video records. Stop is the whole pill and the trash its trailing end,
+/// so the drawn content below can blend freely.
 struct PillControls: View {
   let drawing: PillDrawing
   let isStill: Bool
@@ -28,7 +28,6 @@ struct PillControls: View {
     }
     .clipShape(Capsule())
     .contentShape(Capsule())
-    .onHover { actions.hover(.pill, $0) }
     .accessibilityElement(children: drawing.scene.video == nil ? .ignore : .contain)
     .accessibilityLabel(
       drawing.scene.video?.face == .discardQuestion ? "Discard recording?" : drawing.accessibilityLabel
@@ -44,7 +43,9 @@ private struct PillButton: View {
   let action: () -> Void
   @State private var isHovered = false
 
-  init(_ title: String, isStill: Bool, highlightsHover: Bool = true, action: @escaping () -> Void) {
+  init(
+    _ title: String, isStill: Bool, highlightsHover: Bool = true, action: @escaping () -> Void
+  ) {
     self.title = title
     self.isStill = isStill
     self.highlightsHover = highlightsHover
@@ -54,7 +55,7 @@ private struct PillButton: View {
   var body: some View {
     Button(action: action) { Color.clear }
       .buttonStyle(Lightened(isStill: isStill, isHovered: isHovered && highlightsHover))
-      .onHover { isHovered = $0 }
+      .onPointerInside { isHovered = $0 }
       .help(title)
       .accessibilityLabel(title)
   }

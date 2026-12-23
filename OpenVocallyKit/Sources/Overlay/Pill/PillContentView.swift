@@ -15,7 +15,8 @@ struct PillContentView: View {
     }
     .fixedSize()
     .animation(
-      drawing.answersAtOnce ? nil : Motion.pillSwap.resolved(reduceMotion: isStill), value: key)
+      drawing.answersAtOnce || drawing.standsStill ? nil : Motion.pillSwap.resolved(reduceMotion: isStill),
+      value: key)
   }
 
   @ViewBuilder private var content: some View {
@@ -173,8 +174,9 @@ private struct VoiceOrClock: View {
 
   private var swap: AnyTransition { isStill ? .identity : AnyTransition(PillSwap()) }
 
-  /// Under Reduce Motion the whole content crossfades instead.
-  private func animation(_ motion: Motion) -> Animation? { isStill ? nil : motion.animation }
+  private func animation(_ motion: Motion) -> Animation? {
+    isStill || phase == .working ? nil : motion.animation
+  }
 }
 
 private struct PillClock: View {

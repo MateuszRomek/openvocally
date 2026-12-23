@@ -6,7 +6,7 @@ usage() {
 Usage: scripts/latency/dictation-harness.sh [--runs N] [--fixture ID] [--mode ptt|toggle] [--model ID|all]
                                            [--paste recorder|receiver] [--screenshots N]
                                            [--paste-last all|drop-one|drop-all]
-                                           [--video CAP] [--videos N]
+                                           [--video CAP] [--videos N] [--whole-display]
 
 Proves the real dictation pipeline, overlay and speech model without a human, a microphone,
 Accessibility or a real paste. Builds the Debug app and launches it with -dictationHarness:
@@ -39,6 +39,8 @@ the fixture's reference. The overlay shows briefly on screen; no key event is po
              check and ScreenCaptureKit setup to each pick. CAPTURE_SHAREABLE=1 saves
              the main display with the overlay into flash-N.png right after each pick and
              after-N.png once the flash is over.
+  --whole-display  with --screenshots: drag over the whole main display instead of its middle, so
+             the PNGs in the evidence cover the place of the pill. They show the whole screen.
   --paste-last  Debug, with --paste receiver, --screenshots N and --runs 1:
              after the run, send paste-last (the command the paste-last shortcut sends) and
              check what arrived. all keeps every capture file, drop-one deletes one first and
@@ -73,11 +75,16 @@ screenshots=0
 video=""
 videos=1
 paste_last=""
+whole_display=""
 while (($# > 0)); do
   case "$1" in
     --help | -h)
       usage
       exit 0
+      ;;
+    --whole-display)
+      whole_display=1
+      shift
       ;;
     --runs | --fixture | --mode | --model | --paste | --screenshots | --video | --videos | --paste-last)
       (($# >= 2)) || {
@@ -185,7 +192,7 @@ esac
 if [[ "${DEBUG_APP_LOCK_HELD:-}" != 1 ]]; then
   exec scripts/with-debug-app.sh scripts/latency/dictation-harness.sh --runs "$runs" --fixture "$fixture_id" \
     --mode "$mode" --paste "$paste" --screenshots "$screenshots" ${video:+--video "$video" --videos "$videos"} ${model:+--model "$model"} \
-    ${paste_last:+--paste-last "$paste_last"}
+    ${paste_last:+--paste-last "$paste_last"} ${whole_display:+--whole-display}
 fi
 
 row="$(awk -F'\t' -v id="$fixture_id" 'NR > 1 && $1 == id' scripts/fixtures/fixtures.tsv)"
@@ -267,6 +274,7 @@ json.dump(scenario, sys.stdout, ensure_ascii=False)
   fi
   if ((screenshots > 0)); then
     receiver_args+=(-harnessScreenshots "$screenshots")
+    [[ -z "$whole_display" ]] || receiver_args+=(-harnessWholeDisplay YES)
     # CAPTURE_SHAREABLE=1 saves the display with the overlay on it after each pick.
     if [[ "${CAPTURE_SHAREABLE:-}" == 1 ]]; then
       mkdir -p "$scratch/overlay"

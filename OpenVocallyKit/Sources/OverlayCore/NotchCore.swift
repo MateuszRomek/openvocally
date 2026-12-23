@@ -19,6 +19,9 @@ package struct NotchCore: Sendable {
 
   package var scene: NotchScene { inputs.scene }
 
+  /// A shape is under the pointer, or was within `hoverGrace`.
+  package var isHovered: Bool { inputs.hover != nil }
+
   /// The display under the pointer, whether or not the notch may show there.
   package var pointerDisplay: DisplayID? { inputs.pointerDisplay }
 

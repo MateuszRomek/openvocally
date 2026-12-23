@@ -43,18 +43,18 @@ struct PillView: View {
   }
 
   private var crossfade: Animation? {
-    drawing.answersAtOnce || drawing.isPrewarmed ? nil : Motion.pillExit.resolved(reduceMotion: true)
+    drawing.answersAtOnce || drawing.isPrewarmed || drawing.standsStill
+      ? nil
+      : Motion.pillExit.resolved(reduceMotion: true)
   }
 
   private func springs(to rest: PillPose) -> some View {
-    Sprung(
-      rest.emerged, on: drawing.isShown ? placement.enter : placement.exit, isInstant: drawing.isPrewarmed
-    ) { emerged in
-      Sprung(rest.width, on: .pillResize, isInstant: drawing.isPrewarmed) { width in
-        Sprung(rest.dropOut, on: rest.dropOut > 0 ? .dropLeave : .dropReturn, isInstant: drawing.isPrewarmed)
-        {
+    let isCut = drawing.standsStill
+    return Sprung(rest.emerged, on: spring(drawing.isShown ? placement.enter : placement.exit)) { emerged in
+      Sprung(rest.width, on: spring(.pillResize), isCut: isCut) { width in
+        Sprung(rest.dropOut, on: spring(rest.dropOut > 0 ? .dropLeave : .dropReturn), isCut: isCut) {
           dropOut in
-          Sprung(rest.dropSize.animatableData, on: .listUnfold, isInstant: drawing.isPrewarmed) { size in
+          Sprung(rest.dropSize.animatableData, on: spring(.listUnfold), isCut: isCut) { size in
             let pose = PillPose(
               emerged: emerged, width: width, dropOut: dropOut,
               dropSize: CGSize(width: size.first, height: size.second))
@@ -70,39 +70,13 @@ struct PillView: View {
     }
   }
 
+  private func spring(_ motion: Motion) -> Animation? { drawing.isPrewarmed ? nil : motion.animation }
+
   private func canvas(_ pose: PillPose, isStill: Bool) -> some View {
     PillCanvas(
       drawing: drawing, pose: pose.fitted(to: placement), placement: placement, thumbnails: thumbnails,
-      isStill: isStill, crossfade: crossfade, increasedContrast: increasedContrast, hoveredRow: hoveredRow,
-      actions: actions)
-  }
-}
-
-private struct Sprung<Value: VectorArithmetic & Sendable, Content: View>: View {
-  let value: Value
-  let motion: Motion
-  let isInstant: Bool
-  let content: (Value) -> Content
-
-  init(
-    _ value: Value, on motion: Motion, isInstant: Bool, @ViewBuilder content: @escaping (Value) -> Content
-  ) {
-    self.value = value
-    self.motion = motion
-    self.isInstant = isInstant
-    self.content = content
-  }
-
-  var body: some View {
-    Reader(animatableData: value, content: content)
-      .animation(isInstant ? nil : motion.animation, value: value)
-  }
-
-  private struct Reader: View, Animatable {
-    nonisolated var animatableData: Value
-    let content: (Value) -> Content
-
-    var body: some View { content(animatableData) }
+      isStill: isStill, crossfade: crossfade, increasedContrast: increasedContrast,
+      hoveredRow: hoveredRow, actions: actions)
   }
 }
 

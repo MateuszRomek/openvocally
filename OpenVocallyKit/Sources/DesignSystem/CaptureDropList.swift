@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 enum CaptureDropListStyle {
@@ -10,6 +11,9 @@ enum CaptureDropListStyle {
   static let padding: CGFloat = 6
   static let thumb = CGSize(width: 46, height: 30)
   static let thumbRadius: CGFloat = 7
+  static let playDot: CGFloat = 18
+  static let playGlyph: CGFloat = 9
+  static let playFill = 0.55
   static let rowSpacing: CGFloat = 9
   static let rowPadding: CGFloat = 5
   static let rowRadius: CGFloat = 12
@@ -22,20 +26,42 @@ enum CaptureDropListStyle {
 /// source and a video's length. The row under the pointer trades the length for its trash. The
 /// caller draws the black shape around it.
 public struct CaptureDropList: View {
-  let items: [CapturePill.Item]
+  public struct Item: Identifiable, Equatable {
+    public let id: String
+    let thumbnail: NSImage?
+    let video: Duration?
+    let source: String?
+
+    /// `video` is a video's recorded length, nil for a screenshot.
+    public init(id: String, thumbnail: NSImage?, video: Duration? = nil, source: String? = nil) {
+      self.id = id
+      self.thumbnail = thumbnail
+      self.video = video
+      self.source = source
+    }
+  }
+
+  /// The longer side to load a thumbnail at. At 2x it fills the width of a capture up to three times
+  /// as wide as it is high.
+  public static let thumbnailPixels: CGFloat = 184
+
+  let items: [Item]
   let hoveredRow: String?
   let reduceMotion: Bool
+  let holdsHover: Bool
   let remove: (String) -> Void
   @State private var edges: ScrollEdges
 
   /// `remove` gets the trashed item's id. `hoveredRow` pins a row's hover, for the Design Gallery.
+  /// `holdsHover` keeps the lit row as it is, wherever the pointer goes.
   public init(
-    _ items: [CapturePill.Item], hoveredRow: String? = nil, reduceMotion: Bool,
+    _ items: [Item], hoveredRow: String? = nil, reduceMotion: Bool, holdsHover: Bool = false,
     remove: @escaping (String) -> Void = { _ in }
   ) {
     self.items = items
     self.hoveredRow = hoveredRow
     self.reduceMotion = reduceMotion
+    self.holdsHover = holdsHover
     self.remove = remove
     _edges = State(initialValue: ScrollEdges(trailing: items.count > CaptureDropListStyle.maxRows))
   }
@@ -45,7 +71,9 @@ public struct CaptureDropList: View {
     ScrollView(.vertical) {
       VStack(spacing: 0) {
         ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-          CaptureDropRow(number: index + 1, item: item, isPinned: hoveredRow == item.id) {
+          CaptureDropRow(
+            number: index + 1, item: item, isPinned: hoveredRow == item.id, holdsHover: holdsHover
+          ) {
             remove(item.id)
           }
           .transition(.opacity)
@@ -93,34 +121,21 @@ public struct CaptureDropList: View {
 
 private struct CaptureDropRow: View {
   let number: Int
-  let item: CapturePill.Item
+  let item: CaptureDropList.Item
   let isPinned: Bool
+  let holdsHover: Bool
   let remove: () -> Void
   @State private var isHovered = false
-  @State private var isTrashHovered = false
 
   var body: some View {
     let active = isHovered || isPinned
     HStack(spacing: CaptureDropListStyle.rowSpacing) {
-      CaptureThumb(
-        item: item, size: CaptureDropListStyle.thumb, radius: CaptureDropListStyle.thumbRadius)
+      CaptureThumb(item: item)
       Text(item.source ?? CaptureCaption.kind(isVideo: item.video != nil))
         .textStyle(.body).foregroundStyle(.primary).lineLimit(1)
       Spacer(minLength: 0)
       if active {
-        Button(action: remove) {
-          Image(systemName: "trash").textStyle(.callout).fontWeight(.medium)
-            .foregroundStyle(
-              isTrashHovered
-                ? AnyShapeStyle(.token(.destructive))
-                : AnyShapeStyle(.primary.opacity(CaptureDropListStyle.trash))
-            )
-            .frame(width: CaptureDropListStyle.trashSize, height: CaptureDropListStyle.trashSize)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { isTrashHovered = $0 }
-        .help("Remove")
+        RowTrash(holdsHover: holdsHover, action: remove)
       } else if let video = item.video {
         Text(CaptureCaption.length(video))
           .textStyle(.callout).monospacedDigit().foregroundStyle(.secondary).fixedSize()
@@ -134,16 +149,65 @@ private struct CaptureDropRow: View {
       in: RoundedRectangle(cornerRadius: CaptureDropListStyle.rowRadius, style: .continuous)
     )
     .contentShape(Rectangle())
-    .onHover {
-      isHovered = $0
-      if !$0 { isTrashHovered = false }
+    .onPointerInside { if !holdsHover { isHovered = $0 } }
+    // The trash is drawn only under the pointer, which VoiceOver and Voice Control do not move.
+    .accessibilityRepresentation {
+      HStack {
+        Text(
+          CaptureCaption.accessibilityLabel(
+            number: number, source: item.source, isVideo: item.video != nil, missing: false)
+        )
+        .accessibilityValue(item.video.map(CaptureCaption.length) ?? "")
+        Button("Remove capture \(number)", action: remove)
+      }
     }
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(
-      CaptureCaption.accessibilityLabel(
-        number: number, source: item.source, isVideo: item.video != nil, missing: false)
-    )
-    .accessibilityValue(item.video.map(CaptureCaption.length) ?? "")
-    .accessibilityAction(named: "Remove", remove)
+  }
+}
+
+private struct RowTrash: View {
+  let holdsHover: Bool
+  let action: () -> Void
+  @State private var isHovered = false
+
+  var body: some View {
+    Button(action: action) {
+      Image(systemName: "trash").textStyle(.callout).fontWeight(.medium)
+        .foregroundStyle(
+          isHovered
+            ? AnyShapeStyle(.token(.destructive))
+            : AnyShapeStyle(.primary.opacity(CaptureDropListStyle.trash))
+        )
+        .frame(width: CaptureDropListStyle.trashSize, height: CaptureDropListStyle.trashSize)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .onPointerInside { if !holdsHover { isHovered = $0 } }
+    .help("Remove")
+  }
+}
+
+private struct CaptureThumb: View {
+  let item: CaptureDropList.Item
+
+  var body: some View {
+    Group {
+      if let image = item.thumbnail {
+        Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+      } else {
+        CaptureThumbPlaceholder(isVideo: item.video != nil)
+      }
+    }
+    .frame(width: CaptureDropListStyle.thumb.width, height: CaptureDropListStyle.thumb.height)
+    .clipShape(RoundedRectangle(cornerRadius: CaptureDropListStyle.thumbRadius, style: .continuous))
+    .overlay {
+      if item.video != nil {
+        Image(systemName: "play.fill")
+          .font(.system(size: CaptureDropListStyle.playGlyph))
+          .fontWeight(.bold)
+          .foregroundStyle(Color(nsColor: .white))
+          .frame(width: CaptureDropListStyle.playDot, height: CaptureDropListStyle.playDot)
+          .background(Circle().fill(Color(nsColor: .black).opacity(CaptureDropListStyle.playFill)))
+      }
+    }
   }
 }

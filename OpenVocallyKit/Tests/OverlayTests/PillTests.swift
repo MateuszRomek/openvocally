@@ -18,7 +18,7 @@ import Testing
   static let filming = [recording, .video(.picked), .video(.started(firstFrameAt: .now))]
 
   static func shots(_ count: Int) -> NotchEvent {
-    .captures((0..<count).map { CaptureTally.Item(fileName: "\($0)") })
+    .captures((0..<count).map { CaptureItem(fileName: "\($0)") })
   }
 
   @Test func `the width holds still through a whole video, the discard question included`() {

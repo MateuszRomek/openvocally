@@ -5,6 +5,7 @@
   import DictationCore
   import Overlay
   import ScreenCaptureKit
+  import Storage
   import os
 
   private let logger = Logger(subsystem: "com.openvocally.app", category: "dictation-harness")
@@ -12,9 +13,11 @@
   /// `-harnessScreenshots N` with a toggle scenario: once each run records, the harness opens
   /// the capture overlay N times, as the Capture key does, and drags an area of the main display
   /// each time, so each pick flashes and closes the overlay and the screenshots are saved with the
-  /// run's transcript. The pointer is simulated; the real cursor never moves. `-harnessVideo YES`
-  /// presses the key twice, drags over the whole main display and records it until the run stops; `-captureVideoCap S` shortens the cap. `-harnessVideos N`
-  /// records N videos one after another in the same dictation: each but the last is stopped
+  /// run's transcript. `-harnessWholeDisplay YES` drags over the whole main display instead, so a
+  /// screenshot covers the place of the pill. The pointer is simulated; the real cursor never moves.
+  /// The pill shows every capture, as in a real dictation. `-harnessVideo YES` presses the key
+  /// twice, drags over the whole main display and records it until the run stops;
+  /// `-captureVideoCap S` shortens the cap. `-harnessVideos N` records N videos one after another in the same dictation: each but the last is stopped
   /// after two seconds, as the Capture key stops it.
   @MainActor final class HarnessScreenshots {
     static var count: Int { UserDefaults.standard.integer(forKey: "harnessScreenshots") }
@@ -24,25 +27,29 @@
     static var isRequested: Bool { count > 0 || video }
     private static let spacing = Duration.milliseconds(600)
 
+    private static var wholeDisplay: Bool { UserDefaults.standard.bool(forKey: "harnessWholeDisplay") }
+
     private let overlay = CaptureOverlay()
+    private let live: LiveCaptures
     private let pipeline: DictationPipeline
     private var session: SessionID?
     private var picking: Task<Void, Never>?
-    private var recorder: VideoRecorder?
+    private var saves: Task<Void, Never>?
 
-    init?(pipeline: DictationPipeline) {
+    init?(pipeline: DictationPipeline, pill: NotchHost?) {
       guard Self.isRequested else { return nil }
       self.pipeline = pipeline
+      let live = CaptureFeature.live(overlay: overlay, pill: pill, pipeline: pipeline)
+      live.setEnabled(true)
+      self.live = live
+      let folder = CaptureStore.folder(in: AppData.directory)
+      saves = Task { for await captures in pipeline.sessionCaptures { live.saved(captures, in: folder) } }
     }
 
     func observe(_ update: DictationUpdate) {
+      live.follow(update.phase, of: update.session)
       guard case .recording(.toggle) = update.phase else {
-        if update.phase != .starting(.toggle) {
-          picking?.cancel()
-          overlay.dismiss()
-          recorder?.stop()
-          recorder = nil
-        }
+        if update.phase != .starting(.toggle) { picking?.cancel() }
         return
       }
       guard let id = update.session, id != session else { return }
@@ -76,32 +83,16 @@
         return
       }
       let bounds = CGDisplayBounds(CGMainDisplayID())
-      overlay.onStopVideo = { [weak self] in self?.recorder?.stop() }
-      overlay.onSelect = { [weak self, pipeline] selection in
-        guard selection.mode == .video else {
-          CaptureFeature.shoot(selection, into: pipeline, session: session)
-          return
-        }
-        logger.notice("harness video picked")
-        self?.recorder = CaptureFeature.record(
-          selection, into: pipeline, session: session,
-          onStart: { _ in logger.notice("harness video started") },
-          onEnd: { [weak self] in
-            logger.notice("harness video ended")
-            Task { @MainActor in
-              self?.recorder = nil
-              self?.overlay.endRecording()
-            }
-          })
-      }
       // Screenshots first: the last video records until the run stops, so nothing after it runs.
-      let area = CGPoint(x: bounds.midX - bounds.width / 4, y: bounds.midY - bounds.height / 4)
-      let end = CGPoint(x: bounds.midX + bounds.width / 4, y: bounds.midY + bounds.height / 4)
+      let inset =
+        Self.wholeDisplay ? CGVector.zero : CGVector(dx: bounds.width / 4, dy: bounds.height / 4)
+      let area = CGPoint(x: bounds.minX + inset.dx, y: bounds.minY + inset.dy)
+      let end = CGPoint(x: bounds.maxX - inset.dx, y: bounds.maxY - inset.dy)
       for index in 0..<Self.count {
         try? await Task.sleep(for: Self.spacing)
         guard !Task.isCancelled else { return }
         logger.notice("harness screenshot \(index + 1, privacy: .public)")
-        overlay.handle(.capture, at: .now())
+        press()
         await overlay.windowsLoaded()
         overlay.pointerDown(at: area)
         overlay.pointerUp(at: end)
@@ -116,23 +107,25 @@
           try? await Task.sleep(for: Self.stoppedVideoLength)
           guard !Task.isCancelled else { return }
           // After the cap the same press would open the overlay.
-          if recorder != nil {
+          if live.isRecordingVideo {
             logger.notice("harness video stopped")
-            overlay.handle(.capture, at: .now())
+            press()
           }
-          while recorder != nil, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
         }
-        overlay.handle(.capture, at: .now())
-        overlay.handle(.capture, at: .now())
+        press()
+        press()
         try? await Task.sleep(for: Self.spacing)
         guard !Task.isCancelled else { return }
+        logger.notice("harness video picked")
         overlay.pointerDown(at: bounds.origin)
         overlay.pointerUp(at: CGPoint(x: bounds.maxX, y: bounds.maxY))
         try? await Task.sleep(for: Self.spacing)
       }
     }
 
-    private nonisolated static func syntheticPNG(_ index: Int) throws -> Data {
+    private func press() { live.handle(.capture, at: .now(), keyLabel: nil) }
+
+    nonisolated static func syntheticPNG(_ index: Int) throws -> Data {
       let side = 160
       guard
         let bitmap = NSBitmapImageRep(

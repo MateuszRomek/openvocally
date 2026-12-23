@@ -143,12 +143,12 @@
         services: await services(parts, commands: commands, fixture: fixture, recorder: recorder))
       let pipelineRun = Task.detached(priority: .userInitiated) { await pipeline.run() }
       let feedback = parts.feedback
-      let screenshots = HarnessScreenshots(pipeline: pipeline)
+      let screenshots = HarnessScreenshots(pipeline: pipeline, pill: feedback.overlay)
       let updates = Task {
         for await update in pipeline.updates {
+          screenshots?.observe(update)
           feedback.show(update)
           observe(update)
-          screenshots?.observe(update)
         }
       }
       defer {

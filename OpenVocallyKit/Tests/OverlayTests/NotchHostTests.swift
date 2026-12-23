@@ -12,6 +12,7 @@ extension PillWindowTests {
     @MainActor final class Desk {
       var displays: [OverlayDisplay]
       var pointer: CGPoint
+      var isPressed = false
       let host: NotchHost
 
       init(reduceMotion: Bool? = false, separateSpaces: Bool = true) {
@@ -22,7 +23,8 @@ extension PillWindowTests {
         var desk: Desk?
         host = NotchHost(
           displays: { desk?.displays ?? displays },
-          pointer: { desk?.pointer ?? Desk.centre(of: displays[0]) }, reduceMotion: reduceMotion,
+          pointer: { desk?.pointer ?? Desk.centre(of: displays[0]) },
+          isPressed: { desk?.isPressed ?? false }, reduceMotion: reduceMotion,
           separateSpaces: separateSpaces)
         desk = self
         host.prewarm()
@@ -118,8 +120,6 @@ extension PillWindowTests {
 
     @Test func `the pill moves with the pointer, and the display it left lets it go`() async throws {
       let desk = Desk()
-      var anchors: [NotchAnchor?] = []
-      desk.host.onAnchorChange = { anchors.append($0) }
       desk.host.show(Self.recording)
       #expect(desk.host.drawnDisplays == [1])
       desk.point(at: Desk.bare)
@@ -129,8 +129,6 @@ extension PillWindowTests {
       #expect(desk.host.drawings[1]?.content == .voice(.leaving, nil))
       #expect(desk.host.drawings[3]?.answersAtOnce == true)
       #expect(desk.host.drawings[2] == .hidden)
-      desk.host.show(.idle)
-      #expect(anchors.map { $0?.midX } == [Desk.notch, Desk.bare].map { $0.screen.frame.midX } + [nil])
     }
 
     @Test func `a display that goes away takes its panel along, and the pill moves`() throws {

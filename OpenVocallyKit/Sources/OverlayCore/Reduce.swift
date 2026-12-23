@@ -6,19 +6,21 @@ extension NotchInputs {
     case .dictation(let phase): apply(phase, at: now)
     case .pointer(let display): pointerDisplay = display
     case .displays(let displays): menuBarDisplays = displays
-    case .captures(let captures): dictation?.captures = captures
+    case .captures(let captures): if isLive { dictation?.captures = captures }
     case .video(let event): dictation?.apply(event)
     case .level(let level): dictation?.hear(level, at: now)
-    case .hover(let target): hover = HoverInput(target: target)
+    case .hover(let target): if isLive { hover = HoverInput(target: target) }
     case .leave(let target):
-      if hover?.target == target { hover?.endsAt = now.advanced(by: NotchCore.hoverGrace) }
+      if isLive, hover?.target == target { hover?.endsAt = now.advanced(by: NotchCore.hoverGrace) }
     case .tick:
       if let deadline = connectingDeadline, now >= deadline { dictation?.voice = .connecting }
       if let end = hover?.endsAt, now >= end { hover = nil }
     }
     // A shape that goes away under the pointer reports no exit.
-    if let hover, !shows(hover.target) { self.hover = nil }
+    if let hover, dictation == nil || !shows(hover.target) { self.hover = nil }
   }
+
+  private var isLive: Bool { dictation?.voice.isLive == true }
 
   var connectingDeadline: HostTime? {
     guard let dictation, dictation.voice == .starting, let startedAt = dictation.startedAt else {
@@ -82,13 +84,14 @@ extension NotchInputs {
     next.voice = voice
     next.startedAt = nil
     dictation = next
+    if !voice.isLive { hover?.endsAt = nil }
   }
 }
 
 extension DictationInput {
   fileprivate mutating func apply(_ event: VideoEvent) {
     switch (event, video) {
-    case (.picked, .none) where voice.admitsVideo: video = .awaitingFirstFrame
+    case (.picked, .none) where voice.isLive: video = .awaitingFirstFrame
     case (.started(let date), .awaitingFirstFrame): video = .recording(since: date, asksToDiscard: false)
     case (.trashPressed, .recording(let since, _)): video = .recording(since: since, asksToDiscard: true)
     case (.keepPressed, .recording(let since, _)): video = .recording(since: since, asksToDiscard: false)
@@ -112,14 +115,5 @@ extension DictationInput {
     if asksToDiscard { return VideoScene(firstFrameAt: since, face: .discardQuestion) }
     if isHovered { return VideoScene(firstFrameAt: since, face: .controls) }
     return VideoScene(firstFrameAt: since, face: voice != .recording || isQuiet ? .clock : .voice)
-  }
-}
-
-extension Voice {
-  fileprivate var admitsVideo: Bool {
-    switch self {
-    case .starting, .connecting, .recording: true
-    case .transcribing, .pasting: false
-    }
   }
 }

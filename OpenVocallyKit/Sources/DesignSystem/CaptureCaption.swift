@@ -13,12 +13,6 @@ public enum CaptureCaption {
     Duration.seconds(duration.components.seconds).formatted(.time(pattern: .minuteSecond))
   }
 
-  /// A row in the pill's list after "N · ": the source, or "Recording · 0:42" for a video.
-  static func detail(source: String?, video: Duration?) -> String {
-    guard let video else { return source ?? kind(isVideo: false) }
-    return kind(isVideo: true) + " · " + length(video)
-  }
-
   /// A tile's caption: "N · Source", the number alone when the tile is too narrow for a name.
   static func tile(number: Int, source: String?, isVideo: Bool, width: CGFloat) -> String {
     guard width >= nameMinWidth else { return "\(number)" }

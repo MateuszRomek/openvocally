@@ -101,6 +101,14 @@ struct VoiceLevelTests {
     #expect(readings.dropFirst(20).allSatisfy { $0 < 0.05 })
   }
 
+  @Test func `a noise that starts in the middle of a recording is forgotten within 1.5 s`() {
+    let quiet = Self.adding(-60, to: Self.silence(5))
+    let readings = Self.readings(quiet + Self.adding(-40, to: Self.silence(10)))
+    let start = quiet.count / Self.hop
+    #expect(readings[start..<start + 5].contains { $0 > NotchCore.speechThreshold })
+    #expect(readings[(start + 30)...].allSatisfy { $0 < 0.05 })
+  }
+
   @Test(arguments: noises, [Float(1), 0.1])
   func `a video's clock shows in a pause and the next word takes it back`(noise: Float, gain: Float) throws {
     let speech = try Self.speech()

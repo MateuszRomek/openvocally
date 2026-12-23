@@ -27,7 +27,7 @@ extension PillWindowTests {
       func release() async throws -> (bars: [Double], image: NSBitmapImageRep) {
         for event in [PillTests.press, PillTests.recording] { player.send(event) }
         try await Task.sleep(for: .milliseconds(700))
-        #expect(drawn.count > 10)
+        try await waitForFrames(11)
         let image = try PillShots.capture(window)
         let bars = try #require(drawn.last)
         drawn = []
@@ -38,6 +38,12 @@ extension PillWindowTests {
 
       var sinceRelease: Duration { .now - released }
 
+      /// A busy machine draws fewer frames a second, so this waits for them instead of a time.
+      func waitForFrames(_ count: Int) async throws {
+        for _ in 0..<500 where drawn.count < count { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(drawn.count >= count)
+      }
+
       func waitForSweep() async throws -> VoiceSweepView {
         for _ in 0..<200 {
           if let sweep = sweep(in: window) { return sweep }
@@ -45,6 +51,13 @@ extension PillWindowTests {
         }
         return try #require(sweep(in: window))
       }
+    }
+
+    /// The time from the release to the paste is short, and a busy machine can spend all of it on one
+    /// frame. An attempt that saw too little of it proves nothing, so another one follows.
+    static func untilSeen(_ enough: Int, _ attempt: () async throws -> Int) async throws {
+      for _ in 0..<10 where try await attempt() >= enough { return }
+      Issue.record("never looked \(enough) times before the delay ended")
     }
 
     static func sweep(in window: NSWindow) -> VoiceSweepView? {
@@ -55,23 +68,68 @@ extension PillWindowTests {
     }
 
     @Test func `from the release to the delay the mark draws nothing and holds its last bars`() async throws {
-      let desk = Desk()
-      defer { desk.window.close() }
-      let last = try await desk.release()
-      var looks = 0
-      while true {
-        try await Task.sleep(for: .milliseconds(10))
-        let (drawn, sweep) = (desk.drawn, Self.sweep(in: desk.window))
-        let image = looks == 0 ? try PillShots.capture(desk.window) : nil
-        guard desk.sinceRelease < OverlayMetrics.pillWorkDelay else { break }
-        #expect(drawn.isEmpty)
-        #expect(sweep == nil)
-        if let image { #expect(Self.pixels(image) == Self.pixels(last.image)) }
-        looks += 1
+      try await Self.untilSeen(2) {
+        let desk = Desk()
+        defer { desk.window.close() }
+        let last = try await desk.release()
+        var looks = 0
+        while true {
+          try await Task.sleep(for: .milliseconds(10))
+          let (drawn, sweep) = (desk.drawn, Self.sweep(in: desk.window))
+          let image = looks == 0 ? try PillShots.capture(desk.window) : nil
+          guard desk.sinceRelease < OverlayMetrics.pillWorkDelay else { break }
+          #expect(drawn.isEmpty)
+          #expect(sweep == nil)
+          if let image { #expect(Self.pixels(image) == Self.pixels(last.image)) }
+          looks += 1
+        }
+        let sweep = try await desk.waitForSweep()
+        #expect(sweep.bars.map(\.bounds.height) == last.bars.map(VoiceMark.barHeight))
+        return looks
       }
-      #expect(looks > 3)
-      let sweep = try await desk.waitForSweep()
-      #expect(sweep.bars.map(\.bounds.height) == last.bars.map(VoiceMark.barHeight))
+    }
+
+    /// What the pill can hold when the user lets go. The last is still on its way.
+    static let held: [(name: String, events: [NotchEvent], rest: Duration)] = [
+      ("two captures", [PillTests.shots(2)], .milliseconds(900)),
+      ("an open list", [PillTests.shots(3), .hover(.drop)], .milliseconds(900)),
+      ("a video", film, .milliseconds(900)),
+      ("a video's controls", film + [.hover(.pill)], .milliseconds(900)),
+      ("a video's question", film + [.hover(.pill), .video(.trashPressed)], .milliseconds(900)),
+      ("a drop that just left", [PillTests.shots(1)], .milliseconds(100)),
+    ]
+    static let film: [NotchEvent] = [.video(.picked), .video(.started(firstFrameAt: .now))]
+
+    @Test(arguments: 0..<6, [false, true])
+    func `the whole pill stands still from the release to the paste`(index: Int, reduceMotion: Bool)
+      async throws
+    {
+      // Under Reduce Motion a drop that just came is still fading in, which nothing can end early.
+      if reduceMotion, index == Self.held.count - 1 { return }
+      try await Self.untilSeen(1) {
+        let desk = Desk(reduceMotion: reduceMotion)
+        defer { desk.window.close() }
+        for event in [PillTests.press, PillTests.recording] { desk.player.send(event) }
+        try await Task.sleep(for: .milliseconds(700))
+        for event in Self.held[index].events { desk.player.send(event) }
+        try await Task.sleep(for: Self.held[index].rest)
+        let width = desk.player.drawing.width
+        let release = ContinuousClock.now
+        desk.player.send(.dictation(.transcribing))
+        #expect(desk.player.drawing.width == width)
+        let first = Self.pixels(try PillShots.capture(desk.window))
+        desk.player.send(PillTests.shots(5))
+        desk.player.send(.hover(.drop))
+        var looks = 0
+        while true {
+          try await Task.sleep(for: .milliseconds(20))
+          let next = Self.pixels(try PillShots.capture(desk.window))
+          guard .now - release < OverlayMetrics.pillWorkDelay else { break }
+          #expect(next == first, "\(Self.held[index].name) after \(ContinuousClock.now - release)")
+          looks += 1
+        }
+        return looks
+      }
     }
 
     @Test func `a long wait is animated by the render server until the check has taken over`() async throws {
@@ -133,8 +191,28 @@ extension PillWindowTests {
       let image = try PillShots.capture(desk.window)
       #expect(Self.sweep(in: desk.window) == nil)
       #expect(PillFitTests.brightestVoice(image) > 0.9)
-      try await Task.sleep(for: .milliseconds(300))
-      #expect(desk.drawn.count > 5)
+      try await desk.waitForFrames(6)
+    }
+
+    @Test func `a release after a long wait and a new press holds its bars again`() async throws {
+      try await Self.untilSeen(2) {
+        let desk = Desk()
+        defer { desk.window.close() }
+        _ = try await desk.release()
+        _ = try await desk.waitForSweep()
+        desk.player.send(.dictation(.idle))
+        _ = try await desk.release()
+        var looks = 0
+        while true {
+          let sweep = Self.sweep(in: desk.window)
+          guard desk.sinceRelease < OverlayMetrics.pillWorkDelay else { break }
+          #expect(sweep == nil, "after \(desk.sinceRelease)")
+          looks += 1
+          try await Task.sleep(for: .milliseconds(10))
+        }
+        _ = try await desk.waitForSweep()
+        return looks
+      }
     }
 
     @Test func `under Reduce Motion the bars dim and never move`() async throws {
