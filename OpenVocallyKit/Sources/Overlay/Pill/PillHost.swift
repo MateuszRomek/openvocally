@@ -396,12 +396,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
 
   private var actions: PillActions {
     PillActions(
-      stop: { [weak self] in self?.onCaptureRequest?(.stopVideo) },
-      trash: { [weak self] in self?.send(.video(.trashPressed)) },
-      keep: { [weak self] in self?.send(.video(.keepPressed)) },
-      discard: { [weak self] in self?.onCaptureRequest?(.discardVideo) },
-      remove: { [weak self] in self?.onCaptureRequest?(.remove(fileName: $0)) },
-      hover: { [weak self] in self?.send($1 ? .hover($0) : .leave($0)) })
+      send: { [weak self] in self?.send($0) }, request: { [weak self] in self?.onCaptureRequest?($0) })
   }
 
   /// The panels' hosting views do not always hear of the system setting.
