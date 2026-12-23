@@ -32,15 +32,13 @@ make run                                                   # then Window › Des
 open "<Debug app>" --args -designGallery YES               # opens the gallery at launch
 open "<Debug app>" --args -designGallery YES -designGallerySection color   # one section
 make onboarding                                            # replays the first-run onboarding (-onboarding YES)
-make onboarding STEP=overlay                               # opens it on one step (welcome, permissions, overlay, shortcut, model, tryIt)
+make onboarding STEP=shortcut                              # opens it on one step (welcome, permissions, shortcut, model, tryIt)
 make onboarding FRESH=1                                    # with an empty model folder (.build/onboarding-models): the welcome starts the Parakeet v3 download
 ```
 
-Sections are `type`, `spacing`, `radius`, `color`, `surface`, `options`, `components`, `panels`, `motion` and the pill sections. Each section below matches one gallery section; Icon size renders in the `radius` section. Screenshots are not committed because they go stale. Open the gallery to see the current rendering.
+Sections are `type`, `spacing`, `radius`, `color`, `surface`, `components`, `sidebar`, `panels`, `motion`, `language`, the pill sections (`pill`, `pill-video`, `pill-captures`, `pill-notices`, `pill-reduce-motion`) and the capture sections (`capture-list`, `capture-scrim`, `capture-strip`). Each section below matches one gallery section; Icon size renders in the `radius` section. Screenshots are not committed because they go stale. Open the gallery to see the current rendering.
 
 Each column hosts its views with a forced `NSAppearance`, so system colors, materials and glass resolve the way they do in a real window. Reduce Transparency is different. Materials and Liquid Glass read it from the system, and no view can force it. To check the fallback, turn it on in System Settings › Accessibility › Display and reopen the gallery. The gallery prints the current Reduce Transparency, Increase Contrast and Reduce Motion settings at the top.
-
-Screenshots of each section are in [design/](design/).
 
 ## Color
 
@@ -129,7 +127,7 @@ Continuous (squircle) corners. Use `Radius.card.shape`. Capsules use `Capsule()`
 | --- | --- | --- |
 | `small` | 6 | Thumbnails, badges, inline code |
 | `card` | 12 | Stat cards, chart panels, grouped lists |
-| `panel` | 18 | Floating panels and popovers. The overlay has its own radii (see The overlay). |
+| `panel` | 18 | Floating panels and popovers. The dictation pill, its drop and the open list round their corners by half the pill's height, 18 pt. |
 
 Bigger surfaces get bigger radii, so nested shapes stay roughly concentric. Window corners belong to the system.
 
@@ -226,7 +224,7 @@ Window motion follows the research rules. Animate only to keep the user's place 
 
 Animations are scoped by structure, never by `withAnimation` or `withTransaction` (`scripts/check-overlay-motion.sh` rejects both under `Sources/Overlay`).
 
-The notch size itself comes from `NSScreen` (`safeAreaInsets` and the auxiliary top areas), never from a constant.
+The size of the hardware notch comes from `NSScreen` (`safeAreaInsets` and the auxiliary top areas), never from a constant.
 
 ## Components
 
