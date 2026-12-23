@@ -237,7 +237,7 @@ struct PillNotice: View {
 
   var body: some View {
     HStack(spacing: Space.s.points) {
-      if alert.needsAttention { AttentionGlyph().transition(.blurReplace) }
+      if alert.needsAttention { AttentionGlyph() }
       Text(alert.message).textStyle(.body).fontWeight(.medium).lineLimit(1)
       ForEach(alert.keys, id: \.self) { KeyCap($0) }
     }
@@ -249,5 +249,15 @@ struct PillNotice: View {
           .offset(y: OverlayMetrics.pillCountdownDrop)
       }
     }
+  }
+}
+
+private struct AttentionGlyph: View {
+  var body: some View {
+    Image(systemName: "exclamationmark.triangle.fill")
+      .textStyle(.overlayGlyph)
+      .foregroundStyle(.token(.attention))
+      .frame(width: OverlayMetrics.glyphSize, height: OverlayMetrics.glyphSize)
+      .accessibilityHidden(true)
   }
 }

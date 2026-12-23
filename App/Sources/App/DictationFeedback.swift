@@ -7,14 +7,15 @@ import Observation
 import Overlay
 
 /// What the user sees of a dictation outside the window: the pill, the phase the menus title
-/// themselves by and the LB-01 feedback mark. Every rule about when the pill shows lives here.
+/// themselves by and the LB-01 feedback mark. `PillCore` decides what the pill shows;
+/// here it only never hears of a hold that is not confirmed yet.
 @MainActor @Observable final class DictationFeedback {
   private(set) var phase = DictationPhase.idle
 
-  @ObservationIgnored private(set) var overlay: PillHost?
+  @ObservationIgnored private(set) var pill: PillHost?
   @ObservationIgnored private var shownSession: SessionID?
 
-  /// Launch. The overlay is made here rather than at init, because the model is built before the
+  /// Launch. The pill is made here rather than at init, because the model is built before the
   /// app finishes launching.
   func prepare() {
     #if DEBUG
@@ -35,21 +36,21 @@ import Overlay
         case "highContrastDarkAqua": .accessibilityHighContrastDarkAqua
         default: nil
         }
-      let overlay =
+      let pill =
         OverlayProbe.isRequested
         ? PillHost(
           pointer: { OverlayProbe.pointer }, reduceMotion: reduceMotion, appearance: appearance,
           separateSpaces: separateSpaces)
         : PillHost(reduceMotion: reduceMotion, appearance: appearance, separateSpaces: separateSpaces)
     #else
-      let overlay = PillHost()
+      let pill = PillHost()
     #endif
-    overlay.prewarm()
-    self.overlay = overlay
+    pill.prewarm()
+    self.pill = pill
   }
 
   func meter(_ levels: AudioLevels) {
-    overlay?.meter(loudness: levels.loudness)
+    pill?.meter(loudness: levels.loudness)
   }
 
   /// One pipeline update that the Try it card did not take.
@@ -58,7 +59,7 @@ import Overlay
     // not even in the menu titles.
     if update.hold?.isConfirmed == false { return }
     phase = update.phase
-    overlay?.show(update.phase)
+    pill?.show(update.phase)
     if let pressedAt = update.pressedAt, update.session != shownSession, update.phase.showsRecording {
       shownSession = update.session
       Latency.feedbackShown(pressedAt: pressedAt, trigger: update.hold == nil ? .press : .hold)
@@ -66,15 +67,15 @@ import Overlay
   }
 
   #if DEBUG
-    /// Drives the overlay through a scripted loop instead of the pipeline.
+    /// Drives the pill through a scripted loop instead of the pipeline.
     func runDemo() async {
-      guard let overlay else { return }
-      await OverlayDemo.run(overlay)
+      guard let pill else { return }
+      await OverlayDemo.run(pill)
     }
 
     func runProbe() async {
-      guard let overlay else { return }
-      await OverlayProbe.run(overlay)
+      guard let pill else { return }
+      await OverlayProbe.run(pill)
     }
   #endif
 }
