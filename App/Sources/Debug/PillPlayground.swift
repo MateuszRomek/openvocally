@@ -31,6 +31,11 @@
 
     init(_ pill: NotchHost) { self.pill = pill }
 
+    /// `-playgroundRelease FILE`: once FILE exists, the dictation is let go and waits for its text.
+    private var isReleased: Bool {
+      UserDefaults.standard.string(forKey: "playgroundRelease").map(FileManager.default.fileExists) ?? false
+    }
+
     func run(underOverlay: Bool) async {
       try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
       let live = LiveCaptures(
@@ -74,6 +79,12 @@
       var logged = ""
       let step = Duration.milliseconds(50)
       while !Task.isCancelled {
+        if isReleased {
+          live.follow(.transcribing, of: .synthetic(1))
+          pill.show(.transcribing)
+          logger.notice("playground released")
+          return
+        }
         pill.meter(loudness: 0.7)
         emptyFor = captures.isEmpty ? emptyFor + step : .zero
         idleFor = live.isRecordingVideo ? .zero : idleFor + step

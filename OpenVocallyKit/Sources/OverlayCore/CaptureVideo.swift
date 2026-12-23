@@ -1,4 +1,5 @@
 import CoreGraphics
+import DictationCore
 import Foundation
 import Synchronization
 
@@ -32,7 +33,7 @@ public enum CaptureVideo {
 
   /// Returns once the recording's file is complete. Throws if the recording fails, ends before
   /// its first frame or does not finish within `deadline` of its stop.
-  public static func untilFinished(
+  static func untilFinished(
     _ events: AsyncStream<Event>, deadline: Duration, onStart: () -> Void,
     stopCapture: () async -> Void
   ) async throws {
@@ -88,6 +89,59 @@ public enum CaptureVideo {
       guard let first = try await group.next(), let value = first else { throw DeadlinePassed() }
       return value
     }
+  }
+}
+
+/// One recording between the app that ends it and the recorder that seals its file.
+public final class CaptureVideoRun: Sendable {
+  /// The user discarded it on the pill; the capture store deletes the file.
+  struct Discarded: Error {}
+
+  private let onEnd: @Sendable () -> Void
+  private let events: AsyncStream<CaptureVideo.Event>
+  private let feed: AsyncStream<CaptureVideo.Event>.Continuation
+  private let stopRequestedAt = Mutex<HostTime?>(nil)
+  private let discarded = Mutex(false)
+
+  /// `onEnd` runs as soon as the recording is known to be over, before the file is sealed when the
+  /// app ends it. It may run more than once.
+  public init(onEnd: @escaping @Sendable () -> Void) {
+    self.onEnd = onEnd
+    (events, feed) = AsyncStream.makeStream()
+  }
+
+  /// When `stop()` was first called. Nil when macOS ended the recording.
+  public var stoppedAt: HostTime? { stopRequestedAt.withLock { $0 } }
+
+  /// Ends the recording. Safe to call more than once and before the recording started.
+  public func stop() {
+    stopRequestedAt.withLock { $0 = $0 ?? .now() }
+    hear(.stop)
+  }
+
+  /// Ends the recording and makes `untilSealed` throw.
+  public func discard() {
+    discarded.withLock { $0 = true }
+    stop()
+  }
+
+  /// What the recorder reports, on any thread.
+  public func hear(_ event: CaptureVideo.Event) {
+    feed.yield(event)
+    switch event {
+    case .stop, .finished, .failed: onEnd()
+    case .started: break
+    }
+  }
+
+  /// Returns once the file is complete. Throws as `CaptureVideo.untilFinished` does, and for a
+  /// discarded recording.
+  public func untilSealed(
+    deadline: Duration, onStart: () -> Void, stopCapture: () async -> Void
+  ) async throws {
+    try await CaptureVideo.untilFinished(
+      events, deadline: deadline, onStart: onStart, stopCapture: stopCapture)
+    guard !discarded.withLock({ $0 }) else { throw Discarded() }
   }
 }
 

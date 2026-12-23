@@ -225,6 +225,117 @@ extension PillWindowTests {
       #expect(Set(desk.host.images.keys) == ["a"])
     }
 
+    @Test func `the images go with the pill, once it is out of sight`() async throws {
+      let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).png")
+      defer { try? FileManager.default.removeItem(at: file) }
+      let image = try PillShots.capture(try #require(Desk().host.windows[1]))
+      try #require(image.representation(using: .png, properties: [:])).write(to: file)
+      let desk = try await Self.desk([.captures([CaptureItem(fileName: "a", file: file)])])
+      desk.host.show(.idle)
+      #expect(!desk.host.images.isEmpty)
+      try await Task.sleep(for: Self.rest)
+      #expect(desk.host.images.isEmpty)
+    }
+
+    /// What was still on its way at the release.
+    static let underway: [(name: String, first: [NotchEvent], last: NotchEvent)] = [
+      ("the drop", [], PillTests.shots(1)),
+      ("the list", [PillTests.shots(3)], .hover(.drop)),
+    ]
+
+    @Test(arguments: 0..<2, [20, 60])
+    func `a paste right after the release starts from what stood still`(index: Int, before: Int) async throws
+    {
+      let desk = try await Self.desk(Self.underway[index].first)
+      desk.host.send(Self.underway[index].last)
+      try await Task.sleep(for: .milliseconds(before))
+      desk.host.show(.transcribing)
+      try await Task.sleep(for: .milliseconds(150))
+      let still = try Self.shapes(desk)
+      desk.host.show(.complete)
+      let next = try Self.shapes(desk)
+      func apart(_ a: CGRect?, _ b: CGRect?) -> CGFloat {
+        guard let a, let b else { return a == b ? 0 : .infinity }
+        return max(abs(a.minX - b.minX), abs(a.maxX - b.maxX), abs(a.maxY - b.maxY))
+      }
+      #expect(apart(still.pill, next.pill) < 2, "\(Self.underway[index].name)")
+      #expect(apart(still.drop, next.drop) < 2, "\(Self.underway[index].name)")
+    }
+
+    /// Tells the panel's view what AppKit reports of a pointer, which SwiftUI turns into hovers.
+    static func report(_ type: NSEvent.EventType, at point: CGPoint, to desk: Desk) throws {
+      let panel = try #require(desk.host.windows[Desk.notch.id])
+      let view = try #require(panel.contentView)
+      let area = try #require(view.trackingAreas.first { $0.owner === view })
+      let event = try #require(
+        NSEvent.enterExitEvent(
+          with: type, location: CGPoint(x: point.x, y: panel.frame.height - point.y), modifierFlags: [],
+          timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber, context: nil,
+          eventNumber: 0, trackingNumber: Int(bitPattern: Unmanaged.passUnretained(area).toOpaque()),
+          userData: nil))
+      if type == .mouseEntered { view.mouseEntered(with: event) } else { view.mouseExited(with: event) }
+    }
+
+    /// How light each spot of the panel is, once a highlight has faded in or out.
+    static func light(_ desk: Desk, at points: [CGPoint]) async throws -> [CGFloat] {
+      try await Task.sleep(for: .milliseconds(250))
+      let image = try PillShots.capture(try #require(desk.host.windows[Desk.notch.id]))
+      return try points.map {
+        try #require(image.colorAt(x: Int($0.x * 2), y: Int($0.y * 2))).greenComponent
+      }
+    }
+
+    /// A panel that lets the pointer go may hear of the next arrival without ever hearing of the exit.
+    @Test func `one row is lit after the pointer left the list and came back to another`() async throws {
+      let desk = try await Self.desk([PillTests.shots(3), .hover(.drop)])
+      let list = try #require(try Self.shapes(desk).drop)
+      let rows = [0, 1, 2].map { CGPoint(x: list.maxX - 45, y: list.minY + 12 + 40 * CGFloat($0)) }
+      let rest = try await Self.light(desk, at: rows)
+      func lit() async throws -> [Bool] { zip(try await Self.light(desk, at: rows), rest).map { $0 > $1 } }
+      try Self.report(.mouseEntered, at: rows[0], to: desk)
+      #expect(try await lit() == [true, false, false])
+      try Self.report(.mouseEntered, at: rows[2], to: desk)
+      #expect(try await lit() == [false, false, true])
+      try Self.report(.mouseExited, at: CGPoint(x: 5, y: 5), to: desk)
+      #expect(try await lit() == [false, false, false])
+    }
+
+    @Test func `one answer is lit after the pointer left the question and came back to the other`()
+      async throws
+    {
+      let desk = try await Self.desk(Self.film + [.video(.trashPressed)])
+      let pill = try #require(try Self.shapes(desk).pill)
+      let answers = [pill.minX + 14, pill.maxX - 6].map { CGPoint(x: $0, y: pill.midY + 6) }
+      let rest = try await Self.light(desk, at: answers)
+      func lit() async throws -> [Bool] { zip(try await Self.light(desk, at: answers), rest).map { $0 > $1 } }
+      try Self.move(desk, to: answers[0])
+      try Self.report(.mouseEntered, at: answers[0], to: desk)
+      #expect(try await lit() == [true, false])
+      try Self.move(desk, to: CGPoint(x: 5, y: 5))
+      #expect(try await lit() == [false, false])
+      try Self.move(desk, to: answers[1])
+      try Self.report(.mouseEntered, at: answers[1], to: desk)
+      #expect(try await lit() == [false, true])
+    }
+
+    @Test func `the row under a resting pointer stays as it is at the release`() async throws {
+      let desk = try await Self.desk([PillTests.shots(3), .hover(.drop)])
+      let list = try #require(try Self.shapes(desk).drop)
+      let trash = CGPoint(x: list.maxX - 25, y: list.minY + 26)
+      let row = CGPoint(x: list.maxX - 45, y: list.minY + 12)
+      let rest = try await Self.light(desk, at: [row])
+      try Self.move(desk, to: trash)
+      try Self.report(.mouseEntered, at: trash, to: desk)
+      #expect(try await Self.light(desk, at: [row])[0] > rest[0])
+      let panel = try #require(desk.host.windows[Desk.notch.id])
+      func pixels() throws -> Data? { VoiceWaitTests.pixels(try PillShots.capture(panel)) }
+      desk.host.show(.transcribing)
+      let still = try pixels()
+      try Self.report(.mouseExited, at: trash, to: desk)
+      try await Task.sleep(for: .milliseconds(50))
+      #expect(try pixels() == still)
+    }
+
     /// What VoiceOver and Voice Control find in a panel, by label. SwiftUI's own nodes answer the
     /// accessibility methods without declaring the protocol.
     static func elements(_ root: AnyObject) -> [(label: String, element: AnyObject)] {
@@ -236,6 +347,13 @@ extension PillWindowTests {
       let own = [label, value].compactMap(\.self).first { !$0.isEmpty }
       let children = (root.accessibilityChildren?()).flatMap(\.self) ?? []
       return (own.map { [($0, root)] } ?? []) + children.flatMap { elements($0 as AnyObject) }
+    }
+
+    /// The custom actions anywhere below `root`, labelled or not.
+    static func actions(_ root: AnyObject) -> [NSAccessibilityCustomAction] {
+      let own = (root.accessibilityCustomActions?()).flatMap(\.self) ?? []
+      let children = (root.accessibilityChildren?()).flatMap(\.self) ?? []
+      return own + children.flatMap { actions($0 as AnyObject) }
     }
 
     /// SwiftUI builds its accessibility tree only once a client asks for it, as VoiceOver does.
@@ -263,6 +381,11 @@ extension PillWindowTests {
       try await press("2 captures")
       #expect(desk.host.drawings[1]?.scene.drop?.isListOpen == true)
       try await press("Remove capture 2")
+      let actions = Self.actions(try #require(desk.host.windows[1]?.contentView))
+      let close = try #require(actions.first { $0.name == "Close list" })
+      #expect(close.handler?() == true)
+      try await Task.sleep(for: NotchCore.hoverGrace + .milliseconds(300))
+      #expect(desk.host.drawings[1]?.scene.drop?.isListOpen == false)
       try await press("Stop recording")
       #expect(requests == [.remove(fileName: "1"), .stopVideo])
       desk.host.send(.hover(.pill))

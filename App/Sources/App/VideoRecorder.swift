@@ -5,7 +5,6 @@ import Foundation
 import Overlay
 import OverlayCore
 import ScreenCaptureKit
-import Synchronization
 import os
 
 private let logger = Logger(subsystem: "com.openvocally.app", category: "capture")
@@ -21,23 +20,14 @@ final class VideoRecorder: NSObject, CaptureRecording, SCRecordingOutputDelegate
   /// reports for a stop before the first frame.
   static let finishDeadline: Duration = .seconds(3)
 
-  enum Failure: Error {
-    /// The user discarded it on the pill; the capture store deletes the file.
-    case discarded
-  }
-
   private let selection: CaptureSelection
   private let cap: Duration
   private let onStart: @Sendable (Date) -> Void
-  private let onEnd: @Sendable () -> Void
-  private let events: AsyncStream<CaptureVideo.Event>
-  private let feed: AsyncStream<CaptureVideo.Event>.Continuation
-  private let stopRequestedAt = Mutex<HostTime?>(nil)
-  private let discarded = Mutex(false)
+  private let run: CaptureVideoRun
 
   /// `onStart` gets the time of the first frame, for the pill's elapsed time. `onEnd` runs
-  /// at a stop, a discard or the cap, before the file is sealed, and once the recording ended for
-  /// any other reason. It may run more than once.
+  /// at a stop, a discard or the cap, before the file is sealed, and as soon as macOS reports that
+  /// the recording ended for any other reason. It may run more than once.
   init(
     _ selection: CaptureSelection, cap: Duration = VideoRecorder.cap,
     onStart: @escaping @Sendable (Date) -> Void, onEnd: @escaping @Sendable () -> Void
@@ -45,32 +35,23 @@ final class VideoRecorder: NSObject, CaptureRecording, SCRecordingOutputDelegate
     self.selection = selection
     self.cap = cap
     self.onStart = onStart
-    self.onEnd = onEnd
-    (events, feed) = AsyncStream.makeStream()
+    run = CaptureVideoRun(onEnd: onEnd)
   }
 
   /// Ends the recording. Safe to call more than once and before the recording started.
-  func stop() {
-    stopRequestedAt.withLock { $0 = $0 ?? .now() }
-    feed.yield(.stop)
-    onEnd()
-  }
+  func stop() { run.stop() }
 
   /// Ends the recording and throws it away: `record` fails, so the file is deleted and the
   /// dictation pastes without it.
-  func discard() {
-    discarded.withLock { $0 = true }
-    stop()
-  }
+  func discard() { run.discard() }
 
   /// When `stop()` was first called, for the CAP-04 mark. Nil when macOS ended the recording,
   /// which then has no mark.
-  var stoppedAt: HostTime? { stopRequestedAt.withLock { $0 } }
+  var stoppedAt: HostTime? { run.stoppedAt }
 
   /// Writes the video to `url` and returns its length once the file is complete.
   /// `selectedAt` is the pick, the start of CAP-03.
   @concurrent func record(to url: URL, selectedAt: HostTime) async throws -> Duration {
-    defer { onEnd() }
     let (filter, configuration) = try await setUp()
     let stream = SCStream(filter: filter, configuration: configuration, delegate: self)
     let recording = SCRecordingOutputConfiguration()
@@ -83,8 +64,8 @@ final class VideoRecorder: NSObject, CaptureRecording, SCRecordingOutputDelegate
 
     var capTimer: Task<Void, Never>?
     defer { capTimer?.cancel() }
-    try await CaptureVideo.untilFinished(
-      events, deadline: Self.finishDeadline,
+    try await run.untilSealed(
+      deadline: Self.finishDeadline,
       onStart: {
         let ms = HostTime.now().milliseconds(since: selectedAt)
         signposter.emitEvent("CAP-03", "ms=\(ms, format: .fixed(precision: 2), privacy: .public)")
@@ -103,7 +84,6 @@ final class VideoRecorder: NSObject, CaptureRecording, SCRecordingOutputDelegate
           logger.error("Video stream did not stop: \(error, privacy: .private)")
         }
       })
-    guard !discarded.withLock({ $0 }) else { throw Failure.discarded }
     return .seconds(output.recordedDuration.seconds)
   }
 
@@ -127,24 +107,24 @@ final class VideoRecorder: NSObject, CaptureRecording, SCRecordingOutputDelegate
   }
 
   func recordingOutputDidStartRecording(_ recordingOutput: SCRecordingOutput) {
-    feed.yield(.started)
+    run.hear(.started)
   }
 
   func recordingOutputDidFinishRecording(_ recordingOutput: SCRecordingOutput) {
-    feed.yield(.finished)
+    run.hear(.finished)
   }
 
   func recordingOutput(_ recordingOutput: SCRecordingOutput, didFailWithError error: any Error) {
-    feed.yield(.failed(error))
+    run.hear(.failed(error))
   }
 
   func stream(_ stream: SCStream, didStopWithError error: any Error) {
     switch (error as? SCStreamError)?.code {
     case .userStopped, .systemStoppedStream:
       logger.notice("macOS stopped the video stream: \(error, privacy: .private)")
-      feed.yield(.stop)
+      run.hear(.stop)
     default:
-      feed.yield(.failed(error))
+      run.hear(.failed(error))
     }
   }
 }

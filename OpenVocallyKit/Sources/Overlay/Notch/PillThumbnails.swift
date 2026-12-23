@@ -24,10 +24,15 @@ import OverlayCore
     }
   }
 
-  /// From the release on the speech model has the machine to itself.
+  /// A load that ends after the release would change a pill that stands still.
   func stop() {
     guard !loads.isEmpty else { return }
     for load in loads.values { load.cancel() }
     loads = [:]
+  }
+
+  func clear() {
+    stop()
+    if !images.isEmpty { images = [:] }
   }
 }

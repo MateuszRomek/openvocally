@@ -4,8 +4,7 @@ import SwiftUI
 struct Sprung<Value: VectorArithmetic & Sendable, Content: View>: View {
   let value: Value
   let animation: Animation?
-  /// Shows where a move ends instead of the way there. SwiftUI has no other way to end one early:
-  /// a change without an animation leaves the one that runs in place.
+  /// Ends a move at once, where it was going. The next one starts from there.
   let isCut: Bool
   let content: (Value) -> Content
 
@@ -20,15 +19,35 @@ struct Sprung<Value: VectorArithmetic & Sendable, Content: View>: View {
   }
 
   var body: some View {
-    Reader(animatableData: value, end: isCut ? value : nil, content: content)
-      .animation(isCut ? nil : animation, value: value)
+    // The flag is part of what moves, so a cut is a change even when the value stays.
+    Reader(animatableData: AnimatablePair(value, isCut ? 1 : 0), end: isCut ? value : nil) { step in
+      // The cut is for this value alone, not for what the content changes in the same update.
+      content(step).transaction { if isCut { $0.animation = nil } }
+    }
+    .animation(isCut ? Animation(Cut()) : animation, value: value)
+    .transaction(value: isCut) { if isCut { $0.animation = Animation(Cut()) } }
   }
 
-  private struct Reader: View, Animatable {
-    nonisolated var animatableData: Value
+  private struct Reader<Step: View>: View, Animatable {
+    nonisolated var animatableData: AnimatablePair<Value, Double>
+    /// A cut takes effect a frame late, so its own frame shows the end already.
     let end: Value?
-    let content: (Value) -> Content
+    @ViewBuilder let content: (Value) -> Step
 
-    var body: some View { content(end ?? animatableData) }
+    var body: some View { content(end ?? animatableData.first) }
+  }
+}
+
+/// Takes the place of the animation that runs and is over at once. A change without an
+/// animation would leave the running one in place.
+private struct Cut: CustomAnimation {
+  func animate<V: VectorArithmetic>(value: V, time: TimeInterval, context: inout AnimationContext<V>) -> V? {
+    nil
+  }
+
+  func shouldMerge<V: VectorArithmetic>(
+    previous: Animation, value: V, time: TimeInterval, context: inout AnimationContext<V>
+  ) -> Bool {
+    true
   }
 }

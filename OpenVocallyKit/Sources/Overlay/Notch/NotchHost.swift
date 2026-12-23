@@ -188,6 +188,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
     if !core.isHovered { hovered = nil }
     guard core.scene.takesPointer else {
       thumbnails.stop()
+      forgetImages()
       guard watch.isRunning else { return }
       watch.stop()
       takePointer()
@@ -199,8 +200,15 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
     pointerMoved()
   }
 
-  /// Only a move opens or closes anything. A shape that moves under a resting pointer, such as a list
-  /// that loses its last row, leaves the hover as it is.
+  /// Keeps images of the user's screen no longer than the pill that shows them.
+  private func forgetImages() {
+    guard core.scene == .hidden, !panels.values.contains(where: { $0.shapes != .none }) else { return }
+    thumbnails.clear()
+  }
+
+  /// Runs at every move, and once when there is first something to press, so a pointer that already
+  /// rests there counts. After that a shape that moves under a resting pointer, such as a list that
+  /// loses its last row, leaves the hover as it is.
   func pointerMoved() {
     guard watch.isRunning, !isPressed() else { return }
     lastPointer = pointer()
@@ -344,7 +352,10 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
           voice: voice, thumbnails: thumbnails, reduceMotion: reduceMotion,
           increasesContrast: increasesContrast, screen: display.screen, fallbackMenuBarHeight: fallback,
           actions: actions)
-        panel.onShapes = { [weak self] in self?.takePointer() }
+        panel.onShapes = { [weak self] in
+          self?.takePointer()
+          self?.forgetImages()
+        }
         panel.onPointer = { [weak self] in self?.pointerMoved() }
         panel.panel.appearance = appearance.flatMap(NSAppearance.init(named:))
         panel.prewarm()

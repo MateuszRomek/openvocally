@@ -18,9 +18,12 @@ struct PillDrop: View {
     let count = drawing.captures.count
     ZStack(alignment: .topLeading) {
       if isOpen {
-        CaptureDropList(items, hoveredRow: hoveredRow, reduceMotion: isStill, remove: actions.remove)
-          .transition(.opacity)
-          .accessibilityAction(named: "Close list") { actions.hover(.drop, false) }
+        CaptureDropList(
+          items, hoveredRow: hoveredRow, reduceMotion: isStill, holdsHover: drawing.standsStill,
+          remove: actions.remove
+        )
+        .transition(.opacity)
+        .accessibilityAction(named: "Close list") { actions.hover(.drop, false) }
       }
       // It stays mounted, because a view on its way out would not follow the middle of the drop.
       Sprung(Double(count), on: countAnimation, isCut: drawing.standsStill) {

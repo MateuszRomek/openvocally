@@ -12,8 +12,8 @@ package enum Voice: Sendable, Equatable {
   case transcribing
   case pasting
 
-  /// Until the release. From there to the paste nothing on the pill moves or answers the pointer,
-  /// because a drawing in this process slows the speech model beside it.
+  /// Until the release. From there to the paste nothing on the pill moves or answers the pointer: the
+  /// wait is short, and a still picture keeps it calm.
   package var isLive: Bool {
     switch self {
     case .starting, .connecting, .recording: true
