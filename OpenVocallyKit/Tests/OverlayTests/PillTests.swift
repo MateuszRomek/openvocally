@@ -50,11 +50,11 @@ import Testing
   }
 
   static func expectOneLine(_ drawing: PillDrawing) throws {
-    guard case .notice(let activity) = drawing.content, case .alert(let alert) = activity else {
+    guard case .notice(let alert) = drawing.content else {
       Issue.record("expected a notice")
       return
     }
-    let content = NSHostingView(rootView: PillNotice(activity: activity)).fittingSize
+    let content = NSHostingView(rootView: PillNotice(alert: alert)).fittingSize
     let word = NSHostingView(rootView: PillWord(text: alert.message)).fittingSize
     let line = NSHostingView(rootView: PillWord(text: "Mg")).fittingSize.height
     #expect(word.height == line)

@@ -28,7 +28,7 @@ struct PillContentView: View {
       padded(
         PillCheck(isStill: isStill || drawing.isInstant),
         by: (OverlayMetrics.pillHeight - OverlayMetrics.glyphSize) / 2)
-    case .notice(let activity): padded(PillNotice(activity: activity), by: OverlayMetrics.pillInset)
+    case .notice(let alert): padded(PillNotice(alert: alert), by: OverlayMetrics.pillInset)
     case nil: EmptyView()
     }
   }
@@ -56,7 +56,7 @@ struct PillContentView: View {
       case .voice: self = .voice
       case .connecting: self = .connecting
       case .check: self = .check
-      case .notice(let activity): self = .notice(activity.accessibilityLabel)
+      case .notice(let alert): self = .notice(alert.accessibilityLabel)
       }
     }
   }
@@ -233,22 +233,20 @@ private struct PillCheck: View {
 }
 
 struct PillNotice: View {
-  let activity: OverlayActivity
+  let alert: OverlayAlert
 
   var body: some View {
-    if case .alert(let alert) = activity {
-      HStack(spacing: Space.s.points) {
-        if alert.needsAttention { AttentionGlyph().transition(.blurReplace) }
-        Text(alert.message).textStyle(.body).fontWeight(.medium).lineLimit(1)
-        ForEach(alert.keys, id: \.self) { KeyCap($0) }
-      }
-      .fixedSize()
-      .offset(y: alert.countdown == nil ? 0 : -OverlayMetrics.pillCountdownLift)
-      .overlay {
-        if let countdown = alert.countdown {
-          CountdownBar(until: countdown.ends, total: countdown.total)
-            .offset(y: OverlayMetrics.pillCountdownDrop)
-        }
+    HStack(spacing: Space.s.points) {
+      if alert.needsAttention { AttentionGlyph().transition(.blurReplace) }
+      Text(alert.message).textStyle(.body).fontWeight(.medium).lineLimit(1)
+      ForEach(alert.keys, id: \.self) { KeyCap($0) }
+    }
+    .fixedSize()
+    .offset(y: alert.countdown == nil ? 0 : -OverlayMetrics.pillCountdownLift)
+    .overlay {
+      if let countdown = alert.countdown {
+        CountdownBar(until: countdown.ends, total: countdown.total)
+          .offset(y: OverlayMetrics.pillCountdownDrop)
       }
     }
   }

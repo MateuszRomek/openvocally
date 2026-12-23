@@ -277,12 +277,11 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
 
   /// The panel never takes focus, so VoiceOver would miss a notice unless it is announced.
   private func announceIfNewNotice() {
-    guard case .notice(let notice)? = core.scene.lead,
-      let label = OverlayActivity(lead: .notice(notice))?.accessibilityLabel
-    else {
+    guard let lead = core.scene.lead, case .notice = lead else {
       announced = nil
       return
     }
+    let label = lead.accessibilityLabel
     guard label != announced else { return }
     announced = label
     NSAccessibility.post(

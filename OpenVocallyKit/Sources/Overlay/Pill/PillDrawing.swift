@@ -9,7 +9,7 @@ enum PillContent: Equatable {
   case voice(VoiceMark.Phase, VideoScene?)
   case connecting
   case check
-  case notice(OverlayActivity)
+  case notice(OverlayAlert)
 }
 
 /// One `PillFrame` as the pill draws it, resolved once when the frame arrives.
@@ -51,15 +51,14 @@ enum PillContent: Equatable {
     isPrewarmed = false
     captures = scene.drop?.captures ?? previous.captures
     isNewDrop = previous.scene.drop == nil && scene.drop != nil
-    let activity = scene.lead.flatMap { OverlayActivity(lead: $0, now: now, hostNow: hostNow) }
-    accessibilityLabel = activity?.accessibilityLabel ?? ""
+    accessibilityLabel = scene.lead?.accessibilityLabel ?? ""
     content =
       switch scene.lead {
       case nil: previous.content?.leaving
       case .voice(.connecting) where scene.video == nil: .connecting
       case .voice(let voice): .voice(VoiceMark.Phase(voice), scene.video)
       case .flash: .check
-      case .notice: activity.map(PillContent.notice)
+      case .notice(let notice): .notice(notice.alert(now: now, hostNow: hostNow))
       }
     width =
       if scene == .hidden {
@@ -97,8 +96,8 @@ extension PillContent {
     case .voice: OverlayMetrics.pillVideoWidth
     case .check: OverlayMetrics.pillHeight
     case .connecting: PillCopyWidths.width(of: PillWord.connecting, saying: PillWord.connecting.text)
-    case .notice(let activity):
-      PillCopyWidths.width(of: PillNotice(activity: activity), saying: activity.accessibilityLabel)
+    case .notice(let alert):
+      PillCopyWidths.width(of: PillNotice(alert: alert), saying: alert.accessibilityLabel)
     }
   }
 }
