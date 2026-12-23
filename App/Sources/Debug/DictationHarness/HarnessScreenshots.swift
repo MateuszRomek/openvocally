@@ -132,10 +132,11 @@
           bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4,
           hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
       else { throw CocoaError(.fileWriteUnknown) }
-      let hue = Double(index) / 5
+      // `setColor` draws nothing with a color from another color space than the bitmap's.
+      let color = NSColor(deviceHue: Double(index) / 5, saturation: 0.7, brightness: 0.9, alpha: 1)
       for x in 0..<side {
         for y in 0..<side {
-          bitmap.setColor(NSColor(hue: hue, saturation: 0.7, brightness: 0.9, alpha: 1), atX: x, y: y)
+          bitmap.setColor(color, atX: x, y: y)
         }
       }
       guard let data = bitmap.representation(using: .png, properties: [:]) else {
