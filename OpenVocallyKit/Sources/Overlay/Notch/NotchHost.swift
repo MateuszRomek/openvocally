@@ -230,8 +230,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
   private func takePointer() {
     let isOn = watch.isRunning
     guard !isOn || !isPressed() else { return }
-    let target = isOn ? targetUnderPointer : nil
-    for (id, panel) in panels { panel.takePointer(id == shownOn ? target : nil) }
+    let point = isOn ? pointer() : nil
+    for (id, panel) in panels { panel.takePointer(at: id == shownOn ? point : nil) }
   }
 
   private func scheduleTick() {
@@ -454,18 +454,21 @@ struct OverlayDisplay: Sendable {
   var shapes: PillShapes { model.shapes }
 
   /// `point` is in global screen points.
-  func target(at point: CGPoint) -> HoverTarget? {
-    shapes.target(at: CGPoint(x: point.x - panel.frame.minX, y: panel.frame.maxY - point.y))
+  func target(at point: CGPoint) -> HoverTarget? { shapes.target(at: inView(point)) }
+
+  private func inView(_ point: CGPoint) -> CGPoint {
+    CGPoint(x: point.x - panel.frame.minX, y: panel.frame.maxY - point.y)
   }
 
-  func takePointer(_ target: HoverTarget?) {
-    let takes = target != nil
+  /// `point` is in global screen points, nil when the pointer is not this panel's to take.
+  func takePointer(at point: CGPoint?) {
+    let location = point.map(inView).flatMap { shapes.target(at: $0) == nil ? nil : $0 }
+    let takes = location != nil
     if panel.ignoresMouseEvents == takes {
       panel.ignoresMouseEvents = !takes
       relay.follow(takes, in: hosting)
     }
-    let isInside = target == .pill
-    if model.isPointerOnPill != isInside { model.isPointerOnPill = isInside }
+    if model.pointer != location { model.pointer = location }
   }
 
   func place(on screen: ScreenGeometry, fallbackMenuBarHeight: CGFloat) {
@@ -504,7 +507,8 @@ struct OverlayDisplay: Sendable {
   var drawing = PillDrawing.hidden
   var placement: PillPlacement
   var increasesContrast: Bool
-  var isPointerOnPill = false
+  /// In the panel's view, nil while no drawn shape is under it.
+  var pointer: CGPoint?
   /// As drawn now. Written by the view, so nothing in it may observe this.
   @ObservationIgnored var shapes = PillShapes.none { didSet { onShapes() } }
   @ObservationIgnored var onShapes: () -> Void = {}
@@ -536,9 +540,9 @@ private struct PillRoot: View {
   var body: some View {
     PillView(
       drawing: model.drawing, placement: model.placement, thumbnails: thumbnails.images, actions: actions,
-      increasedContrast: model.increasesContrast, isPointerInside: model.isPointerOnPill,
-      onShapes: { model.shapes = $0 }
+      increasedContrast: model.increasesContrast, onShapes: { model.shapes = $0 }
     )
+    .modifier(PointerFeed(model: model))
     // A panel that draws no pixels reports itself occluded when the pill appears, and the
     // entry spring then never shows: the pill pops in at full size.
     .background(alignment: .bottomLeading) {
@@ -548,5 +552,15 @@ private struct PillRoot: View {
     }
     .environment(voice)
     .environment(\.reduceMotionOverride, reduceMotion)
+  }
+}
+
+/// Reads the pointer apart from `PillRoot`, so a move reaches only what asks for it and the pill's
+/// own body does not run again.
+private struct PointerFeed: ViewModifier {
+  let model: PillPanelModel
+
+  func body(content: Content) -> some View {
+    content.environment(\.pointerLocation, model.pointer)
   }
 }

@@ -51,8 +51,6 @@ public struct CaptureDropList: View {
   let holdsHover: Bool
   let remove: (String) -> Void
   @State private var edges: ScrollEdges
-  @State private var hover = SoleHover<String>()
-  @State private var trashHover = SoleHover<String>()
 
   /// `remove` gets the trashed item's id. `hoveredRow` pins a row's hover, for the Design Gallery.
   /// `holdsHover` keeps the lit row as it is, wherever the pointer goes.
@@ -74,10 +72,7 @@ public struct CaptureDropList: View {
       VStack(spacing: 0) {
         ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
           CaptureDropRow(
-            number: index + 1, item: item, isPinned: hoveredRow == item.id,
-            isHovered: hover.current == item.id, isTrashHovered: trashHover.current == item.id,
-            onHover: { hover.report(item.id, isOn: $0, isHeld: holdsHover) },
-            onTrashHover: { trashHover.report(item.id, isOn: $0, isHeld: holdsHover) }
+            number: index + 1, item: item, isPinned: hoveredRow == item.id, holdsHover: holdsHover
           ) {
             remove(item.id)
           }
@@ -128,11 +123,9 @@ private struct CaptureDropRow: View {
   let number: Int
   let item: CaptureDropList.Item
   let isPinned: Bool
-  let isHovered: Bool
-  let isTrashHovered: Bool
-  let onHover: (Bool) -> Void
-  let onTrashHover: (Bool) -> Void
+  let holdsHover: Bool
   let remove: () -> Void
+  @State private var isHovered = false
 
   var body: some View {
     let active = isHovered || isPinned
@@ -142,19 +135,7 @@ private struct CaptureDropRow: View {
         .textStyle(.body).foregroundStyle(.primary).lineLimit(1)
       Spacer(minLength: 0)
       if active {
-        Button(action: remove) {
-          Image(systemName: "trash").textStyle(.callout).fontWeight(.medium)
-            .foregroundStyle(
-              isTrashHovered
-                ? AnyShapeStyle(.token(.destructive))
-                : AnyShapeStyle(.primary.opacity(CaptureDropListStyle.trash))
-            )
-            .frame(width: CaptureDropListStyle.trashSize, height: CaptureDropListStyle.trashSize)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover(perform: onTrashHover)
-        .help("Remove")
+        RowTrash(holdsHover: holdsHover, action: remove)
       } else if let video = item.video {
         Text(CaptureCaption.length(video))
           .textStyle(.callout).monospacedDigit().foregroundStyle(.secondary).fixedSize()
@@ -168,10 +149,7 @@ private struct CaptureDropRow: View {
       in: RoundedRectangle(cornerRadius: CaptureDropListStyle.rowRadius, style: .continuous)
     )
     .contentShape(Rectangle())
-    .onHover {
-      onHover($0)
-      if !$0 { onTrashHover(false) }
-    }
+    .onPointerInside { if !holdsHover { isHovered = $0 } }
     // The trash is drawn only under the pointer, which VoiceOver and Voice Control do not move.
     .accessibilityRepresentation {
       HStack {
@@ -183,6 +161,28 @@ private struct CaptureDropRow: View {
         Button("Remove capture \(number)", action: remove)
       }
     }
+  }
+}
+
+private struct RowTrash: View {
+  let holdsHover: Bool
+  let action: () -> Void
+  @State private var isHovered = false
+
+  var body: some View {
+    Button(action: action) {
+      Image(systemName: "trash").textStyle(.callout).fontWeight(.medium)
+        .foregroundStyle(
+          isHovered
+            ? AnyShapeStyle(.token(.destructive))
+            : AnyShapeStyle(.primary.opacity(CaptureDropListStyle.trash))
+        )
+        .frame(width: CaptureDropListStyle.trashSize, height: CaptureDropListStyle.trashSize)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .onPointerInside { if !holdsHover { isHovered = $0 } }
+    .help("Remove")
   }
 }
 

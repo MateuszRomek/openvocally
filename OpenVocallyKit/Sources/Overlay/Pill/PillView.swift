@@ -16,8 +16,6 @@ struct PillView: View {
   var actions = PillActions()
   /// nil follows the hosting view, which does not always hear of the system setting.
   var increasedContrast: Bool?
-  /// A panel that lets the pointer go reports no exit to its buttons, so this ends their highlight.
-  var isPointerInside = true
   /// Pins a row's hover, for the Design Gallery.
   var hoveredRow: String?
   var onShapes: (PillShapes) -> Void = { _ in }
@@ -78,7 +76,6 @@ struct PillView: View {
     PillCanvas(
       drawing: drawing, pose: pose.fitted(to: placement), placement: placement, thumbnails: thumbnails,
       isStill: isStill, crossfade: crossfade, increasedContrast: increasedContrast,
-      isPointerInside: isPointerInside,
       hoveredRow: hoveredRow, actions: actions)
   }
 }
@@ -91,7 +88,6 @@ struct PillCanvas: View {
   let isStill: Bool
   let crossfade: Animation?
   let increasedContrast: Bool?
-  let isPointerInside: Bool
   let hoveredRow: String?
   let actions: PillActions
   @Environment(\.colorSchemeContrast) private var contrast
@@ -122,10 +118,8 @@ struct PillCanvas: View {
           .clipShape(BelowLine(y: placement.origin - top))
           .allowsHitTesting(false)
           .accessibilityHidden(true)
-        PillControls(
-          drawing: drawing, isStill: isStill, isPointerInside: isPointerInside, actions: actions
-        )
-        .frame(width: pose.width, height: OverlayMetrics.pillHeight)
+        PillControls(drawing: drawing, isStill: isStill, actions: actions)
+          .frame(width: pose.width, height: OverlayMetrics.pillHeight)
         if pose.showsDrop {
           PillDrop(
             drawing: drawing, pose: pose, thumbnails: thumbnails, isStill: isStill, hoveredRow: hoveredRow,

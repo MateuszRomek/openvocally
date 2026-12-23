@@ -25,7 +25,7 @@ extension PillWindowTests {
       let placement = stage.placement
       let canvas = PillCanvas(
         drawing: drawing, pose: pose, placement: placement, thumbnails: [:], isStill: false, crossfade: nil,
-        increasedContrast: false, isPointerInside: true, hoveredRow: nil, actions: PillActions())
+        increasedContrast: false, hoveredRow: nil, actions: PillActions())
       let meter = VoiceMeter()
       meter.hear(0.8)
       let renderer = ImageRenderer(content: canvas.environment(meter).environment(\.colorScheme, .dark))
