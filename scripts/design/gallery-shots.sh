@@ -10,7 +10,8 @@ the background on the Design Gallery once per section and captures only the gall
 to .build/design-gallery/<section>.png. Each shot shows the Light, Dark and both Increase
 Contrast columns. Posts no clicks or keys and never takes focus. Captures the window itself,
 so other windows on top don't matter. Sections default to type spacing radius color
-surface notch notch-reduce-motion components sidebar panels motion language. The notch
+surface notch notch-reduce-motion pill pill-video pill-captures pill-notices pill-reduce-motion
+components sidebar panels motion language. The notch and pill
 sections open the window over the visible area of the display the window opens on
 (scripts/lib/dev-display.sh) and shrink to fit it. Needs
 Screen Recording for the terminal.
@@ -24,7 +25,7 @@ if [[ "${DEBUG_APP_LOCK_HELD:-}" != 1 ]]; then
 fi
 
 sections=("$@")
-((${#sections[@]})) || sections=(type spacing radius color surface notch notch-reduce-motion components sidebar panels motion language)
+((${#sections[@]})) || sections=(type spacing radius color surface notch notch-reduce-motion pill pill-video pill-captures pill-notices pill-reduce-motion components sidebar panels motion language)
 out="$PWD/.build/design-gallery"
 mkdir -p "$out"
 app="$PWD/.build/DerivedData/Build/Products/Debug/OpenVocally Dev.app"
@@ -36,7 +37,7 @@ swiftc -O scripts/lib/screens.swift -o "$screens"
 display=()
 chosen="$(scripts/lib/dev-display.sh)"
 [[ -n "$chosen" ]] && display=(-devDisplay "$chosen")
-# The notch sections shrink to fit the window, so they open it over the visible area of the
+# The notch and pill sections shrink to fit the window, so they open it over the visible area of the
 # display it opens on to stay legible. The argument domain is read before the saved frame.
 read -r _ _ _ _ _ vx vy vw vh _ < <("$screens" | awk -v chosen="$chosen" '
   NR == 1 { first = $0 }
@@ -73,7 +74,7 @@ open_section() {
 
 for section in "${sections[@]}"; do
   frame_args=()
-  [[ "$section" == notch* ]] && frame_args=(-"NSWindow Frame design-gallery" "$vx $vy $vw $vh")
+  [[ "$section" == notch* || "$section" == pill* ]] && frame_args=(-"NSWindow Frame design-gallery" "$vx $vy $vw $vh")
   if [[ "$section" == "${sections[0]}" ]]; then
     RUN_DEBUG_BACKGROUND=1 scripts/run-debug.sh ${display[@]+"${display[@]}"} -designGallery YES -designGallerySection "$section" \
       -ApplePersistenceIgnoreState YES ${frame_args[@]+"${frame_args[@]}"}

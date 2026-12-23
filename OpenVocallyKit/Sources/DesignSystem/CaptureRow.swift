@@ -41,8 +41,8 @@ public enum CaptureTileStyle {
   }
 }
 
-/// Which ends of a horizontal row hide content and get the fade.
-struct CaptureRowEdges: Equatable, Sendable {
+/// Which ends of a scrolling row or list hide content and get the fade.
+struct ScrollEdges: Equatable, Sendable {
   var leading = false
   var trailing = false
 
@@ -51,9 +51,9 @@ struct CaptureRowEdges: Equatable, Sendable {
     self.trailing = trailing
   }
 
-  init(offset: CGFloat, visibleWidth: CGFloat, contentWidth: CGFloat) {
+  init(offset: CGFloat, visible: CGFloat, content: CGFloat) {
     leading = offset > 1
-    trailing = offset + visibleWidth < contentWidth - 1
+    trailing = offset + visible < content - 1
   }
 }
 
@@ -62,7 +62,7 @@ struct CaptureRowEdges: Equatable, Sendable {
 public struct CaptureRow<Tiles: View>: View {
   let count: Int
   let tiles: Tiles
-  @State private var edges = CaptureRowEdges()
+  @State private var edges = ScrollEdges()
 
   public init(count: Int, @ViewBuilder tiles: () -> Tiles) {
     self.count = count
@@ -84,10 +84,10 @@ public struct CaptureRow<Tiles: View>: View {
       }
       .scrollIndicators(.never)
       .mask { fadeMask }
-      .onScrollGeometryChange(for: CaptureRowEdges.self) { geometry in
-        CaptureRowEdges(
-          offset: geometry.contentOffset.x, visibleWidth: geometry.containerSize.width,
-          contentWidth: geometry.contentSize.width)
+      .onScrollGeometryChange(for: ScrollEdges.self) { geometry in
+        ScrollEdges(
+          offset: geometry.contentOffset.x, visible: geometry.containerSize.width,
+          content: geometry.contentSize.width)
       } action: { _, new in
         edges = new
       }

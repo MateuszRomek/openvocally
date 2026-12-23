@@ -26,7 +26,7 @@
     var body: some View {
       GeometryReader { viewport in
         ScrollView([.horizontal, .vertical]) {
-          if sections.allSatisfy({ $0 == .notch || $0 == .notchReduceMotion }) {
+          if sections.allSatisfy(\.shrinksToFit) {
             let scale =
               natural.width > 0
               ? min(1, viewport.size.width / natural.width, viewport.size.height / natural.height) : 1
@@ -49,15 +49,14 @@
     private var content: some View {
       VStack(alignment: .leading, spacing: Space.xxl.points) {
         SystemSettingsNote()
-        let columns = sections.filter { ![.motion, .notch, .notchReduceMotion].contains($0) }
+        let columns = sections.filter { $0 != .motion && !$0.shrinksToFit }
         if !columns.isEmpty {
           HStack(alignment: .top, spacing: 0) {
             ForEach(Self.appearances, id: \.title) { appearance in
               AppearanceHost(appearance: appearance.name) {
                 TokenColumn(
                   title: appearance.title, sections: columns,
-                  increasedContrast: [.accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua]
-                    .contains(appearance.name))
+                  increasedContrast: Self.isContrast(appearance.name))
               }
             }
           }
@@ -73,11 +72,37 @@
             }
           }
         }
+        ForEach(sections.filter { $0.pill != nil }, id: \.self) { section in
+          // The tall sections stay readable in one row, the others in two.
+          let perRow = (section.pill?.count ?? 0) > 5 ? 4 : 2
+          Grid(alignment: .topLeading, horizontalSpacing: 0, verticalSpacing: 0) {
+            ForEach(Array(stride(from: 0, to: Self.appearances.count, by: perRow)), id: \.self) { first in
+              GridRow {
+                ForEach(Self.appearances[first..<first + perRow], id: \.title) { pill(section, $0) }
+              }
+            }
+          }
+        }
         if sections.contains(.motion) {
           MotionSection()
         }
       }
       .padding(Space.xl)
+    }
+
+    private func pill(_ section: GallerySection, _ appearance: (title: String, name: NSAppearance.Name))
+      -> some View
+    {
+      AppearanceHost(appearance: appearance.name) {
+        PillColumn(
+          title: appearance.title, samples: section.pill ?? [],
+          reduceMotion: section == .pillReduceMotion,
+          increasedContrast: Self.isContrast(appearance.name))
+      }
+    }
+
+    private static func isContrast(_ name: NSAppearance.Name) -> Bool {
+      [.accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua].contains(name)
     }
   }
 
@@ -89,6 +114,11 @@
     case surface
     case notch
     case notchReduceMotion = "notch-reduce-motion"
+    case pill
+    case pillVideo = "pill-video"
+    case pillCaptures = "pill-captures"
+    case pillNotices = "pill-notices"
+    case pillReduceMotion = "pill-reduce-motion"
     case components
     case sidebar
     case panels
@@ -98,6 +128,20 @@
     case captureScrim = "capture-scrim"
     case captureStrip = "capture-strip"
     case captureStopWing = "capture-stop-wing"
+
+    @MainActor var pill: [PillSample]? {
+      switch self {
+      case .pill: PillSample.voice
+      case .pillVideo: PillSample.video
+      case .pillCaptures: PillSample.drop
+      case .pillNotices: PillSample.notices
+      case .pillReduceMotion: PillSample.voice + PillSample.video + PillSample.drop
+      default: nil
+      }
+    }
+
+    /// Too wide for any display at full size.
+    @MainActor var shrinksToFit: Bool { self == .notch || self == .notchReduceMotion || pill != nil }
   }
 
   /// Hosts content in its own NSHostingView so system colors, materials and glass resolve
@@ -168,7 +212,9 @@
           case .components: ComponentsSection()
           case .sidebar: SidebarSection()
           case .panels: PanelsSection()
-          case .motion, .notch, .notchReduceMotion: EmptyView()
+          case .motion, .notch, .notchReduceMotion, .pill, .pillVideo, .pillCaptures, .pillNotices,
+            .pillReduceMotion:
+            EmptyView()
           case .language: LanguageSection()
           case .capturePill: CapturePillSection()
           case .captureScrim: CaptureScrimSection(increasedContrast: increasedContrast)
@@ -214,6 +260,7 @@
       case .overlayLabel: "Transcribing"
       case .overlayGlyph: "Paste ⌘V"
       case .captureBadge: "▶ 0:42"
+      case .dropCount: "3"
       default: "Hold the shortcut and speak."
       }
     }
@@ -621,6 +668,16 @@
       case .hoverExpand: "A control widens in place on hover. No bounce."
       case .lift: "A capture tile lifts 1 pt under the pointer."
       case .collapse: "A removed row fades and the rows below close up."
+      case .pillEnter: "The pill flows out of the edge and swings into place."
+      case .pillExit: "The pill goes back in. No overshoot."
+      case .pillResize: "The pill's width follows what it says."
+      case .pillSwap: "The pill's content changes in place."
+      case .pillHover: "Stop and the trash answer the pointer."
+      case .pillCheck: "The checkmark draws after a paste."
+      case .dropLeave: "The drop leaves the pill with the first capture."
+      case .dropReturn: "The drop flows back with the last one."
+      case .dropCount: "The number of captures rolls."
+      case .listUnfold: "The drop opens into the list of captures."
       }
     }
   }

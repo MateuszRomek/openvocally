@@ -22,6 +22,8 @@ public enum TextStyle: String, CaseIterable, Sendable {
   case overlayGlyph
   /// A badge over a capture tile, such as a video's length: white on a dark capsule.
   case captureBadge
+  /// The number of captures in the drop beside the dictation pill.
+  case dropCount
 
   var font: Font {
     switch self {
@@ -40,6 +42,7 @@ public enum TextStyle: String, CaseIterable, Sendable {
     case .overlayLabel: .system(size: 12, weight: .medium)
     case .overlayGlyph: .system(size: 11, weight: .semibold)
     case .captureBadge: .system(size: 11, weight: .medium).monospacedDigit()
+    case .dropCount: .system(size: 14, weight: .semibold, design: .rounded).monospacedDigit()
     }
   }
 
@@ -50,6 +53,7 @@ public enum TextStyle: String, CaseIterable, Sendable {
     case .title1: 22
     case .title2: 17
     case .title3: 15
+    case .dropCount: 14
     case .headline, .body: 13
     case .callout, .overlayLabel: 12
     case .subheadline, .overlayGlyph, .captureBadge: 11

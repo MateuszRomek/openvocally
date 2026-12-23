@@ -186,13 +186,15 @@ private struct CaptureListRow: View {
 }
 
 /// A capture's thumbnail; a video's poster carries ▶ on a dark dot.
-private struct CaptureThumb: View {
+struct CaptureThumb: View {
   let item: CapturePill.Item
   var height: CGFloat
   var maxWidth = CGFloat.infinity
   var width: CGFloat?
+  var radius = CapturePillStyle.thumbRadius
 
-  init(item: CapturePill.Item, size: CGSize) {
+  init(item: CapturePill.Item, size: CGSize, radius: CGFloat = CapturePillStyle.thumbRadius) {
+    self.radius = radius
     self.item = item
     height = size.height
     width = size.width
@@ -215,7 +217,7 @@ private struct CaptureThumb: View {
       }
     }
     .frame(width: width ?? min(height * aspect, maxWidth), height: height)
-    .clipShape(RoundedRectangle(cornerRadius: CapturePillStyle.thumbRadius, style: .continuous))
+    .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
     .overlay {
       if item.video != nil {
         Image(systemName: "play.fill")

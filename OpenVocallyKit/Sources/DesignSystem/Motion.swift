@@ -43,6 +43,26 @@ public enum Motion: String, CaseIterable, Sendable {
   case lift
   /// A removed row fades out and the rows under it close the gap.
   case collapse
+  /// The dictation pill flows out of the housing or the top edge.
+  case pillEnter
+  /// The pill goes back in. No bounce, so it never comes out again.
+  case pillExit
+  /// The pill's width follows its form.
+  case pillResize
+  /// What the pill holds changes. Pair it with `PillSwap`.
+  case pillSwap
+  /// Stop, the clock and the trash answer the pointer on the pill.
+  case pillHover
+  /// The checkmark draws once the pasted pill has begun to shrink.
+  case pillCheck
+  /// The drop leaves the pill with the first capture.
+  case dropLeave
+  /// The drop flows back into the pill with the last capture.
+  case dropReturn
+  /// The number in the drop rolls to the next count.
+  case dropCount
+  /// The drop opens into the list of captures, and the list follows its rows.
+  case listUnfold
 
   public var animation: Animation {
     switch self {
@@ -63,6 +83,16 @@ public enum Motion: String, CaseIterable, Sendable {
     case .hoverExpand: .spring(response: 0.3, dampingFraction: 1)
     case .lift: .easeOut(duration: 0.12)
     case .collapse: .easeOut(duration: 0.2)
+    case .pillEnter: .spring(duration: 0.4, bounce: 0.24)
+    case .pillExit: .spring(duration: 0.28, bounce: 0)
+    case .pillResize: .spring(duration: 0.38, bounce: 0.2)
+    case .pillSwap: .easeOut(duration: 0.2)
+    case .pillHover: .easeOut(duration: 0.14)
+    case .pillCheck: .easeOut(duration: 0.26).delay(0.04)
+    case .dropLeave: .spring(duration: 0.5, bounce: 0.3)
+    case .dropReturn: .spring(duration: 0.3, bounce: 0)
+    case .dropCount: .easeOut(duration: 0.24)
+    case .listUnfold: .spring(duration: 0.36, bounce: 0.14)
     }
   }
 
@@ -70,14 +100,15 @@ public enum Motion: String, CaseIterable, Sendable {
   /// for decoration or for a key's feedback. Views that move or resize switch to an opacity transition with it.
   var reduced: Animation? {
     switch self {
-    case .grow, .shrink, .content:
+    case .grow, .shrink, .content, .pillEnter, .pillExit, .pillResize, .pillSwap, .pillCheck, .dropLeave,
+      .dropReturn, .dropCount, .listUnfold:
       .easeInOut(duration: 0.2)
     case .windowReveal, .windowUnfold: .easeOut(duration: 0.15)
     case .press: .easeOut(duration: 0.1)
     case .confirm, .confirmEnd: .easeInOut(duration: 0.15)
     case .keyCap: .easeOut(duration: 0.1)
     case .onboardingIntro, .onboardingStep: .easeInOut(duration: 0.2)
-    case .onboardingExit, .hoverExpand, .collapse: .easeOut(duration: 0.15)
+    case .onboardingExit, .hoverExpand, .collapse, .pillHover: .easeOut(duration: 0.15)
     case .meter, .keyboard, .lift: nil
     }
   }
