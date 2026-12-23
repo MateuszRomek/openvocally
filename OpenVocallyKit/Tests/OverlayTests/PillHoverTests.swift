@@ -43,7 +43,7 @@ extension PillWindowTests {
 
       /// The light rows, from the empty strip above each trash, and the rows whose trash is red.
       @MainActor func lit(_ rows: Int, scrolledBy offset: CGFloat = 0) throws -> (rows: [Int], trash: [Int]) {
-        let image = try PillShots.capture(try #require(desk.host.windows[1]))
+        let image = try PillStageRig.capture(try #require(desk.host.windows[1]))
         let shown = (0..<rows).filter {
           trash($0).y - offset > frame.minY && trash($0).y - offset < frame.maxY
         }
@@ -161,7 +161,7 @@ extension PillWindowTests {
 
     /// How light the pill is near its left and its right end, off every glyph.
     static func ends(_ desk: Desk, _ pill: CGRect) throws -> (left: CGFloat, right: CGFloat) {
-      let image = try PillShots.capture(try #require(desk.host.windows[1]))
+      let image = try PillStageRig.capture(try #require(desk.host.windows[1]))
       func light(_ x: CGFloat) -> CGFloat {
         color(image, CGPoint(x: x, y: pill.minY + 5)).brightnessComponent
       }

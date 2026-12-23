@@ -269,7 +269,7 @@ extension PillWindowTests {
 
     static func picture() throws -> URL {
       let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).png")
-      let image = try PillShots.capture(try #require(Desk().host.windows[1]))
+      let image = try PillStageRig.capture(try #require(Desk().host.windows[1]))
       try #require(image.representation(using: .png, properties: [:])).write(to: file)
       return file
     }

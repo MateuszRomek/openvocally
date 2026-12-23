@@ -58,7 +58,7 @@ extension PillWindowTests {
       /// How many pixels of a display's panel are visible, without the one that keeps it unoccluded.
       func drawnPixels(on display: OverlayDisplay) throws -> Int {
         let window = try #require(host.windows[display.id])
-        let image = try PillShots.capture(window)
+        let image = try PillStageRig.capture(window)
         let bytes = UnsafeBufferPointer(
           start: try #require(image.bitmapData), count: image.bytesPerRow * image.pixelsHigh)
         return stride(from: 3, to: bytes.count, by: 4).count { bytes[$0] > 5 }

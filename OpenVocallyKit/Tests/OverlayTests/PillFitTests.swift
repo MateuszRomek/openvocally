@@ -124,8 +124,8 @@ extension PillWindowTests {
     }
 
     @Test func `a press during the exit shows the voice at full opacity in its first frame`() async throws {
-      let player = PillShots.Player()
-      let window = PillShots.window(player.view(reduceMotion: false), appearance: .darkAqua)
+      let player = PillStageRig.Player()
+      let window = PillStageRig.window(player.view(reduceMotion: false), appearance: .darkAqua)
       defer { window.close() }
       for event in Self.failed { player.send(event) }
       try await Task.sleep(for: .milliseconds(700))
@@ -136,7 +136,7 @@ extension PillWindowTests {
       // The edge can still cut the pill to a sliver of the voice, whose one row is half lit.
       for _ in 0..<40 where voice.rows < 3 {
         try await Task.sleep(for: .milliseconds(10))
-        voice = try Self.litVoice(PillShots.capture(window))
+        voice = try Self.litVoice(PillStageRig.capture(window))
       }
       #expect(voice.rows >= 3)
       #expect(voice.brightest > 0.9)
