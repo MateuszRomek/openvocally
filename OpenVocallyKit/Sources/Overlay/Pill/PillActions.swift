@@ -9,5 +9,6 @@ import OverlayCore
   var discard: () -> Void = {}
   /// A row's trash, with the capture's file name.
   var remove: (String) -> Void = { _ in }
+  /// VoiceOver opens and closes the list with it. The pointer goes through `PointerWatch`.
   var hover: (_ target: HoverTarget, _ isInside: Bool) -> Void = { _, _ in }
 }

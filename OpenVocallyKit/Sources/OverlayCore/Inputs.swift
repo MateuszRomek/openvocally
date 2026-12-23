@@ -9,7 +9,7 @@ struct DictationInput: Sendable, Equatable {
   /// When speech was last heard, or when recording began.
   var heardAt: HostTime?
   var isQuiet = false
-  var captures: [CaptureTally.Item] = []
+  var captures: [CaptureItem] = []
   var video = VideoInput.none
 }
 

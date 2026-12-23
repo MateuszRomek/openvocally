@@ -111,10 +111,9 @@
     case panels
     case motion
     case language
-    case capturePill = "capture-pill"
+    case captureList = "capture-list"
     case captureScrim = "capture-scrim"
     case captureStrip = "capture-strip"
-    case captureStopWing = "capture-stop-wing"
 
     @MainActor var pill: [PillSample]? {
       switch self {
@@ -202,10 +201,9 @@
           case .motion, .pill, .pillVideo, .pillCaptures, .pillNotices, .pillReduceMotion:
             EmptyView()
           case .language: LanguageSection()
-          case .capturePill: CapturePillSection()
+          case .captureList: CaptureListSection()
           case .captureScrim: CaptureScrimSection(increasedContrast: increasedContrast)
           case .captureStrip: CaptureStripSection(increasedContrast: increasedContrast)
-          case .captureStopWing: CaptureStopWingSection()
           }
         }
       }
@@ -651,7 +649,6 @@
       case .onboardingIntro: "The welcome's icon, title and tagline arrive in turn."
       case .onboardingStep: "An onboarding step slides in from the trailing side."
       case .onboardingExit: "The step that leaves, faster than the one that arrives."
-      case .hoverExpand: "A control widens in place on hover. No bounce."
       case .lift: "A capture tile lifts 1 pt under the pointer."
       case .collapse: "A removed row fades and the rows below close up."
       case .pillEnter: "The pill flows out of the notch or the island."

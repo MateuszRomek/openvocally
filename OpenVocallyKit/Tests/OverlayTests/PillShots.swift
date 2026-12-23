@@ -56,7 +56,7 @@ struct PillShots {
   }
 
   static func shots(_ count: Int) -> NotchEvent {
-    .captures((0..<count).map { CaptureTally.Item(fileName: "\($0)", source: "Safari") })
+    .captures((0..<count).map { CaptureItem(fileName: "\($0)", source: "Safari") })
   }
 
   static let script: [(name: String, event: NotchEvent)] = [

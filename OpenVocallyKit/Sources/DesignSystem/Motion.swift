@@ -37,8 +37,6 @@ public enum Motion: String, CaseIterable, Sendable {
   case onboardingStep
   /// The onboarding step that leaves. Faster than the one that arrives.
   case onboardingExit
-  /// A control widens in place on hover to show more, such as the Stop wing of a recording.
-  case hoverExpand
   /// A tile lifts 1 pt with a shadow under the pointer. Decoration: instant under Reduce Motion.
   case lift
   /// A removed row fades out and the rows under it close the gap.
@@ -86,7 +84,6 @@ public enum Motion: String, CaseIterable, Sendable {
     case .onboardingIntro: .spring(response: 0.45, dampingFraction: 0.86)
     case .onboardingStep: .spring(response: 0.42, dampingFraction: 0.9)
     case .onboardingExit: .timingCurve(0.23, 1, 0.32, 1, duration: 0.18)
-    case .hoverExpand: .spring(response: 0.3, dampingFraction: 1)
     case .lift: .easeOut(duration: 0.12)
     case .collapse: .easeOut(duration: 0.2)
     case .pillEnter, .pillEnterFar, .pillExit, .pillExitFar, .pillResize, .dropLeave, .dropReturn:
@@ -125,7 +122,7 @@ public enum Motion: String, CaseIterable, Sendable {
     case .confirm, .confirmEnd: .easeInOut(duration: 0.15)
     case .keyCap: .easeOut(duration: 0.1)
     case .onboardingIntro, .onboardingStep: .easeInOut(duration: 0.2)
-    case .onboardingExit, .hoverExpand, .collapse, .pillHover: .easeOut(duration: 0.15)
+    case .onboardingExit, .collapse, .pillHover: .easeOut(duration: 0.15)
     case .meter, .keyboard, .lift: nil
     }
   }

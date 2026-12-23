@@ -11,12 +11,9 @@ import Overlay
 @MainActor @Observable final class DictationFeedback {
   private(set) var phase = DictationPhase.idle
 
-  @ObservationIgnored private var overlay: NotchHost?
+  /// nil until `prepare()`.
+  @ObservationIgnored private(set) var overlay: NotchHost?
   @ObservationIgnored private var shownSession: SessionID?
-
-  func onNotchAnchorChange(_ handler: @escaping @MainActor (NotchAnchor?) -> Void) {
-    overlay?.onAnchorChange = handler
-  }
 
   /// Launch. The overlay is made here rather than at init, because the model is built before the
   /// app finishes launching.

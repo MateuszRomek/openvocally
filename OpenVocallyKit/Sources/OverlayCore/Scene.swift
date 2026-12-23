@@ -11,6 +11,15 @@ package enum Voice: Sendable, Equatable {
   /// Covers both stopping and transcribing.
   case transcribing
   case pasting
+
+  /// Until the release. From there to the paste nothing on the pill moves or answers the pointer,
+  /// because a drawing in this process slows the speech model beside it.
+  package var isLive: Bool {
+    switch self {
+    case .starting, .connecting, .recording: true
+    case .transcribing, .pasting: false
+    }
+  }
 }
 
 /// A message that stays until the dictation machine moves on.
@@ -60,10 +69,10 @@ package struct VideoScene: Sendable, Equatable {
 /// least one, so it leaves the pill with the first and returns with the last.
 package struct CaptureDrop: Sendable, Equatable {
   /// In pick order, never empty.
-  package let captures: [CaptureTally.Item]
+  package let captures: [CaptureItem]
   package let isListOpen: Bool
 
-  init?(_ captures: [CaptureTally.Item], isListOpen: Bool) {
+  init?(_ captures: [CaptureItem], isListOpen: Bool) {
     guard !captures.isEmpty else { return nil }
     self.captures = captures
     self.isListOpen = isListOpen
@@ -101,6 +110,16 @@ package struct NotchScene: Sendable, Equatable {
     case .flash: .check
     case .notice: .notice
     }
+  }
+
+  package var standsStill: Bool {
+    if case .voice(let voice) = strip { !voice.isLive } else { false }
+  }
+
+  /// There is something to press or to open. Without it the pill lets every click through.
+  package var takesPointer: Bool {
+    guard case .voice(let voice) = strip, voice.isLive else { return false }
+    return video != nil || drop != nil
   }
 
   package var footprint: Footprint {

@@ -23,22 +23,23 @@ struct PillDrop: View {
           .accessibilityAction(named: "Close list") { actions.hover(.drop, false) }
       }
       // It stays mounted, because a view on its way out would not follow the middle of the drop.
-      RollingNumber(value: Double(count), isStill: isStill)
-        .animation(countAnimation, value: count)
-        .scaleEffect(pose.dropScale)
-        .opacity(pose.numberOpacity)
-        // Under Reduce Motion it dissolves where it is.
-        .frame(
-          width: isStill ? OverlayMetrics.pillHeight : frame.width,
-          height: isStill ? OverlayMetrics.pillHeight : frame.height
-        )
-        .allowsHitTesting(false)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(count == 1 ? "1 capture" : "\(count) captures")
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint("Opens the list")
-        .accessibilityAction { actions.hover(.drop, true) }
-        .accessibilityHidden(isOpen)
+      Sprung(Double(count), on: countAnimation, isCut: drawing.standsStill) {
+        RollingNumber(value: $0, isStill: isStill)
+      }
+      .scaleEffect(pose.dropScale)
+      .opacity(pose.numberOpacity)
+      // Under Reduce Motion it dissolves where it is.
+      .frame(
+        width: isStill ? OverlayMetrics.pillHeight : frame.width,
+        height: isStill ? OverlayMetrics.pillHeight : frame.height
+      )
+      .allowsHitTesting(false)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(count == 1 ? "1 capture" : "\(count) captures")
+      .accessibilityAddTraits(.isButton)
+      .accessibilityHint("Opens the list")
+      .accessibilityAction { actions.hover(.drop, true) }
+      .accessibilityHidden(isOpen)
     }
     .animation((isOpen ? Motion.pillSwap : .pillHover).resolved(reduceMotion: isStill), value: isOpen)
     .geometryGroup()
@@ -46,7 +47,6 @@ struct PillDrop: View {
     .frame(width: frame.width, height: frame.height, alignment: .topLeading)
     .clipShape(shape)
     .contentShape(shape)
-    .onHover { actions.hover(.drop, $0) }
     .accessibilityHidden(drawing.scene.drop == nil)
     .offset(x: frame.midX, y: frame.minY)
   }
@@ -55,24 +55,19 @@ struct PillDrop: View {
     drawing.isNewDrop ? nil : Motion.dropCount.resolved(reduceMotion: isStill)
   }
 
-  private var items: [CapturePill.Item] {
+  private var items: [CaptureDropList.Item] {
     drawing.captures.map {
-      CapturePill.Item(id: $0.id, thumbnail: thumbnails[$0.fileName], video: $0.video, source: $0.source)
+      CaptureDropList.Item(id: $0.id, thumbnail: thumbnails[$0.fileName], video: $0.video, source: $0.source)
     }
   }
 }
 
-struct RollingNumber: View, Animatable {
-  var value: Double
+struct RollingNumber: View {
+  let value: Double
   let isStill: Bool
 
   private static let travel: CGFloat = 11
   private static let blur: CGFloat = 2.5
-
-  nonisolated var animatableData: Double {
-    get { value }
-    set { value = newValue }
-  }
 
   var body: some View {
     let low = (value + 0.001).rounded(.down)

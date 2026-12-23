@@ -15,12 +15,6 @@ struct CaptureRowTests {
     #expect(CaptureCaption.tile(number: 4, source: "Xcode", isVideo: false, width: 64) == "4")
   }
 
-  @Test func thePillRowNamesTheSourceOrAVideosLength() {
-    #expect(CaptureCaption.detail(source: "Safari", video: nil) == "Safari")
-    #expect(CaptureCaption.detail(source: nil, video: nil) == "Screenshot")
-    #expect(CaptureCaption.detail(source: "Safari", video: .seconds(42)) == "Recording · 0:42")
-  }
-
   @Test func aVideosLengthCountsWholeSeconds() {
     #expect(CaptureCaption.length(.milliseconds(41_700)) == "0:41")
     #expect(CaptureCaption.length(.seconds(75)) == "1:15")

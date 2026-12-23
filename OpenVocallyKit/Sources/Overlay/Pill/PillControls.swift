@@ -2,20 +2,24 @@ import DesignSystem
 import OverlayCore
 import SwiftUI
 
-/// The pill's one hover area, and while a video records its buttons. Stop is the whole pill and the
-/// trash its trailing end, so the drawn content below can blend freely.
+/// The pill's buttons while a video records. Stop is the whole pill and the trash its trailing end,
+/// so the drawn content below can blend freely.
 struct PillControls: View {
   let drawing: PillDrawing
   let isStill: Bool
+  let isPointerInside: Bool
   let actions: PillActions
 
   var body: some View {
     HStack(spacing: 0) {
       switch drawing.scene.video?.face {
       case .discardQuestion:
-        PillButton("Discard recording", isStill: isStill, action: actions.discard)
-          .frame(width: OverlayMetrics.pillDiscardWidth)
-        PillButton("Keep recording", isStill: isStill, action: actions.keep)
+        PillButton(
+          "Discard recording", isStill: isStill, highlightsHover: isPointerInside, action: actions.discard
+        )
+        .frame(width: OverlayMetrics.pillDiscardWidth)
+        PillButton(
+          "Keep recording", isStill: isStill, highlightsHover: isPointerInside, action: actions.keep)
       case let face?:
         PillButton("Stop recording", isStill: isStill, highlightsHover: false, action: actions.stop)
           .accessibilityAction(named: "Discard recording", actions.trash)
@@ -28,7 +32,6 @@ struct PillControls: View {
     }
     .clipShape(Capsule())
     .contentShape(Capsule())
-    .onHover { actions.hover(.pill, $0) }
     .accessibilityElement(children: drawing.scene.video == nil ? .ignore : .contain)
     .accessibilityLabel(
       drawing.scene.video?.face == .discardQuestion ? "Discard recording?" : drawing.accessibilityLabel

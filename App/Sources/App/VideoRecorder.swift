@@ -2,6 +2,7 @@ import AVFoundation
 import CoreGraphics
 import DictationCore
 import Foundation
+import Overlay
 import OverlayCore
 import ScreenCaptureKit
 import Synchronization
@@ -14,14 +15,14 @@ private let signposter = OSSignposter(subsystem: "com.openvocally.app", category
 /// no audio. Every window of this app is left out, the overlay and the pill included, also
 /// those that appear after the start; the cursor stays in, since a video often shows a flow.
 /// It records until `stop()`, `cap` or the Stop in the macOS menu bar, whichever comes first.
-final class VideoRecorder: NSObject, SCRecordingOutputDelegate, SCStreamDelegate, Sendable {
+final class VideoRecorder: NSObject, CaptureRecording, SCRecordingOutputDelegate, SCStreamDelegate, Sendable {
   static let cap: Duration = .seconds(5 * 60)
   /// How long ScreenCaptureKit gets to report the file finished after the stop. It never
   /// reports for a stop before the first frame.
   static let finishDeadline: Duration = .seconds(3)
 
   enum Failure: Error {
-    /// The user discarded it from the Stop wing; the capture store deletes the file.
+    /// The user discarded it on the pill; the capture store deletes the file.
     case discarded
   }
 
@@ -35,7 +36,8 @@ final class VideoRecorder: NSObject, SCRecordingOutputDelegate, SCStreamDelegate
   private let discarded = Mutex(false)
 
   /// `onStart` gets the time of the first frame, for the pill's elapsed time. `onEnd` runs
-  /// once the recording ends for any reason: a stop, the cap or a failure.
+  /// at a stop, a discard or the cap, before the file is sealed, and once the recording ended for
+  /// any other reason. It may run more than once.
   init(
     _ selection: CaptureSelection, cap: Duration = VideoRecorder.cap,
     onStart: @escaping @Sendable (Date) -> Void, onEnd: @escaping @Sendable () -> Void
@@ -51,6 +53,7 @@ final class VideoRecorder: NSObject, SCRecordingOutputDelegate, SCStreamDelegate
   func stop() {
     stopRequestedAt.withLock { $0 = $0 ?? .now() }
     feed.yield(.stop)
+    onEnd()
   }
 
   /// Ends the recording and throws it away: `record` fails, so the file is deleted and the

@@ -91,41 +91,6 @@ public enum CaptureVideo {
   }
 }
 
-/// What the capture pill shows of the saved captures and the video recording now, as the
-/// Capture key feeds it.
-/// A video counts only from its first frame to its end, so the pill stops counting at the cap
-/// or a failure even while the dictation goes on.
-public struct CapturePillState: Sendable, Equatable {
-  private var saved = CaptureTally.empty
-  private var videoStartedAt: Date?
-  private var recording = false
-
-  public init() {}
-
-  public var tally: CaptureTally {
-    var tally = saved
-    tally.videoStartedAt = videoStartedAt
-    return tally
-  }
-
-  /// The session's saved captures changed: a pick saved, a video sealed or a capture removed.
-  public mutating func capturesChanged(_ tally: CaptureTally) { saved = tally }
-
-  public mutating func videoPicked() { recording = true }
-
-  /// A start reported after the video ended is ignored.
-  public mutating func videoStarted(at date: Date) {
-    guard recording else { return }
-    videoStartedAt = date
-  }
-
-  /// At the cap, a failure or the stop.
-  public mutating func videoEnded() {
-    recording = false
-    videoStartedAt = nil
-  }
-}
-
 /// A video's end, run at most once. The recorder reports its own end, but a video that fails
 /// before it records reports none, so the video's save task ends it too.
 public final class CaptureVideoEnd: Sendable {

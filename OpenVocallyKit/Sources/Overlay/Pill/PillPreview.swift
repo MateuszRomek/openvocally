@@ -35,13 +35,13 @@ extension PillSample {
     records + [.video(.picked), .video(.started(firstFrameAt: .now.addingTimeInterval(-83)))]
   }
 
-  private static let captures: [CaptureTally.Item] = [
-    CaptureTally.Item(fileName: "1", source: "Safari"),
-    CaptureTally.Item(fileName: "2", video: .seconds(42), source: "Xcode"),
-    CaptureTally.Item(fileName: "3", source: "Figma"),
-    CaptureTally.Item(fileName: "4", source: "Visual Studio Code"),
-    CaptureTally.Item(fileName: "5"),
-    CaptureTally.Item(fileName: "6", source: "Mail"),
+  private static let captures: [CaptureItem] = [
+    CaptureItem(fileName: "1", source: "Safari"),
+    CaptureItem(fileName: "2", video: .seconds(42), source: "Xcode"),
+    CaptureItem(fileName: "3", source: "Figma"),
+    CaptureItem(fileName: "4", source: "Visual Studio Code"),
+    CaptureItem(fileName: "5"),
+    CaptureItem(fileName: "6", source: "Mail"),
   ]
 
   private static func holding(_ count: Int) -> NotchEvent { .captures(Array(captures.prefix(count))) }

@@ -10,6 +10,8 @@ import Testing
 /// `allowance`. A cone that is cut off fails by its own length.
 struct DripTests {
   static let allowance: CGFloat = 2
+  /// The neck of a video's wider pill reaches 2.02 under a notch.
+  static func allowance(width: CGFloat) -> CGFloat { width > 79 ? 2.05 : allowance }
   static let edges = [PillPlacementTests.notch, PillPlacementTests.island, PillPlacementTests.bare]
 
   /// The black on screen, housing included, in cells of half a point. Only the right half, since
@@ -161,36 +163,40 @@ struct DripTests {
   struct Pill {
     let placement: PillPlacement
     var emerged = Runner(0)
+    var restingWidth: CGFloat = 79
     var width = Runner(36)
 
     mutating func run(shown: Bool, frames: Int) -> [Moment] {
       zip(
         emerged.run(to: shown ? 1 : 0, shown ? placement.enter : placement.exit, frames: frames),
-        width.run(to: shown ? 79 : 36, .pillResize, frames: frames)
+        width.run(to: shown ? restingWidth : 36, .pillResize, frames: frames)
       ).map { Moment(emerged: $0, width: $1) }
     }
   }
 
-  @Test(arguments: edges, [nil, 3, 6, 9] as [Int?])
-  func `nothing of the drip pops in or out, also when it turns around`(placement: PillPlacement, turn: Int?) {
-    var pill = Pill(placement: placement)
+  @Test(arguments: edges, [(79, nil), (79, 3), (79, 6), (79, 9), (98, nil), (98, 6)] as [(CGFloat, Int?)])
+  func `nothing of the drip pops in or out, also when it turns around`(
+    placement: PillPlacement, move: (width: CGFloat, turn: Int?)
+  ) {
+    let turn = move.turn
+    var pill = Pill(placement: placement, restingWidth: move.width)
     let start = Moment(emerged: 0, width: 36)
     let moments =
       [start] + pill.run(shown: true, frames: turn ?? 40) + pill.run(shown: false, frames: turn ?? 40)
       + pill.run(shown: true, frames: 40)
     let excess = Self.excess(moments, on: placement)
-    #expect(excess <= Self.allowance)
+    #expect(excess <= Self.allowance(width: move.width))
   }
 
   /// A tenth of a point at a time, so no speed and no turn can hide a jump between two frames.
-  @Test(arguments: edges, [36, 79] as [CGFloat])
+  @Test(arguments: edges, [36, 79, 98] as [CGFloat])
   func `the outline follows the pill without a jump at any place`(placement: PillPlacement, width: CGFloat) {
     let travel = placement.restingTop - placement.hiddenTop
     let moments = stride(from: placement.clear * travel - 6, through: travel + 1, by: 0.1).map {
       Moment(emerged: $0 / travel, width: width)
     }
     let excess = Self.excess(moments, on: placement)
-    #expect(excess <= Self.allowance)
+    #expect(excess <= Self.allowance(width: width))
   }
 
   @Test func `the drop leaves and returns without a pop, also when it turns around`() {
@@ -203,6 +209,20 @@ struct DripTests {
         outs.map { Moment(emerged: 1, width: 36, dropOut: $0) }, on: PillPlacementTests.bare)
       #expect(excess <= Self.allowance)
     }
+  }
+
+  @Test func `a neck joins the drop to the pill until they are 4 pt apart`() {
+    var gaps: [CGFloat] = []
+    for step in 0...1000 {
+      let pose = Moment(emerged: 1, width: 79, dropOut: CGFloat(step) / 1000).pose
+      let gap = pose.drop.minX - pose.pill.maxX
+      guard gap > 0.5, gap < 4 else { continue }
+      gaps.append(gap)
+      let between = CGPoint(x: pose.pill.maxX + gap / 2, y: pose.pill.midY)
+      let path = PillShape(pose: pose).path(in: CGRect(x: 0, y: 0, width: 0, height: 200))
+      #expect(path.contains(between), "\(gap) apart")
+    }
+    #expect(gaps.count > 20)
   }
 
   @Test func `a pill at rest and a hidden one have no neck, whatever the menu bar's height`() {

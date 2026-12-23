@@ -17,11 +17,12 @@ package enum NotchEvent: Sendable, Equatable {
   /// The displays that have a menu bar, the only ones the notch may show on.
   case displays(withMenuBar: Set<DisplayID>)
   /// The dictation's saved captures in pick order, after a pick, a finished video or a removal.
-  case captures([CaptureTally.Item])
+  case captures([CaptureItem])
   case video(VideoEvent)
   /// The microphone level in 0...1, sent for every meter reading while recording.
   case level(Float)
   /// The pointer entered or left a shape. Moving between shapes may report the two in any order.
+  /// Ignored from the release to the paste, like `captures`.
   case hover(HoverTarget)
   case leave(HoverTarget)
   case tick

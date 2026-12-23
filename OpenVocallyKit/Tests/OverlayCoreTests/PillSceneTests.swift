@@ -9,11 +9,11 @@ struct PillSceneTests {
   static let recording: NotchEvent = .dictation(.recording(.toggle))
   static let started = Date(timeIntervalSince1970: 100)
 
-  static func shots(_ count: Int) -> [CaptureTally.Item] {
-    (0..<count).map { CaptureTally.Item(fileName: "\($0).png") }
+  static func shots(_ count: Int) -> [CaptureItem] {
+    (0..<count).map { CaptureItem(fileName: "\($0).png") }
   }
 
-  static let clip = CaptureTally.Item(fileName: "clip.mp4", video: .seconds(4))
+  static let clip = CaptureItem(fileName: "clip.mp4", video: .seconds(4))
 
   static func dictating(_ events: NotchEvent...) -> PillRig {
     var rig = PillRig()
@@ -77,6 +77,45 @@ struct PillSceneTests {
     for phase in [DictationPhase.stopping, .transcribing, .pasting] {
       rig.send(.dictation(phase))
       #expect(rig.scene.drop?.captures.count == 2)
+    }
+  }
+
+  @Test func `from the release to the paste nothing changes the drop`() {
+    var rig = Self.dictating(.captures(Self.shots(2)), .hover(.drop), .leave(.drop))
+    rig.send(.dictation(.transcribing), after: .milliseconds(100))
+    let released = (rig.scene, rig.frames.count)
+    #expect(released.0.drop?.isListOpen == true)
+    rig.wait(.seconds(1))
+    for event in [.captures(Self.shots(3)), .leave(.drop), .hover(.pill), .captures([])] as [NotchEvent] {
+      rig.send(event, after: .milliseconds(50))
+    }
+    rig.wait(.seconds(1))
+    #expect(rig.scene == released.0)
+    #expect(rig.frames.count == released.1)
+  }
+
+  @Test func `a pointer that leaves during the wait does not hover the next dictation`() {
+    var rig = Self.filming(.hover(.pill), .dictation(.transcribing), .leave(.pill), .dictation(.complete))
+    for event in [Self.press, Self.recording, .video(.picked), .video(.started(firstFrameAt: Self.started))] {
+      rig.send(event)
+    }
+    #expect(rig.scene.video?.face == .voice)
+  }
+
+  @Test func `the pill takes the pointer only while there is something to press`() {
+    var rig = Self.dictating()
+    #expect(!rig.scene.takesPointer)
+    rig.send(.captures(Self.shots(1)))
+    #expect(rig.scene.takesPointer)
+    rig.send(.captures([]))
+    #expect(!rig.scene.takesPointer)
+    rig.send(.video(.picked))
+    rig.send(.video(.started(firstFrameAt: Self.started)))
+    #expect(rig.scene.takesPointer)
+    rig.send(.captures(Self.shots(1)))
+    for phase in [DictationPhase.stopping, .transcribing, .pasting, .complete, .idle] {
+      rig.send(.dictation(phase))
+      #expect(!rig.scene.takesPointer)
     }
   }
 

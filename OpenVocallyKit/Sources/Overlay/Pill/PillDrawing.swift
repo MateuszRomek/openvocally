@@ -24,7 +24,7 @@ enum PillContent: Equatable {
   /// The pill's width at rest. Hidden is as wide as it is high, so the pill leaves as a drop.
   let width: CGFloat
   /// Outlives `scene.drop` while the drop flows back.
-  let captures: [CaptureTally.Item]
+  let captures: [CaptureItem]
   let isNewDrop: Bool
 
   static let hidden = PillDrawing()
@@ -57,10 +57,19 @@ enum PillContent: Equatable {
       case .flash: .check
       case .notice: activity.map(PillContent.notice)
       }
-    width = scene == .hidden ? OverlayMetrics.pillHeight : content?.restingWidth ?? OverlayMetrics.pillHeight
+    width =
+      if scene == .hidden {
+        OverlayMetrics.pillHeight
+      } else if scene.standsStill, previous.isShown {
+        previous.width
+      } else {
+        content?.restingWidth ?? OverlayMetrics.pillHeight
+      }
   }
 
   var isShown: Bool { scene != .hidden }
+
+  var standsStill: Bool { scene.standsStill }
 
   /// A press's feedback is at full opacity in its first frame, and so is a pill that just came.
   /// A press during the check resizes nothing in the core's terms, so its cue alone does not say so.

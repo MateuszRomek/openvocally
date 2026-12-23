@@ -55,3 +55,14 @@ public struct ScreenCaptureSink: Sendable {
   public static let none = ScreenCaptureSink(
     saveScreenshot: { _ in throw Unavailable.noStore }, discard: { _ in })
 }
+
+#if DEBUG
+  extension ScreenCapture {
+    /// A capture no pick made, for harnesses that show synthetic ones.
+    public static func synthetic(_ fileName: String, video: Duration?, source: String?) -> ScreenCapture {
+      ScreenCapture(
+        fileName: fileName, kind: video.map { .video(duration: $0) } ?? .screenshot, createdAt: 0,
+        source: source)
+    }
+  }
+#endif
