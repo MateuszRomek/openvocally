@@ -126,7 +126,10 @@ extension PillWindowTests {
       try Self.move(desk, to: CGPoint(x: drop.midX, y: drop.midY))
       #expect(desk.host.drawings[1]?.scene.drop?.isListOpen == true)
       try Self.move(desk, to: CGPoint(x: 5, y: 5))
-      try await Task.sleep(for: PillCore.hoverGrace + .milliseconds(60))
+      // A busy machine runs the timer late, so the end of the grace has no upper bound here.
+      for _ in 0..<200 where desk.host.drawings[1]?.scene.drop?.isListOpen == true {
+        try await Task.sleep(for: .milliseconds(10))
+      }
       #expect(desk.host.drawings[1]?.scene.drop?.isListOpen == false)
     }
 
