@@ -15,8 +15,10 @@ import Testing
   }
 
   /// The light pixels inside `area`, measured from the pill's top centre.
-  static func ink(_ drawing: PillDrawing, _ pose: PillPose, in area: CGRect) throws -> Ink {
-    let placement = PillStage.bare.placement
+  static func ink(
+    _ drawing: PillDrawing, _ pose: PillPose, on stage: PillStage = .bare, in area: CGRect
+  ) throws -> Ink {
+    let placement = stage.placement
     let canvas = PillCanvas(
       drawing: drawing, pose: pose, placement: placement, thumbnails: [:], isStill: false, crossfade: nil,
       increasedContrast: false, hoveredRow: nil, actions: PillActions())
@@ -62,16 +64,29 @@ import Testing
     }
   }
 
-  @Test func `the check fades while the pill leaves`() throws {
-    let left = PillTests.drawing([PillTests.recording, .dictation(.complete), .dictation(.idle)])
-    let half = Self.pose(left, emerged: 0.8)
-    #expect(left.content == .check)
-    #expect(PillPose(resting: left).contentOpacity(isShown: false) == 0)
-    #expect(
-      (0.01..<1).contains(
-        PillPose(emerged: 0.6, width: 36, dropOut: 0, dropSize: .zero)
-          .contentOpacity(isShown: false)))
-    #expect(half.contentOpacity(isShown: true) == 1)
+  static let leaving = [
+    [PillTests.recording, .dictation(.complete), .dictation(.idle)],
+    failed + [.dictation(.idle)],
+    [PillTests.recording, .dictation(.failed(.aborted))],
+  ]
+
+  @Test(arguments: PillStage.allCases)
+  func `what a leaving pill holds is gone before the housing cuts it`(stage: PillStage) throws {
+    let placement = stage.placement
+    #expect(placement.top(emerged: placement.clear) == placement.origin)
+    for events in Self.leaving {
+      let left = PillTests.drawing(events)
+      let width = PillTests.drawing(events.dropLast()).width
+      func ink(emerged: CGFloat) throws -> Ink {
+        let pose = Self.pose(left, width: width, emerged: emerged).fitted(to: placement)
+        return try Self.ink(left, pose, on: stage, in: pose.pill)
+      }
+      #expect(!left.isShown)
+      #expect(try ink(emerged: 1).columns != nil)
+      for share in [1, 0.8] {
+        #expect(try ink(emerged: placement.clear * share).columns == nil)
+      }
+    }
   }
 
   @Test(arguments: [36.0, 44, 50, 58, 79])
@@ -86,7 +101,7 @@ import Testing
   }
 
   @Test(arguments: [
-    CGSize(width: 36, height: 36), CGSize(width: 42, height: 40), CGSize(width: 48, height: 44),
+    CGSize(width: 36, height: 36), CGSize(width: 38, height: 37), CGSize(width: 40, height: 38),
   ])
   func `the number sits in the middle of the drop at every size`(size: CGSize) throws {
     let drawing = PillTests.drawing([PillTests.recording, PillTests.shots(2)])
@@ -100,13 +115,13 @@ import Testing
   @Test func `the number is gone before the list has room for its rows`() throws {
     let drawing = PillTests.drawing([PillTests.recording, PillTests.shots(2)])
     var pose = Self.pose(drawing)
-    pose.dropSize = CGSize(width: 64, height: 50)
+    pose.dropSize = CGSize(width: 44, height: 40)
     #expect(try Self.ink(drawing, pose, in: pose.drop).columns == nil)
   }
 
   @Test func `a press during the exit shows the voice at full opacity in its first frame`() async throws {
     let player = PillShots.Player()
-    let window = PillShots.window(player.view(reduceMotion: false), appearance: .aqua)
+    let window = PillShots.window(player.view(reduceMotion: false), appearance: .darkAqua)
     defer { window.close() }
     for event in Self.failed { player.send(event) }
     try await Task.sleep(for: .milliseconds(700))
@@ -121,13 +136,15 @@ import Testing
     #expect(brightest > 0.9)
   }
 
-  /// The brightest pixel below the simulated notch and inside its pill, 0 without a voice.
+  /// The brightest pixel under the simulated notch, wherever the pill is by then, 0 without a voice.
+  /// One of the three middle bars is always solid white, so this is the voice's opacity. The desktop
+  /// must be dark.
   static func brightestVoice(_ image: NSBitmapImageRep) -> Double {
     let scale = image.pixelsWide / Int(image.size.width)
     let notch = Int(OverlayMetrics.notchSimulated.height)
     var brightest = 0.0
     for x in (142 * scale)..<(158 * scale) {
-      for y in ((notch + 1) * scale)..<((notch + 4) * scale) {
+      for y in ((notch + 1) * scale)..<((notch + 44) * scale) {
         guard let color = image.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
         brightest = max(brightest, color.brightnessComponent)
       }

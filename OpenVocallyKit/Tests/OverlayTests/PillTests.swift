@@ -59,14 +59,15 @@ import Testing
     #expect(drawing.width + 2 * OverlayMetrics.pillShadowRadius <= OverlayMetrics.pillCanvas.width)
   }
 
+  /// Over a colour, because `ImageRenderer` can hand back an earlier image when a view draws nothing.
   static func drawnShare(_ drawing: PillDrawing, on stage: PillStage, reduceMotion: Bool) throws -> Double {
     let view = PillView(drawing: drawing, placement: stage.placement)
       .environment(VoiceMeter()).environment(\.reduceMotionOverride, reduceMotion)
-    guard let image = ImageRenderer(content: view).cgImage else { return 0 }
-    let pixels = NSBitmapImageRep(cgImage: image)
+      .background(Color(nsColor: .white))
+    let pixels = NSBitmapImageRep(cgImage: try #require(ImageRenderer(content: view).cgImage))
     var drawn = 0
     for x in 0..<pixels.pixelsWide {
-      for y in 0..<pixels.pixelsHigh where (pixels.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0 {
+      for y in 0..<pixels.pixelsHigh where (pixels.colorAt(x: x, y: y)?.brightnessComponent ?? 0) < 0.99 {
         drawn += 1
       }
     }

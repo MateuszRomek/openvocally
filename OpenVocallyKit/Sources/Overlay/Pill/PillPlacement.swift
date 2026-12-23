@@ -41,6 +41,9 @@ struct PillPlacement: Equatable, Sendable {
 
   var clipTop: CGFloat { housing == .island ? 0 : origin }
 
+  /// How far a pill has emerged when its top edge is on `origin`. Any less and the housing cuts it.
+  var clear: CGFloat { (origin - hiddenTop) / (restingTop - hiddenTop) }
+
   /// The pill's top edge. A spring that swings past hidden stays at hidden.
   func top(emerged: CGFloat) -> CGFloat {
     hiddenTop + (restingTop - hiddenTop) * max(0, emerged)
@@ -51,7 +54,6 @@ struct PillPlacement: Equatable, Sendable {
   func width(_ width: CGFloat, emerged: CGFloat) -> CGFloat {
     guard housing == .island else { return width }
     let start = OverlayMetrics.pillHeight
-    let clear = (origin - hiddenTop) / (restingTop - hiddenTop)
     let covered = min(1, max(0, emerged) / clear)
     let freed = min(1, max(0, (emerged - clear) / (1 - clear)))
     let limit = start + (housingWidth - start) * covered + max(0, width - housingWidth) * freed

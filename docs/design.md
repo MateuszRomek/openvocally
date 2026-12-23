@@ -224,7 +224,7 @@ The dictation notch (`NotchFrameView`), the overlay every dictation shows, draws
 
 - **Where it starts.** `PillPlacement`: cut by a notch's lower edge, whole behind a Dynamic Island, or above the top edge of a display with neither. Until the pill is clear of an island it is never wider than the island. Content comes out from under the housing, never over it.
 - **How it moves.** Each value has its own spring: how far the pill has emerged, its width, how far the drop is out and the list's size. An interrupted spring keeps its velocity. A settled pill redraws nothing but the voice mark.
-- **What never gets cut.** Words fade with the pill's width and are gone before its edge reaches them. The voice shrinks to fit and keeps its opacity. When the pill leaves, its content is gone first.
+- **What never gets cut.** Words fade with the pill's width and are gone before its edge reaches them. The voice shrinks to fit and keeps its opacity. When a pill at rest leaves, its content is gone before the housing cuts the pill (`PillPlacement.clear`). A pill called back halfway out is already cut, so its content fades as it goes.
 - **What is instant.** The content after a press that starts a dictation is at full opacity in its first frame, also during an exit or the check. A release swaps the content like any other change. Under Reduce Motion so is the pill.
 - **Discarding a video.** The trash turns the pill into two answers, Discard and Keep. "Discard recording?" does not fit 98 pt, and a pill that grows under the pointer is not calm. Keep takes the trash's place, so a double click loses nothing. VoiceOver reads the question.
 - **Increase Contrast.** The rim goes from a 0.5 pt hairline at 13 % white to 1 pt at 60 %.

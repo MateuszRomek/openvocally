@@ -129,7 +129,7 @@ struct PillCanvas: View {
         ink
         PillContentView(drawing: drawing, isStill: isStill)
           .environment(\.pillWidth, isStill ? nil : pose.width)
-          .opacity(isStill ? 1 : pose.contentOpacity(isShown: drawing.isShown))
+          .opacity(isStill ? 1 : pose.contentOpacity(isShown: drawing.isShown, on: placement))
           // Without this the entrance's spring would fade a press in.
           .animation(drawing.isShown ? nil : Motion.pillExit.animation, value: drawing.isShown)
           // A view on its way out keeps the place it had. In a group of one size that place moves
