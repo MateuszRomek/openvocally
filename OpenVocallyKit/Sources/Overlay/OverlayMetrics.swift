@@ -20,6 +20,9 @@ public enum OverlayMetrics {
   static let pillGap: CGFloat = 8
   static let pillInset: CGFloat = 16
   static let pillVideoInset: CGFloat = 14
+  /// What the voice keeps free at the ends of a pill too narrow for it.
+  static let pillVoiceInset: CGFloat = 6
+  static let pillAnswerInset: CGFloat = 6
   static let pillDot: CGFloat = 9
   static let pillDotSlot: CGFloat = 16
   static let pillVideoSlot: CGFloat = 54

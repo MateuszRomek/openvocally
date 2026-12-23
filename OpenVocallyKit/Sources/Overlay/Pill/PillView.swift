@@ -105,7 +105,7 @@ private struct Sprung<Value: VectorArithmetic & Sendable, Content: View>: View {
   }
 }
 
-private struct PillCanvas: View {
+struct PillCanvas: View {
   let drawing: PillDrawing
   let pose: PillPose
   let placement: PillPlacement
@@ -128,12 +128,17 @@ private struct PillCanvas: View {
       ZStack(alignment: .top) {
         ink
         PillContentView(drawing: drawing, isStill: isStill)
+          .environment(\.pillWidth, isStill ? nil : pose.width)
+          .opacity(isStill ? 1 : pose.contentOpacity(isShown: drawing.isShown))
+          // Without this the entrance's spring would fade a press in.
+          .animation(drawing.isShown ? nil : Motion.pillExit.animation, value: drawing.isShown)
           // A view on its way out keeps the place it had. In a group of one size that place moves
           // with the pill and never shifts sideways when the next content is narrower.
           .frame(width: OverlayMetrics.pillCanvas.width, height: OverlayMetrics.pillHeight)
           .geometryGroup()
           .frame(width: pose.width, height: OverlayMetrics.pillHeight)
-          .clipShape(Capsule())
+          // Under Reduce Motion what leaves dissolves over its own shape, not over the next one's.
+          .clipShape(Capsule().inset(by: isStill ? -OverlayMetrics.pillCanvas.width : 0))
           // The content comes out from under the housing at full opacity, never over it.
           .clipShape(BelowLine(y: placement.origin - top))
           .allowsHitTesting(false)

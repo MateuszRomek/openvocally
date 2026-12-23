@@ -21,22 +21,24 @@ struct PillDrop: View {
         CaptureDropList(items, hoveredRow: hoveredRow, reduceMotion: isStill, remove: actions.remove)
           .transition(.opacity)
           .accessibilityAction(named: "Close list") { actions.hover(.drop, false) }
-      } else {
-        RollingNumber(value: Double(count), isStill: isStill)
-          .animation(countAnimation, value: count)
-          .frame(width: OverlayMetrics.pillHeight, height: OverlayMetrics.pillHeight)
-          .scaleEffect(pose.dropScale)
-          .frame(
-            width: min(frame.width, OverlayMetrics.pillHeight),
-            height: min(frame.height, OverlayMetrics.pillHeight)
-          )
-          .transition(.opacity)
-          .accessibilityElement(children: .ignore)
-          .accessibilityLabel(count == 1 ? "1 capture" : "\(count) captures")
-          .accessibilityAddTraits(.isButton)
-          .accessibilityHint("Opens the list")
-          .accessibilityAction { actions.hover(.drop, true) }
       }
+      // It stays mounted, because a view on its way out would not follow the middle of the drop.
+      RollingNumber(value: Double(count), isStill: isStill)
+        .animation(countAnimation, value: count)
+        .scaleEffect(pose.dropScale)
+        .opacity(pose.numberOpacity)
+        // Under Reduce Motion it dissolves where it is.
+        .frame(
+          width: isStill ? OverlayMetrics.pillHeight : frame.width,
+          height: isStill ? OverlayMetrics.pillHeight : frame.height
+        )
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(count == 1 ? "1 capture" : "\(count) captures")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint("Opens the list")
+        .accessibilityAction { actions.hover(.drop, true) }
+        .accessibilityHidden(isOpen)
     }
     .animation((isOpen ? Motion.pillSwap : .pillHover).resolved(reduceMotion: isStill), value: isOpen)
     .geometryGroup()

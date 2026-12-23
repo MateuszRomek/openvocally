@@ -11,6 +11,7 @@ struct PillPose: Hashable {
 
   private static let bead: CGFloat = 22
   private static let beadInset: CGFloat = 29
+  private static let numberReach: CGFloat = 24
 }
 
 extension PillPose {
@@ -49,7 +50,17 @@ extension PillPose {
     (Self.bead + (OverlayMetrics.pillHeight - Self.bead) * dropOut) / OverlayMetrics.pillHeight
   }
 
+  /// Gone early in the drop's growth, so the number never lies over the rows of the list.
+  var numberOpacity: Double {
+    min(1, max(0, 1 - (dropSize.width - OverlayMetrics.pillHeight) / Self.numberReach))
+  }
+
   var dropContentOpacity: Double { min(1, max(0, (dropOut - 0.45) / 0.45)) }
+
+  /// While the pill leaves, its content is gone first. A press brings it back at full opacity.
+  func contentOpacity(isShown: Bool) -> Double {
+    isShown ? 1 : min(1, max(0, emerged * 2 - 0.5))
+  }
 
   /// The rim and the shadow belong to a pill that has left the edge.
   var freedom: Double { min(1, max(0, (emerged - 0.6) / 0.4)) }

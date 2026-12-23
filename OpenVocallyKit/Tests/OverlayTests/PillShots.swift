@@ -9,7 +9,11 @@ import Testing
 
 /// Not a check: draws the pill to PNG files without showing a window, when `PILL_SHOTS` names a
 /// folder. `states-*` hold every state on every edge, `motion-*` the running view about every 30 ms.
-@MainActor @Suite(.enabled(if: ProcessInfo.processInfo.environment["PILL_SHOTS"] != nil), .serialized)
+@MainActor
+@Suite(
+  .enabled(
+    if: ProcessInfo.processInfo.environment["PILL_SHOTS"] != nil,
+    "Set PILL_SHOTS to a folder to draw the pill"), .serialized)
 struct PillShots {
   static var groups: [(name: String, samples: [PillSample])] {
     [
@@ -75,6 +79,8 @@ struct PillShots {
     ("18-enter-again", .dictation(.starting(.pushToTalk))),
     ("19-failed", .dictation(.failed(.noSpeech))),
     ("20-exit-wide", .dictation(.idle)),
+    ("21-paste-prompt", .dictation(.awaitingManualPaste(until: .now().advanced(by: .seconds(60))))),
+    ("22-prompt-pasted", .dictation(.complete)),
   ]
 
   @Test(arguments: [false, true]) func motion(reduceMotion: Bool) async throws {

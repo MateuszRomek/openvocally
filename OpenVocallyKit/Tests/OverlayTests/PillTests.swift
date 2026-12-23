@@ -164,4 +164,20 @@ struct VoiceTraceTests {
     trace.advance(to: Self.start.addingTimeInterval(5), level: 0.7, phase: .listening)
     #expect(trace.reading.levels == Array(repeating: 0.7, count: 5))
   }
+
+  /// Two displays draw at their own times and, while the pointer changes display, in other phases.
+  @MainActor @Test func `marks that share a meter do not disturb each other`() {
+    let meter = VoiceMeter()
+    meter.hear([0.8])
+    let alone = VoiceFollower()
+    let first = VoiceFollower()
+    let second = VoiceFollower()
+    let dates = (0..<30).map { Self.start.addingTimeInterval(Double($0) / 60) }
+    let expected = dates.map { alone.reading(meter, at: $0, phase: .listening) }
+    let shared = dates.map { date in
+      _ = second.reading(meter, at: date.addingTimeInterval(-0.004), phase: .leaving)
+      return first.reading(meter, at: date, phase: .listening)
+    }
+    #expect(shared == expected)
+  }
 }

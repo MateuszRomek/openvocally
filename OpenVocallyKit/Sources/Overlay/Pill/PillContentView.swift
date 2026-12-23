@@ -20,13 +20,22 @@ struct PillContentView: View {
 
   @ViewBuilder private var content: some View {
     switch drawing.content {
-    case .voice(_, let video?) where video.face == .discardQuestion: PillAnswers()
-    case .voice(let phase, let video): VoiceOrClock(phase: phase, video: video, isStill: isStill)
-    case .connecting: PillWord.connecting
-    case .check: PillCheck(isStill: isStill || drawing.answersAtOnce)
-    case .notice(let activity): PillNotice(activity: activity)
+    case .voice(_, let video?) where video.face == .discardQuestion:
+      PillAnswers().modifier(PillFit(.fades(inset: OverlayMetrics.pillAnswerInset)))
+    case .voice(let phase, let video):
+      VoiceOrClock(phase: phase, video: video, isStill: isStill).modifier(PillFit(.shrinks))
+    case .connecting: padded(PillWord.connecting, by: OverlayMetrics.pillInset)
+    case .check:
+      padded(
+        PillCheck(isStill: isStill || drawing.answersAtOnce),
+        by: (OverlayMetrics.pillHeight - OverlayMetrics.glyphSize) / 2)
+    case .notice(let activity): padded(PillNotice(activity: activity), by: OverlayMetrics.pillInset)
     case nil: EmptyView()
     }
+  }
+
+  private func padded(_ content: some View, by inset: CGFloat) -> some View {
+    content.padding(.horizontal, inset).modifier(PillFit(.fades(inset: inset)))
   }
 
   /// What makes two contents different. Under Reduce Motion the parts of a video do not slide into
@@ -50,6 +59,48 @@ struct PillContentView: View {
       case .check: self = .check
       case .notice(let activity): self = .notice(activity.accessibilityLabel)
       }
+    }
+  }
+}
+
+extension EnvironmentValues {
+  /// The pill's width at this moment, nil where it never moves. It also reaches a content on its
+  /// way out, which gets no new values any other way.
+  @Entry var pillWidth: CGFloat?
+}
+
+/// Keeps a content, side padding included, inside a pill that is narrower than it.
+private struct PillFit: ViewModifier {
+  enum Rule {
+    /// Words would be cut mid-letter, so they are gone once the padding is used up.
+    case fades(inset: CGFloat)
+    /// The voice is never dimmed, so it gets smaller.
+    case shrinks
+  }
+
+  let rule: Rule
+  @Environment(\.pillWidth) private var pillWidth
+
+  init(_ rule: Rule) { self.rule = rule }
+
+  func body(content: Content) -> some View {
+    content
+      .visualEffect { [rule, pillWidth] content, geometry in
+        let (opacity, scale) = Self.fit(geometry.size.width, in: pillWidth, by: rule)
+        return content.opacity(opacity).scaleEffect(scale)
+      }
+      // The width already moves on its own spring. A swap's curve on top would lag behind it.
+      .animation(nil, value: pillWidth)
+  }
+
+  nonisolated private static func fit(
+    _ width: CGFloat, in pillWidth: CGFloat?, by rule: Rule
+  ) -> (opacity: Double, scale: CGFloat) {
+    guard let pillWidth, width > 0 else { return (1, 1) }
+    switch rule {
+    case .fades(let inset): return (min(1, max(0, 1 - (width - pillWidth) / (2 * inset))), 1)
+    case .shrinks:
+      return (1, min(1, max(0, pillWidth - 2 * OverlayMetrics.pillVoiceInset) / width))
     }
   }
 }
@@ -151,6 +202,7 @@ private struct PillAnswers: View {
     }
     .textStyle(.subheadline).fontWeight(.medium)
     .frame(width: OverlayMetrics.pillVideoWidth)
+    .clipShape(Capsule())
   }
 }
 

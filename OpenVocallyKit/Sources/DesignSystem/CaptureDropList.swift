@@ -4,6 +4,9 @@ enum CaptureDropListStyle {
   static let width: CGFloat = 172
   static let rowHeight: CGFloat = 40
   static let maxRows = 4
+  /// How much of the next row a scrolling list shows, faded so no word is cut.
+  static let peek: CGFloat = 26
+  static let fade: CGFloat = 32
   static let padding: CGFloat = 6
   static let thumb = CGSize(width: 46, height: 30)
   static let thumbRadius: CGFloat = 7
@@ -23,6 +26,7 @@ public struct CaptureDropList: View {
   let hoveredRow: String?
   let reduceMotion: Bool
   let remove: (String) -> Void
+  @State private var edges: ScrollEdges
 
   /// `remove` gets the trashed item's id. `hoveredRow` pins a row's hover, for the Design Gallery.
   public init(
@@ -33,6 +37,7 @@ public struct CaptureDropList: View {
     self.hoveredRow = hoveredRow
     self.reduceMotion = reduceMotion
     self.remove = remove
+    _edges = State(initialValue: ScrollEdges(trailing: items.count > CaptureDropListStyle.maxRows))
   }
 
   public var body: some View {
@@ -51,15 +56,38 @@ public struct CaptureDropList: View {
     }
     .scrollIndicators(.never)
     .scrollBounceBehavior(.basedOnSize)
+    .mask { fadeMask }
+    .onScrollGeometryChange(for: ScrollEdges.self) { geometry in
+      ScrollEdges(
+        offset: geometry.contentOffset.y, visible: geometry.containerSize.height,
+        content: geometry.contentSize.height)
+    } action: { _, new in
+      edges = new
+    }
     .frame(width: size.width, height: size.height)
   }
 
-  /// Up to four rows, then it scrolls.
+  private var fadeMask: some View {
+    VStack(spacing: 0) {
+      LinearGradient(
+        colors: [edges.leading ? .clear : .black, .black], startPoint: .top, endPoint: .bottom
+      )
+      .frame(height: CaptureDropListStyle.fade)
+      Color.black
+      LinearGradient(
+        colors: [.black, edges.trailing ? .clear : .black], startPoint: .top, endPoint: .bottom
+      )
+      .frame(height: CaptureDropListStyle.fade)
+    }
+  }
+
+  /// Up to four rows. Past that it scrolls, and the start of the next row says so.
   public static func size(rows: Int) -> CGSize {
     CGSize(
       width: CaptureDropListStyle.width,
       height: CGFloat(min(rows, CaptureDropListStyle.maxRows)) * CaptureDropListStyle.rowHeight
-        + 2 * CaptureDropListStyle.padding)
+        + (rows > CaptureDropListStyle.maxRows
+          ? CaptureDropListStyle.padding + CaptureDropListStyle.peek : 2 * CaptureDropListStyle.padding))
   }
 }
 

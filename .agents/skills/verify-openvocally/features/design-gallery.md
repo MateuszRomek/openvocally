@@ -32,3 +32,4 @@ Preconditions:
 
 - Reduce Transparency comes from System Settings, so no column can force it. The header line states the current system settings.
 - A new DesignSystem component needs a gallery entry; if it is missing from the shot, the change is incomplete.
+- Judge the long capture list from the `PILL_SHOTS` images, not from the gallery. AppKit shifts a scrolling list a few points inside the gallery's scaled view.

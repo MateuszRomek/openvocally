@@ -43,13 +43,13 @@ struct CaptureRowTests {
   }
 
   @Test func theRowFadesOnlyTheEndsThatHideContent() {
-    #expect(CaptureRowEdges(offset: 0, visibleWidth: 360, contentWidth: 300) == CaptureRowEdges())
+    #expect(ScrollEdges(offset: 0, visible: 360, content: 300) == ScrollEdges())
     #expect(
-      CaptureRowEdges(offset: 0, visibleWidth: 360, contentWidth: 900) == CaptureRowEdges(trailing: true))
+      ScrollEdges(offset: 0, visible: 360, content: 900) == ScrollEdges(trailing: true))
     #expect(
-      CaptureRowEdges(offset: 200, visibleWidth: 360, contentWidth: 900)
-        == CaptureRowEdges(leading: true, trailing: true))
+      ScrollEdges(offset: 200, visible: 360, content: 900)
+        == ScrollEdges(leading: true, trailing: true))
     #expect(
-      CaptureRowEdges(offset: 540, visibleWidth: 360, contentWidth: 900) == CaptureRowEdges(leading: true))
+      ScrollEdges(offset: 540, visible: 360, content: 900) == ScrollEdges(leading: true))
   }
 }

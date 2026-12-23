@@ -20,6 +20,7 @@ struct VoiceMark: View {
   let phase: Phase
   let isStill: Bool
   @Environment(VoiceMeter.self) private var meter
+  @State private var follower = VoiceFollower()
 
   nonisolated static let count = 9
   private static let ink = Color(nsColor: .white)
@@ -37,7 +38,7 @@ struct VoiceMark: View {
         bars(Self.stillHeights).opacity(phase == .working ? OverlayMetrics.pillStillWorking : 1)
       } else {
         TimelineView(.animation(minimumInterval: phase == .working ? Self.workingInterval : nil)) { context in
-          bars(Self.heights(meter.reading(at: context.date, phase: phase)))
+          bars(Self.heights(follower.reading(meter, at: context.date, phase: phase)))
         }
       }
     }
@@ -152,19 +153,23 @@ struct VoiceTrace {
   }
 }
 
-/// Takes the meter bands as they come. Only `VoiceMark` reads it, on its own clock, so a band
-/// invalidates no view.
+/// Takes the meter bands as they come. Any number of `VoiceMark`s read it, each on its own clock,
+/// so a band invalidates no view.
 @MainActor @Observable final class VoiceMeter {
-  @ObservationIgnored private var level = 0.0
-  @ObservationIgnored private var trace = VoiceTrace()
+  @ObservationIgnored private(set) var level = 0.0
 
   /// Send no bands when a recording starts, so it does not open on the last one's level.
   func hear(_ bands: [Float]) {
     level = Double(min(1, max(0, bands.max() ?? 0)))
   }
+}
 
-  func reading(at date: Date, phase: VoiceMark.Phase) -> VoiceTrace.Reading {
-    trace.advance(to: date, level: level, phase: phase)
+/// One mark's own trace of the meter. A class, so a frame moves it on without a view update.
+@MainActor final class VoiceFollower {
+  private var trace = VoiceTrace()
+
+  func reading(_ meter: VoiceMeter, at date: Date, phase: VoiceMark.Phase) -> VoiceTrace.Reading {
+    trace.advance(to: date, level: meter.level, phase: phase)
     return trace.reading
   }
 }
