@@ -1,7 +1,6 @@
 import AppKit
 import DictationCore
 import OverlayCore
-import SwiftUI
 import os
 
 private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay")
@@ -28,6 +27,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
   private var tick: Task<Void, Never>?
   private var follow: Task<Void, Never>?
   private var check: Task<Void, Never>?
+  /// Runs while the pill keeps the pointer although nothing is left to press.
+  private var hold: Task<Void, Never>?
   /// The cursor in global screen points, swappable so a Debug harness can aim at a display
   /// without moving the real cursor.
   private let pointer: @MainActor () -> CGPoint
@@ -142,6 +143,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
     // Cleared at both ends, because the next press shows the voice before its recording starts.
     if records != isRecording { voice.hear(0) }
     isRecording = records
+    // The frame may take the shape from under the pointer.
+    if !core.scene.takesPointer { holdPointer() }
     draw(outcome)
     track()
     scheduleTick()
@@ -189,19 +192,42 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
     guard core.scene.takesPointer else {
       thumbnails.stop()
       forgetImages()
-      guard watch.isRunning else { return }
-      watch.stop()
-      takePointer()
+      if hold == nil || !core.scene.isLive { stopWatching() }
       return
     }
     thumbnails.load(core.scene.drop?.captures ?? [])
-    guard !watch.isRunning else { return takePointer() }
+    guard !watch.isRunning || hold != nil else { return takePointer() }
+    hold?.cancel()
+    hold = nil
     watch.start { [weak self] in self?.pointerMoved() }
     pointerMoved()
   }
 
+  /// When the last thing to press goes on a click, the second click of a double click would land in
+  /// the app below. So a live pill keeps the pointer until it moves off the shape or can no longer
+  /// double-click, even if the shape is gone from under it.
+  private func holdPointer() {
+    guard hold == nil, watch.isRunning, core.scene.isLive, let shownOn, let panel = panels[shownOn],
+      !panel.panel.ignoresMouseEvents
+    else { return }
+    panel.model.pointer = nil
+    hold = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(NSEvent.doubleClickInterval))
+      guard !Task.isCancelled else { return }
+      self?.stopWatching()
+    }
+  }
+
+  private func stopWatching() {
+    guard watch.isRunning else { return }
+    hold?.cancel()
+    hold = nil
+    watch.stop()
+    takePointer()
+  }
+
   private func forgetImages() {
-    guard core.scene == .hidden, !panels.values.contains(where: { $0.shapes != .none }) else { return }
+    guard core.scene.drop == nil, !panels.values.contains(where: { $0.shapes.drop != nil }) else { return }
     thumbnails.clear()
   }
 
@@ -212,6 +238,10 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
     guard watch.isRunning, !isPressed() else { return }
     lastPointer = pointer()
     let target = targetUnderPointer
+    if hold != nil {
+      if target == nil { stopWatching() }
+      return
+    }
     let left = hovered
     hovered = target
     takePointer()
@@ -228,6 +258,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
   /// Lets the one panel under the pointer take it, and only while a drawn shape is there. While a
   /// button is down nothing changes, so a drag that crosses the pill stays with the window it began in.
   private func takePointer() {
+    guard hold == nil else { return }
     let isOn = watch.isRunning
     guard !isOn || !isPressed() else { return }
     let point = isOn ? pointer() : nil
@@ -248,12 +279,11 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
 
   /// The panel never takes focus, so VoiceOver would miss a notice unless it is announced.
   private func announceIfNewNotice() {
-    guard case .notice(let notice)? = core.scene.lead,
-      let label = OverlayActivity(lead: .notice(notice))?.accessibilityLabel
-    else {
+    guard let lead = core.scene.lead, case .notice = lead else {
       announced = nil
       return
     }
+    let label = lead.accessibilityLabel
     guard label != announced else { return }
     announced = label
     NSAccessibility.post(
@@ -369,12 +399,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
 
   private var actions: PillActions {
     PillActions(
-      stop: { [weak self] in self?.onCaptureRequest?(.stopVideo) },
-      trash: { [weak self] in self?.send(.video(.trashPressed)) },
-      keep: { [weak self] in self?.send(.video(.keepPressed)) },
-      discard: { [weak self] in self?.onCaptureRequest?(.discardVideo) },
-      remove: { [weak self] in self?.onCaptureRequest?(.remove(fileName: $0)) },
-      hover: { [weak self] in self?.send($1 ? .hover($0) : .leave($0)) })
+      send: { [weak self] in self?.send($0) }, request: { [weak self] in self?.onCaptureRequest?($0) })
   }
 
   /// The panels' hosting views do not always hear of the system setting.
@@ -406,161 +431,5 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
         }
       },
     ]
-  }
-}
-
-struct OverlayDisplay: Sendable {
-  let id: CGDirectDisplayID
-  let screen: ScreenGeometry
-
-  @MainActor static func connected() -> [OverlayDisplay] {
-    NSScreen.screens.compactMap { screen in
-      let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
-      return number.map { OverlayDisplay(id: $0.uint32Value, screen: ScreenGeometry(screen)) }
-    }
-  }
-}
-
-@MainActor private final class PillPanel {
-  let panel: NSPanel
-  let model: PillPanelModel
-  var onShapes: () -> Void = {}
-  var onPointer: () -> Void = {}
-  private let hosting: PillHostingView
-  private lazy var relay = PointerRelay { [weak self] in self?.onPointer() }
-
-  init(
-    voice: VoiceMeter, thumbnails: PillThumbnails, reduceMotion: Bool?, increasesContrast: Bool,
-    screen: ScreenGeometry, fallbackMenuBarHeight: CGFloat, actions: PillActions
-  ) {
-    let panel = NonActivatingPanel.overlay(size: OverlayMetrics.pillCanvas)
-    // Above the capture overlay, so Stop and the list stay in reach while it dims the screen.
-    panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
-    let model = PillPanelModel(
-      placement: PillPlacement(screen, fallbackMenuBarHeight: fallbackMenuBarHeight),
-      increasesContrast: increasesContrast)
-    let hosting = PillHostingView(
-      rootView: PillRoot(
-        model: model, voice: voice, thumbnails: thumbnails, reduceMotion: reduceMotion, actions: actions))
-    hosting.sizingOptions = []
-    panel.contentView = hosting
-    self.panel = panel
-    self.model = model
-    self.hosting = hosting
-    panel.setFrame(model.placement.panelFrame(on: screen.frame), display: false)
-    model.onShapes = { [weak self] in self?.onShapes() }
-  }
-
-  var shapes: PillShapes { model.shapes }
-
-  /// `point` is in global screen points.
-  func target(at point: CGPoint) -> HoverTarget? { shapes.target(at: inView(point)) }
-
-  private func inView(_ point: CGPoint) -> CGPoint {
-    CGPoint(x: point.x - panel.frame.minX, y: panel.frame.maxY - point.y)
-  }
-
-  /// `point` is in global screen points, nil when the pointer is not this panel's to take.
-  func takePointer(at point: CGPoint?) {
-    let location = point.map(inView).flatMap { shapes.target(at: $0) == nil ? nil : $0 }
-    let takes = location != nil
-    if panel.ignoresMouseEvents == takes {
-      panel.ignoresMouseEvents = !takes
-      relay.follow(takes, in: hosting)
-    }
-    if model.pointer != location { model.pointer = location }
-  }
-
-  func place(on screen: ScreenGeometry, fallbackMenuBarHeight: CGFloat) {
-    let placement = PillPlacement(screen, fallbackMenuBarHeight: fallbackMenuBarHeight)
-    panel.setFrame(placement.panelFrame(on: screen.frame), display: false)
-    guard placement != model.placement else { return }
-    model.placement = placement
-    draw()
-  }
-
-  /// Draws a recording frame at alpha 0, then the hidden scene, which shows nothing. The panel
-  /// then stays ordered in at alpha 1: there is no animation completion to hide it after, and
-  /// ordering out strands it off full-screen Spaces: when a full-screen Space closes while a panel
-  /// is ordered out, the window server drops the panel from every other full-screen Space,
-  /// despite `canJoinAllSpaces`, until the app quits.
-  func prewarm() {
-    panel.alphaValue = 0
-    panel.orderFrontRegardless()
-    model.drawing = PillSample.recording.drawing
-    draw()
-    model.drawing = .hidden
-    draw()
-    panel.alphaValue = 1
-  }
-
-  var isShown: Bool { panel.isVisible && panel.alphaValue > 0 && model.drawing.isShown }
-
-  func draw() {
-    hosting.layoutSubtreeIfNeeded()
-    panel.displayIfNeeded()
-  }
-}
-
-@MainActor @Observable private final class PillPanelModel {
-  /// Each drawing is made from the one before it, so every display keeps its own.
-  var drawing = PillDrawing.hidden
-  var placement: PillPlacement
-  var increasesContrast: Bool
-  /// In the panel's view, nil while no drawn shape is under it.
-  var pointer: CGPoint?
-  /// As drawn now. Written by the view, so nothing in it may observe this.
-  @ObservationIgnored var shapes = PillShapes.none { didSet { onShapes() } }
-  @ObservationIgnored var onShapes: () -> Void = {}
-
-  init(placement: PillPlacement, increasesContrast: Bool) {
-    self.placement = placement
-    self.increasesContrast = increasesContrast
-  }
-}
-
-/// Takes a click only on a drawn shape, also in the moment before the panel lets the pointer go.
-private final class PillHostingView: NSHostingView<PillRoot> {
-  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
-  override func hitTest(_ point: NSPoint) -> NSView? {
-    guard rootView.model.shapes.target(at: convert(point, from: superview)) != nil else { return nil }
-    return super.hitTest(point)
-  }
-}
-
-/// The hosting root, created once per panel and never replaced.
-private struct PillRoot: View {
-  let model: PillPanelModel
-  let voice: VoiceMeter
-  let thumbnails: PillThumbnails
-  let reduceMotion: Bool?
-  let actions: PillActions
-
-  var body: some View {
-    PillView(
-      drawing: model.drawing, placement: model.placement, thumbnails: thumbnails.images, actions: actions,
-      increasedContrast: model.increasesContrast, onShapes: { model.shapes = $0 }
-    )
-    .modifier(PointerFeed(model: model))
-    // A panel that draws no pixels reports itself occluded when the pill appears, and the
-    // entry spring then never shows: the pill pops in at full size.
-    .background(alignment: .bottomLeading) {
-      Color.black  // allowed: invisible pixel
-        .opacity(OverlayMetrics.occlusionAnchorOpacity)
-        .frame(width: 1, height: 1)
-    }
-    .environment(voice)
-    .environment(\.reduceMotionOverride, reduceMotion)
-  }
-}
-
-/// Reads the pointer apart from `PillRoot`, so a move reaches only what asks for it and the pill's
-/// own body does not run again.
-private struct PointerFeed: ViewModifier {
-  let model: PillPanelModel
-
-  func body(content: Content) -> some View {
-    content.environment(\.pointerLocation, model.pointer)
   }
 }

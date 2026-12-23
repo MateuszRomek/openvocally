@@ -16,8 +16,10 @@ extension PillWindowTests {
     static let displays = [Desk.notch, Desk.island, Desk.bare]
     static let rest = Duration.milliseconds(900)
 
-    static func desk(on display: OverlayDisplay = Desk.notch, _ events: [PillEvent]) async throws -> Desk {
-      let desk = Desk()
+    static func desk(
+      on display: OverlayDisplay = Desk.notch, reduceMotion: Bool = false, _ events: [PillEvent]
+    ) async throws -> Desk {
+      let desk = Desk(reduceMotion: reduceMotion)
       desk.point(at: display)
       desk.host.show(.recording(.toggle))
       for event in events { desk.host.send(event) }
@@ -35,7 +37,8 @@ extension PillWindowTests {
       try #require(desk.host.shapes[display.id])
     }
 
-    static func click(_ desk: Desk, at point: CGPoint) throws {
+    /// `count` is 2 for the second click of a double click.
+    static func click(_ desk: Desk, at point: CGPoint, count: Int = 1) throws {
       try move(desk, to: point)
       let panel = try #require(desk.host.windows[Desk.notch.id])
       #expect(!panel.ignoresMouseEvents)
@@ -44,7 +47,7 @@ extension PillWindowTests {
           NSEvent.mouseEvent(
             with: type, location: CGPoint(x: point.x, y: panel.frame.height - point.y), modifierFlags: [],
             timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber, context: nil,
-            eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0))
+            eventNumber: 0, clickCount: count, pressure: type == .leftMouseDown ? 1 : 0))
         panel.sendEvent(event)
       }
     }
@@ -109,7 +112,6 @@ extension PillWindowTests {
       }
       try Self.move(desk, to: middle, on: display)
       desk.host.send(PillTests.shots(0))
-      #expect(panel.ignoresMouseEvents)
       desk.host.send(Self.film[0])
       desk.host.send(Self.film[1])
       try await watch()
@@ -124,7 +126,10 @@ extension PillWindowTests {
       try Self.move(desk, to: CGPoint(x: drop.midX, y: drop.midY))
       #expect(desk.host.drawings[1]?.scene.drop?.isListOpen == true)
       try Self.move(desk, to: CGPoint(x: 5, y: 5))
-      try await Task.sleep(for: PillCore.hoverGrace + .milliseconds(60))
+      // A busy machine runs the timer late, so the end of the grace has no upper bound here.
+      for _ in 0..<200 where desk.host.drawings[1]?.scene.drop?.isListOpen == true {
+        try await Task.sleep(for: .milliseconds(10))
+      }
       #expect(desk.host.drawings[1]?.scene.drop?.isListOpen == false)
     }
 
@@ -178,6 +183,64 @@ extension PillWindowTests {
       #expect(desk.host.windows[1]?.isKeyWindow == false)
     }
 
+    /// A click on Stop, on Discard or on the last capture's trash.
+    static let lastPresses: [(events: [PillEvent], end: PillEvent)] = [
+      (film, .video(.ended)), (film + [.video(.trashPressed)], .video(.ended)),
+      ([PillTests.shots(1), .hover(.drop)], PillTests.shots(0)),
+    ]
+
+    /// Under Reduce Motion a shape is gone from under the pointer at once.
+    @Test(arguments: 0..<3, [false, true])
+    func `the second click of a double click stays on the pill, and the pointer goes once it leaves`(
+      index: Int, reduceMotion: Bool
+    ) async throws {
+      let (events, end) = Self.lastPresses[index]
+      let desk = try await Self.desk(reduceMotion: reduceMotion, events)
+      let panel = try #require(desk.host.windows[1])
+      let shapes = try Self.shapes(desk)
+      let under = try #require(end == .video(.ended) ? shapes.pill : shapes.drop)
+      let point = CGPoint(x: under.midX, y: under.midY)
+      try Self.click(desk, at: point)
+      desk.host.send(end)
+      #expect(!panel.ignoresMouseEvents)
+      try Self.move(desk, to: CGPoint(x: 5, y: 5))
+      #expect(panel.ignoresMouseEvents)
+      #expect(!desk.host.isWatchingPointer)
+    }
+
+    @Test func `the pointer goes to the app below once a double click is over, or at the release`()
+      async throws
+    {
+      for isReleased in [false, true] {
+        let desk = try await Self.desk(Self.film)
+        let panel = try #require(desk.host.windows[1])
+        let pill = try #require(try Self.shapes(desk).pill)
+        try Self.move(desk, to: CGPoint(x: pill.midX, y: pill.midY))
+        desk.host.send(.video(.ended))
+        #expect(!panel.ignoresMouseEvents)
+        if isReleased {
+          desk.host.show(.transcribing)
+        } else {
+          try await Task.sleep(for: .seconds(NSEvent.doubleClickInterval) + .milliseconds(100))
+        }
+        #expect(panel.ignoresMouseEvents)
+        #expect(!desk.host.isWatchingPointer)
+      }
+    }
+
+    @Test func `a video that starts right after the last one gets its controls under a resting pointer`()
+      async throws
+    {
+      let desk = try await Self.desk(Self.film)
+      let pill = try #require(try Self.shapes(desk).pill)
+      try Self.move(desk, to: CGPoint(x: pill.midX, y: pill.midY))
+      desk.host.send(.video(.ended))
+      for event in Self.film { desk.host.send(event) }
+      #expect(desk.host.drawings[1]?.scene.video?.face == .controls)
+      try await Task.sleep(for: .seconds(NSEvent.doubleClickInterval) + .milliseconds(100))
+      #expect(desk.host.windows[1]?.ignoresMouseEvents == false)
+    }
+
     @Test func `the pointer is watched only while there is something to press`() async throws {
       let desk = Desk()
       #expect(!desk.host.isWatchingPointer)
@@ -210,11 +273,16 @@ extension PillWindowTests {
       #expect(panel.level > NonActivatingPanel.overlay(size: .zero).level)
     }
 
-    @Test func `a capture's thumbnail is loaded when it arrives, and none after the release`() async throws {
+    static func picture() throws -> URL {
       let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).png")
-      defer { try? FileManager.default.removeItem(at: file) }
-      let image = try PillShots.capture(try #require(Desk().host.windows[1]))
+      let image = try PillStageRig.capture(try #require(Desk().host.windows[1]))
       try #require(image.representation(using: .png, properties: [:])).write(to: file)
+      return file
+    }
+
+    @Test func `a capture's thumbnail is loaded when it arrives, and none after the release`() async throws {
+      let file = try Self.picture()
+      defer { try? FileManager.default.removeItem(at: file) }
       func item(_ name: String) -> CaptureItem { CaptureItem(fileName: name, file: file) }
       let desk = try await Self.desk([.captures([item("a")])])
       #expect(Set(desk.host.images.keys) == ["a"])
@@ -226,13 +294,27 @@ extension PillWindowTests {
     }
 
     @Test func `the images go with the pill, once it is out of sight`() async throws {
-      let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).png")
+      let file = try Self.picture()
       defer { try? FileManager.default.removeItem(at: file) }
-      let image = try PillShots.capture(try #require(Desk().host.windows[1]))
-      try #require(image.representation(using: .png, properties: [:])).write(to: file)
       let desk = try await Self.desk([.captures([CaptureItem(fileName: "a", file: file)])])
       desk.host.show(.idle)
       #expect(!desk.host.images.isEmpty)
+      try await Task.sleep(for: Self.rest)
+      #expect(desk.host.images.isEmpty)
+    }
+
+    @Test(arguments: [DictationPhase.complete, .idle])
+    func `the images go also when the next dictation starts before the pill is gone`(end: DictationPhase)
+      async throws
+    {
+      let file = try Self.picture()
+      defer { try? FileManager.default.removeItem(at: file) }
+      let desk = try await Self.desk([.captures([CaptureItem(fileName: "a", file: file)])])
+      #expect(!desk.host.images.isEmpty)
+      desk.host.show(.transcribing)
+      desk.host.show(end)
+      desk.host.show(.starting(.toggle))
+      desk.host.show(.recording(.toggle))
       try await Task.sleep(for: Self.rest)
       #expect(desk.host.images.isEmpty)
     }

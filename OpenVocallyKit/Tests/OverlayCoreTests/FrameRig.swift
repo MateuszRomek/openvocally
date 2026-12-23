@@ -4,15 +4,14 @@ import Testing
 
 struct RecordedFrame: Equatable, Sendable, CustomTestStringConvertible {
   let display: UInt32
-  let footprint: Footprint
-  let cue: MotionCue
+  let isInstant: Bool
   let lead: PillLead?
 
-  var testDescription: String { "\(display) \(footprint) \(cue) \(String(describing: lead))" }
+  var testDescription: String { "\(display) \(isInstant) \(String(describing: lead))" }
 }
 
 /// Plays the host: owns the clock and delivers every due tick before the next event.
-struct CueRig {
+struct FrameRig {
   private var core = PillCore()
   private var now = HostTime(ticks: 1_000_000_000)
   private(set) var frames: [RecordedFrame] = []
@@ -35,9 +34,7 @@ struct CueRig {
     let outcome = core.send(event, at: now)
     for (display, frame) in outcome.frames.sorted(by: { $0.key.rawValue < $1.key.rawValue }) {
       frames.append(
-        RecordedFrame(
-          display: display.rawValue, footprint: frame.scene.footprint, cue: frame.motion,
-          lead: frame.scene.lead))
+        RecordedFrame(display: display.rawValue, isInstant: frame.isInstant, lead: frame.scene.lead))
     }
   }
 }

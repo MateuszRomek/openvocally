@@ -21,20 +21,25 @@ import Testing
     .captures((0..<count).map { CaptureItem(fileName: "\($0)") })
   }
 
-  @Test func `the width holds still through a whole video, the discard question included`() {
+  @Test func `the width changes once when a video starts and once when it ends`() {
     let faces: [PillEvent] = [
       .level(0), .level(1), .hover(.pill), .video(.trashPressed), .video(.keepPressed), Self.shots(1),
     ]
     let all = PillSample(
-      id: "", events: Self.filming + faces + [.video(.ended), .dictation(.complete), .dictation(.idle)]
+      id: "",
+      events: Self.filming + faces + [
+        .video(.ended), Self.shots(2), .dictation(.complete), .dictation(.idle),
+      ]
     ).drawings
     var widths: [CGFloat] = []
     for drawing in all where drawing.width != widths.last { widths.append(drawing.width) }
     #expect(widths == [79, 98, 79, 36])
-    #expect(all.contains { $0.scene.video?.face == .discardQuestion })
+    for face in [VideoScene.Face.voice, .clock, .controls, .discardQuestion] {
+      #expect(all.contains { $0.scene.video?.face == face })
+    }
   }
 
-  @Test(arguments: PillSample.failures)
+  @Test(arguments: DictationFailureReason.shown)
   func `every failure fits its pill on one line`(reason: DictationFailureReason) throws {
     try Self.expectOneLine(Self.drawing([Self.recording, .dictation(.failed(reason))]))
   }
@@ -44,12 +49,20 @@ import Testing
     try Self.expectOneLine(Self.drawing([Self.recording, .dictation(.awaitingManualPaste(until: deadline))]))
   }
 
+  @Test func `the warm-up measures every width the pill's copy needs`() {
+    PillCopyWidths.prewarm()
+    let warm = PillCopyWidths.measured
+    for sample in PillSample.voice + PillSample.notices { _ = sample.drawing }
+    #expect(PillCopyWidths.measured == warm)
+    #expect(warm.count == DictationFailureReason.shown.count + 2)
+  }
+
   static func expectOneLine(_ drawing: PillDrawing) throws {
-    guard case .notice(let activity) = drawing.content, case .alert(let alert) = activity else {
+    guard case .notice(let alert) = drawing.content else {
       Issue.record("expected a notice")
       return
     }
-    let content = NSHostingView(rootView: PillNotice(activity: activity)).fittingSize
+    let content = NSHostingView(rootView: PillNotice(alert: alert)).fittingSize
     let word = NSHostingView(rootView: PillWord(text: alert.message)).fittingSize
     let line = NSHostingView(rootView: PillWord(text: "Mg")).fittingSize.height
     #expect(word.height == line)
@@ -79,14 +92,6 @@ import Testing
     #expect(try Self.drawnShare(.hidden, on: stage, reduceMotion: reduceMotion) == 0)
     #expect(try Self.drawnShare(Self.drawing([Self.press]), on: stage, reduceMotion: reduceMotion) > 0)
     #expect(PillShapes(PillPose(resting: .hidden), placement: stage.placement) == .none)
-  }
-
-  @Test func `a key press answers in its first frame, also during the check`() throws {
-    #expect(Self.drawing([Self.press]).answersAtOnce)
-    let duringCheck = Self.drawing([Self.recording, .dictation(.complete), Self.press])
-    #expect(duringCheck.motion == .content)
-    #expect(duringCheck.answersAtOnce)
-    #expect(!Self.drawing([Self.recording, .dictation(.complete)]).answersAtOnce)
   }
 
   @Test func `the pill leaves with what it held, but without the red`() {

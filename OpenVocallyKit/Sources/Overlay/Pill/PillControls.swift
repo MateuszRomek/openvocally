@@ -13,14 +13,14 @@ struct PillControls: View {
     HStack(spacing: 0) {
       switch drawing.scene.video?.face {
       case .discardQuestion:
-        PillButton("Discard recording", isStill: isStill, action: actions.discard)
+        PillButton("Discard recording", isStill: isStill) { actions.request(.discardVideo) }
           .frame(width: OverlayMetrics.pillDiscardWidth)
-        PillButton("Keep recording", isStill: isStill, action: actions.keep)
+        PillButton("Keep recording", isStill: isStill) { actions.send(.video(.keepPressed)) }
       case let face?:
-        PillButton("Stop recording", isStill: isStill, highlightsHover: false, action: actions.stop)
-          .accessibilityAction(named: "Discard recording", actions.trash)
+        PillButton("Stop recording", isStill: isStill, highlightsHover: false) { actions.request(.stopVideo) }
+          .accessibilityAction(named: "Discard recording") { actions.send(.video(.trashPressed)) }
         if face == .controls {
-          PillButton("Discard recording", isStill: isStill, action: actions.trash)
+          PillButton("Discard recording", isStill: isStill) { actions.send(.video(.trashPressed)) }
             .frame(width: OverlayMetrics.pillTrashWidth)
         }
       case nil: Color.clear

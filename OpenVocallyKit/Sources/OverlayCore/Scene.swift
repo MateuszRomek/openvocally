@@ -41,15 +41,6 @@ package enum PillLead: Sendable, Equatable {
   case flash(Flash)
 }
 
-/// How much room the pill takes, smallest first.
-package enum Footprint: Int, Comparable, CaseIterable, Sendable {
-  case hidden, pill, notice
-
-  package static func < (lhs: Footprint, rhs: Footprint) -> Bool {
-    lhs.rawValue < rhs.rawValue
-  }
-}
-
 package struct VideoScene: Sendable, Equatable {
   package enum Face: Sendable, Equatable {
     case voice
@@ -79,11 +70,6 @@ package struct CaptureDrop: Sendable, Equatable {
   }
 }
 
-/// What sets the pill's width. It holds still through a whole video, whatever the video's face.
-package enum PillForm: Sendable, Equatable {
-  case hidden, voice, connecting, video, check, notice
-}
-
 /// What dictation shows on one display: `lead` and `video` in the pill, `drop` beside it.
 package struct PillScene: Sendable, Equatable {
   package let lead: PillLead?
@@ -101,39 +87,22 @@ package struct PillScene: Sendable, Equatable {
 
   package static let hidden = PillScene(lead: nil)
 
-  package var form: PillForm {
-    switch lead {
-    case nil: .hidden
-    case .voice where video != nil: .video
-    case .voice(.connecting): .connecting
-    case .voice: .voice
-    case .flash: .check
-    case .notice: .notice
-    }
-  }
-
   package var standsStill: Bool {
     if case .voice(let voice) = lead { !voice.isLive } else { false }
   }
 
-  package var takesPointer: Bool {
-    guard case .voice(let voice) = lead, voice.isLive else { return false }
-    return video != nil || drop != nil
+  package var isLive: Bool {
+    if case .voice(let voice) = lead { voice.isLive } else { false }
   }
 
-  package var footprint: Footprint {
-    switch lead {
-    case nil: .hidden
-    case .voice, .flash: .pill
-    case .notice: .notice
-    }
-  }
+  package var takesPointer: Bool { isLive && (video != nil || drop != nil) }
 }
 
-/// A scene to show on a display and how to move into it.
+/// A scene to show on a display.
 package struct PillFrame: Sendable, Equatable {
   package let scene: PillScene
-  package let motion: MotionCue
+  /// The content is there in the first frame, without a swap.
+  package let isInstant: Bool
 }
 
 /// The frames one event produced, empty when nothing visible changed.

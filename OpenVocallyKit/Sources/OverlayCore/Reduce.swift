@@ -16,8 +16,8 @@ extension PillInputs {
       if let deadline = connectingDeadline, now >= deadline { dictation?.voice = .connecting }
       if let end = hover?.endsAt, now >= end { hover = nil }
     }
-    // A shape that goes away under the pointer reports no exit.
-    if let hover, dictation == nil || !shows(hover.target) { self.hover = nil }
+    // A shape with nothing to press, or one that goes away under the pointer, reports no exit.
+    if let hover, dictation == nil || !hears(hover.target) { self.hover = nil }
   }
 
   private var isLive: Bool { dictation?.voice.isLive == true }
@@ -40,9 +40,9 @@ extension PillInputs {
     return .hidden
   }
 
-  private func shows(_ target: HoverTarget) -> Bool {
+  private func hears(_ target: HoverTarget) -> Bool {
     switch target {
-    case .pill: scene.lead != nil
+    case .pill: scene.takesPointer
     case .drop: scene.drop != nil
     }
   }

@@ -20,10 +20,10 @@ struct PillDrop: View {
       if isOpen {
         CaptureDropList(
           items, hoveredRow: hoveredRow, reduceMotion: isStill, holdsHover: drawing.standsStill,
-          remove: actions.remove
+          remove: { actions.request(.remove(fileName: $0)) }
         )
         .transition(.opacity)
-        .accessibilityAction(named: "Close list") { actions.hover(.drop, false) }
+        .accessibilityAction(named: "Close list") { actions.send(.leave(.drop)) }
       }
       // It stays mounted, because a view on its way out would not follow the middle of the drop.
       Sprung(Double(count), on: countAnimation, isCut: drawing.standsStill) {
@@ -40,7 +40,7 @@ struct PillDrop: View {
       .accessibilityLabel(count == 1 ? "1 capture" : "\(count) captures")
       .accessibilityAddTraits(.isButton)
       .accessibilityHint("Opens the list")
-      .accessibilityAction { actions.hover(.drop, true) }
+      .accessibilityAction { actions.send(.hover(.drop)) }
       .accessibilityHidden(isOpen)
     }
     .animation((isOpen ? Motion.pillSwap : .pillHover).resolved(reduceMotion: isStill), value: isOpen)

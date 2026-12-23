@@ -1,4 +1,5 @@
 import AppKit
+import DictationCore
 import SwiftUI
 import Testing
 
@@ -9,15 +10,15 @@ extension PillWindowTests {
   /// What the voice mark draws from the release to the paste, in a real window.
   @MainActor struct VoiceWaitTests {
     @MainActor final class Desk {
-      let player = PillShots.Player()
+      let player = PillStageRig.Player()
       let window: NSWindow
       var drawn: [[Double]] = []
       private var released = ContinuousClock.now
 
       init(reduceMotion: Bool = false) {
-        player.meter.hear(PillShots.loudness)
-        window = PillShots.window(
-          PillShots.PlayerStage(player: player, stage: .notch).environment(player.meter)
+        player.meter.hear(PillStageRig.loudness)
+        window = PillStageRig.window(
+          PillStageRig.PlayerStage(player: player, stage: .notch).environment(player.meter)
             .environment(\.reduceMotionOverride, reduceMotion),
           appearance: .darkAqua)
         player.meter.onDraw = { [unowned self] in drawn.append($0) }
@@ -28,7 +29,7 @@ extension PillWindowTests {
         for event in [PillTests.press, PillTests.recording] { player.send(event) }
         try await Task.sleep(for: .milliseconds(700))
         try await waitForFrames(11)
-        let image = try PillShots.capture(window)
+        let image = try PillStageRig.capture(window)
         let bars = try #require(drawn.last)
         drawn = []
         released = .now
@@ -76,7 +77,7 @@ extension PillWindowTests {
         while true {
           try await Task.sleep(for: .milliseconds(10))
           let (drawn, sweep) = (desk.drawn, Self.sweep(in: desk.window))
-          let image = looks == 0 ? try PillShots.capture(desk.window) : nil
+          let image = looks == 0 ? try PillStageRig.capture(desk.window) : nil
           guard desk.sinceRelease < OverlayMetrics.pillWorkDelay else { break }
           #expect(drawn.isEmpty)
           #expect(sweep == nil)
@@ -117,13 +118,13 @@ extension PillWindowTests {
         let release = ContinuousClock.now
         desk.player.send(.dictation(.transcribing))
         #expect(desk.player.drawing.width == width)
-        let first = Self.pixels(try PillShots.capture(desk.window))
+        let first = Self.pixels(try PillStageRig.capture(desk.window))
         desk.player.send(PillTests.shots(5))
         desk.player.send(.hover(.drop))
         var looks = 0
         while true {
           try await Task.sleep(for: .milliseconds(20))
-          let next = Self.pixels(try PillShots.capture(desk.window))
+          let next = Self.pixels(try PillStageRig.capture(desk.window))
           guard .now - release < OverlayMetrics.pillWorkDelay else { break }
           #expect(next == first, "\(Self.held[index].name) after \(ContinuousClock.now - release)")
           looks += 1
@@ -166,19 +167,24 @@ extension PillWindowTests {
     }
 
     @Test func `a mark that is fading out when its delay ends never starts the sweep`() async throws {
-      let desk = Desk()
-      defer { desk.window.close() }
-      _ = try await desk.release()
-      try await Task.sleep(for: OverlayMetrics.pillWorkDelay - .milliseconds(100))
-      guard desk.sinceRelease < OverlayMetrics.pillWorkDelay else { return }
-      desk.player.send(.dictation(.complete))
-      while desk.sinceRelease < OverlayMetrics.pillWorkDelay + .milliseconds(400) {
-        #expect(Self.sweep(in: desk.window) == nil)
-        try await Task.sleep(for: .milliseconds(10))
+      try await Self.untilSeen(1) {
+        let desk = Desk()
+        defer { desk.window.close() }
+        _ = try await desk.release()
+        try await Task.sleep(for: OverlayMetrics.pillWorkDelay - .milliseconds(100))
+        guard desk.sinceRelease < OverlayMetrics.pillWorkDelay else { return 0 }
+        desk.player.send(.dictation(.complete))
+        var looks = 0
+        while desk.sinceRelease < OverlayMetrics.pillWorkDelay + .milliseconds(400) {
+          #expect(Self.sweep(in: desk.window) == nil)
+          looks += 1
+          try await Task.sleep(for: .milliseconds(10))
+        }
+        desk.player.send(.dictation(.idle))
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(desk.drawn.isEmpty)
+        return looks
       }
-      desk.player.send(.dictation(.idle))
-      try await Task.sleep(for: .milliseconds(400))
-      #expect(desk.drawn.isEmpty)
     }
 
     @Test(arguments: [false, true])
@@ -188,10 +194,24 @@ extension PillWindowTests {
       _ = try await desk.release()
       if isLong { _ = try await desk.waitForSweep() }
       desk.player.send(PillTests.press)
-      let image = try PillShots.capture(desk.window)
+      let image = try PillStageRig.capture(desk.window)
       #expect(Self.sweep(in: desk.window) == nil)
       #expect(PillFitTests.brightestVoice(image) > 0.9)
       try await desk.waitForFrames(6)
+    }
+
+    /// A one-key hold is hidden at first, so its first phase on the pill can be the recording.
+    @Test(arguments: [DictationPhase.starting(.pushToTalk), .recording(.pushToTalk)])
+    func `a dictation that starts during the check shows the voice at full opacity at once`(
+      start: DictationPhase
+    ) async throws {
+      let desk = Desk()
+      defer { desk.window.close() }
+      _ = try await desk.release()
+      desk.player.send(.dictation(.complete))
+      try await Task.sleep(for: .milliseconds(500))
+      desk.player.send(.dictation(start))
+      #expect(PillFitTests.brightestVoice(try PillStageRig.capture(desk.window)) > 0.9)
     }
 
     @Test func `a release after a long wait and a new press holds its bars again`() async throws {
@@ -225,7 +245,7 @@ extension PillWindowTests {
       try await Task.sleep(for: OverlayMetrics.pillWorkDelay + .milliseconds(200))
       #expect(Self.sweep(in: desk.window) == nil)
       #expect(desk.drawn.isEmpty)
-      let light = PillFitTests.brightestVoice(try PillShots.capture(desk.window))
+      let light = PillFitTests.brightestVoice(try PillStageRig.capture(desk.window))
       #expect(light > 0.4 && light < 0.7)
     }
 

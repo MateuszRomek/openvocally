@@ -24,7 +24,8 @@ public protocol CaptureRecording: Sendable {
       ) -> any CaptureRecording
     let remove: @MainActor (_ fileName: String, SessionID) -> Void
 
-    /// `onStart` gets the time of the first frame and `onEnd` may run on any thread.
+    /// `onStart` gets the time of the first frame and `onEnd` may run on any thread. `onEnd`
+    /// may repeat, also after the next video has started.
     public init(
       shoot: @escaping @MainActor (CaptureSelection, SessionID) -> Void,
       record:

@@ -9,7 +9,7 @@ enum PillContent: Equatable {
   case voice(VoiceMark.Phase, VideoScene?)
   case connecting
   case check
-  case notice(OverlayActivity)
+  case notice(OverlayAlert)
 }
 
 /// One `PillFrame` as the pill draws it, resolved once when the frame arrives.
@@ -18,7 +18,9 @@ enum PillContent: Equatable {
 /// one before it.
 @MainActor struct PillDrawing: Equatable {
   let scene: PillScene
-  let motion: MotionCue
+  let isInstant: Bool
+  /// Only `hidden`: a pill hidden by prewarming must not play an exit.
+  let isPrewarmed: Bool
   let content: PillContent?
   let accessibilityLabel: String
   /// The pill's width at rest. Hidden is as wide as it is high, so the pill leaves as a drop.
@@ -31,7 +33,8 @@ enum PillContent: Equatable {
 
   private init() {
     scene = .hidden
-    motion = .content
+    isInstant = false
+    isPrewarmed = true
     content = nil
     accessibilityLabel = ""
     width = OverlayMetrics.pillHeight
@@ -44,18 +47,18 @@ enum PillContent: Equatable {
     _ frame: PillFrame, after previous: PillDrawing = .hidden, now: Date = .now, hostNow: HostTime = .now()
   ) {
     scene = frame.scene
-    motion = frame.motion
+    isInstant = frame.isInstant
+    isPrewarmed = false
     captures = scene.drop?.captures ?? previous.captures
     isNewDrop = previous.scene.drop == nil && scene.drop != nil
-    let activity = scene.lead.flatMap { OverlayActivity(lead: $0, now: now, hostNow: hostNow) }
-    accessibilityLabel = activity?.accessibilityLabel ?? ""
+    accessibilityLabel = scene.lead?.accessibilityLabel ?? ""
     content =
       switch scene.lead {
       case nil: previous.content?.leaving
       case .voice(.connecting) where scene.video == nil: .connecting
       case .voice(let voice): .voice(VoiceMark.Phase(voice), scene.video)
       case .flash: .check
-      case .notice: activity.map(PillContent.notice)
+      case .notice(let notice): .notice(notice.alert(now: now, hostNow: hostNow))
       }
     width =
       if scene == .hidden {
@@ -71,14 +74,8 @@ enum PillContent: Equatable {
 
   var standsStill: Bool { scene.standsStill }
 
-  /// A press's feedback is at full opacity in its first frame, and so is a pill that just came.
-  /// A press during the check resizes nothing in the core's terms, so its cue alone does not say so.
-  var answersAtOnce: Bool {
-    scene.lead == .voice(.starting) || motion == .appear || motion == .keyboard
-  }
-
-  /// The core never hides on a content cue. Only prewarming does, and that must not play as an exit.
-  var isPrewarmed: Bool { !isShown && motion == .content }
+  /// The content takes its place without an animation.
+  var swapsAtOnce: Bool { isInstant || standsStill }
 
   var dropSize: CGSize {
     guard let drop = scene.drop, drop.isListOpen else {
@@ -99,8 +96,8 @@ extension PillContent {
     case .voice: OverlayMetrics.pillVideoWidth
     case .check: OverlayMetrics.pillHeight
     case .connecting: PillCopyWidths.width(of: PillWord.connecting, saying: PillWord.connecting.text)
-    case .notice(let activity):
-      PillCopyWidths.width(of: PillNotice(activity: activity), saying: activity.accessibilityLabel)
+    case .notice(let alert):
+      PillCopyWidths.width(of: PillNotice(alert: alert), saying: alert.accessibilityLabel)
     }
   }
 }
@@ -108,10 +105,13 @@ extension PillContent {
 /// The widths of the pill's fixed copy. The first measurement of each kind takes 3 to 6 ms on the
 /// main actor, so the host takes them all before the first press.
 @MainActor enum PillCopyWidths {
-  private static var measured: [String: CGFloat] = [:]
+  private(set) static var measured: [String: CGFloat] = [:]
 
   static func prewarm() {
-    for sample in PillSample.voice + PillSample.notices { _ = sample.drawing }
+    let notices = [Notice.manualPaste(until: .now())] + DictationFailureReason.shown.map(Notice.failure)
+    for content in [.connecting] + notices.map({ PillContent.notice($0.alert()) }) {
+      _ = content.restingWidth
+    }
   }
 
   fileprivate static func width(of content: some View, saying copy: String) -> CGFloat {

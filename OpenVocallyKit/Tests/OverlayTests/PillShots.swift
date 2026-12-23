@@ -39,7 +39,7 @@ struct PillShots {
             HStack(spacing: 6) {
               ForEach(PillStage.allCases, id: \.self) { stage in
                 PillPreview(
-                  sample, on: stage, loudness: Self.loudness, thumbnail: Self.thumbnail,
+                  sample, on: stage, loudness: PillStageRig.loudness, thumbnail: Self.thumbnail,
                   reduceMotion: look.reduceMotion, increasedContrast: look.contrast)
               }
             }
@@ -47,9 +47,9 @@ struct PillShots {
         }
         .padding(8)
         .background(.background)
-        let window = Self.window(sheet, appearance: look.appearance)
+        let window = PillStageRig.window(sheet, appearance: look.appearance)
         try await Task.sleep(for: .milliseconds(700))
-        try Self.write(Self.capture(window), "states-\(group.name)-\(look.name)")
+        try Self.write(PillStageRig.capture(window), "states-\(group.name)-\(look.name)")
         window.close()
       }
     }
@@ -85,8 +85,8 @@ struct PillShots {
   ]
 
   @Test(arguments: [false, true]) func motion(reduceMotion: Bool) async throws {
-    let player = Player()
-    let window = Self.window(player.view(reduceMotion: reduceMotion), appearance: .aqua)
+    let player = PillStageRig.Player()
+    let window = PillStageRig.window(player.view(reduceMotion: reduceMotion), appearance: .aqua)
     try await Task.sleep(for: .milliseconds(300))
     for (name, event) in Self.script {
       player.send(event)
@@ -98,8 +98,8 @@ struct PillShots {
   }
 
   @Test func interruptions() async throws {
-    let player = Player()
-    let window = Self.window(player.view(reduceMotion: false), appearance: .aqua)
+    let player = PillStageRig.Player()
+    let window = PillStageRig.window(player.view(reduceMotion: false), appearance: .aqua)
     try await Task.sleep(for: .milliseconds(300))
     var frames: [Frame] = []
     let press = PillEvent.dictation(.starting(.pushToTalk))
@@ -122,7 +122,7 @@ struct PillShots {
         PillView(drawing: PillSample.recording.drawing, placement: stage.placement)
       }
       .frame(width: 130, height: 84, alignment: .top).clipped().environment(meter)
-    let window = Self.window(pill, appearance: .darkAqua)
+    let window = PillStageRig.window(pill, appearance: .darkAqua)
     try await Task.sleep(for: .milliseconds(300))
     let clock = ContinuousClock()
     let began = clock.now
@@ -130,30 +130,34 @@ struct PillShots {
     for (index, reading) in readings[start...].prefix(60).enumerated() {
       meter.hear(reading)
       try await Task.sleep(until: began.advanced(by: .milliseconds(50 * (index + 1))))
-      if index % 2 == 1 { frames.append(((clock.now - began) / .milliseconds(1), try Self.capture(window))) }
+      if index % 2 == 1 {
+        frames.append(((clock.now - began) / .milliseconds(1), try PillStageRig.capture(window)))
+      }
     }
     window.close()
     try Self.write(Self.sheet(frames, columns: 10, width: 130), "voice-real-speech")
   }
 
   /// From the release to the end of the check, one frame per 50 ms.
-  @Test(arguments: [loudness, 0]) func release(loudness: Float) async throws {
-    let player = Player()
+  @Test(arguments: [PillStageRig.loudness, 0]) func release(loudness: Float) async throws {
+    let player = PillStageRig.Player()
     player.meter.hear(loudness)
-    let stage = PlayerStage(player: player, stage: .notch).frame(width: 130, height: 84, alignment: .top)
-      .clipped().environment(player.meter).environment(\.reduceMotionOverride, false)
-    let window = Self.window(stage, appearance: .aqua)
+    let stage = PillStageRig.PlayerStage(player: player, stage: .notch).frame(
+      width: 130, height: 84, alignment: .top
+    )
+    .clipped().environment(player.meter).environment(\.reduceMotionOverride, false)
+    let window = PillStageRig.window(stage, appearance: .aqua)
     for event in [PillTests.press, PillTests.recording] { player.send(event) }
     try await Task.sleep(for: .milliseconds(700))
     let clock = ContinuousClock()
     let released = clock.now
-    var frames: [Frame] = [(0, try Self.capture(window))]
+    var frames: [Frame] = [(0, try PillStageRig.capture(window))]
     player.send(.dictation(.transcribing))
     for index in 1...40 {
       if index == 31 { player.send(.dictation(.complete)) }
       try await Task.sleep(until: released.advanced(by: .milliseconds(50 * index)))
       if let sweep = PillWindowTests.VoiceWaitTests.sweep(in: window) { Self.freeze(sweep) }
-      frames.append(((clock.now - released) / .milliseconds(1), try Self.capture(window)))
+      frames.append(((clock.now - released) / .milliseconds(1), try PillStageRig.capture(window)))
     }
     window.close()
     try Self.write(
@@ -173,51 +177,12 @@ struct PillShots {
     CATransaction.commit()
   }
 
-  nonisolated static let loudness: Float = 0.9
-
   static let thumbnail = NSImage(size: CGSize(width: 92, height: 60), flipped: false) { rect in
     NSColor.systemTeal.setFill()
     rect.fill()
     NSColor.white.setFill()
     rect.insetBy(dx: 16, dy: 12).fill()
     return true
-  }
-
-  @MainActor @Observable final class Player {
-    private(set) var drawing = PillDrawing.hidden
-    let meter = VoiceMeter()
-    private var core = PillCore()
-
-    init() {
-      _ = core.send(.displays(withMenuBar: [DisplayID(rawValue: 0)]), at: .now())
-      _ = core.send(.pointer(movedOnto: DisplayID(rawValue: 0)), at: .now())
-    }
-
-    func send(_ event: PillEvent) {
-      guard let frame = core.send(event, at: .now()).frames[DisplayID(rawValue: 0)] else { return }
-      drawing = PillDrawing(frame, after: drawing)
-    }
-
-    func view(reduceMotion: Bool) -> some View {
-      meter.hear(PillShots.loudness)
-      return HStack(spacing: 4) {
-        ForEach(PillStage.allCases, id: \.self) { PlayerStage(player: self, stage: $0) }
-      }
-      .environment(meter)
-      .environment(\.reduceMotionOverride, reduceMotion)
-    }
-  }
-
-  struct PlayerStage: View {
-    let player: Player
-    let stage: PillStage
-
-    var body: some View {
-      stage.desktop
-        .overlay(alignment: .top) { PillView(drawing: player.drawing, placement: stage.placement) }
-        .frame(width: 300, height: 156, alignment: .top)
-        .clipped()
-    }
   }
 
   typealias Frame = (at: Double, image: NSBitmapImageRep)
@@ -228,7 +193,7 @@ struct PillShots {
     var frames: [Frame] = []
     for index in 0..<count {
       try await Task.sleep(until: start.advanced(by: .milliseconds(30 * index)))
-      frames.append(((clock.now - start) / .milliseconds(1), try capture(window)))
+      frames.append(((clock.now - start) / .milliseconds(1), try PillStageRig.capture(window)))
     }
     return frames
   }
@@ -248,33 +213,6 @@ struct PillShots {
   static func image(_ rep: NSBitmapImageRep) -> NSImage {
     let image = NSImage(size: rep.size)
     image.addRepresentation(rep)
-    return image
-  }
-
-  /// Past every display, so nothing shows on screen.
-  static func window(_ view: some View, appearance: NSAppearance.Name) -> NSWindow {
-    let hosting = NSHostingView(rootView: view)
-    let window = NSWindow(
-      contentRect: CGRect(origin: CGPoint(x: -20_000, y: -20_000), size: hosting.fittingSize),
-      styleMask: .borderless, backing: .buffered, defer: false)
-    window.isReleasedWhenClosed = false
-    window.appearance = NSAppearance(named: appearance)
-    window.contentView = hosting
-    window.orderBack(nil)
-    return window
-  }
-
-  static func capture(_ window: NSWindow) throws -> NSBitmapImageRep {
-    let view = try #require(window.contentView)
-    view.layoutSubtreeIfNeeded()
-    let size = view.bounds.size
-    let image = try #require(
-      NSBitmapImageRep(
-        bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 2, pixelsHigh: Int(size.height) * 2,
-        bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
-        bytesPerRow: 0, bitsPerPixel: 0))
-    image.size = size
-    view.cacheDisplay(in: view.bounds, to: image)
     return image
   }
 

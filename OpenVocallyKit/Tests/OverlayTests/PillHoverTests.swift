@@ -43,7 +43,7 @@ extension PillWindowTests {
 
       /// The light rows, from the empty strip above each trash, and the rows whose trash is red.
       @MainActor func lit(_ rows: Int, scrolledBy offset: CGFloat = 0) throws -> (rows: [Int], trash: [Int]) {
-        let image = try PillShots.capture(try #require(desk.host.windows[1]))
+        let image = try PillStageRig.capture(try #require(desk.host.windows[1]))
         let shown = (0..<rows).filter {
           trash($0).y - offset > frame.minY && trash($0).y - offset < frame.maxY
         }
@@ -95,6 +95,28 @@ extension PillWindowTests {
       #expect(requests == [.remove(fileName: "0")])
     }
 
+    /// The next row takes the place of the removed one, under a pointer that rests.
+    @Test(arguments: [50, 120, 300])
+    func `a double click on a row's trash removes one capture`(gap: Int) async throws {
+      let list = try await OpenList(rows: 3)
+      let host = list.desk.host
+      var left = ["0", "1", "2"]
+      host.onCaptureRequest = { [weak host] in
+        guard case .remove(let name) = $0 else { return }
+        left.removeAll { $0 == name }
+        host?.send(.captures(left.map { CaptureItem(fileName: $0) }))
+      }
+      try await list.move(to: list.trash(0))
+      try Pointer.click(list.desk, at: list.trash(0))
+      try await Task.sleep(for: .milliseconds(gap))
+      try Pointer.click(list.desk, at: list.trash(0), count: 2)
+      try await Task.sleep(for: Self.settled)
+      #expect(left == ["1", "2"])
+      try Pointer.click(list.desk, at: list.trash(0))
+      try await Task.sleep(for: Self.settled)
+      #expect(left == ["2"])
+    }
+
     @Test func `the lit row follows a scroll under a resting pointer`() async throws {
       let list = try await OpenList(rows: 7)
       try await list.move(to: list.text(1))
@@ -139,7 +161,7 @@ extension PillWindowTests {
 
     /// How light the pill is near its left and its right end, off every glyph.
     static func ends(_ desk: Desk, _ pill: CGRect) throws -> (left: CGFloat, right: CGFloat) {
-      let image = try PillShots.capture(try #require(desk.host.windows[1]))
+      let image = try PillStageRig.capture(try #require(desk.host.windows[1]))
       func light(_ x: CGFloat) -> CGFloat {
         color(image, CGPoint(x: x, y: pill.minY + 5)).brightnessComponent
       }
@@ -181,6 +203,7 @@ extension PillWindowTests {
       desk.host.send(.video(.ended))
       try Pointer.move(desk, to: CGPoint(x: 5, y: 5))
       for event in Pointer.film { desk.host.send(event) }
+      #expect(desk.host.drawings[1]?.scene.video?.face == .voice)
       try await Task.sleep(for: Pointer.rest)
       let dark = try await rest(at: pill.minX + 24)
       #expect(lit > dark + 0.03)
