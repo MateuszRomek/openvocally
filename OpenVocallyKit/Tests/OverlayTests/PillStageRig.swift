@@ -16,43 +16,35 @@ import Testing
     /// As drawn now.
     @ObservationIgnored fileprivate(set) var shapes: [PillStage: PillShapes] = [:]
     private var core = PillCore()
-    private var tick: Task<Void, Never>?
-    /// nil follows the real clock. Set, the pill's own time stands still until `wait`.
-    private var stoppedAt: HostTime?
+    /// The pill's own time, which stands still until `wait`.
+    private var now = HostTime.now()
 
-    init(isStopped: Bool = false) {
-      stoppedAt = isStopped ? .now() : nil
+    init() {
       _ = core.send(.displays(withMenuBar: [DisplayID(rawValue: 0)]), at: now)
       _ = core.send(.pointer(movedOnto: DisplayID(rawValue: 0)), at: now)
     }
 
-    private var now: HostTime { stoppedAt ?? .now() }
-
     func send(_ event: PillEvent) {
-      defer { scheduleTick() }
       guard let frame = core.send(event, at: now).frames[DisplayID(rawValue: 0)] else { return }
       drawing = PillDrawing(frame, after: drawing)
     }
 
-    /// Moves a stopped clock on and delivers every tick that comes due.
-    func wait(_ delay: Duration) {
-      guard let target = stoppedAt?.advanced(by: delay) else { preconditionFailure("the clock runs") }
-      while let deadline = core.nextDeadline, deadline <= target {
-        stoppedAt = deadline
-        send(.tick)
+    /// Sends `events` to a pill that `window` draws, and leaves it at rest.
+    func rest(after events: [PillEvent], in window: NSWindow) {
+      PillStageRig.atRest {
+        for event in events { send(event) }
+        window.contentView?.layoutSubtreeIfNeeded()
       }
-      stoppedAt = target
     }
 
-    private func scheduleTick() {
-      guard stoppedAt == nil else { return }
-      tick?.cancel()
-      tick = core.nextDeadline.map { deadline in
-        Task { [weak self] in
-          try? await Task.sleep(for: max(.zero, deadline.duration(since: .now())))
-          if !Task.isCancelled { self?.send(.tick) }
-        }
+    /// Moves the time on and delivers every tick that comes due.
+    func wait(_ delay: Duration) {
+      let target = now.advanced(by: delay)
+      while let deadline = core.nextDeadline, deadline <= target {
+        now = deadline
+        send(.tick)
       }
+      now = target
     }
 
     func view(reduceMotion: Bool) -> some View {
@@ -80,7 +72,8 @@ import Testing
   }
 
   /// Makes a change that is at its end at once, for a test that starts from a pill at rest. The
-  /// springs' own way there has its tests in `PillMotionTests`.
+  /// springs' own way there has its tests in `PillMotionTests`. A spring that already runs goes on,
+  /// so use it only on a pill that stands still.
   static func atRest<Result>(_ change: () throws -> Result) rethrows -> Result {
     var transaction = Transaction()
     transaction.disablesAnimations = true

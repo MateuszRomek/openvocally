@@ -132,10 +132,7 @@ extension PillWindowTests {
         let player = PillStageRig.Player()
         let window = PillStageRig.window(player.view(reduceMotion: false), appearance: .darkAqua)
         defer { window.close() }
-        PillStageRig.atRest {
-          for event in Self.failed { player.send(event) }
-          window.contentView?.layoutSubtreeIfNeeded()
-        }
+        player.rest(after: Self.failed, in: window)
         let rest = try #require(player.shapes[.notch]?.pill).maxY
         player.send(.dictation(.idle))
         var left = 0.0

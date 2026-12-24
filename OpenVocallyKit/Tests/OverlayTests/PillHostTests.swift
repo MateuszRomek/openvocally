@@ -58,12 +58,12 @@ extension PillWindowTests {
         CGPoint(x: display.screen.frame.midX, y: display.screen.frame.midY)
       }
 
-      /// Where a display's shapes are once nothing moves.
-      func restingShapes(on display: OverlayDisplay) throws -> PillShapes {
-        PillShapes(
-          PillPose(resting: try #require(host.drawings[display.id])),
-          placement: PillPlacement(
-            display.screen, fallbackMenuBarHeight: OverlayMetrics.menuBarFallbackHeight))
+      /// Whether a display's shapes are where its scene leaves them once nothing moves.
+      func isAtRest(on display: OverlayDisplay) throws -> Bool {
+        let placement = PillPlacement(
+          display.screen, fallbackMenuBarHeight: OverlayMetrics.menuBarFallbackHeight)
+        let drawing = try #require(host.drawings[display.id])
+        return host.shapes[display.id] == PillShapes(PillPose(resting: drawing), placement: placement)
       }
 
       func point(at display: OverlayDisplay) { pointer = Self.centre(of: display) }

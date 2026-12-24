@@ -100,7 +100,7 @@ extension PillWindowTests {
         try await PillStageRig.until("the drop is \(end ? "back" : "gone")") {
           let isOn = try Self.shapes(desk, on: display).target(at: middle) != nil
           #expect(panel.ignoresMouseEvents == !isOn)
-          return try isOn == end && Self.shapes(desk, on: display) == desk.restingShapes(on: display)
+          return try isOn == end && desk.isAtRest(on: display)
         }
       }
       try Self.move(desk, to: middle, on: display)

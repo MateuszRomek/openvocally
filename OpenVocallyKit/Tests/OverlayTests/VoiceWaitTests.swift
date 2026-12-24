@@ -11,7 +11,7 @@ extension PillWindowTests {
   /// stands still until a test moves it on, so a busy machine never gets to the long wait by itself.
   @MainActor @Suite(.serialized) struct VoiceWaitTests {
     @MainActor final class Desk {
-      let player = PillStageRig.Player(isStopped: true)
+      let player = PillStageRig.Player()
       let window: NSWindow
       var drawn: [[Double]] = []
 
@@ -36,20 +36,15 @@ extension PillWindowTests {
         return (bars, image)
       }
 
-      func atRest(_ events: [PillEvent]) {
-        PillStageRig.atRest {
-          for event in events { player.send(event) }
-          window.contentView?.layoutSubtreeIfNeeded()
-        }
-      }
+      func atRest(_ events: [PillEvent]) { player.rest(after: events, in: window) }
 
       /// A busy machine draws fewer frames a second, so this waits for them instead of a time.
       func waitForFrames(_ count: Int) async throws {
         try await PillStageRig.until("\(count) frames are drawn") { drawn.count >= count }
       }
 
-      /// The wait gets long now.
-      func waitForSweep() async throws -> VoiceSweepView {
+      /// Moves the time on until the wait is long, and returns the wave that shows it.
+      func makeWaitLong() async throws -> VoiceSweepView {
         player.wait(PillCore.longWaitDelay)
         try await PillStageRig.until("the wave runs") { sweep(in: window) != nil }
         return try #require(sweep(in: window))
@@ -80,7 +75,7 @@ extension PillWindowTests {
           desk.drawn = []
         }
       }
-      let sweep = try await desk.waitForSweep()
+      let sweep = try await desk.makeWaitLong()
       #expect(sweep.bars.map(\.bounds.height) == last.bars.map(VoiceMark.barHeight))
     }
 
@@ -128,7 +123,7 @@ extension PillWindowTests {
       let desk = Desk()
       defer { desk.window.close() }
       _ = try await desk.release()
-      let sweep = try await desk.waitForSweep()
+      let sweep = try await desk.makeWaitLong()
       let shown = try #require(sweep.bars[4].presentation()).opacity
       try await PillStageRig.until("the wave reaches the middle bar") {
         sweep.bars[4].presentation()?.opacity != shown
@@ -159,7 +154,7 @@ extension PillWindowTests {
       let desk = Desk()
       defer { desk.window.close() }
       _ = try await desk.release()
-      if isLong { _ = try await desk.waitForSweep() }
+      if isLong { _ = try await desk.makeWaitLong() }
       desk.player.send(PillTests.press)
       let image = try PillStageRig.capture(desk.window)
       #expect(Self.sweep(in: desk.window) == nil)
@@ -185,7 +180,7 @@ extension PillWindowTests {
       let desk = Desk()
       defer { desk.window.close() }
       _ = try await desk.release()
-      _ = try await desk.waitForSweep()
+      _ = try await desk.makeWaitLong()
       desk.player.send(.dictation(.idle))
       _ = try await desk.release()
       desk.player.wait(PillCore.longWaitDelay - .milliseconds(1))
@@ -193,7 +188,7 @@ extension PillWindowTests {
         #expect(Self.sweep(in: desk.window) == nil)
         try await Task.sleep(for: .milliseconds(20))
       }
-      _ = try await desk.waitForSweep()
+      _ = try await desk.makeWaitLong()
     }
 
     @Test func `under Reduce Motion the bars dim and never move`() async throws {

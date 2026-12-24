@@ -90,7 +90,7 @@ struct PillShots {
     try await Task.sleep(for: .milliseconds(300))
     for (name, event) in Self.script {
       player.send(event)
-      let frames = try await Self.record(window, count: 16)
+      let frames = try await Self.record(player, in: window, count: 16)
       try Self.write(Self.sheet(frames), "motion\(reduceMotion ? "-reduced" : "")-\(name)")
       try await Task.sleep(for: .milliseconds(200))
     }
@@ -105,7 +105,7 @@ struct PillShots {
     let press = PillEvent.dictation(.starting(.pushToTalk))
     for event in [press, .dictation(.idle), press, .dictation(.complete), press] {
       player.send(event)
-      frames += try await Self.record(window, count: 4)
+      frames += try await Self.record(player, in: window, count: 4)
     }
     window.close()
     try Self.write(Self.sheet(frames), "motion-interrupted")
@@ -156,6 +156,7 @@ struct PillShots {
     for index in 1...40 {
       if index == 31 { player.send(.dictation(.complete)) }
       try await Task.sleep(until: released.advanced(by: .milliseconds(50 * index)))
+      player.wait(.milliseconds(50))
       if let sweep = PillWindowTests.VoiceWaitTests.sweep(in: window) { Self.freeze(sweep) }
       frames.append(((clock.now - released) / .milliseconds(1), try PillStageRig.capture(window)))
     }
@@ -187,12 +188,13 @@ struct PillShots {
 
   typealias Frame = (at: Double, image: NSBitmapImageRep)
 
-  static func record(_ window: NSWindow, count: Int) async throws -> [Frame] {
+  static func record(_ player: PillStageRig.Player, in window: NSWindow, count: Int) async throws -> [Frame] {
     let clock = ContinuousClock()
     let start = clock.now
     var frames: [Frame] = []
     for index in 0..<count {
       try await Task.sleep(until: start.advanced(by: .milliseconds(30 * index)))
+      player.wait(.milliseconds(30))
       frames.append(((clock.now - start) / .milliseconds(1), try PillStageRig.capture(window)))
     }
     return frames

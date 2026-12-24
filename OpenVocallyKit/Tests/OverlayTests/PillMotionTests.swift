@@ -22,8 +22,7 @@ extension PillWindowTests {
       desk.host.show(PillHostTests.press)
       for (number, step) in steps.enumerated() {
         for event in step { desk.host.send(event) }
-        let end = try desk.restingShapes(on: display)
-        try await PillStageRig.until("step \(number) comes to rest") { desk.host.shapes[display.id] == end }
+        try await PillStageRig.until("step \(number) comes to rest") { try desk.isAtRest(on: display) }
       }
       #expect(desk.host.shapes[display.id] == PillShapes.none)
     }

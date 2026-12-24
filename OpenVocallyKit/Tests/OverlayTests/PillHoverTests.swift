@@ -50,9 +50,7 @@ extension PillWindowTests {
       }
 
       @MainActor func rest() async throws {
-        try await PillStageRig.until("the list is at rest") {
-          try Pointer.shapes(desk) == desk.restingShapes(on: Desk.notch)
-        }
+        try await PillStageRig.until("the list is at rest") { try desk.isAtRest(on: Desk.notch) }
       }
 
       /// The light rows, from the empty strip above each trash, and the rows whose trash is red.
@@ -227,9 +225,7 @@ extension PillWindowTests {
       try Pointer.move(desk, to: CGPoint(x: 5, y: 5))
       for event in Pointer.film { desk.host.send(event) }
       #expect(desk.host.drawings[1]?.scene.video?.face == .voice)
-      try await PillStageRig.until("the pill is at rest") {
-        try Pointer.shapes(desk) == desk.restingShapes(on: Desk.notch)
-      }
+      try await PillStageRig.until("the pill is at rest") { try desk.isAtRest(on: Desk.notch) }
       try await rest(at: pill.minX + 24, isLit: false)
       try await Task.sleep(for: Self.settled)
       #expect(try Self.ends(desk, pill).right == dark)

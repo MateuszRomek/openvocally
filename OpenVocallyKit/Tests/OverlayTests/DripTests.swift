@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 import Testing
 
@@ -24,12 +25,12 @@ struct DripTests {
     private static let columns = Int(size.width) * scale
     private static let rows = Int(size.height) * scale
 
-    /// Above 127 in the ink.
-    private let pixels: [UInt8]
+    /// Row by row, above 127 in the ink. `Data`, because its slices compare fast in a debug build.
+    private let pixels: Data
 
     /// `ink` shows only below `clip`, `housing` everywhere.
     init(housing: Path, ink: [Path], below clip: CGFloat, origin: CGFloat) {
-      var pixels = [UInt8](repeating: 0, count: Self.columns * Self.rows)
+      var pixels = Data(count: Self.columns * Self.rows)
       pixels.withUnsafeMutableBytes { bytes in
         let context = CGContext(
           data: bytes.baseAddress, width: Self.columns, height: Self.rows, bitsPerComponent: 8,
@@ -55,50 +56,37 @@ struct DripTests {
     func change(to next: Silhouette) -> CGFloat { max(reach(beyond: next), next.reach(beyond: self)) }
 
     private func reach(beyond other: Silhouette) -> CGFloat {
-      pixels.withUnsafeBufferPointer { own in
-        other.pixels.withUnsafeBufferPointer { others in
-          guard let ownStart = own.baseAddress, let otherStart = others.baseAddress else { return 0 }
-          var farthest = 0
-          for row in 0..<Self.rows {
-            let start = row * Self.columns
-            // Two frames differ in few rows, and only there can a cell be new.
-            guard memcmp(ownStart + start, otherStart + start, Self.columns) != 0 else { continue }
-            var cell = start
-            while cell < start + Self.columns {
-              if own[cell] > 127, others[cell] <= 127 {
-                farthest = Self.nearest(to: cell - start, row, in: others, atLeast: farthest)
-              }
-              cell += 1
-            }
-          }
-          return sqrt(CGFloat(farthest)) / CGFloat(Self.scale)
+      var farthest = 0
+      for row in 0..<Self.rows {
+        let cells = row * Self.columns..<(row + 1) * Self.columns
+        // Two frames differ in few rows, and only there can a cell be new.
+        guard pixels[cells] != other.pixels[cells] else { continue }
+        for column in 0..<Self.columns where hasInk(column, row) && !other.hasInk(column, row) {
+          farthest = max(farthest, other.squaredDistance(from: column, row, over: farthest))
         }
       }
+      return sqrt(CGFloat(farthest)) / CGFloat(Self.scale)
     }
 
-    /// The squared distance from a cell to the nearest ink, or `floor` as soon as it cannot be more.
-    private static func nearest(
-      to column: Int, _ row: Int, in pixels: UnsafeBufferPointer<UInt8>, atLeast floor: Int
-    ) -> Int {
-      let cell = row * columns + column
-      var nearest = columns * columns + rows * rows
+    private func hasInk(_ column: Int, _ row: Int) -> Bool {
+      column >= 0 && column < Self.columns && row >= 0 && row < Self.rows
+        && pixels[row * Self.columns + column] > 127
+    }
+
+    /// To the nearest ink. It stops early once that is no farther than `floor`.
+    private func squaredDistance(from column: Int, _ row: Int, over floor: Int) -> Int {
+      var nearest = Self.columns * Self.columns + Self.rows * Self.rows
       var across = 0
-      while across < columns, across * across < nearest {
-        let hasLeft = across <= column
-        let hasRight = column + across < columns
+      while across * across < nearest, nearest > floor {
         var down = 0
-        while down < rows, down * down + across * across < nearest {
-          let up = cell - down * columns
-          let low = cell + down * columns
-          if (row >= down && (hasLeft && pixels[up - across] > 127 || hasRight && pixels[up + across] > 127))
-            || (row + down < rows
-              && (hasLeft && pixels[low - across] > 127 || hasRight && pixels[low + across] > 127))
+        while down * down + across * across < nearest {
+          if hasInk(column - across, row - down) || hasInk(column + across, row - down)
+            || hasInk(column - across, row + down) || hasInk(column + across, row + down)
           {
             nearest = down * down + across * across
           }
           down += 1
         }
-        guard nearest > floor else { return floor }
         across += 1
       }
       return nearest
