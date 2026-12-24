@@ -26,7 +26,7 @@
     var body: some View {
       GeometryReader { viewport in
         ScrollView([.horizontal, .vertical]) {
-          if sections.allSatisfy({ $0 == .notch || $0 == .notchReduceMotion }) {
+          if sections.allSatisfy(\.shrinksToFit) {
             let scale =
               natural.width > 0
               ? min(1, viewport.size.width / natural.width, viewport.size.height / natural.height) : 1
@@ -49,26 +49,25 @@
     private var content: some View {
       VStack(alignment: .leading, spacing: Space.xxl.points) {
         SystemSettingsNote()
-        let columns = sections.filter { ![.motion, .notch, .notchReduceMotion].contains($0) }
+        let columns = sections.filter { $0 != .motion && !$0.shrinksToFit }
         if !columns.isEmpty {
           HStack(alignment: .top, spacing: 0) {
             ForEach(Self.appearances, id: \.title) { appearance in
               AppearanceHost(appearance: appearance.name) {
                 TokenColumn(
                   title: appearance.title, sections: columns,
-                  increasedContrast: [.accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua]
-                    .contains(appearance.name))
+                  increasedContrast: Self.isContrast(appearance.name))
               }
             }
           }
         }
-        ForEach([false, true], id: \.self) { reduceMotion in
-          if sections.contains(reduceMotion ? .notchReduceMotion : .notch) {
-            HStack(alignment: .top, spacing: 0) {
-              ForEach(Self.appearances, id: \.title) { appearance in
-                AppearanceHost(appearance: appearance.name) {
-                  NotchColumn(title: appearance.title, reduceMotion: reduceMotion)
-                }
+        ForEach(sections.filter { $0.pill != nil }, id: \.self) { section in
+          // The tall sections stay readable in one row, the others in two.
+          let perRow = (section.pill?.count ?? 0) > 5 ? 4 : 2
+          Grid(alignment: .topLeading, horizontalSpacing: 0, verticalSpacing: 0) {
+            ForEach(Array(stride(from: 0, to: Self.appearances.count, by: perRow)), id: \.self) { first in
+              GridRow {
+                ForEach(Self.appearances[first..<first + perRow], id: \.title) { pill(section, $0) }
               }
             }
           }
@@ -79,6 +78,21 @@
       }
       .padding(Space.xl)
     }
+
+    private func pill(_ section: GallerySection, _ appearance: (title: String, name: NSAppearance.Name))
+      -> some View
+    {
+      AppearanceHost(appearance: appearance.name) {
+        PillColumn(
+          title: appearance.title, samples: section.pill ?? [],
+          reduceMotion: section == .pillReduceMotion,
+          increasedContrast: Self.isContrast(appearance.name))
+      }
+    }
+
+    private static func isContrast(_ name: NSAppearance.Name) -> Bool {
+      [.accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua].contains(name)
+    }
   }
 
   private enum GallerySection: String, CaseIterable {
@@ -87,17 +101,33 @@
     case radius
     case color
     case surface
-    case notch
-    case notchReduceMotion = "notch-reduce-motion"
+    case pill
+    case pillVideo = "pill-video"
+    case pillCaptures = "pill-captures"
+    case pillNotices = "pill-notices"
+    case pillReduceMotion = "pill-reduce-motion"
     case components
     case sidebar
     case panels
     case motion
     case language
-    case capturePill = "capture-pill"
+    case captureList = "capture-list"
     case captureScrim = "capture-scrim"
     case captureStrip = "capture-strip"
-    case captureStopWing = "capture-stop-wing"
+
+    @MainActor var pill: [PillSample]? {
+      switch self {
+      case .pill: PillSample.voice
+      case .pillVideo: PillSample.video
+      case .pillCaptures: PillSample.drop
+      case .pillNotices: PillSample.notices
+      case .pillReduceMotion: PillSample.voice + PillSample.video + PillSample.drop
+      default: nil
+      }
+    }
+
+    /// Too wide for any display at full size.
+    @MainActor var shrinksToFit: Bool { pill != nil }
   }
 
   /// Hosts content in its own NSHostingView so system colors, materials and glass resolve
@@ -168,12 +198,12 @@
           case .components: ComponentsSection()
           case .sidebar: SidebarSection()
           case .panels: PanelsSection()
-          case .motion, .notch, .notchReduceMotion: EmptyView()
+          case .motion, .pill, .pillVideo, .pillCaptures, .pillNotices, .pillReduceMotion:
+            EmptyView()
           case .language: LanguageSection()
-          case .capturePill: CapturePillSection()
+          case .captureList: CaptureListSection()
           case .captureScrim: CaptureScrimSection(increasedContrast: increasedContrast)
           case .captureStrip: CaptureStripSection(increasedContrast: increasedContrast)
-          case .captureStopWing: CaptureStopWingSection()
           }
         }
       }
@@ -211,9 +241,9 @@
       switch style {
       case .numeral: "1,284"
       case .code: "~/Library/Application Support"
-      case .overlayLabel: "Transcribing"
       case .overlayGlyph: "Paste ⌘V"
       case .captureBadge: "▶ 0:42"
+      case .dropCount: "3"
       default: "Hold the shortcut and speak."
       }
     }
@@ -291,7 +321,7 @@
         }
         .tint(.token(.accent))
         Text("Paste ⌘V")
-          .textStyle(.overlayLabel)
+          .textStyle(.callout).fontWeight(.medium)
           .foregroundStyle(.token(.onAccent))
           .padding(.horizontal, Space.m)
           .padding(.vertical, Space.s)
@@ -331,15 +361,10 @@
         .surface(.card, in: Radius.card.shape)
         VStack(alignment: .leading, spacing: Space.s.points) {
           Label("Control", systemImage: "slider.horizontal.3")
-            .textStyle(.overlayLabel)
+            .textStyle(.callout).fontWeight(.medium)
             .padding(.horizontal, Space.m)
             .padding(.vertical, Space.s)
             .surface(.control, in: Capsule())
-          Label("Recording", systemImage: "mic.fill")
-            .textStyle(.overlayLabel)
-            .padding(.horizontal, Space.m)
-            .padding(.vertical, Space.s)
-            .surface(.notch, in: Capsule())
         }
       }
     }
@@ -604,11 +629,6 @@
 
     private var purpose: String {
       switch motion {
-      case .grow: "The notch appears, or grows for a result."
-      case .shrink: "The notch shrinks or leaves. No overshoot."
-      case .keyboard: "The notch answers a key press. Instant under Reduce Motion."
-      case .content: "Notch content changes within one size."
-      case .meter: "Notch meter bars follow the microphone. Frozen under Reduce Motion."
       case .windowReveal: "A banner or row appears in a window."
       case .windowUnfold: "A row or section opens in place."
       case .press: "A pressed control shrinks a little. Dims under Reduce Motion."
@@ -618,83 +638,21 @@
       case .onboardingIntro: "The welcome's icon, title and tagline arrive in turn."
       case .onboardingStep: "An onboarding step slides in from the trailing side."
       case .onboardingExit: "The step that leaves, faster than the one that arrives."
-      case .hoverExpand: "A control widens in place on hover. No bounce."
       case .lift: "A capture tile lifts 1 pt under the pointer."
       case .collapse: "A removed row fades and the rows below close up."
+      case .pillEnter: "The pill flows out of the notch or the island."
+      case .pillEnterFar: "The pill flows out of a bare edge, a longer way."
+      case .pillExit: "The pill goes back in. The edge hides its overshoot."
+      case .pillExitFar: "The pill goes back into a bare edge."
+      case .pillResize: "The pill's width follows what it says."
+      case .pillSwap: "The pill's content changes in place."
+      case .pillHover: "Stop and the trash answer the pointer."
+      case .pillCheck: "The checkmark draws after a paste."
+      case .dropLeave: "The drop leaves the pill with the first capture."
+      case .dropReturn: "The drop flows back with the last one."
+      case .dropCount: "The number of captures rolls."
+      case .listUnfold: "The drop opens into the list of captures."
       }
-    }
-  }
-
-  /// Every dictation scene through the dictation notch's view at the simulated notch's size, in
-  /// two columns so all of them fit the gallery window. The Reduce Motion variant is its own
-  /// section, because both side by side are wider than any display.
-  private struct NotchColumn: View {
-    let title: String
-    let reduceMotion: Bool
-
-    private struct Sample: Identifiable {
-      let id: String
-      let phases: [DictationPhase]
-      var waitingForMicrophone = false
-    }
-
-    private static let bands: [Float] = (0..<20).map { band in
-      Float(max(0.05, 0.9 - abs(Double(band) - 9.5) / 11))
-    }
-
-    static let phases: [(String, DictationPhase)] = [
-      ("starting", .starting(.pushToTalk)),
-      ("recording", .recording(.toggle)),
-      ("stopping", .stopping),
-      ("transcribing", .transcribing),
-      ("pasting", .pasting),
-      ("complete", .complete),
-      ("manual paste", .awaitingManualPaste(until: HostTime.now().advanced(by: .seconds(10)))),
-      ("manual paste expired", .failed(.manualPasteExpired)),
-      ("nothing to paste", .failed(.nothingToPaste)),
-      ("microphone denied", .failed(.microphonePermissionDenied)),
-      ("no input device", .failed(.captureError(.noInputDevice))),
-      ("start timed out", .failed(.captureError(.startTimedOut))),
-      ("stop timed out", .failed(.captureError(.stopTimedOut))),
-      ("device lost", .failed(.captureError(.deviceLost))),
-      ("capture failed", .failed(.captureError(.captureFailed))),
-      ("transcription error", .failed(.transcriptionError)),
-      ("no speech", .failed(.noSpeech)),
-      ("model not installed", .failed(.modelNotInstalled)),
-      ("paste not supported", .failed(.pasteNotSupported)),
-      ("paste permission denied", .failed(.pastePermissionDenied)),
-      ("paste runtime error", .failed(.pasteRuntimeError)),
-    ]
-
-    private static let samples: [Sample] =
-      [Sample(id: "connecting", phases: [.starting(.pushToTalk)], waitingForMicrophone: true)]
-      + Self.phases.map { name, phase in
-        Sample(id: name, phases: [.recording(.toggle), phase])
-      }
-
-    var body: some View {
-      let half = (Self.samples.count + 1) / 2
-      VStack(alignment: .leading, spacing: Space.m.points) {
-        Text(title).textStyle(.title3).fontWeight(.semibold)
-        SectionTitle(text: reduceMotion ? "Notch, Reduce Motion" : "Notch")
-        HStack(alignment: .top, spacing: Space.m.points) {
-          ForEach([Self.samples.prefix(half), Self.samples.dropFirst(half)], id: \.startIndex) { samples in
-            VStack(alignment: .leading, spacing: Space.s.points) {
-              ForEach(samples) { sample in
-                VStack(alignment: .leading, spacing: Space.xxs.points) {
-                  Text(sample.id).textStyle(.caption).foregroundStyle(.secondary)
-                  NotchFramePreview(
-                    phases: sample.phases, waitingForMicrophone: sample.waitingForMicrophone,
-                    bands: Self.bands, reduceMotion: reduceMotion)
-                }
-              }
-            }
-          }
-        }
-      }
-      .padding(Space.l)
-      .fixedSize()
-      .background(.token(.windowBackground))
     }
   }
 #endif

@@ -1,29 +1,32 @@
 import Accelerate
 
 public struct AudioLevels: Sendable, Equatable {
+  /// Whether something is heard at all. A normal voice pins it at 1.
   public let level: Float
-  /// 20 values in 0...1, loudest frequencies in the middle.
-  public let bands: [Float]
+  /// How loud the voice is in 0...1: it follows syllables and rests at 0 in a room without speech.
+  public let loudness: Float
 
-  static let silent = AudioLevels(level: 0, bands: Array(repeating: 0, count: LevelMeter.bandCount))
+  static let silent = AudioLevels(level: 0, loudness: 0)
 }
 
 /// Reproduces a WebAudio analyser with fftSize 1024, smoothing 0.45 and byte dB scaling from
 /// -100 to -30 dB. It analyses at the device rate. The constants were tuned at 44.1 or 48 kHz; on a
-/// 16 or 24 kHz Bluetooth mic the 1024-sample window covers more time and the bands stop at
-/// that rate's Nyquist, so the tuned constants read differently there.
+/// 16 or 24 kHz Bluetooth mic the 1024-sample window covers more time, so the tuned constants read
+/// differently there.
 struct LevelMeter {
-  static let bandCount = 20
   static let fftSize = 1024
   static let earlySession: Duration = .milliseconds(900)
   private static let smoothing: Float = 0.45
   private static let minDecibels: Float = -100
   private static let maxDecibels: Float = -30
+  /// Twice for the negative frequencies, over the mean square of the Blackman window, so a sum of
+  /// squared magnitudes is the mean square of the samples.
+  private static let powerScale: Float = 2 / 0.3046
 
   private var meterLevel: Float = 0
   private var noiseFloor: Float = 0.015
   private var speechActivity: Float = 0
-  private var bandPeaks: [Float] = Array(repeating: 1, count: bandCount)
+  private var loudness = VoiceLoudness()
   private var smoothed = [Float](repeating: 0, count: fftSize / 2)
   private let window = vDSP.window(
     ofType: Float.self, usingSequence: .blackman, count: fftSize, isHalfWindow: false)
@@ -37,8 +40,9 @@ struct LevelMeter {
     frame.replaceSubrange((Self.fftSize - tail.count)..., with: tail)
 
     let rms = vDSP.rootMeanSquare(frame)
-    let bytes = frequencyBytes(frame)
-    let speechEnergy = Self.speechEnergy(bytes, sampleRate: sampleRate)
+    let magnitudes = magnitudes(frame)
+    let speech = Self.speechBins(sampleRate: sampleRate)
+    let speechEnergy = Self.speechEnergy(frequencyBytes(magnitudes)[speech])
     let speechDetected = speechEnergy > noiseFloor * 1.22 + 0.008
     let floorBlend: Float = speechDetected ? 0.004 : 0.08
     noiseFloor = noiseFloor * (1 - floorBlend) + speechEnergy * floorBlend
@@ -61,14 +65,12 @@ struct LevelMeter {
       meterLevel = meterLevel * 0.88 + next * 0.12
     }
 
-    let activity = isEarly ? max(speechActivity, 0.72) : speechActivity
-    let bands = shapeBands(Self.bandPeaks(bytes, sampleRate: sampleRate), speechActivity: activity)
-    return AudioLevels(level: meterLevel, bands: Self.arrangeCenterOut(bands))
+    let power = vDSP.sumOfSquares(magnitudes[speech]) * Self.powerScale
+    return AudioLevels(level: meterLevel, loudness: loudness.hear(power: power))
   }
 
-  /// What AnalyserNode.getByteFrequencyData returns: Blackman window, |X| / N, time smoothing,
-  /// then dB mapped onto 0...255.
-  mutating func frequencyBytes(_ frame: [Float]) -> [UInt8] {
+  /// Blackman window, then |X| / N.
+  private func magnitudes(_ frame: [Float]) -> [Float] {
     let half = Self.fftSize / 2
     let windowed = vDSP.multiply(frame, window)
     var real = [Float](repeating: 0, count: half)
@@ -92,9 +94,12 @@ struct LevelMeter {
       }
     }
     // vDSP's forward real FFT is scaled by 2 relative to the DFT.
-    let scale = 1 / (2 * Float(Self.fftSize))
-    for index in 0..<half {
-      let magnitude = magnitudes[index] * scale
+    return vDSP.multiply(1 / (2 * Float(Self.fftSize)), magnitudes)
+  }
+
+  /// What AnalyserNode.getByteFrequencyData returns: time smoothing, then dB mapped onto 0...255.
+  private mutating func frequencyBytes(_ magnitudes: [Float]) -> [UInt8] {
+    for (index, magnitude) in magnitudes.enumerated() {
       smoothed[index] =
         Self.smoothing * smoothed[index] + (1 - Self.smoothing) * (magnitude.isFinite ? magnitude : 0)
     }
@@ -107,75 +112,18 @@ struct LevelMeter {
     }
   }
 
-  static func speechEnergy(_ bytes: [UInt8], sampleRate: Double) -> Float {
-    guard !bytes.isEmpty else { return 0 }
-    let nyquist = sampleRate / 2
+  private static func speechBins(sampleRate: Double) -> Range<Int> {
+    let binCount = fftSize / 2
     let toBin = { (hz: Double) in
-      min(bytes.count - 1, max(0, Int((hz / nyquist * Double(bytes.count)).rounded(.down))))
+      min(binCount - 1, max(0, Int((hz / (sampleRate / 2) * Double(binCount)).rounded(.down))))
     }
     let start = toBin(180)
-    let end = min(max(start + 1, toBin(3600)), bytes.count)
-    let sum = bytes[start..<end].reduce(Float(0)) { $0 + Float($1) }
-    return pow(sum / Float(end - start) / 255, 0.8)
+    return start..<min(max(start + 1, toBin(3600)), binCount)
   }
 
-  static func bandEdges(binCount: Int, sampleRate: Double) -> [Int] {
-    let nyquist = sampleRate / 2
-    let minHz = 60.0
-    let maxHz = max(minHz + 1, nyquist)
-    return (0...bandCount).map { index in
-      let hz = min(maxHz, max(minHz, minHz * pow(maxHz / minHz, Double(index) / Double(bandCount))))
-      return min(binCount - 1, max(0, Int((hz / nyquist * Double(binCount)).rounded(.down))))
-    }
-  }
-
-  /// The loudest byte in each log-spaced band, tilted toward the highs.
-  static func bandPeaks(_ bytes: [UInt8], sampleRate: Double) -> [Float] {
-    guard !bytes.isEmpty else { return Array(repeating: 0, count: bandCount) }
-    let edges = bandEdges(binCount: bytes.count, sampleRate: sampleRate)
-    return (0..<bandCount).map { band in
-      let start = edges[band]
-      let end = min(max(start + 1, edges[band + 1]), bytes.count)
-      let peak = Float(bytes[start..<end].max() ?? 0)
-      let tilt = 0.8 + 0.7 * Float(band) / Float(max(1, bandCount - 1))
-      return peak * tilt
-    }
-  }
-
-  private mutating func shapeBands(_ tilted: [Float], speechActivity: Float) -> [Float] {
-    let gate = max(0.04, 0.12 - speechActivity * 0.06)
-    let ceiling = 0.82 - max(0, speechActivity - 0.5) * 0.28
-    let gain = 0.58 + speechActivity * 0.36
-    return tilted.enumerated().map { band, value in
-      let peak = max(max(1, bandPeaks[band] * 0.98), value)
-      bandPeaks[band] = peak
-      let gated = max(0, min(1, value / peak) - gate)
-      return min(ceiling, pow(gated, 0.9) * gain)
-    }
-  }
-
-  static func arrangeCenterOut(_ values: [Float]) -> [Float] {
-    let count = values.count
-    var arranged = [Float](repeating: 0, count: count)
-    guard count > 0 else { return arranged }
-    let leftCenter = (count - 1) / 2
-    let rightCenter = leftCenter + 1
-    var left = leftCenter
-    var right = rightCenter
-    for (index, value) in values.enumerated() {
-      if index == 0 {
-        arranged[leftCenter] = value
-      } else if index == 1, rightCenter < count {
-        arranged[rightCenter] = value
-      } else if index % 2 == 0 {
-        left -= 1
-        if left >= 0 { arranged[left] = value }
-      } else {
-        right += 1
-        if right < count { arranged[right] = value }
-      }
-    }
-    return arranged
+  private static func speechEnergy(_ bytes: ArraySlice<UInt8>) -> Float {
+    let sum = bytes.reduce(Float(0)) { $0 + Float($1) }
+    return pow(sum / Float(bytes.count) / 255, 0.8)
   }
 }
 

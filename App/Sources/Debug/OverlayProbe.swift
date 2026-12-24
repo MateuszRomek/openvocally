@@ -15,13 +15,13 @@
 
     static var path: String? { UserDefaults.standard.string(forKey: "overlayProbe") }
     static var isRequested: Bool {
-      if NotchProbe.path != nil { return true }
+      if PillProbe.path != nil { return true }
       return path != nil
     }
 
-    static func run(_ overlay: NotchHost) async {
-      if NotchProbe.path != nil {
-        await NotchProbe.run(overlay)
+    static func run(_ overlay: PillHost) async {
+      if PillProbe.path != nil {
+        await PillProbe.run(overlay)
         return
       }
       guard let path else { return }
@@ -36,7 +36,7 @@
           if wanted != shown {
             shown = wanted
             logger.info("probe shown \(wanted, privacy: .public)")
-            OverlayDemo.show(wanted ? .recording(.toggle) : .idle, on: overlay)
+            overlay.show(wanted ? .recording(.toggle) : .idle)
           }
         }
         try? await Task.sleep(for: .milliseconds(50))
@@ -44,12 +44,12 @@
     }
   }
 
-  /// Launch with `-notchProbe <file>` to show one notch scene at a time from a file a script
+  /// Launch with `-pillProbe <file>` to show one pill scene at a time from a file a script
   /// rewrites: `<x> <y> <scene>`, the pointer in global screen points and a scene name from
-  /// `scenes`. Once the scene has settled it logs the display and the panel's window number,
+  /// `phases` or `sample`. Once the scene has settled it logs the display and the panel's window number,
   /// so the script can capture that panel alone.
-  @MainActor enum NotchProbe {
-    static var path: String? { UserDefaults.standard.string(forKey: "notchProbe") }
+  @MainActor enum PillProbe {
+    static var path: String? { UserDefaults.standard.string(forKey: "pillProbe") }
 
     private static let failures: [(String, DictationFailureReason)] = [
       ("microphonePermissionDenied", .microphonePermissionDenied),
@@ -86,49 +86,56 @@
       }
     }
 
-    static func run(_ overlay: NotchHost) async {
+    /// Captures, an open list or a video, named after the Design Gallery's samples in lower case
+    /// with dashes: `six-listed`, `video-hovered`.
+    static func sample(_ scene: String) -> PillSample? {
+      (PillSample.video + PillSample.drop).first { sample in
+        sample.id.lowercased().split { !$0.isLetter }.joined(separator: "-") == scene
+      }
+    }
+
+    static func run(_ overlay: PillHost) async {
       guard let path else { return }
-      var current: String?
+      var current: [String] = []
       var meter: Task<Void, Never>?
-      logger.info("notch probe ready")
+      logger.info("pill probe ready")
       while !Task.isCancelled {
         let fields = ((try? String(contentsOfFile: path, encoding: .utf8)) ?? "")
           .split(whereSeparator: \.isWhitespace).map(String.init)
-        if fields.count == 3, let x = Double(fields[0]), let y = Double(fields[1]), fields[2] != current,
-          let phases = phases(fields[2])
-        {
+        if fields.count == 3, let x = Double(fields[0]), let y = Double(fields[1]), fields != current {
           let scene = fields[2]
-          current = scene
+          let phases = phases(scene)
+          let sample = sample(scene)
+          current = fields
+          guard phases != nil || sample != nil else { continue }
           meter?.cancel()
           OverlayProbe.pointer = CGPoint(x: x, y: y)
           overlay.show(.idle)
           try? await Task.sleep(for: .milliseconds(400))
-          for phase in phases { overlay.show(phase) }
-          if scene == "recording" {
+          for phase in phases ?? [] { overlay.show(phase) }
+          if let sample { overlay.show(sample) }
+          if scene == "recording" || sample != nil {
+            let loudness: Float = scene == "video-silence" ? 0 : 0.86
             meter = Task {
               while !Task.isCancelled {
-                overlay.meter(bands)
+                overlay.meter(loudness: loudness)
                 try? await Task.sleep(for: .milliseconds(50))
               }
             }
           }
-          let settle = ["connecting": 1000, "starting": 150][scene] ?? 600
+          let settle = ["connecting": 1000, "starting": 150, "video-silence": 1500][scene] ?? 600
           try? await Task.sleep(for: .milliseconds(settle))
           let shown = overlay.shownPanel
           let drawn = overlay.drawnDisplays.map(String.init).joined(separator: ",")
           logger.info(
             """
-            notch probe shown \(scene, privacy: .public) display \(shown.map { String($0.display) } ?? "none", privacy: .public) \
+            pill probe shown \(scene, privacy: .public) display \(shown.map { String($0.display) } ?? "none", privacy: .public) \
             drawn \(drawn.isEmpty ? "none" : drawn, privacy: .public) \
             window \(shown.map { String($0.window) } ?? "none", privacy: .public)
             """)
         }
         try? await Task.sleep(for: .milliseconds(50))
       }
-    }
-
-    private static let bands: [Float] = (0..<20).map { band in
-      Float(max(0.05, 0.9 - abs(Double(band) - 9.5) / 11))
     }
   }
 #endif

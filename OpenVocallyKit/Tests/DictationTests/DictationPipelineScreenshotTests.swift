@@ -114,6 +114,30 @@ struct DictationPipelineScreenshotTests {
     #expect(pasted.withLock { $0.map(\.1) } == [store.saved])
   }
 
+  @Test func `a removed screenshot is deleted and not pasted`() async {
+    let store = FakeCaptureStore()
+    let pasted = Mutex<[[ScreenCapture]]>([])
+    let pipeline = pipeline(
+      store,
+      pasteCaptures: { _, captures, _ in
+        pasted.withLock { $0.append(captures) }
+        return .pasted(target: nil, at: HostTime(ticks: 300))
+      })
+    let runner = Task { await pipeline.run() }
+    defer { runner.cancel() }
+    let phase = await dictate(pipeline) { session in
+      let first = await pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in Data([1]) }.value
+      _ = await pipeline.addScreenshot(to: session, selectedAt: .now()) { _ in Data([2]) }.value
+      if let first { pipeline.removeCapture(first.fileName, from: session) }
+      return .toggle
+    }
+    #expect(phase == .complete)
+    #expect(store.saved.count == 2)
+    #expect(pasted.withLock { $0 } == [[store.saved[1]]])
+    #expect(store.discarded == [store.saved[0]])
+    #expect(store.entries.map(\.captures) == [[store.saved[1]]])
+  }
+
   @Test func `Esc while recording deletes every screenshot`() async {
     let store = FakeCaptureStore()
     let pipeline = pipeline(store)

@@ -1,4 +1,5 @@
 import CoreGraphics
+import DictationCore
 import Foundation
 import Synchronization
 
@@ -32,7 +33,7 @@ public enum CaptureVideo {
 
   /// Returns once the recording's file is complete. Throws if the recording fails, ends before
   /// its first frame or does not finish within `deadline` of its stop.
-  public static func untilFinished(
+  static func untilFinished(
     _ events: AsyncStream<Event>, deadline: Duration, onStart: () -> Void,
     stopCapture: () async -> Void
   ) async throws {
@@ -91,61 +92,54 @@ public enum CaptureVideo {
   }
 }
 
-/// What the capture pill shows of the saved captures and the video recording now, as the
-/// Capture key feeds it.
-/// A video counts only from its first frame to its end, so the pill stops counting at the cap
-/// or a failure even while the dictation goes on.
-public struct CapturePillState: Sendable, Equatable {
-  private var saved = CaptureTally.empty
-  private var videoStartedAt: Date?
-  private var recording = false
+/// One recording between the app that ends it and the recorder that seals its file.
+public final class CaptureVideoRun: Sendable {
+  struct Discarded: Error {}
 
-  public init() {}
+  private let onEnd: @Sendable () -> Void
+  private let events: AsyncStream<CaptureVideo.Event>
+  private let feed: AsyncStream<CaptureVideo.Event>.Continuation
+  private let stopRequestedAt = Mutex<HostTime?>(nil)
+  private let discarded = Mutex(false)
 
-  public var tally: CaptureTally {
-    var tally = saved
-    tally.videoStartedAt = videoStartedAt
-    return tally
+  /// `onEnd` runs as soon as the recording is known to be over, before the file is sealed when the
+  /// app ends it. It may run more than once.
+  public init(onEnd: @escaping @Sendable () -> Void) {
+    self.onEnd = onEnd
+    (events, feed) = AsyncStream.makeStream()
   }
 
-  /// The session's saved captures changed: a pick saved, a video sealed or a capture removed.
-  public mutating func capturesChanged(_ tally: CaptureTally) { saved = tally }
+  /// When `stop()` was first called. Nil when macOS ended the recording.
+  public var stoppedAt: HostTime? { stopRequestedAt.withLock { $0 } }
 
-  public mutating func videoPicked() { recording = true }
-
-  /// A start reported after the video ended is ignored.
-  public mutating func videoStarted(at date: Date) {
-    guard recording else { return }
-    videoStartedAt = date
+  /// Ends the recording. Safe to call more than once and before the recording started.
+  public func stop() {
+    stopRequestedAt.withLock { $0 = $0 ?? .now() }
+    hear(.stop)
   }
 
-  /// At the cap, a failure or the stop.
-  public mutating func videoEnded() {
-    recording = false
-    videoStartedAt = nil
-  }
-}
-
-/// A video's end, run at most once. The recorder reports its own end, but a video that fails
-/// before it records reports none, so the video's save task ends it too.
-public final class CaptureVideoEnd: Sendable {
-  private let ended = Mutex(false)
-  private let action: @Sendable () -> Void
-
-  public init(_ action: @escaping @Sendable () -> Void) {
-    self.action = action
+  /// Ends the recording and makes `untilSealed` throw.
+  public func discard() {
+    discarded.withLock { $0 = true }
+    stop()
   }
 
-  public func callAsFunction() {
-    let first = ended.withLock { ended in
-      defer { ended = true }
-      return !ended
+  /// What the recorder reports, on any thread.
+  public func hear(_ event: CaptureVideo.Event) {
+    feed.yield(event)
+    switch event {
+    case .stop, .finished, .failed: onEnd()
+    case .started: break
     }
-    if first { action() }
   }
 
-  /// The video's save task finished; a failed one ends the video if nothing else did.
-  public func saveFinished(saved: Bool) {
-    if !saved { self() }
+  /// Returns once the file is complete. Throws as `CaptureVideo.untilFinished` does, and for a
+  /// discarded recording.
+  public func untilSealed(
+    deadline: Duration, onStart: () -> Void, stopCapture: () async -> Void
+  ) async throws {
+    try await CaptureVideo.untilFinished(
+      events, deadline: deadline, onStart: onStart, stopCapture: stopCapture)
+    guard !discarded.withLock({ $0 }) else { throw Discarded() }
   }
 }

@@ -6,36 +6,28 @@
   import Paste
   import SwiftUI
 
-  struct CapturePillSection: View {
+  struct CaptureListSection: View {
     private static let sampleShot = CaptureStripSection.sample(width: 64, height: 40)
 
-    private static func items(_ count: Int, latestVideo: Bool = false) -> [CapturePill.Item] {
+    private static func items(_ count: Int) -> [CaptureDropList.Item] {
       let sources = ["Safari", "Xcode", "Figma", "Mail", "Notes", "Terminal"]
       return (0..<count).map { index in
-        let video = latestVideo && index == count - 1
-        return CapturePill.Item(
-          id: "\(index)", thumbnail: sampleShot, video: video ? .seconds(42) : nil,
-          source: sources[index % sources.count])
+        CaptureDropList.Item(
+          id: "\(index)", thumbnail: index == 0 ? nil : sampleShot,
+          video: index == count - 1 ? .seconds(42) : nil, source: sources[index % sources.count])
       }
     }
 
     var body: some View {
       VStack(alignment: .leading, spacing: Space.l.points) {
-        SectionTitle(text: "Capture pill")
-        SectionHeader(title: "No captures", detail: "The pill is hidden")
-        SectionHeader(
-          title: "Closed", detail: "Latest capture and the count of all; a video's poster carries ▶")
-        HStack(alignment: .top, spacing: Space.m.points) {
-          CapturePill(Self.items(1))
-          CapturePill(Self.items(3, latestVideo: true))
-          CapturePill([CapturePill.Item(id: "x", thumbnail: nil)])
+        SectionTitle(text: "Capture list")
+        SectionHeader(title: "List beside the pill", detail: "Rest, row hovered, more than four")
+        ForEach([(2, nil), (3, "2"), (6, nil)] as [(Int, String?)], id: \.0) { count, hovered in
+          CaptureDropList(Self.items(count), hoveredRow: hovered, reduceMotion: false)
+            .foregroundStyle(Color(nsColor: .white))
+            .background(Color(nsColor: .black), in: Radius.panel.shape)
+            .environment(\.colorScheme, .dark)
         }
-        SectionHeader(title: "Hovered", detail: "The list: 40 pt rows, trash per row")
-        CapturePill(Self.items(3, latestVideo: true), forcesOpen: true)
-        SectionHeader(title: "Trash hovered", detail: "Ghost trash turns red")
-        CapturePill(Self.items(2), forcesOpen: true, forcesTrash: "1")
-        SectionHeader(title: "Seven captures", detail: "Five rows, then it scrolls")
-        CapturePill(Self.items(7, latestVideo: true), forcesOpen: true)
       }
     }
   }
@@ -116,28 +108,6 @@
         ])
         SectionHeader(title: "Hover and focus", detail: "Tile 1 hovered, tile 2 focused")
         row(Array(Self.samples.prefix(3)), hovered: 0, focused: 1)
-      }
-    }
-  }
-
-  /// The Stop wing of a recording video: at rest, hovered and confirming a discard.
-  struct CaptureStopWingSection: View {
-    var body: some View {
-      VStack(alignment: .leading, spacing: Space.s.points) {
-        SectionTitle(text: "Capture Stop wing")
-        SectionHeader(title: "Rest", detail: "Red square and the timer")
-        CaptureStopWing(since: .now, elapsed: .seconds(83), keyLabel: "⌥S")
-        SectionHeader(title: "Hover", detail: "Stop recording, the Capture key and the trash")
-        CaptureStopWing(since: .now, elapsed: .seconds(83), keyLabel: "⌥S", forcesHover: true)
-          .fixedSize()
-        SectionHeader(title: "Hover, Reduce Motion", detail: "Widens without the spring")
-        CaptureStopWing(
-          since: .now, elapsed: .seconds(83), keyLabel: "⌥S", forcesHover: true, reduceMotion: true
-        )
-        .fixedSize()
-        SectionHeader(title: "Discard", detail: "The trash asks first")
-        CaptureStopWing(since: .now, elapsed: .seconds(83), keyLabel: "⌥S", forcesConfirm: true)
-          .fixedSize()
       }
     }
   }

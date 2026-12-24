@@ -8,15 +8,9 @@ public enum CaptureCaption {
 
   static func kind(isVideo: Bool) -> String { isVideo ? "Recording" : "Screenshot" }
 
-  /// A video's length as "0:42", whole seconds.
-  static func length(_ duration: Duration) -> String {
+  /// A video's length as "0:42", whole seconds. The pill's clock counts in the same format.
+  public static func length(_ duration: Duration) -> String {
     Duration.seconds(duration.components.seconds).formatted(.time(pattern: .minuteSecond))
-  }
-
-  /// A row in the pill's list after "N · ": the source, or "Recording · 0:42" for a video.
-  static func detail(source: String?, video: Duration?) -> String {
-    guard let video else { return source ?? kind(isVideo: false) }
-    return kind(isVideo: true) + " · " + length(video)
   }
 
   /// A tile's caption: "N · Source", the number alone when the tile is too narrow for a name.

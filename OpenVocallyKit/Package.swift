@@ -58,7 +58,8 @@ let package = Package(
     .target(
       name: "Overlay", dependencies: ["DesignSystem", "DictationCore", "OverlayCore"], swiftSettings: strict),
     .testTarget(
-      name: "OverlayTests", dependencies: ["Overlay", "DictationCore", "OverlayCore"], swiftSettings: strict),
+      name: "OverlayTests", dependencies: ["AudioCapture", "Overlay", "DictationCore", "OverlayCore"],
+      swiftSettings: strict),
     .target(
       name: "Dictation",
       dependencies: ["DictationCore", "AudioCapture", "Transcription", "Paste"],

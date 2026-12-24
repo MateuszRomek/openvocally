@@ -25,6 +25,19 @@ extension ScreenGeometry {
   }
 }
 
+/// A connected display, keyed by its Core Graphics display ID.
+struct OverlayDisplay: Sendable {
+  let id: CGDirectDisplayID
+  let screen: ScreenGeometry
+
+  @MainActor static func connected() -> [OverlayDisplay] {
+    NSScreen.screens.compactMap { screen in
+      let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
+      return number.map { OverlayDisplay(id: $0.uint32Value, screen: ScreenGeometry(screen)) }
+    }
+  }
+}
+
 enum MenuBarPresence {
   /// The displays that have a menu bar, from `ordered` with the primary display first. Without
   /// separate Spaces only the primary display has one.
@@ -34,11 +47,11 @@ enum MenuBarPresence {
 }
 
 /// The hardware notch in global screen points.
-public struct NotchGeometry: Equatable, Sendable {
-  public let size: CGSize
+struct NotchGeometry: Equatable, Sendable {
+  let size: CGSize
   /// From the auxiliary areas' widths, so it holds whether AppKit reports them in global or
   /// screen-local points, and never assumed to be the screen's centre.
-  public let midX: CGFloat
+  let midX: CGFloat
 
   init(size: CGSize, midX: CGFloat) {
     self.size = size
@@ -55,13 +68,4 @@ public struct NotchGeometry: Equatable, Sendable {
       size: CGSize(width: width, height: screen.safeAreaTop),
       midX: screen.frame.minX + left.width + width / 2)
   }
-
-  var hiddenSize: CGSize {
-    CGSize(
-      width: size.width - OverlayMetrics.notchIdleShrink.width,
-      height: size.height - OverlayMetrics.notchIdleShrink.height)
-  }
-
-  /// For the Design Gallery and previews on a Mac without a notch.
-  public static let simulated = NotchGeometry(size: OverlayMetrics.notchSimulated, midX: 0)
 }

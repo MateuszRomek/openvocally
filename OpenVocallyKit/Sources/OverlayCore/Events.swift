@@ -1,6 +1,7 @@
 import DictationCore
+import Foundation
 
-/// A display the notch can appear on, keyed by its Core Graphics display ID.
+/// A display the pill can appear on, keyed by its Core Graphics display ID.
 package struct DisplayID: Hashable, Sendable {
   package let rawValue: UInt32
 
@@ -9,28 +10,43 @@ package struct DisplayID: Hashable, Sendable {
   }
 }
 
-/// Everything the notch reacts to.
-package enum NotchEvent: Sendable, Equatable {
+/// Everything the pill reacts to.
+package enum PillEvent: Sendable, Equatable {
   case dictation(DictationPhase)
   case pointer(movedOnto: DisplayID)
-  /// The displays that have a menu bar, the only ones the notch may show on.
+  /// The displays that have a menu bar, the only ones the pill may show on.
   case displays(withMenuBar: Set<DisplayID>)
+  /// The dictation's saved captures in pick order, after a pick, a finished video or a removal.
+  case captures([CaptureItem])
+  case video(VideoEvent)
+  /// The microphone level in 0...1, sent for every meter reading while recording.
+  case level(Float)
+  /// The pointer entered or left a shape. Moving between shapes may report the two in any order.
+  /// Ignored from the release to the paste, like `captures`.
+  case hover(HoverTarget)
+  case leave(HoverTarget)
   case tick
 
-  var cause: Cause {
+  /// A key press or its release, which the pill answers at once.
+  var isKey: Bool {
     switch self {
-    case .dictation(let phase):
-      switch phase {
-      case .starting, .recording, .stopping, .failed(.aborted): .key
-      case .transcribing, .pasting, .complete, .failed, .awaitingManualPaste, .idle: .arrival
-      }
-    case .pointer, .displays: .pointer
-    case .tick: .timer
+    case .dictation(.starting), .dictation(.recording), .dictation(.stopping), .dictation(.failed(.aborted)):
+      true
+    default: false
     }
   }
 }
 
-/// Why the scene changed, which decides how the change moves.
-package enum Cause: Sendable, CaseIterable {
-  case key, pointer, arrival, timer
+package enum VideoEvent: Sendable, Equatable {
+  case picked
+  case started(firstFrameAt: Date)
+  /// Stopped, discarded, failed or at its length cap. A kept video then arrives in `.captures`.
+  case ended
+  /// The trash asks first; the host discards the video only on the answer.
+  case trashPressed
+  case keepPressed
+}
+
+package enum HoverTarget: Sendable, Equatable {
+  case pill, drop
 }

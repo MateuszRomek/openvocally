@@ -141,14 +141,14 @@
       let (commands, keys) = AsyncStream<StampedCommand>.makeStream()
       let pipeline = DictationPipeline(
         services: await services(parts, commands: commands, fixture: fixture, recorder: recorder))
-      let pipelineRun = Task.detached { await pipeline.run() }
+      let pipelineRun = Task.detached(priority: .userInitiated) { await pipeline.run() }
       let feedback = parts.feedback
-      let screenshots = HarnessScreenshots(pipeline: pipeline)
+      let screenshots = HarnessScreenshots(pipeline: pipeline, pill: feedback.pill)
       let updates = Task {
         for await update in pipeline.updates {
+          screenshots?.observe(update)
           feedback.show(update)
           observe(update)
-          screenshots?.observe(update)
         }
       }
       defer {

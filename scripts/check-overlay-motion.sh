@@ -5,9 +5,9 @@ if [[ "${1:-}" == "--help" ]]; then
   cat <<'HELP'
 Usage: scripts/check-overlay-motion.sh [path ...]
 
-Fails when overlay code animates with withAnimation or withTransaction. The notch animates by
-structure instead: .animation(_:value:) keyed on the footprint for the shape, and on the content
-for a swap (docs/design.md, The overlay). Scans OpenVocallyKit/Sources/Overlay by default.
+Fails when overlay code animates with withAnimation or withTransaction. The pill animates by
+structure instead: .animation(_:value:) keyed on the value that changes (docs/design.md, The
+overlay). Scans OpenVocallyKit/Sources/Overlay by default.
 HELP
   exit 0
 fi
@@ -16,7 +16,7 @@ cd "$(dirname "$0")/.."
 
 pattern='(^|[^A-Za-z0-9_])with(Animation|Transaction)([^A-Za-z0-9_]|$)'
 planted='    withAnimation(animation) { model.scene = scene }'
-message='animate with .animation(_:value:) keyed on the footprint or content; see docs/design.md'
+message='animate with .animation(_:value:) keyed on the value that changes; see docs/design.md'
 
 if ! printf '%s\n' "$planted" | grep -qE "$pattern"; then
   echo "check-overlay-motion: the rule no longer catches: $planted" >&2

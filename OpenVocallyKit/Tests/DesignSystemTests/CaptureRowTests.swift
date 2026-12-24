@@ -15,12 +15,6 @@ struct CaptureRowTests {
     #expect(CaptureCaption.tile(number: 4, source: "Xcode", isVideo: false, width: 64) == "4")
   }
 
-  @Test func thePillRowNamesTheSourceOrAVideosLength() {
-    #expect(CaptureCaption.detail(source: "Safari", video: nil) == "Safari")
-    #expect(CaptureCaption.detail(source: nil, video: nil) == "Screenshot")
-    #expect(CaptureCaption.detail(source: "Safari", video: .seconds(42)) == "Recording · 0:42")
-  }
-
   @Test func aVideosLengthCountsWholeSeconds() {
     #expect(CaptureCaption.length(.milliseconds(41_700)) == "0:41")
     #expect(CaptureCaption.length(.seconds(75)) == "1:15")
@@ -43,13 +37,13 @@ struct CaptureRowTests {
   }
 
   @Test func theRowFadesOnlyTheEndsThatHideContent() {
-    #expect(CaptureRowEdges(offset: 0, visibleWidth: 360, contentWidth: 300) == CaptureRowEdges())
+    #expect(ScrollEdges(offset: 0, visible: 360, content: 300) == ScrollEdges())
     #expect(
-      CaptureRowEdges(offset: 0, visibleWidth: 360, contentWidth: 900) == CaptureRowEdges(trailing: true))
+      ScrollEdges(offset: 0, visible: 360, content: 900) == ScrollEdges(trailing: true))
     #expect(
-      CaptureRowEdges(offset: 200, visibleWidth: 360, contentWidth: 900)
-        == CaptureRowEdges(leading: true, trailing: true))
+      ScrollEdges(offset: 200, visible: 360, content: 900)
+        == ScrollEdges(leading: true, trailing: true))
     #expect(
-      CaptureRowEdges(offset: 540, visibleWidth: 360, contentWidth: 900) == CaptureRowEdges(leading: true))
+      ScrollEdges(offset: 540, visible: 360, content: 900) == ScrollEdges(leading: true))
   }
 }

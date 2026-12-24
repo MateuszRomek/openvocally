@@ -84,7 +84,7 @@ smoke-idle:
 diagnostics-export:
 	./scripts/diagnostics-export.sh
 
-# Debug build that loops the notch through every state.
+# Debug build that loops the dictation pill through every state.
 overlay-demo:
 	./scripts/run-debug.sh -overlayDemo YES
 
