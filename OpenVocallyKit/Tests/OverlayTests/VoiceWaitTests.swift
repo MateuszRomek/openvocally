@@ -172,8 +172,10 @@ extension PillWindowTests {
         defer { desk.window.close() }
         _ = try await desk.release()
         try await Task.sleep(for: OverlayMetrics.pillWorkDelay - .milliseconds(100))
-        guard desk.sinceRelease < OverlayMetrics.pillWorkDelay else { return 0 }
         desk.player.send(.dictation(.complete))
+        // The check has to be on screen before the delay ends, not only sent.
+        _ = try PillStageRig.capture(desk.window)
+        guard desk.sinceRelease < OverlayMetrics.pillWorkDelay else { return 0 }
         var looks = 0
         while desk.sinceRelease < OverlayMetrics.pillWorkDelay + .milliseconds(400) {
           #expect(Self.sweep(in: desk.window) == nil)
