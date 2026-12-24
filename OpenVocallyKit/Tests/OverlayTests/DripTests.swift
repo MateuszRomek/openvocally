@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 import Testing
 
@@ -23,14 +24,13 @@ struct DripTests {
     private static let scale = 2
     private static let columns = Int(size.width) * scale
     private static let rows = Int(size.height) * scale
-    private static let far = 1000
 
-    /// From each cell to the nearest ink in its column, 0 in the ink.
-    private let distances: [Int]
+    /// Row by row, above 127 in the ink. `Data`, because its slices compare fast in a debug build.
+    private let pixels: Data
 
     /// `ink` shows only below `clip`, `housing` everywhere.
     init(housing: Path, ink: [Path], below clip: CGFloat, origin: CGFloat) {
-      var pixels = [UInt8](repeating: 0, count: Self.columns * Self.rows)
+      var pixels = Data(count: Self.columns * Self.rows)
       pixels.withUnsafeMutableBytes { bytes in
         let context = CGContext(
           data: bytes.baseAddress, width: Self.columns, height: Self.rows, bitsPerComponent: 8,
@@ -49,25 +49,7 @@ struct DripTests {
           context.fillPath()
         }
       }
-      distances = pixels.withUnsafeBufferPointer { pixels in
-        [Int](unsafeUninitializedCapacity: pixels.count) { cells, count in
-          count = pixels.count
-          for column in 0..<Self.columns {
-            var last = -Self.far
-            for row in 0..<Self.rows {
-              let cell = row * Self.columns + column
-              if pixels[cell] > 127 { last = row }
-              cells[cell] = row - last
-            }
-            last = 2 * Self.far
-            for row in (0..<Self.rows).reversed() {
-              let cell = row * Self.columns + column
-              if cells[cell] == 0 { last = row }
-              cells[cell] = min(cells[cell], last - row)
-            }
-          }
-        }
-      }
+      self.pixels = pixels
     }
 
     /// How far the farthest point that appeared or vanished lies from the other outline.
@@ -75,20 +57,39 @@ struct DripTests {
 
     private func reach(beyond other: Silhouette) -> CGFloat {
       var farthest = 0
-      for cell in distances.indices where distances[cell] == 0 && other.distances[cell] > 0 {
-        let column = cell % Self.columns
-        var nearest = other.distances[cell] * other.distances[cell]
-        var step = 1
-        while step * step < nearest {
-          for side in [-step, step] where (0..<Self.columns).contains(column + side) {
-            let distance = other.distances[cell + side]
-            nearest = min(nearest, distance * distance + step * step)
-          }
-          step += 1
+      for row in 0..<Self.rows {
+        let cells = row * Self.columns..<(row + 1) * Self.columns
+        // Two frames differ in few rows, and only there can a cell be new.
+        guard pixels[cells] != other.pixels[cells] else { continue }
+        for column in 0..<Self.columns where hasInk(column, row) && !other.hasInk(column, row) {
+          farthest = max(farthest, other.squaredDistance(from: column, row, over: farthest))
         }
-        farthest = max(farthest, nearest)
       }
       return sqrt(CGFloat(farthest)) / CGFloat(Self.scale)
+    }
+
+    private func hasInk(_ column: Int, _ row: Int) -> Bool {
+      column >= 0 && column < Self.columns && row >= 0 && row < Self.rows
+        && pixels[row * Self.columns + column] > 127
+    }
+
+    /// To the nearest ink. It stops early once that is no farther than `floor`.
+    private func squaredDistance(from column: Int, _ row: Int, over floor: Int) -> Int {
+      var nearest = Self.columns * Self.columns + Self.rows * Self.rows
+      var across = 0
+      while across * across < nearest, nearest > floor {
+        var down = 0
+        while down * down + across * across < nearest {
+          if hasInk(column - across, row - down) || hasInk(column + across, row - down)
+            || hasInk(column - across, row + down) || hasInk(column + across, row + down)
+          {
+            nearest = down * down + across * across
+          }
+          down += 1
+        }
+        across += 1
+      }
+      return nearest
     }
   }
 

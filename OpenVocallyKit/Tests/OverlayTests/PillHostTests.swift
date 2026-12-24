@@ -8,7 +8,7 @@ import Testing
 extension PillWindowTests {
   /// The real host and its real panels, on displays far outside the desktop, so nothing shows on
   /// screen.
-  @MainActor struct PillHostTests {
+  @MainActor @Suite(.serialized) struct PillHostTests {
     @MainActor final class Desk {
       var displays: [OverlayDisplay]
       var pointer: CGPoint
@@ -20,7 +20,7 @@ extension PillWindowTests {
         let displays = [Desk.notch, Desk.island, Desk.bare]
         self.displays = displays
         pointer = Desk.centre(of: displays[0])
-        var desk: Desk?
+        weak var desk: Desk?
         host = PillHost(
           displays: { desk?.displays ?? displays },
           pointer: { desk?.pointer ?? Desk.centre(of: displays[0]) },
@@ -28,6 +28,11 @@ extension PillWindowTests {
           separateSpaces: separateSpaces)
         desk = self
         host.prewarm()
+      }
+
+      /// Panels left open would go on drawing under the tests that follow.
+      deinit {
+        MainActor.assumeIsolated { for window in host.windows.values { window.close() } }
       }
 
       static let notch = display(1, x: -40_000, housing: CGSize(width: 185, height: 32))
@@ -51,6 +56,14 @@ extension PillWindowTests {
 
       static func centre(of display: OverlayDisplay) -> CGPoint {
         CGPoint(x: display.screen.frame.midX, y: display.screen.frame.midY)
+      }
+
+      /// Whether a display's shapes are where its scene leaves them once nothing moves.
+      func isAtRest(on display: OverlayDisplay) throws -> Bool {
+        let placement = PillPlacement(
+          display.screen, fallbackMenuBarHeight: OverlayMetrics.menuBarFallbackHeight)
+        let drawing = try #require(host.drawings[display.id])
+        return host.shapes[display.id] == PillShapes(PillPose(resting: drawing), placement: placement)
       }
 
       func point(at display: OverlayDisplay) { pointer = Self.centre(of: display) }
@@ -91,12 +104,10 @@ extension PillWindowTests {
       for display in desk.displays { #expect(try desk.drawnPixels(on: display) == 0) }
       for display in desk.displays {
         desk.point(at: display)
-        desk.host.show(Self.press)
-        try await Task.sleep(for: .milliseconds(500))
+        PillStageRig.atRest { desk.host.show(Self.press) }
         #expect(try desk.drawnPixels(on: display) > 0)
         desk.host.show(.idle)
-        try await Task.sleep(for: .milliseconds(900))
-        #expect(try desk.drawnPixels(on: display) == 0)
+        try await PillStageRig.until("nothing is drawn") { try desk.drawnPixels(on: display) == 0 }
       }
     }
 
@@ -123,7 +134,7 @@ extension PillWindowTests {
       desk.host.show(Self.recording)
       #expect(desk.host.drawnDisplays == [1])
       desk.point(at: Desk.bare)
-      try await Task.sleep(for: .milliseconds(400))
+      try await PillStageRig.until("the pill has moved") { desk.host.drawnDisplays != [1] }
       #expect(desk.host.drawnDisplays == [3])
       #expect(desk.host.shownPanel?.display == 3)
       #expect(desk.host.drawings[1]?.content == .voice(.leaving, nil))
@@ -190,8 +201,7 @@ extension PillWindowTests {
       #expect(!desk.host.isWaiting)
       desk.host.show(Self.press)
       #expect(desk.host.isWaiting)
-      try await Task.sleep(for: PillCore.connectingDelay + .milliseconds(100))
-      #expect(desk.host.drawings[1]?.content == .connecting)
+      try await PillStageRig.until("the wait is named") { desk.host.drawings[1]?.content == .connecting }
       desk.host.show(.idle)
       #expect(!desk.host.isWaiting)
     }

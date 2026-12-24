@@ -7,11 +7,11 @@ import Testing
 
 extension PillWindowTests {
   /// What is lit under the pointer, read from the pixels of the real host's panel.
-  @MainActor struct PillHoverTests {
+  @MainActor @Suite(.serialized) struct PillHoverTests {
     typealias Pointer = PillPointerTests
     typealias Desk = PillHostTests.Desk
 
-    /// The longest highlight and the list's close-up are over by then.
+    /// How long to look for what must not happen. The longest highlight would show by then.
     nonisolated static let settled = Duration.milliseconds(400)
     nonisolated static let row: CGFloat = 40
     nonisolated static let padding: CGFloat = 6
@@ -21,11 +21,12 @@ extension PillWindowTests {
       let desk: Desk
       let frame: CGRect
 
-      @MainActor init(rows: Int) async throws {
-        desk = try await Pointer.desk([PillTests.shots(rows)])
+      @MainActor init(rows: Int) throws {
+        desk = Pointer.desk([PillTests.shots(rows)])
         let drop = try #require(try Pointer.shapes(desk).drop)
-        try Pointer.move(desk, to: CGPoint(x: drop.midX, y: drop.midY))
-        try await Task.sleep(for: Pointer.rest)
+        try PillStageRig.atRest { [desk] in
+          try Pointer.move(desk, to: CGPoint(x: drop.midX, y: drop.midY))
+        }
         frame = try #require(try Pointer.shapes(desk).drop)
         try #require(frame.width > 100)
       }
@@ -36,9 +37,20 @@ extension PillWindowTests {
         frame.minY + padding + PillHoverTests.row * (CGFloat(row) + 0.5)
       }
 
-      @MainActor func move(to point: CGPoint) async throws {
-        try Pointer.move(desk, to: point)
-        try await Task.sleep(for: settled)
+      @MainActor func move(to point: CGPoint) throws { try Pointer.move(desk, to: point) }
+
+      /// Waits until these rows alone are light and these trashes alone red.
+      @MainActor func expectLit(
+        _ light: [Int], trash: [Int] = [], of rows: Int, scrolledBy offset: CGFloat = 0,
+        sourceLocation: SourceLocation = #_sourceLocation
+      ) async throws {
+        try await PillStageRig.until("lit: \(light), red: \(trash)", sourceLocation: sourceLocation) {
+          try lit(rows, scrolledBy: offset) == (light, trash)
+        }
+      }
+
+      @MainActor func rest() async throws {
+        try await PillStageRig.until("the list is at rest") { try desk.isAtRest(on: Desk.notch) }
       }
 
       /// The light rows, from the empty strip above each trash, and the rows whose trash is red.
@@ -69,36 +81,37 @@ extension PillWindowTests {
     @Test func `a row that opens under a resting pointer is lit, and then the row and trash it moves to`()
       async throws
     {
-      let list = try await OpenList(rows: 3)
-      #expect(try list.lit(3) == ([0], []))
-      try await list.move(to: list.text(1))
-      #expect(try list.lit(3) == ([1], []))
-      try await list.move(to: list.trash(1))
-      #expect(try list.lit(3) == ([1], [1]))
-      try await list.move(to: list.text(1))
-      #expect(try list.lit(3) == ([1], []))
+      let list = try OpenList(rows: 3)
+      try await list.expectLit([0], of: 3)
+      try list.move(to: list.text(1))
+      try await list.expectLit([1], of: 3)
+      try list.move(to: list.trash(1))
+      try await list.expectLit([1], trash: [1], of: 3)
+      try list.move(to: list.text(1))
+      try await list.expectLit([1], of: 3)
     }
 
     @Test func `a row is lit again after a fast leave and a return on another one`() async throws {
-      let list = try await OpenList(rows: 3)
-      try await list.move(to: list.text(0))
-      try Pointer.move(list.desk, to: CGPoint(x: 5, y: 5))
+      let list = try OpenList(rows: 3)
+      try list.move(to: list.text(0))
+      try await list.expectLit([0], of: 3)
+      try list.move(to: CGPoint(x: 5, y: 5))
       try await Task.sleep(for: .milliseconds(60))
-      try await list.move(to: list.text(2))
-      #expect(try list.lit(3) == ([2], []))
-      try await list.move(to: list.text(0))
-      #expect(try list.lit(3) == ([0], []))
+      try list.move(to: list.text(2))
+      try await list.expectLit([2], of: 3)
+      try list.move(to: list.text(0))
+      try await list.expectLit([0], of: 3)
       var requests: [CaptureRequest] = []
       list.desk.host.onCaptureRequest = { requests.append($0) }
       try Pointer.click(list.desk, at: list.trash(0))
-      try await Task.sleep(for: .milliseconds(100))
+      try await PillStageRig.until("the trash is heard") { !requests.isEmpty }
       #expect(requests == [.remove(fileName: "0")])
     }
 
     /// The next row takes the place of the removed one, under a pointer that rests.
     @Test(arguments: [50, 120, 300])
     func `a double click on a row's trash removes one capture`(gap: Int) async throws {
-      let list = try await OpenList(rows: 3)
+      let list = try OpenList(rows: 3)
       let host = list.desk.host
       var left = ["0", "1", "2"]
       host.onCaptureRequest = { [weak host] in
@@ -106,31 +119,33 @@ extension PillWindowTests {
         left.removeAll { $0 == name }
         host?.send(.captures(left.map { CaptureItem(fileName: $0) }))
       }
-      try await list.move(to: list.trash(0))
+      try list.move(to: list.trash(0))
+      try await list.expectLit([0], trash: [0], of: 3)
       try Pointer.click(list.desk, at: list.trash(0))
       try await Task.sleep(for: .milliseconds(gap))
       try Pointer.click(list.desk, at: list.trash(0), count: 2)
       try await Task.sleep(for: Self.settled)
       #expect(left == ["1", "2"])
+      // The row that closes the gap has a trash only once it is under the pointer.
+      try await list.expectLit([0], trash: [0], of: 2)
       try Pointer.click(list.desk, at: list.trash(0))
-      try await Task.sleep(for: Self.settled)
-      #expect(left == ["2"])
+      try await PillStageRig.until("the next click removes one more") { left == ["2"] }
     }
 
     @Test func `the lit row follows a scroll under a resting pointer`() async throws {
-      let list = try await OpenList(rows: 7)
-      try await list.move(to: list.text(1))
-      #expect(try list.lit(7) == ([1], []))
+      let list = try OpenList(rows: 7)
+      try list.move(to: list.text(1))
+      try await list.expectLit([1], of: 7)
       let content = try #require(list.desk.host.windows[1]?.contentView)
       let scroll = try #require(Self.scrollView(in: content))
       let offset: CGFloat = 60
       scroll.contentView.scroll(to: CGPoint(x: 0, y: offset))
       scroll.reflectScrolledClipView(scroll.contentView)
-      try await Task.sleep(for: Self.settled)
       try #require(scroll.contentView.bounds.minY == offset)
       let under = Int((list.text(1).y - list.frame.minY - Self.padding + offset) / Self.row)
       try #require(under > 1)
-      #expect(try list.lit(7, scrolledBy: offset) == ([under], []))
+      try await list.expectLit([under], of: 7, scrolledBy: offset)
+      #expect(scroll.contentView.bounds.minY == offset)
     }
 
     static func scrollView(in view: NSView) -> NSScrollView? {
@@ -138,25 +153,28 @@ extension PillWindowTests {
     }
 
     @Test func `the row that takes a removed one's place is lit with its trash`() async throws {
-      let list = try await OpenList(rows: 3)
-      try await list.move(to: list.trash(1))
+      let list = try OpenList(rows: 3)
+      try list.move(to: list.trash(1))
+      try await list.expectLit([1], trash: [1], of: 3)
       list.desk.host.send(.captures(["0", "2"].map { CaptureItem(fileName: $0) }))
-      try await Task.sleep(for: Pointer.rest)
-      #expect(try list.lit(2) == ([1], [1]))
+      try await list.rest()
+      try await list.expectLit([1], trash: [1], of: 2)
       list.desk.host.send(PillTests.shots(1))
-      try await Task.sleep(for: Pointer.rest)
-      #expect(try list.lit(1) == ([], []))
+      try await list.rest()
+      try await list.expectLit([], of: 1)
     }
 
     @Test func `from the release on the lit row stays as it is`() async throws {
-      let list = try await OpenList(rows: 3)
-      try await list.move(to: list.trash(0))
+      let list = try OpenList(rows: 3)
+      try list.move(to: list.trash(0))
+      try await list.expectLit([0], trash: [0], of: 3)
       list.desk.host.show(.transcribing)
       #expect(try list.lit(3) == ([0], [0]))
-      try await list.move(to: list.text(2))
-      #expect(try list.lit(3) == ([0], [0]))
-      try await list.move(to: CGPoint(x: 5, y: 5))
-      #expect(try list.lit(3) == ([0], [0]))
+      for point in [list.text(2), CGPoint(x: 5, y: 5)] {
+        try list.move(to: point)
+        try await Task.sleep(for: Self.settled)
+        #expect(try list.lit(3) == ([0], [0]))
+      }
     }
 
     /// How light the pill is near its left and its right end, off every glyph.
@@ -169,45 +187,49 @@ extension PillWindowTests {
     }
 
     @Test func `after the trash is clicked Keep is lit under the pointer, and Discard is not`() async throws {
-      let desk = try await Pointer.desk(Pointer.film)
+      let asked = Pointer.desk(Pointer.film + [.video(.trashPressed)])
+      let desk = Pointer.desk(Pointer.film)
       let pill = try #require(try Pointer.shapes(desk).pill)
+      let dark = try Self.ends(asked, pill)
       let trash = CGPoint(x: pill.maxX - OverlayMetrics.pillTrashWidth / 2, y: pill.midY)
       try Pointer.move(desk, to: trash)
-      try await Task.sleep(for: Self.settled)
       try Pointer.click(desk, at: trash)
-      try await Task.sleep(for: Self.settled)
-      #expect(desk.host.drawings[1]?.scene.video?.face == .discardQuestion)
-      let resting = try Self.ends(desk, pill)
+      try await PillStageRig.until("Keep alone is lit") {
+        let ends = try Self.ends(desk, pill)
+        return desk.host.drawings[1]?.scene.video?.face == .discardQuestion
+          && ends.right > dark.right + 0.03 && ends.left == dark.left
+      }
       try Pointer.move(desk, to: CGPoint(x: pill.minX + 24, y: pill.midY))
-      try await Task.sleep(for: Self.settled)
-      let onDiscard = try Self.ends(desk, pill)
+      try await PillStageRig.until("Discard alone is lit") {
+        let ends = try Self.ends(desk, pill)
+        return ends.left > dark.left + 0.03 && ends.right == dark.right
+      }
       try Pointer.move(desk, to: CGPoint(x: 5, y: 5))
-      try await Task.sleep(for: Self.settled)
-      let away = try Self.ends(desk, pill)
-      #expect(resting.right > away.right + 0.03)
-      #expect(resting.left == away.left)
-      #expect(onDiscard.left > away.left + 0.03)
-      #expect(onDiscard.right == away.right)
+      try await PillStageRig.until("neither is lit") { try Self.ends(desk, pill) == dark }
     }
 
     @Test func `the trash of the next video is dark until the pointer is on it`() async throws {
-      let desk = try await Pointer.desk(Pointer.film)
+      let desk = Pointer.desk(Pointer.film)
       let pill = try #require(try Pointer.shapes(desk).pill)
-      func rest(at x: CGFloat) async throws -> CGFloat {
+      let dark = try Self.ends(Pointer.desk(Pointer.film + [.hover(.pill)]), pill).right
+      func rest(at x: CGFloat, isLit: Bool) async throws {
         try Pointer.move(desk, to: CGPoint(x: x, y: pill.midY))
-        try await Task.sleep(for: Self.settled)
         #expect(desk.host.drawings[1]?.scene.video?.face == .controls)
-        return try Self.ends(desk, pill).right
+        try await PillStageRig.until("the trash is \(isLit ? "lit" : "dark")") {
+          let light = try Self.ends(desk, pill).right
+          return isLit ? light > dark + 0.03 : light == dark
+        }
       }
-      let lit = try await rest(at: pill.maxX - 16)
+      try await rest(at: pill.maxX - 16, isLit: true)
       desk.host.send(.video(.ended))
       try Pointer.move(desk, to: CGPoint(x: 5, y: 5))
       for event in Pointer.film { desk.host.send(event) }
       #expect(desk.host.drawings[1]?.scene.video?.face == .voice)
-      try await Task.sleep(for: Pointer.rest)
-      let dark = try await rest(at: pill.minX + 24)
-      #expect(lit > dark + 0.03)
-      #expect(try await rest(at: pill.maxX - 16) == lit)
+      try await PillStageRig.until("the pill is at rest") { try desk.isAtRest(on: Desk.notch) }
+      try await rest(at: pill.minX + 24, isLit: false)
+      try await Task.sleep(for: Self.settled)
+      #expect(try Self.ends(desk, pill).right == dark)
+      try await rest(at: pill.maxX - 16, isLit: true)
     }
   }
 }
