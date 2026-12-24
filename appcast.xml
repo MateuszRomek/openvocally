@@ -6,6 +6,25 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>OpenVocally</title>
         <item>
+            <title>1.4</title>
+            <pubDate>Thu, 24 Dec 2026 11:07:04 +0100</pubDate>
+            <sparkle:version>10</sparkle:version>
+            <sparkle:shortVersionString>1.4</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description sparkle:format="markdown"><![CDATA[## OpenVocally 1.4
+
+**A new dictation pill.** One small pill now shows your dictation, in place of the wide strip at the notch. It flows out of the notch, the Dynamic Island or the top edge of the display you point at. It follows your voice while you speak and ends in a checkmark when the text is pasted.
+
+**Screenshots and videos in the same pill.** A drop beside it counts your captures. Point at the drop to see the list and remove any of them before you paste. While a video records, point at the pill to stop or discard it.
+
+**Improvements**
+- Dictation gets more priority, so other busy apps delay your text less.
+- With Reduce Motion the pill fades instead of moving. With Increase Contrast it has a stronger outline.
+]]></description>
+            <enclosure url="https://github.com/MateuszRomek/openvocally/releases/download/v1.4/OpenVocally-1.4.zip" length="11981490" type="application/octet-stream" sparkle:edSignature="yMkKIfbB9UhTW4mutbABtWq5mPtXRiC01LQo32uH/zWHGeDLQ30JkNyuW69hfQQC/dXLfvE+0y7r6JD6QkURDg=="/>
+        </item>
+        <item>
             <title>1.3</title>
             <pubDate>Tue, 22 Dec 2026 21:41:15 +0100</pubDate>
             <sparkle:version>9</sparkle:version>
@@ -138,6 +157,6 @@ Requires a Mac with Apple Silicon and macOS 15 or newer.
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: w8N14s164KGb3/az9jG0e8NbsRsrBOb3G+bB44pl+usGZiU+cflSTGjd0vhWIdNUU4tnJKuAArGc3ivIHQUYCw==
-length: 10255
+edSignature: hBmo3LZfE6XFiO5V7hJQ51Z9sgqY7dkTVuQykmTxKsROJQi5NcNwZJa33BC3ELU7m+93Bb4CKBi+suvY47vbBQ==
+length: 11743
 -->
