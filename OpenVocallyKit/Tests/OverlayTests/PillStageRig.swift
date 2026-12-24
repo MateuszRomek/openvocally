@@ -13,6 +13,7 @@ import Testing
     private(set) var drawing = PillDrawing.hidden
     let meter = VoiceMeter()
     private var core = PillCore()
+    private var tick: Task<Void, Never>?
 
     init() {
       _ = core.send(.displays(withMenuBar: [DisplayID(rawValue: 0)]), at: .now())
@@ -20,8 +21,19 @@ import Testing
     }
 
     func send(_ event: PillEvent) {
+      defer { scheduleTick() }
       guard let frame = core.send(event, at: .now()).frames[DisplayID(rawValue: 0)] else { return }
       drawing = PillDrawing(frame, after: drawing)
+    }
+
+    private func scheduleTick() {
+      tick?.cancel()
+      tick = core.nextDeadline.map { deadline in
+        Task { [weak self] in
+          try? await Task.sleep(for: max(.zero, deadline.duration(since: .now())))
+          if !Task.isCancelled { self?.send(.tick) }
+        }
+      }
     }
 
     func view(reduceMotion: Bool) -> some View {

@@ -9,12 +9,14 @@ import SwiftUI
 struct VoiceMark: View {
   enum Phase: Equatable {
     case listening, working
+    /// Still working, long enough to say so.
+    case waiting
     case leaving
 
-    init(_ voice: Voice) {
+    init(_ voice: Voice, isWaitLong: Bool) {
       switch voice {
       case .starting, .connecting, .recording: self = .listening
-      case .transcribing, .pasting: self = .working
+      case .transcribing, .pasting: self = isWaitLong ? .waiting : .working
       }
     }
   }
@@ -23,8 +25,6 @@ struct VoiceMark: View {
   let isStill: Bool
   @Environment(VoiceMeter.self) private var meter
   @State private var follower = VoiceFollower()
-  @State private var isWaitLong = false
-  @Environment(\.isSwappedOut) private var isSwappedOut
 
   nonisolated static let count = 9
   static let barWidth: CGFloat = 3
@@ -37,8 +37,8 @@ struct VoiceMark: View {
       if isStill {
         // Bars that never move say "working" by dimming.
         VoiceBars(heights: Self.stillHeights)
-          .opacity(phase == .working ? OverlayMetrics.pillStillWorking : 1)
-      } else if isWaitLong, phase != .listening {
+          .opacity(phase == .working || phase == .waiting ? OverlayMetrics.pillStillWorking : 1)
+      } else if phase == .waiting {
         VoiceSweep(held: follower.heights)
       } else {
         TimelineView(.animation(minimumInterval: Self.interval, paused: phase == .working)) { context in
@@ -48,15 +48,7 @@ struct VoiceMark: View {
     }
     .frame(width: OverlayMetrics.pillMark.width, height: OverlayMetrics.pillMark.height)
     .accessibilityHidden(true)
-    .task(id: isWaiting) {
-      guard isWaiting else { return }
-      try? await Task.sleep(for: OverlayMetrics.pillWorkDelay)
-      if !Task.isCancelled { isWaitLong = true }
-    }
-    .onChange(of: phase) { if phase != .leaving { isWaitLong = false } }
   }
-
-  private var isWaiting: Bool { phase == .working && !isStill && !isSwappedOut }
 
   static func strength(_ value: Double) -> Double { (1 + min(1, value * 1.8)) / 2 }
 
@@ -142,7 +134,7 @@ struct VoiceTrace {
 
   /// Working hears nothing and stands still. What comes after goes on from the bars it held.
   mutating func advance(to date: Date, level: Double, phase: VoiceMark.Phase) {
-    guard phase != .working else {
+    guard phase != .working, phase != .waiting else {
       isHeld = true
       return
     }

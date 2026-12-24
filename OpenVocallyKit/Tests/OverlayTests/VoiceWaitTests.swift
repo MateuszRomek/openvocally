@@ -78,7 +78,7 @@ extension PillWindowTests {
           try await Task.sleep(for: .milliseconds(10))
           let (drawn, sweep) = (desk.drawn, Self.sweep(in: desk.window))
           let image = looks == 0 ? try PillStageRig.capture(desk.window) : nil
-          guard desk.sinceRelease < OverlayMetrics.pillWorkDelay else { break }
+          guard desk.sinceRelease < PillCore.longWaitDelay else { break }
           #expect(drawn.isEmpty)
           #expect(sweep == nil)
           if let image { #expect(Self.pixels(image) == Self.pixels(last.image)) }
@@ -125,7 +125,7 @@ extension PillWindowTests {
         while true {
           try await Task.sleep(for: .milliseconds(20))
           let next = Self.pixels(try PillStageRig.capture(desk.window))
-          guard .now - release < OverlayMetrics.pillWorkDelay else { break }
+          guard .now - release < PillCore.longWaitDelay else { break }
           #expect(next == first, "\(Self.held[index].name) after \(ContinuousClock.now - release)")
           looks += 1
         }
@@ -138,7 +138,7 @@ extension PillWindowTests {
       defer { desk.window.close() }
       _ = try await desk.release()
       let sweep = try await desk.waitForSweep()
-      #expect(desk.sinceRelease >= OverlayMetrics.pillWorkDelay)
+      #expect(desk.sinceRelease >= PillCore.longWaitDelay)
       let shown = try #require(sweep.bars[4].presentation()).opacity
       try await Task.sleep(for: .milliseconds(200))
       #expect(sweep.bars[4].presentation()?.opacity != shown)
@@ -164,29 +164,6 @@ extension PillWindowTests {
       }
       #expect(crests == crests.sorted())
       #expect(Set(crests).count == VoiceMark.count)
-    }
-
-    @Test func `a mark that is fading out when its delay ends never starts the sweep`() async throws {
-      try await Self.untilSeen(1) {
-        let desk = Desk()
-        defer { desk.window.close() }
-        _ = try await desk.release()
-        try await Task.sleep(for: OverlayMetrics.pillWorkDelay - .milliseconds(100))
-        desk.player.send(.dictation(.complete))
-        // The check has to be on screen before the delay ends, not only sent.
-        _ = try PillStageRig.capture(desk.window)
-        guard desk.sinceRelease < OverlayMetrics.pillWorkDelay else { return 0 }
-        var looks = 0
-        while desk.sinceRelease < OverlayMetrics.pillWorkDelay + .milliseconds(400) {
-          #expect(Self.sweep(in: desk.window) == nil)
-          looks += 1
-          try await Task.sleep(for: .milliseconds(10))
-        }
-        desk.player.send(.dictation(.idle))
-        try await Task.sleep(for: .milliseconds(400))
-        #expect(desk.drawn.isEmpty)
-        return looks
-      }
     }
 
     @Test(arguments: [false, true])
@@ -227,7 +204,7 @@ extension PillWindowTests {
         var looks = 0
         while true {
           let sweep = Self.sweep(in: desk.window)
-          guard desk.sinceRelease < OverlayMetrics.pillWorkDelay else { break }
+          guard desk.sinceRelease < PillCore.longWaitDelay else { break }
           #expect(sweep == nil, "after \(desk.sinceRelease)")
           looks += 1
           try await Task.sleep(for: .milliseconds(10))
@@ -244,7 +221,7 @@ extension PillWindowTests {
       try await Task.sleep(for: .milliseconds(300))
       desk.drawn = []
       desk.player.send(.dictation(.transcribing))
-      try await Task.sleep(for: OverlayMetrics.pillWorkDelay + .milliseconds(200))
+      try await Task.sleep(for: PillCore.longWaitDelay + .milliseconds(200))
       #expect(Self.sweep(in: desk.window) == nil)
       #expect(desk.drawn.isEmpty)
       let light = PillFitTests.brightestVoice(try PillStageRig.capture(desk.window))

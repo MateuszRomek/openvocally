@@ -14,6 +14,7 @@ extension PillInputs {
       if isLive, hover?.target == target { hover?.endsAt = now.advanced(by: PillCore.hoverGrace) }
     case .tick:
       if let deadline = connectingDeadline, now >= deadline { dictation?.voice = .connecting }
+      if let deadline = longWaitDeadline, now >= deadline { dictation?.isWaitLong = true }
       if let end = hover?.endsAt, now >= end { hover = nil }
     }
     // A shape with nothing to press, or one that goes away under the pointer, reports no exit.
@@ -29,11 +30,17 @@ extension PillInputs {
     return startedAt.advanced(by: PillCore.connectingDelay)
   }
 
+  var longWaitDeadline: HostTime? {
+    guard let dictation, !dictation.isWaitLong else { return nil }
+    return dictation.releasedAt?.advanced(by: PillCore.longWaitDelay)
+  }
+
   var scene: PillScene {
     if let dictation {
       return PillScene(
         lead: .voice(dictation.voice), video: dictation.videoFace(isHovered: hover?.target == .pill),
-        drop: CaptureDrop(dictation.captures, isListOpen: hover?.target == .drop))
+        drop: CaptureDrop(dictation.captures, isListOpen: hover?.target == .drop),
+        isWaitLong: dictation.isWaitLong)
     }
     if let notice { return PillScene(lead: .notice(notice)) }
     if let flash { return PillScene(lead: .flash(flash)) }
@@ -83,6 +90,8 @@ extension PillInputs {
     }
     next.voice = voice
     next.startedAt = nil
+    next.releasedAt = voice.isLive ? nil : next.releasedAt ?? now
+    if voice.isLive { next.isWaitLong = false }
     dictation = next
     if !voice.isLive { hover?.endsAt = nil }
   }

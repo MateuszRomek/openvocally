@@ -6,6 +6,9 @@ struct DictationInput: Sendable, Equatable {
   var voice: Voice
   /// Set while `voice` is `.starting` or `.connecting`, to time the connecting deadline.
   var startedAt: HostTime?
+  /// Set from the release on, to time the long wait.
+  var releasedAt: HostTime?
+  var isWaitLong = false
   /// When speech was last heard, or when recording began.
   var heardAt: HostTime?
   var isQuiet = false

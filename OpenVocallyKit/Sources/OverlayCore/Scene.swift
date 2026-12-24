@@ -78,11 +78,14 @@ package struct PillScene: Sendable, Equatable {
   package let video: VideoScene?
   /// Only while the pill shows a voice.
   package let drop: CaptureDrop?
+  /// The text is not there `PillCore.longWaitDelay` after the release.
+  package let isWaitLong: Bool
 
-  init(lead: PillLead?, video: VideoScene? = nil, drop: CaptureDrop? = nil) {
+  init(lead: PillLead?, video: VideoScene? = nil, drop: CaptureDrop? = nil, isWaitLong: Bool = false) {
     self.lead = lead
     self.video = video
     self.drop = drop
+    self.isWaitLong = isWaitLong
   }
 
   package static let hidden = PillScene(lead: nil)

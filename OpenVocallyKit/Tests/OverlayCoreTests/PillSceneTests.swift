@@ -83,15 +83,38 @@ struct PillSceneTests {
   @Test func `from the release to the paste nothing changes the drop`() {
     var rig = Self.dictating(.captures(Self.shots(2)), .hover(.drop), .leave(.drop))
     rig.send(.dictation(.transcribing), after: .milliseconds(100))
-    let released = (rig.scene, rig.frames.count)
-    #expect(released.0.drop?.isListOpen == true)
+    let released = rig.scene
+    #expect(released.drop?.isListOpen == true)
     rig.wait(.seconds(1))
     for event in [.captures(Self.shots(3)), .leave(.drop), .hover(.pill), .captures([])] as [PillEvent] {
       rig.send(event, after: .milliseconds(50))
     }
     rig.wait(.seconds(1))
-    #expect(rig.scene == released.0)
-    #expect(rig.frames.count == released.1)
+    #expect(rig.scene.drop == released.drop)
+    #expect(rig.scene.lead == released.lead)
+  }
+
+  @Test func `a wait is long 300 ms after the release, until the text or a new press`() {
+    var rig = Self.dictating(.dictation(.stopping))
+    rig.send(.dictation(.transcribing), after: .milliseconds(200))
+    rig.wait(.milliseconds(99))
+    #expect(!rig.scene.isWaitLong)
+    rig.wait(.milliseconds(1))
+    #expect(rig.scene.isWaitLong)
+    rig.send(.dictation(.pasting))
+    #expect(rig.scene.isWaitLong)
+    var pressed = rig
+    pressed.send(Self.press)
+    #expect(pressed.scene == PillScene(lead: .voice(.starting)))
+    rig.send(.dictation(.complete))
+    #expect(rig.scene == PillScene(lead: .flash(.pasted)))
+  }
+
+  @Test func `text that comes in time never makes the wait long`() {
+    var rig = Self.dictating(.dictation(.transcribing))
+    rig.send(.dictation(.complete), after: .milliseconds(299))
+    rig.wait(.seconds(1))
+    #expect(!rig.frames.contains { $0.scene.isWaitLong })
   }
 
   @Test func `a pointer that leaves during the wait does not hover the next dictation`() {

@@ -8,6 +8,9 @@ package struct PillCore: Sendable {
   package static let silenceDelay: Duration = .milliseconds(800)
   /// Of the voice's loudness. A room that swings by 6 dB reads up to 0.20.
   package static let speechThreshold: Float = 0.22
+  /// How long the pill holds still after the release. A short dictation pastes in 150 to 250 ms, before
+  /// any wave starts. A model that takes up to 500 ms still shows it works.
+  package static let longWaitDelay: Duration = .milliseconds(300)
   /// How long a hover outlasts the pointer, so a slip off the edge closes nothing.
   package static let hoverGrace: Duration = .milliseconds(160)
 
@@ -35,7 +38,7 @@ package struct PillCore: Sendable {
 
   /// When the next `.tick` is due, or nil when nothing waits on time.
   package var nextDeadline: HostTime? {
-    [inputs.connectingDeadline, inputs.hover?.endsAt].compactMap(\.self).min()
+    [inputs.connectingDeadline, inputs.longWaitDeadline, inputs.hover?.endsAt].compactMap(\.self).min()
   }
 
   /// Applies `event` and returns the frames to show.

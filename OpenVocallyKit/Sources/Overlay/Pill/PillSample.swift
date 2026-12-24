@@ -52,6 +52,7 @@ extension PillSample {
     recording,
     PillSample(id: "Connecting", events: press + [.tick]),
     PillSample(id: "Transcribing", events: records + [.dictation(.transcribing)]),
+    PillSample(id: "Transcribing, long wait", events: records + [.dictation(.transcribing), .tick]),
     PillSample(id: "Pasted", events: records + [.dictation(.complete)]),
   ]
 

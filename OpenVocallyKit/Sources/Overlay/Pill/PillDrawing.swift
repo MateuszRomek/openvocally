@@ -56,7 +56,7 @@ enum PillContent: Equatable {
       switch scene.lead {
       case nil: previous.content?.leaving
       case .voice(.connecting) where scene.video == nil: .connecting
-      case .voice(let voice): .voice(VoiceMark.Phase(voice), scene.video)
+      case .voice(let voice): .voice(VoiceMark.Phase(voice, isWaitLong: scene.isWaitLong), scene.video)
       case .flash: .check
       case .notice(let notice): .notice(notice.alert(now: now, hostNow: hostNow))
       }
@@ -87,7 +87,12 @@ enum PillContent: Equatable {
 
 extension PillContent {
   fileprivate var leaving: PillContent {
-    if case .voice = self { .voice(.leaving, nil) } else { self }
+    switch self {
+    // The wave goes on until it is out of sight.
+    case .voice(.waiting, _): .voice(.waiting, nil)
+    case .voice: .voice(.leaving, nil)
+    default: self
+    }
   }
 
   @MainActor fileprivate var restingWidth: CGFloat {

@@ -66,8 +66,6 @@ extension EnvironmentValues {
   /// The pill's width at this moment, nil where it never moves. It also reaches a content on its
   /// way out, which gets no new values any other way.
   @Entry var pillWidth: CGFloat?
-  /// Whether `PillSwap` is taking this content away.
-  @Entry var isSwappedOut = false
 }
 
 /// Keeps a content, side padding included, inside a pill that is narrower than it.
@@ -115,7 +113,6 @@ struct PillSwap: Transition {
       .opacity(phase.isIdentity ? 1 : 0)
       .blur(radius: phase.isIdentity ? 0 : Self.blur)
       .scaleEffect(phase.isIdentity ? 1 : Self.scale)
-      .environment(\.isSwappedOut, phase == .didDisappear)
   }
 }
 
