@@ -6,12 +6,14 @@ import Testing
 @testable import Overlay
 @testable import OverlayCore
 
-/// Suites that time a window's drawing. One at a time, because each needs the main actor on time.
-@Suite(.serialized) enum PillWindowTests {}
+/// Suites that draw in windows. They run side by side, so no test may count on the main actor being on
+/// time: wait for a condition with `PillStageRig.until`. Inside a suite one test runs at a time, which
+/// keeps the number of open windows small.
+@Suite enum PillWindowTests {}
 
 extension PillWindowTests {
   /// The pill and the drop halfway through a move, where what they hold must still fit.
-  @MainActor struct PillFitTests {
+  @MainActor @Suite(.serialized) struct PillFitTests {
     struct Ink {
       var columns: ClosedRange<Int>?
       var brightest = 0.0
@@ -124,22 +126,30 @@ extension PillWindowTests {
     }
 
     @Test func `a press during the exit shows the voice at full opacity in its first frame`() async throws {
-      let player = PillStageRig.Player()
-      let window = PillStageRig.window(player.view(reduceMotion: false), appearance: .darkAqua)
-      defer { window.close() }
-      for event in Self.failed { player.send(event) }
-      try await Task.sleep(for: .milliseconds(700))
-      player.send(.dictation(.idle))
-      try await Task.sleep(for: .milliseconds(60))
-      player.send(PillTests.press)
-      var voice = (brightest: 0.0, rows: 0)
-      // The edge can still cut the pill to a sliver of the voice, whose one row is half lit.
-      for _ in 0..<40 where voice.rows < 3 {
-        try await Task.sleep(for: .milliseconds(10))
-        voice = try Self.litVoice(PillStageRig.capture(window))
+      // The content is dimmed after 2 pt of the exit, and after 20 the edge cuts the voice. A busy
+      // machine can draw no frame in between, so another attempt follows.
+      try await PillStageRig.until("a press came during the exit") {
+        let player = PillStageRig.Player()
+        let window = PillStageRig.window(player.view(reduceMotion: false), appearance: .darkAqua)
+        defer { window.close() }
+        PillStageRig.atRest {
+          for event in Self.failed { player.send(event) }
+          window.contentView?.layoutSubtreeIfNeeded()
+        }
+        let rest = try #require(player.shapes[.notch]?.pill).maxY
+        player.send(.dictation(.idle))
+        var left = 0.0
+        try await PillStageRig.until("the exit is under way") {
+          left = rest - (player.shapes[.notch]?.pill?.maxY ?? 0)
+          return left >= 2
+        }
+        guard left < 20 else { return false }
+        player.send(PillTests.press)
+        let voice = try Self.litVoice(PillStageRig.capture(window))
+        #expect(voice.rows >= 3)
+        #expect(voice.brightest > 0.9)
+        return true
       }
-      #expect(voice.rows >= 3)
-      #expect(voice.brightest > 0.9)
     }
 
     /// The brightest pixel under the simulated notch, wherever the pill is by then, 0 without a voice.

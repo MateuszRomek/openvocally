@@ -23,10 +23,9 @@ struct DripTests {
     private static let scale = 2
     private static let columns = Int(size.width) * scale
     private static let rows = Int(size.height) * scale
-    private static let far = 1000
 
-    /// From each cell to the nearest ink in its column, 0 in the ink.
-    private let distances: [Int]
+    /// Above 127 in the ink.
+    private let pixels: [UInt8]
 
     /// `ink` shows only below `clip`, `housing` everywhere.
     init(housing: Path, ink: [Path], below clip: CGFloat, origin: CGFloat) {
@@ -49,46 +48,60 @@ struct DripTests {
           context.fillPath()
         }
       }
-      distances = pixels.withUnsafeBufferPointer { pixels in
-        [Int](unsafeUninitializedCapacity: pixels.count) { cells, count in
-          count = pixels.count
-          for column in 0..<Self.columns {
-            var last = -Self.far
-            for row in 0..<Self.rows {
-              let cell = row * Self.columns + column
-              if pixels[cell] > 127 { last = row }
-              cells[cell] = row - last
-            }
-            last = 2 * Self.far
-            for row in (0..<Self.rows).reversed() {
-              let cell = row * Self.columns + column
-              if cells[cell] == 0 { last = row }
-              cells[cell] = min(cells[cell], last - row)
-            }
-          }
-        }
-      }
+      self.pixels = pixels
     }
 
     /// How far the farthest point that appeared or vanished lies from the other outline.
     func change(to next: Silhouette) -> CGFloat { max(reach(beyond: next), next.reach(beyond: self)) }
 
     private func reach(beyond other: Silhouette) -> CGFloat {
-      var farthest = 0
-      for cell in distances.indices where distances[cell] == 0 && other.distances[cell] > 0 {
-        let column = cell % Self.columns
-        var nearest = other.distances[cell] * other.distances[cell]
-        var step = 1
-        while step * step < nearest {
-          for side in [-step, step] where (0..<Self.columns).contains(column + side) {
-            let distance = other.distances[cell + side]
-            nearest = min(nearest, distance * distance + step * step)
+      pixels.withUnsafeBufferPointer { own in
+        other.pixels.withUnsafeBufferPointer { others in
+          guard let ownStart = own.baseAddress, let otherStart = others.baseAddress else { return 0 }
+          var farthest = 0
+          for row in 0..<Self.rows {
+            let start = row * Self.columns
+            // Two frames differ in few rows, and only there can a cell be new.
+            guard memcmp(ownStart + start, otherStart + start, Self.columns) != 0 else { continue }
+            var cell = start
+            while cell < start + Self.columns {
+              if own[cell] > 127, others[cell] <= 127 {
+                farthest = Self.nearest(to: cell - start, row, in: others, atLeast: farthest)
+              }
+              cell += 1
+            }
           }
-          step += 1
+          return sqrt(CGFloat(farthest)) / CGFloat(Self.scale)
         }
-        farthest = max(farthest, nearest)
       }
-      return sqrt(CGFloat(farthest)) / CGFloat(Self.scale)
+    }
+
+    /// The squared distance from a cell to the nearest ink, or `floor` as soon as it cannot be more.
+    private static func nearest(
+      to column: Int, _ row: Int, in pixels: UnsafeBufferPointer<UInt8>, atLeast floor: Int
+    ) -> Int {
+      let cell = row * columns + column
+      var nearest = columns * columns + rows * rows
+      var across = 0
+      while across < columns, across * across < nearest {
+        let hasLeft = across <= column
+        let hasRight = column + across < columns
+        var down = 0
+        while down < rows, down * down + across * across < nearest {
+          let up = cell - down * columns
+          let low = cell + down * columns
+          if (row >= down && (hasLeft && pixels[up - across] > 127 || hasRight && pixels[up + across] > 127))
+            || (row + down < rows
+              && (hasLeft && pixels[low - across] > 127 || hasRight && pixels[low + across] > 127))
+          {
+            nearest = down * down + across * across
+          }
+          down += 1
+        }
+        guard nearest > floor else { return floor }
+        across += 1
+      }
+      return nearest
     }
   }
 

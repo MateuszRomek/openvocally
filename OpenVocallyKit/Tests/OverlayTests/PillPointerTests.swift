@@ -8,22 +8,23 @@ import Testing
 extension PillWindowTests {
   /// The real host on displays far outside the desktop, with a pointer that only these tests move.
   /// Clicks go straight to the panel, so nothing is posted to the system.
-  @MainActor struct PillPointerTests {
+  @MainActor @Suite(.serialized) struct PillPointerTests {
     typealias Desk = PillHostTests.Desk
 
     static let recording = PillEvent.dictation(.recording(.toggle))
     static let film: [PillEvent] = [.video(.picked), .video(.started(firstFrameAt: .now))]
     static let displays = [Desk.notch, Desk.island, Desk.bare]
-    static let rest = Duration.milliseconds(900)
 
+    /// A recording that has taken `events`, with its pill at rest.
     static func desk(
       on display: OverlayDisplay = Desk.notch, reduceMotion: Bool = false, _ events: [PillEvent]
-    ) async throws -> Desk {
+    ) -> Desk {
       let desk = Desk(reduceMotion: reduceMotion)
       desk.point(at: display)
-      desk.host.show(.recording(.toggle))
-      for event in events { desk.host.send(event) }
-      try await Task.sleep(for: rest)
+      PillStageRig.atRest {
+        desk.host.show(.recording(.toggle))
+        for event in events { desk.host.send(event) }
+      }
       return desk
     }
 
@@ -53,21 +54,16 @@ extension PillWindowTests {
     }
 
     @Test(arguments: [0, 1, 2], [false, true])
-    func `a panel takes the pointer on the drawn shapes alone`(display index: Int, reduceMotion: Bool)
-      async throws
+    func `a panel takes the pointer on the drawn shapes alone`(display index: Int, reduceMotion: Bool) throws
     {
       let display = Self.displays[index]
-      let desk = Desk(reduceMotion: reduceMotion)
-      desk.point(at: display)
-      desk.host.show(.recording(.toggle))
-      for event in [PillTests.shots(3)] + Self.film { desk.host.send(event) }
-      try await Task.sleep(for: Self.rest)
+      let desk = Self.desk(on: display, reduceMotion: reduceMotion, [PillTests.shots(3)] + Self.film)
       let panel = try #require(desk.host.windows[display.id])
       let shapes = try Self.shapes(desk, on: display)
       let pill = try #require(shapes.pill)
       let drop = try #require(shapes.drop)
       func takes(_ point: CGPoint) throws -> Bool {
-        try Self.move(desk, to: point, on: display)
+        try PillStageRig.atRest { try Self.move(desk, to: point, on: display) }
         let inView = CGPoint(x: point.x, y: panel.frame.height - point.y)
         #expect((panel.contentView?.hitTest(inView) != nil) == !panel.ignoresMouseEvents)
         return !panel.ignoresMouseEvents
@@ -82,7 +78,6 @@ extension PillWindowTests {
       #expect(try takes(CGPoint(x: pill.midX, y: pill.midY)))
       #expect(try !takes(CGPoint(x: 5, y: 5)))
       #expect(try takes(CGPoint(x: drop.midX, y: drop.midY)))
-      try await Task.sleep(for: Self.rest)
       let list = try #require(try Self.shapes(desk, on: display).drop)
       #expect(list.width > 100)
       #expect(try takes(CGPoint(x: list.maxX - 20, y: list.midY)))
@@ -97,55 +92,53 @@ extension PillWindowTests {
     func `a panel follows its shapes while they move under a resting pointer`(display index: Int) async throws
     {
       let display = Self.displays[index]
-      let desk = try await Self.desk(on: display, [PillTests.shots(1)])
+      let desk = Self.desk(on: display, [PillTests.shots(1)])
       let drop = try #require(try Self.shapes(desk, on: display).drop)
       let panel = try #require(desk.host.windows[display.id])
       let middle = CGPoint(x: drop.midX, y: drop.midY)
-      var seen: Set<Bool> = []
-      func watch() async throws {
-        for _ in 0..<45 {
-          try await Task.sleep(for: .milliseconds(10))
+      func watch(until end: Bool) async throws {
+        try await PillStageRig.until("the drop is \(end ? "back" : "gone")") {
           let isOn = try Self.shapes(desk, on: display).target(at: middle) != nil
           #expect(panel.ignoresMouseEvents == !isOn)
-          seen.insert(isOn)
+          return try isOn == end && Self.shapes(desk, on: display) == desk.restingShapes(on: display)
         }
       }
       try Self.move(desk, to: middle, on: display)
       desk.host.send(PillTests.shots(0))
       desk.host.send(Self.film[0])
       desk.host.send(Self.film[1])
-      try await watch()
+      try await watch(until: false)
       desk.host.send(PillTests.shots(1))
-      try await watch()
-      #expect(seen == [true, false])
+      try await watch(until: true)
     }
 
     @Test func `the pointer opens the list and closes it, without a click`() async throws {
-      let desk = try await Self.desk([PillTests.shots(2)])
+      let desk = Self.desk([PillTests.shots(2)])
       let drop = try #require(try Self.shapes(desk).drop)
       try Self.move(desk, to: CGPoint(x: drop.midX, y: drop.midY))
       #expect(desk.host.drawings[1]?.scene.drop?.isListOpen == true)
       try Self.move(desk, to: CGPoint(x: 5, y: 5))
-      // A busy machine runs the timer late, so the end of the grace has no upper bound here.
-      for _ in 0..<200 where desk.host.drawings[1]?.scene.drop?.isListOpen == true {
-        try await Task.sleep(for: .milliseconds(10))
+      try await PillStageRig.until("the list closes") {
+        desk.host.drawings[1]?.scene.drop?.isListOpen == false
       }
-      #expect(desk.host.drawings[1]?.scene.drop?.isListOpen == false)
     }
 
     @Test func `the pointer is noticed without a mouse event within a few hundredths of a second`()
       async throws
     {
-      let desk = try await Self.desk([PillTests.shots(2)])
+      let desk = Self.desk([PillTests.shots(2)])
       let drop = try #require(try Self.shapes(desk).drop)
       let frame = try #require(desk.host.windows[1]).frame
       desk.pointer = CGPoint(x: frame.minX + drop.midX, y: frame.maxY - drop.midY)
-      try await Task.sleep(for: .milliseconds(400))
+      // Turns of the main actor, not a time: when it is held up, the watch falls behind just as far.
+      for _ in 0..<40 where desk.host.drawings[1]?.scene.drop?.isListOpen == false {
+        try await Task.sleep(for: .milliseconds(10))
+      }
       #expect(desk.host.drawings[1]?.scene.drop?.isListOpen == true)
     }
 
     @Test func `a drag that crosses the pill stays with its own window`() async throws {
-      let desk = try await Self.desk([PillTests.shots(2)] + Self.film)
+      let desk = Self.desk([PillTests.shots(2)] + Self.film)
       let pill = try #require(try Self.shapes(desk).pill)
       desk.isPressed = true
       try Self.move(desk, to: CGPoint(x: pill.midX, y: pill.midY))
@@ -158,27 +151,25 @@ extension PillWindowTests {
     }
 
     @Test func `clicks reach Stop, the trash, Keep and Discard`() async throws {
-      let desk = try await Self.desk(Self.film)
+      let desk = Self.desk(Self.film)
       var requests: [CaptureRequest] = []
       desk.host.onCaptureRequest = { requests.append($0) }
       let pill = try #require(try Self.shapes(desk).pill)
       let trash = CGPoint(x: pill.maxX - OverlayMetrics.pillTrashWidth / 2, y: pill.midY)
       let left = CGPoint(x: pill.minX + 24, y: pill.midY)
       var face: VideoScene.Face? { desk.host.drawings[1]?.scene.video?.face }
-      func click(_ point: CGPoint) async throws {
-        try Self.click(desk, at: point)
-        try await Task.sleep(for: .milliseconds(100))
-      }
       try Self.move(desk, to: left)
-      try await click(left)
+      try Self.click(desk, at: left)
+      try await PillStageRig.until("Stop is heard") { requests == [.stopVideo] }
+      try Self.click(desk, at: trash)
+      try await PillStageRig.until("the trash asks") { face == .discardQuestion }
       #expect(requests == [.stopVideo])
-      try await click(trash)
-      #expect(face == .discardQuestion)
-      #expect(requests == [.stopVideo])
-      try await click(trash)
-      #expect(face == .controls)
-      try await click(trash)
-      try await click(left)
+      try Self.click(desk, at: trash)
+      try await PillStageRig.until("Keep is heard") { face == .controls }
+      try Self.click(desk, at: trash)
+      try await PillStageRig.until("the trash asks again") { face == .discardQuestion }
+      try Self.click(desk, at: left)
+      try await PillStageRig.until("Discard is heard") { requests.count > 1 }
       #expect(requests == [.stopVideo, .discardVideo])
       #expect(desk.host.windows[1]?.isKeyWindow == false)
     }
@@ -195,7 +186,7 @@ extension PillWindowTests {
       index: Int, reduceMotion: Bool
     ) async throws {
       let (events, end) = Self.lastPresses[index]
-      let desk = try await Self.desk(reduceMotion: reduceMotion, events)
+      let desk = Self.desk(reduceMotion: reduceMotion, events)
       let panel = try #require(desk.host.windows[1])
       let shapes = try Self.shapes(desk)
       let under = try #require(end == .video(.ended) ? shapes.pill : shapes.drop)
@@ -212,7 +203,7 @@ extension PillWindowTests {
       async throws
     {
       for isReleased in [false, true] {
-        let desk = try await Self.desk(Self.film)
+        let desk = Self.desk(Self.film)
         let panel = try #require(desk.host.windows[1])
         let pill = try #require(try Self.shapes(desk).pill)
         try Self.move(desk, to: CGPoint(x: pill.midX, y: pill.midY))
@@ -221,7 +212,7 @@ extension PillWindowTests {
         if isReleased {
           desk.host.show(.transcribing)
         } else {
-          try await Task.sleep(for: .seconds(NSEvent.doubleClickInterval) + .milliseconds(100))
+          try await PillStageRig.until("the double click is over") { panel.ignoresMouseEvents }
         }
         #expect(panel.ignoresMouseEvents)
         #expect(!desk.host.isWatchingPointer)
@@ -231,7 +222,7 @@ extension PillWindowTests {
     @Test func `a video that starts right after the last one gets its controls under a resting pointer`()
       async throws
     {
-      let desk = try await Self.desk(Self.film)
+      let desk = Self.desk(Self.film)
       let pill = try #require(try Self.shapes(desk).pill)
       try Self.move(desk, to: CGPoint(x: pill.midX, y: pill.midY))
       desk.host.send(.video(.ended))
@@ -241,14 +232,13 @@ extension PillWindowTests {
       #expect(desk.host.windows[1]?.ignoresMouseEvents == false)
     }
 
-    @Test func `the pointer is watched only while there is something to press`() async throws {
+    @Test func `the pointer is watched only while there is something to press`() throws {
       let desk = Desk()
       #expect(!desk.host.isWatchingPointer)
-      desk.host.show(.recording(.toggle))
+      PillStageRig.atRest { desk.host.show(.recording(.toggle)) }
       #expect(!desk.host.isWatchingPointer)
-      desk.host.send(PillTests.shots(1))
+      PillStageRig.atRest { desk.host.send(PillTests.shots(1)) }
       #expect(desk.host.isWatchingPointer)
-      try await Task.sleep(for: Self.rest)
       let drop = try #require(try Self.shapes(desk).drop)
       try Self.move(desk, to: CGPoint(x: drop.midX, y: drop.midY))
       #expect(desk.host.windows[1]?.ignoresMouseEvents == false)
@@ -261,7 +251,7 @@ extension PillWindowTests {
     }
 
     @Test func `a pointer that rests on the video when it starts gets its controls`() async throws {
-      let desk = try await Self.desk([])
+      let desk = Self.desk([])
       let pill = try #require(try Self.shapes(desk).pill)
       try Self.move(desk, to: CGPoint(x: pill.midX, y: pill.midY))
       for event in Self.film { desk.host.send(event) }
@@ -284,8 +274,8 @@ extension PillWindowTests {
       let file = try Self.picture()
       defer { try? FileManager.default.removeItem(at: file) }
       func item(_ name: String) -> CaptureItem { CaptureItem(fileName: name, file: file) }
-      let desk = try await Self.desk([.captures([item("a")])])
-      #expect(Set(desk.host.images.keys) == ["a"])
+      let desk = Self.desk([.captures([item("a")])])
+      try await PillStageRig.until("the thumbnail is loaded") { Set(desk.host.images.keys) == ["a"] }
       desk.host.send(.captures([item("a"), item("b")]))
       desk.host.show(.transcribing)
       desk.host.send(.captures([item("a"), item("b"), item("c")]))
@@ -296,11 +286,12 @@ extension PillWindowTests {
     @Test func `the images go with the pill, once it is out of sight`() async throws {
       let file = try Self.picture()
       defer { try? FileManager.default.removeItem(at: file) }
-      let desk = try await Self.desk([.captures([CaptureItem(fileName: "a", file: file)])])
+      let desk = Self.desk([.captures([CaptureItem(fileName: "a", file: file)])])
+      try await PillStageRig.until("the thumbnail is loaded") { !desk.host.images.isEmpty }
       desk.host.show(.idle)
       #expect(!desk.host.images.isEmpty)
-      try await Task.sleep(for: Self.rest)
-      #expect(desk.host.images.isEmpty)
+      try await PillStageRig.until("the images are gone") { desk.host.images.isEmpty }
+      #expect(try Self.shapes(desk).drop == nil)
     }
 
     @Test(arguments: [DictationPhase.complete, .idle])
@@ -309,14 +300,13 @@ extension PillWindowTests {
     {
       let file = try Self.picture()
       defer { try? FileManager.default.removeItem(at: file) }
-      let desk = try await Self.desk([.captures([CaptureItem(fileName: "a", file: file)])])
-      #expect(!desk.host.images.isEmpty)
+      let desk = Self.desk([.captures([CaptureItem(fileName: "a", file: file)])])
+      try await PillStageRig.until("the thumbnail is loaded") { !desk.host.images.isEmpty }
       desk.host.show(.transcribing)
       desk.host.show(end)
       desk.host.show(.starting(.toggle))
       desk.host.show(.recording(.toggle))
-      try await Task.sleep(for: Self.rest)
-      #expect(desk.host.images.isEmpty)
+      try await PillStageRig.until("the images are gone") { desk.host.images.isEmpty }
     }
 
     static let underway: [(name: String, first: [PillEvent], last: PillEvent)] = [
@@ -327,7 +317,7 @@ extension PillWindowTests {
     @Test(arguments: 0..<2, [20, 60])
     func `a paste right after the release starts from what stood still`(index: Int, before: Int) async throws
     {
-      let desk = try await Self.desk(Self.underway[index].first)
+      let desk = Self.desk(Self.underway[index].first)
       desk.host.send(Self.underway[index].last)
       try await Task.sleep(for: .milliseconds(before))
       desk.host.show(.transcribing)
@@ -370,36 +360,34 @@ extension PillWindowTests {
     }
 
     @Test func `every part of the pill has a name and can be pressed`() async throws {
-      let desk = try await Self.desk([PillTests.shots(2)] + Self.film)
+      let desk = Self.desk([PillTests.shots(2)] + Self.film)
       Self.startAccessibility()
-      try await Task.sleep(for: .milliseconds(300))
       var requests: [CaptureRequest] = []
       desk.host.onCaptureRequest = { requests.append($0) }
       func labels() throws -> [(label: String, element: AnyObject)] {
         Self.elements(try #require(desk.host.windows[1]?.contentView))
       }
-      func press(_ label: String) async throws {
-        let all = try labels()
-        let found = try #require(all.last { $0.label == label }, "\(label) in \(all.map(\.label))")
+      func press(_ label: String, until isDone: () throws -> Bool) async throws {
+        try await PillStageRig.until("\(label) is there") { try labels().contains { $0.label == label } }
+        let found = try #require(try labels().last { $0.label == label })
         #expect(found.element.accessibilityPerformPress?() == true)
-        try await Task.sleep(for: .milliseconds(500))
+        try await PillStageRig.until("\(label) is done", isDone)
       }
-      try await press("2 captures")
-      #expect(desk.host.drawings[1]?.scene.drop?.isListOpen == true)
-      try await press("Remove capture 2")
-      let actions = Self.actions(try #require(desk.host.windows[1]?.contentView))
-      let close = try #require(actions.first { $0.name == "Close list" })
-      #expect(close.handler?() == true)
-      try await Task.sleep(for: PillCore.hoverGrace + .milliseconds(300))
-      #expect(desk.host.drawings[1]?.scene.drop?.isListOpen == false)
-      try await press("Stop recording")
-      #expect(requests == [.remove(fileName: "1"), .stopVideo])
+      var drawing: PillDrawing? { desk.host.drawings[1] }
+      try await press("2 captures") { drawing?.scene.drop?.isListOpen == true }
+      try await press("Remove capture 2") { requests == [.remove(fileName: "1")] }
+      var close: NSAccessibilityCustomAction?
+      try await PillStageRig.until("the list can be closed") {
+        let actions = Self.actions(try #require(desk.host.windows[1]?.contentView))
+        close = actions.first { $0.name == "Close list" }
+        return close != nil
+      }
+      #expect(close?.handler?() == true)
+      try await PillStageRig.until("the list is closed") { drawing?.scene.drop?.isListOpen == false }
+      try await press("Stop recording") { requests == [.remove(fileName: "1"), .stopVideo] }
       desk.host.send(.hover(.pill))
-      try await Task.sleep(for: .milliseconds(200))
-      try await press("Discard recording")
-      #expect(try labels().contains { $0.label == "Discard recording?" })
-      try await press("Keep recording")
-      #expect(desk.host.drawings[1]?.scene.video?.face == .controls)
+      try await press("Discard recording") { try labels().contains { $0.label == "Discard recording?" } }
+      try await press("Keep recording") { drawing?.scene.video?.face == .controls }
     }
   }
 }
