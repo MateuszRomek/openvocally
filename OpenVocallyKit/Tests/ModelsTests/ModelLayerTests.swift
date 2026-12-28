@@ -26,7 +26,7 @@ struct ModelCatalogTests {
   }
 
   @Test func `only models macOS installs have nothing to download`() {
-    #expect(ModelID.hosted.map(\.id) == [.parakeetV3, .parakeetUltra, .whisperTurbo])
+    #expect(ModelID.hosted.map(\.id) == [.parakeetV3, .parakeetUltra, .whisperTurbo, .cohereNano])
   }
 
   @Test(arguments: ModelID.allCases)
@@ -41,7 +41,7 @@ struct ModelCatalogTests {
     #expect(
       ModelID.allCases.map(\.rawValue) == [
         "parakeet-tdt-0.6b-v3-coreml", "parakeet-ultra-coreml", "large-v3-turbo",
-        "apple-dictation-transcriber", "apple-speech-transcriber",
+        "cohere-transcribe-2.0-nano-coreml", "apple-dictation-transcriber", "apple-speech-transcriber",
       ])
   }
 
@@ -53,6 +53,9 @@ struct ModelCatalogTests {
     #expect(
       folder.location(of: .whisperTurbo).path().hasSuffix("local-models/whisper/ggml-large-v3-turbo.bin")
     )
+    #expect(
+      folder.location(of: .cohereNano).path().hasSuffix(
+        "local-models/cohere/cohere-transcribe-2.0-nano-coreml/"))
   }
 }
 
@@ -106,7 +109,7 @@ struct ModelDownloaderTests {
     }
   }
 
-  @Test(arguments: [HostedModel.parakeetV3, .parakeetUltra, .whisperTurbo])
+  @Test(arguments: [HostedModel.parakeetV3, .parakeetUltra, .whisperTurbo, .cohereNano])
   func `a verified download is installed and the staging folder is gone`(model: HostedModel)
     async throws
   {

@@ -112,7 +112,7 @@ final class RuntimeLoads: Sendable {
     let without = self.library(NoSystemModels())
     await without.start()
     #expect(!without.engines.contains(.apple))
-    #expect(without.engines == [.parakeet, .whisper])
+    #expect(without.engines == [.parakeet, .whisper, .cohere])
   }
 
   @Test func `a system model is installed only in its chosen language`() async {

@@ -9,6 +9,9 @@ let parakeetStrategies: [any Strategy<ParakeetModel>.Type] = [
 let whisperStrategies: [any Strategy<WhisperModel>.Type] = [
   BatchStrategy<WhisperModel>.self, ShippingStrategy<WhisperModel>.self,
 ]
+let cohereStrategies: [any Strategy<CohereModel>.Type] = [
+  BatchStrategy<CohereModel>.self, ShippingStrategy<CohereModel>.self,
+]
 
 /// Each benchmarkable model with its loader and strategies.
 let benches: [ModelBench] = ModelID.allCases.compactMap { model in
@@ -19,6 +22,9 @@ let benches: [ModelBench] = ModelID.allCases.compactMap { model in
       ModelBench(
         model, strategies: parakeetStrategies, load: { try await ParakeetModel.load(variant, from: $0) })
     case .whisper: ModelBench(model, strategies: whisperStrategies, load: WhisperModel.load)
+    case .cohere(let variant):
+      ModelBench(
+        model, strategies: cohereStrategies, load: { try await CohereModel.load(variant, from: $0) })
     }
   case .system: nil
   }

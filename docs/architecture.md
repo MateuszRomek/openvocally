@@ -18,7 +18,7 @@ The code is split into a Swift package and a thin app target.
 | `Hotkeys` | The keyboard event tap, shortcut bindings, chords, one-key holds and double taps. |
 | `AudioCapture` | Opens the selected microphone, records 16 kHz mono audio, follows device changes, and publishes levels for the overlay. |
 | `Models` | The model catalog, pinned manifests and the downloader. |
-| `Transcription` | Installs and loads models, and runs the Parakeet, Whisper and Apple speech engines. |
+| `Transcription` | Installs and loads models, and runs the Parakeet, Whisper, Cohere and Apple speech engines. |
 | `Paste` | Writes the transcript to the clipboard, posts Command-V, and restores the clipboard. |
 | `Dictation` | `DictationPipeline`, which connects the state machine to capture, transcription, paste and storage. |
 | `Overlay` | The dictation pill, one panel per display, and the Capture key's selection overlay. |
@@ -36,7 +36,7 @@ The code is split into a Swift package and a thin app target.
 
 1. **Press.** The `Hotkeys` event tap sees the shortcut and sends a timestamped command into the pipeline.
 2. **Record.** `AudioCapture` starts recording at the press and streams levels to the overlay.
-3. **Transcribe early.** While you speak, `TranscriptionRuntime` transcribes the audio so far at each pause. Parakeet transcribes the whole recording. Whisper transcribes it in pieces of 10 to 15 seconds.
+3. **Transcribe early.** While you speak, `TranscriptionRuntime` transcribes the audio so far at each pause. Parakeet transcribes the whole recording. Whisper and Cohere transcribe it in pieces of 10 to 15 seconds.
 4. **Release.** Capture stops and returns the samples. The runtime trims the trailing quiet and reuses each early result whose input has not changed, so it only decodes what is new.
 5. **Paste.** `Paster` saves the clipboard, writes the text, posts Command-V into the frontmost app and restores the clipboard. If no text field has focus, the text stays on the clipboard for 10 seconds so you can paste it yourself.
 6. **Save.** `Storage` saves the transcript and the session, and Home and Transcripts update.
@@ -68,13 +68,14 @@ The main actor runs SwiftUI, `AppModel`, the overlay and the settings. It reads 
 
 ## Speech models
 
-Five models ship in the catalog (`OpenVocallyKit/Sources/Models/ModelCatalog.swift`):
+Six models ship in the catalog (`OpenVocallyKit/Sources/Models/ModelCatalog.swift`):
 
 - Parakeet v3 and Parakeet Ultra run on Core ML through FluidAudio.
 - Whisper Turbo runs on whisper.cpp with Metal. `make whisper` builds whisper.cpp from a pinned commit with one patch from `scripts/whisper`.
+- Cohere Transcribe 2.0 Nano runs on Core ML through FluidAudio.
 - Apple Dictation and Apple Speech run through SpeechAnalyzer on macOS 26 or newer. macOS installs their files, one set per language.
 
-`ModelID.provider` is the one switch from a model to where it comes from: `.hosted(HostedModel)` for the three models OpenVocally downloads, `.system(SystemModel)` for the two that macOS installs. Every other fact about a model, such as its engine, its install path and how it loads, derives from that value. A new model or engine fails the build at each switch that must handle it.
+`ModelID.provider` is the one switch from a model to where it comes from: `.hosted(HostedModel)` for the four models OpenVocally downloads, `.system(SystemModel)` for the two that macOS installs. Every other fact about a model, such as its engine, its install path and how it loads, derives from that value. A new model or engine fails the build at each switch that must handle it.
 
 The app downloads no hosted model until the user picks one. `ModelDownloader` fetches each file from Hugging Face at a pinned revision into a hidden folder, checks its size and SHA-256 against `ModelManifests.swift`, and then moves the model into place. `scripts/models/pin-manifests.py` generates the manifests. `ModelFolder` is the only reader of a manifest, so tests swap in small ones by building a folder with them.
 

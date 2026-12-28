@@ -29,6 +29,7 @@ body:
         - Parakeet v3
         - Parakeet Ultra
         - Whisper Turbo
+        - Cohere Transcribe 2.0 Nano
     validations:
       required: true
   - type: input

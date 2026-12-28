@@ -26,7 +26,7 @@ Hold a shortcut, speak and release. OpenVocally transcribes your speech on your 
 ## Features
 
 - **Push to talk or toggle.** Hold ⌥Space to dictate, or press ⌥D to start and again to stop. Escape cancels. Any shortcut can be a key chord. Push to talk can also be a single held key, and toggle a double tap of a modifier.
-- **Local speech models.** Choose Parakeet v3, Parakeet Ultra or Whisper Turbo. The Parakeet models detect the language on their own across 25 languages and add punctuation and capitals.
+- **Local speech models.** Choose Parakeet v3, Parakeet Ultra, Whisper Turbo or Cohere Transcribe 2.0 Nano. The Parakeet models detect the language on their own across 25 languages and add punctuation and capitals. The Cohere model does the same across 14.
 - **Pastes where you type.** The text lands in the frontmost app, and your clipboard is restored afterwards. ⌃⌥V pastes the last transcript again.
 - **Screenshots and videos while you dictate.** In a toggle dictation, press ⌥S and drag an area for a screenshot. Press ⌥S twice for a video of up to 5 minutes, and once more to stop it. The captures paste with the text and stay with the transcript. It is off until you turn it on in **Settings**.
 - **A small dictation pill.** It comes out of the notch, the Dynamic Island or the top edge of the display you point at. It shows your voice while you speak, then a checkmark when the text is pasted. A drop beside it counts your captures.
