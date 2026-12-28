@@ -17,6 +17,7 @@ public struct CohereTranscriber: Sendable {
   struct Build {
     let model: CohereAsrConfig.Model
     let decoder: CoherePipeline.DecoderVariant
+    let decoderUnits: MLComputeUnits
     let folder: String
     let files: Set<String>
   }
@@ -25,7 +26,11 @@ public struct CohereTranscriber: Sendable {
     switch variant {
     case .nano:
       Build(
-        model: .transcribe2Nano, decoder: .v5Int8, folder: "q8",
+        model: .transcribe2Nano, decoder: .v5Int8,
+        // The decoder runs one small step per token. On an M1 Pro `pl-short` took 363 ms from
+        // release to text on the CPU and 607 ms on the Neural Engine.
+        decoderUnits: .cpuOnly,
+        folder: "q8",
         files: [
           ModelNames.CohereTranscribe.encoderV3CompiledFile,
           ModelNames.CohereTranscribe.crossKVCompiledFile,
@@ -51,7 +56,7 @@ public struct CohereTranscriber: Sendable {
     do {
       let models = try await CoherePipeline.loadModels(
         encoderDir: folder, decoderDir: folder, vocabDir: folder, model: build.model,
-        decoderVariant: build.decoder, wordTimestamps: false)
+        decoderVariant: build.decoder, decoderComputeUnits: build.decoderUnits, wordTimestamps: false)
       try Task.checkCancellation()
       return CohereTranscriber(models: models)
     } catch {
