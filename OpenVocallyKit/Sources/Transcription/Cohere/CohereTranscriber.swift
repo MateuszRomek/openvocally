@@ -93,30 +93,18 @@ public struct CohereTranscriber: Sendable {
     samples + repeatElement(0, count: max(0, shortestInput - samples.count))
   }
 
-  /// Runs the encoder on one second of silence and drops the output, so the Neural Engine is
-  /// still clocked up at the release.
+  /// Transcribes one second of silence and drops the output. The encoder keeps the Neural Engine
+  /// clocked up. The decoder reads its weights back into memory: Core ML maps them from a cache
+  /// file, and after macOS drops those pages the next decode took about 300 ms longer.
   @concurrent
   public func keepWarm() async {
     do {
-      _ = try await models.encoder.prediction(from: Self.silence())
+      _ = try await pipeline.transcribe(audio: Self.padded([]), models: models, language: nil)
     } catch {
+      // The release cancels a ping that is still running.
+      guard !Task.isCancelled else { return }
       transcriptionLogger.debug("Cohere keep-warm failed: \(error.localizedDescription, privacy: .private)")
     }
-  }
-
-  /// One second of silent mel frames, padded to the fixed 35 s input every encoder call uses.
-  private static func silence() throws -> MLDictionaryFeatureProvider {
-    let frames =
-      Int(CohereAsrConfig.maxAudioSeconds) * CohereAsrConfig.sampleRate / CohereAsrConfig.MelSpec.hopLength
-    let count = CohereAsrConfig.numMelBins * frames
-    let mel = try MLMultiArray(
-      shape: [1, NSNumber(value: CohereAsrConfig.numMelBins), NSNumber(value: frames)], dataType: .float32)
-    mel.dataPointer.bindMemory(to: Float.self, capacity: count).initialize(repeating: 0, count: count)
-    let length = try MLMultiArray(shape: [1], dataType: .int32)
-    length[0] = NSNumber(value: CohereAsrConfig.sampleRate / CohereAsrConfig.MelSpec.hopLength)
-    return try MLDictionaryFeatureProvider(dictionary: [
-      "input_features": MLFeatureValue(multiArray: mel), "feature_length": MLFeatureValue(multiArray: length),
-    ])
   }
 
   private static func failure(_ error: any Error, operation: String) -> TranscriptionError {
