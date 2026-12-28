@@ -26,8 +26,8 @@ let package = Package(
     .library(name: "Diagnostics", targets: ["Diagnostics"]),
   ],
   dependencies: [
-    // NemoTextProcessing normalizes text for FluidAudio's TTS, which the app does not use.
-    .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.17.7", traits: []),
+    // The app only transcribes, so no traits: they add FluidAudio's TTS, diarizer and NemoTextProcessing.
+    .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.18.8", traits: []),
     .package(url: "https://github.com/groue/GRDB.swift", exact: "7.11.1"),
   ],
   targets: [

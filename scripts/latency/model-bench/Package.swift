@@ -11,7 +11,7 @@ let package = Package(
   products: [.executable(name: "model-bench", targets: ["model-bench"])],
   dependencies: [
     .package(path: "../../../OpenVocallyKit"),
-    .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.17.7"),
+    .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.18.8"),
   ],
   targets: [
     .executableTarget(
