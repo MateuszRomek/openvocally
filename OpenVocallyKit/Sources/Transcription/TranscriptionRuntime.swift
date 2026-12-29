@@ -407,7 +407,7 @@ public actor TranscriptionRuntime {
       }
     }
     guard !texts.isEmpty else { throw .noSpeech }
-    return texts.joined(separator: " ")
+    return JoinedText.join(texts)
   }
 
   private func finishWarming() async {

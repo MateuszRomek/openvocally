@@ -45,6 +45,6 @@ public enum Lookahead: Sendable, Equatable {
   case wholeRecording(window: Int)
   /// Cut at a pause once a piece holds `shortest` samples, or at the quietest 20 ms of the last
   /// 2 s once it reaches `longest`. Each closed piece is transcribed as it closes, the open tail
-  /// at a pause, and the release decodes only what is left. Texts join with a space.
+  /// at a pause, and the release decodes only what is left. `JoinedText` joins the texts.
   case pieces(shortest: Int, longest: Int)
 }
