@@ -68,11 +68,16 @@ public struct ModelFolder: Sendable {
   }
 
   public func delete(_ model: HostedModel) throws {
-    defer {
-      let others = ModelID.hosted.filter { $0 != model && isInstalled($0) }
-      compiled?.delete(keeping: Set(others.map(\.rawValue)))
-    }
-    try FileManager.default.removeItem(at: location(of: model))
+    let removeFiles = { try FileManager.default.removeItem(at: location(of: model)) }
+    guard let compiled else { return try removeFiles() }
+    try compiled.delete(
+      keeping: { Set(ModelID.hosted.filter { $0 != model && isInstalled($0) }.map(\.rawValue)) },
+      removingFiles: removeFiles)
+  }
+
+  package func finishInterruptedDelete() {
+    guard let compiled, compiled.hasInterruptedDelete else { return }
+    compiled.removeCopies(keeping: Set(ModelID.hosted.filter(isInstalled).map(\.rawValue)))
   }
 
   /// Runs `load` for `model` and marks the copies Core ML compiles during it, so a delete of
