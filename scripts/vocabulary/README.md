@@ -8,8 +8,8 @@ right, and whether a text corrector fixes the rest without touching ordinary wor
 - `corpus.py` checks a corpus and writes the audio it is missing.
 - `report.py` scores texts against a corpus.
 - `apple-texts.sh` gets texts from the Apple models. `model-bench` covers all the others.
-- `baseline/` holds the texts of every model and the report made from them, so a corrector can be
-  scored without running a model.
+- `baseline/` holds the texts of every model (`texts.jsonl`) and the report made from them
+  (`report.md`), so a corrector can be scored without running a model.
 
 ## Score the models
 
@@ -21,7 +21,25 @@ scripts/vocabulary/report.py scripts/latency/model-bench/results/<timestamp>/res
 ```
 
 This gives text, not latency: the pace is not real time. `report.py` takes several files, so add the
-output of `apple-texts.sh` for the Apple models.
+output of `apple-texts.sh` for the Apple models:
+
+```sh
+scripts/vocabulary/apple-texts.sh apple-dictation-transcriber en >apple.jsonl
+```
+
+## Update the baseline
+
+`make lint` fails when `baseline/report.md` no longer matches the texts, the corpus or the scorer.
+
+1. If you added, removed or reworded a clip, run it on every model and update its lines in
+   `baseline/texts.jsonl`. Keep only `model`, `fixture` and `text`.
+2. Rewrite the tables:
+
+   ```sh
+   scripts/vocabulary/report.py scripts/vocabulary/baseline/texts.jsonl \
+     --update scripts/vocabulary/baseline/report.md
+   ```
+3. If you measured again, correct the setup at the top of `baseline/report.md`.
 
 ## Score a corrector
 
@@ -30,6 +48,9 @@ Write the corrected texts as JSONL with the same `model` and `fixture` and the n
 ```sh
 scripts/vocabulary/report.py --before scripts/vocabulary/baseline/texts.jsonl corrected.jsonl
 ```
+
+The corrected file must have the same models and clips as the texts before it. If those are in
+several files, repeat `--before` for each.
 
 ## Read the report
 
@@ -75,7 +96,7 @@ Zero in n clips shows only that the true rate is probably under 3/n, so 61 distr
 | `source` | `hex` for a sentence adapted from [Hex](https://github.com/anomalyco/hex), MIT, see `corpus/LICENSE.hex.txt`. |
 
 After an edit, run `scripts/vocabulary/corpus.py`. It writes the audio of new and changed sentences and
-records in `audio.json` what each file was made from.
+records in `audio.json` what each file was made from. Then update the baseline.
 
 Synthetic speech is clean and evenly paced, and there is one Polish voice. Compare models and
 correctors with it, and check conclusions on recordings of people.

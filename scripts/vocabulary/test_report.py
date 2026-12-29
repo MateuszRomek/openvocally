@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Tests report.py and corpus.py on a small made-up corpus."""
+"""Tests report.py and corpus.py on a small made-up corpus, and that the baseline report is current."""
 
+import contextlib
+import io
 import json
 import tempfile
 import unittest
@@ -27,6 +29,14 @@ CORPUS = {
 CLIPS = {clip["id"]: clip for clip in CORPUS["clips"]}
 SHARED = {clip["id"]: clip for clip in corpora.load(corpora.DEFAULT)["clips"]}
 PERFECT = {clip["id"]: clip["text"] for clip in CORPUS["clips"]}
+BASELINE = Path(__file__).resolve().parent / "baseline"
+
+
+def run_report(*arguments):
+    with mock.patch("sys.argv", ["report.py", *map(str, arguments)]), \
+            contextlib.redirect_stdout(io.StringIO()) as printed:
+        report.main()
+    return printed.getvalue()
 
 
 def model_row(texts, language, before=None):
@@ -162,6 +172,28 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(incomplete, ["m: 1 of 2 en clips"])
         _, incomplete = report.score(CORPUS, {"m": {"a": PERFECT["a"], "b": PERFECT["b"]}})
         self.assertEqual(incomplete, [])
+
+    def test_a_file_after_before_is_the_corrected_one(self):
+        texts = BASELINE / "texts.jsonl"
+        self.assertIn("| False edits | Words broken |", run_report("--before", texts, texts))
+
+    def test_update_replaces_the_tables_and_keeps_the_text_above(self):
+        texts = BASELINE / "texts.jsonl"
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "report.md"
+            file.write_text("# Mine\n\n## Models\n\nold\n")
+            self.assertEqual(run_report(texts, "--update", file), "")
+            self.assertEqual(file.read_text(encoding="utf-8"), "# Mine\n\n" + run_report(texts))
+
+    def test_the_baseline_report_matches_its_texts(self):
+        fix = ("baseline/report.md is out of date. If a clip is new, removed or reworded, first update its texts in "
+               "baseline/texts.jsonl from a new run of every model. Then run: scripts/vocabulary/report.py "
+               "scripts/vocabulary/baseline/texts.jsonl --update scripts/vocabulary/baseline/report.md")
+        try:
+            scored = run_report(BASELINE / "texts.jsonl")
+        except SystemExit as problem:
+            self.fail(f"{problem}. {fix}")
+        self.assertTrue((BASELINE / "report.md").read_text(encoding="utf-8").endswith("\n\n" + scored), fix)
 
 
 class CorpusTests(unittest.TestCase):

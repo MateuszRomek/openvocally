@@ -21,6 +21,7 @@ import corpus as corpora
 from corpus import words
 
 EXACT, SPELLING, MISSED = "exact", "spelling", "missed"
+TABLES = "## Models\n"
 
 
 def key(text):
@@ -247,7 +248,7 @@ def score(corpus, texts, before=None):
         "Model", "Language", "Clips", "WER", "Terms right", "Terms right %", "Only spelling wrong", "Missed",
         "Distractors right", "False terms", *(["False edits", "Words broken"] if before is not None else [])
     ]
-    parts = ["## Models", table(header, rows), "## Terms"]
+    parts = [TABLES.strip(), table(header, rows), "## Terms"]
     models = list(texts)
     term_rows = []
     for (language, term), by_model in sorted(per_term.items(), key=lambda item: (item[0][0], item[0][1].lower())):
@@ -272,7 +273,10 @@ def main():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("results", type=Path, nargs="+", help="JSONL files; together they hold each model once")
-    parser.add_argument("--before", type=Path, nargs="+", help="the texts a corrector was given")
+    parser.add_argument("--before", type=Path, action="append",
+                        help="the texts a corrector was given; repeat it for more files")
+    parser.add_argument("--update", type=Path, metavar="REPORT",
+                        help="replace the tables in this Markdown file and keep the text above them, instead of printing")
     parser.add_argument("--corpus", type=Path, default=corpora.DEFAULT, help="corpus folder (default: the shared one)")
     args = parser.parse_args()
 
@@ -292,7 +296,11 @@ def main():
     if before is not None and {m: t.keys() for m, t in texts.items()} != {m: t.keys() for m, t in before.items()}:
         sys.exit("--before and the corrected texts must have the same models and clips")
     report, incomplete = score(corpus, texts, before)
-    print(report)
+    if args.update:
+        above, _, _ = args.update.read_text(encoding="utf-8").partition(TABLES)
+        args.update.write_text(above + report, encoding="utf-8")
+    else:
+        print(report, end="")
     if incomplete:
         sys.exit("Incomplete: " + "; ".join(incomplete))
 

@@ -10,7 +10,8 @@ line of JSON per clip for scripts/vocabulary/report.py. macOS keeps speech langu
 the Debug app plays the clips through its dictation harness, in real time and with the overlay
 showing. Nothing is pasted. model-bench covers every other model without the app.
 
-  MODEL     apple-dictation-transcriber or apple-speech-transcriber (no Polish)
+  MODEL     apple-dictation-transcriber or apple-speech-transcriber (no Polish), printed as
+            appleDictation and appleSpeech, the names in baseline/texts.jsonl
   LANGUAGE  en or pl
   CORPUS    corpus folder (default: scripts/vocabulary/corpus)
 USAGE
@@ -26,6 +27,11 @@ case "$language" in
   en) locale=en_US ;;
   pl) locale=pl_PL ;;
   *) echo "LANGUAGE must be en or pl." >&2 && exit 64 ;;
+esac
+case "$model" in
+  apple-dictation-transcriber) name=appleDictation ;;
+  apple-speech-transcriber) name=appleSpeech ;;
+  *) echo "MODEL must be apple-dictation-transcriber or apple-speech-transcriber." >&2 && exit 64 ;;
 esac
 if [[ "${DEBUG_APP_LOCK_HELD:-}" != 1 ]]; then
   exec scripts/with-debug-app.sh scripts/vocabulary/apple-texts.sh "$model" "$language" "$corpus"
@@ -69,4 +75,4 @@ for run in runs:
     if run.get("failure") not in (None, "noSpeech"):
         sys.exit(clip + ": " + run["failure"])
     print(json.dumps({"model": sys.argv[2], "fixture": clip, "text": run["text"]}, ensure_ascii=False))
-' "$results" "$model"
+' "$results" "$name"
