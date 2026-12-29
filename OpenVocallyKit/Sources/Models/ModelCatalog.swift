@@ -204,7 +204,7 @@ public enum HostedEngine: Sendable, Hashable {
   }
 
   /// Core ML writes a compiled copy on the first load.
-  public var hasCompiledCopy: Bool {
+  var hasCompiledCopy: Bool {
     switch self {
     case .parakeet, .cohere: true
     case .whisper: false

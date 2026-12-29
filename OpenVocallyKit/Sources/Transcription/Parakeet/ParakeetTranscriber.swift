@@ -48,7 +48,7 @@ public struct ParakeetTranscriber: Sendable {
     } catch AsrModelsError.modelNotFound {
       throw .modelNotInstalled
     } catch {
-      throw failure(error, operation: "model load")
+      throw engineFailure(error, engine: "Parakeet", operation: "model load")
     }
   }
 
@@ -63,7 +63,7 @@ public struct ParakeetTranscriber: Sendable {
       var decoderState = try TdtDecoderState(decoderLayers: await manager.decoderLayerCount)
       text = try await manager.transcribe(samples, decoderState: &decoderState).text
     } catch {
-      throw Self.failure(error, operation: "transcription")
+      throw engineFailure(error, engine: "Parakeet", operation: "transcription")
     }
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { throw .noSpeech }
@@ -96,13 +96,6 @@ public struct ParakeetTranscriber: Sendable {
     return try MLDictionaryFeatureProvider(dictionary: [
       "audio_signal": MLFeatureValue(multiArray: audio), "audio_length": MLFeatureValue(multiArray: length),
     ])
-  }
-
-  private static func failure(_ error: any Error, operation: String) -> TranscriptionError {
-    if error is CancellationError || Task.isCancelled { return .cancelled }
-    transcriptionLogger.error(
-      "Parakeet \(operation, privacy: .public) failed: \(error.localizedDescription, privacy: .private)")
-    return .engineFailed
   }
 }
 

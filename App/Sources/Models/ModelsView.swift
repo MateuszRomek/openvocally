@@ -47,9 +47,7 @@ struct ModelsView: View {
 
   private func deleteMessage(_ model: ModelID) -> String {
     let size = library.state(of: model).downloadSize?.formatted(.byteCount(style: .file))
-    var amount = "This frees"
-    if case .hosted(let hosted) = model.provider, hosted.engine.hasCompiledCopy { amount += " at least" }
-    let frees = "\(size.map { "\(amount) \($0). " } ?? "")You can download it again later."
+    let frees = "\(size.map { "This frees at least \($0). " } ?? "")You can download it again later."
     guard model == library.active, let replacement = library.replacement(for: model) else { return frees }
     return "\(replacement.name) becomes the active model. \(frees)"
   }

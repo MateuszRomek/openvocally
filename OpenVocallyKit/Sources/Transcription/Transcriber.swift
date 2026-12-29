@@ -7,8 +7,9 @@ public enum TranscriptionError: Error, Equatable, Sendable {
 
 public protocol Transcriber: Sendable {
   func transcribe(_ samples: [Float]) async throws(TranscriptionError) -> String
-  /// Cheap throwaway work that keeps the hardware from clocking down while the user records. A
-  /// ping may still run when `transcribe` starts, so it must not share engine state with it.
+  /// Keeps what the next transcription needs ready while the user records: hardware clocks, model
+  /// files in memory. It may run beside a `transcribe` call, so it must be safe to run at the same
+  /// time and must not change that call's result.
   func keepWarm() async
   /// What the runtime may transcribe while the user is still recording, so the release reuses it.
   var lookahead: Lookahead { get }

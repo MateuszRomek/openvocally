@@ -86,7 +86,7 @@ public struct CohereTranscriber: Sendable {
       try Task.checkCancellation()
       return CohereTranscriber(models: models, ping: build.ping)
     } catch {
-      throw failure(error, operation: "model load")
+      throw engineFailure(error, engine: "Cohere", operation: "model load")
     }
   }
 
@@ -104,7 +104,7 @@ public struct CohereTranscriber: Sendable {
         audio: Self.padded(samples), models: models, language: nil, transcriptMode: .verbatim)
       try Task.checkCancellation()
     } catch {
-      throw Self.failure(error, operation: "transcription")
+      throw engineFailure(error, engine: "Cohere", operation: "transcription")
     }
     if result.cappedWindows > 0 {
       transcriptionLogger.error(
@@ -123,6 +123,9 @@ public struct CohereTranscriber: Sendable {
   /// For `.silence`, transcribes one second of silence and drops the output. The encoder keeps the
   /// Neural Engine clocked up. The decoder reads its weights back into memory: Core ML maps them
   /// from a cache file, and after macOS drops those pages the next decode took about 300 ms longer.
+  ///
+  /// FluidAudio uses Core ML's synchronous prediction, which Apple documents for one thread at a
+  /// time. 390 overlapping runs gave the same text as runs on their own.
   @concurrent
   public func keepWarm() async {
     switch ping {
@@ -139,13 +142,6 @@ public struct CohereTranscriber: Sendable {
       guard !Task.isCancelled else { return }
       transcriptionLogger.debug("Cohere keep-warm failed: \(error.localizedDescription, privacy: .private)")
     }
-  }
-
-  private static func failure(_ error: any Error, operation: String) -> TranscriptionError {
-    if error is CancellationError || Task.isCancelled { return .cancelled }
-    transcriptionLogger.error(
-      "Cohere \(operation, privacy: .public) failed: \(error.localizedDescription, privacy: .private)")
-    return .engineFailed
   }
 }
 
