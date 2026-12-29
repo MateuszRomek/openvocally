@@ -27,7 +27,13 @@ CORPUS = {
     ],
 }
 CLIPS = {clip["id"]: clip for clip in CORPUS["clips"]}
-SHARED = {clip["id"]: clip for clip in corpora.load(corpora.DEFAULT)["clips"]}
+MISHEARD = {
+    "claude": {"text": "Ask Claude to explain the failing test.", "terms": {"Claude": "Claude"}},
+    "codex": {"text": "I use Codex to review my code.", "terms": {"Codex": "Codex"}},
+    "openvocally": {"text": "I dictated this message with OpenVocally.", "terms": {"OpenVocally": "OpenVocally"}},
+    "commit": {"text": "Cofnij ostatni commit, bo psuje testy.", "terms": {"commit": "commit"}},
+    "pull-request": {"text": "Zrób pull requesta i poproś o przegląd.", "terms": {"pull request": "pull requesta"}},
+}
 PERFECT = {clip["id"]: clip["text"] for clip in CORPUS["clips"]}
 BASELINE = Path(__file__).resolve().parent / "baseline"
 
@@ -115,48 +121,59 @@ class ReportTests(unittest.TestCase):
 
     def test_a_term_beside_what_it_should_replace_is_a_miss_and_a_false_edit(self):
         for clip, before, after in [
-            ("en-term-openvocally-1", "I dictated this message with open vocally.",
+            ("openvocally", "I dictated this message with open vocally.",
              "I dictated this message with open OpenVocally."),
-            ("en-term-claude-1", "Ask Clyde too explain the failing test.",
+            ("claude", "Ask Clyde too explain the failing test.",
              "Ask Clyde Claude explain the failing test."),
-            ("en-term-hex-1", "I used hacks to dictate my notes.", "I Hex hacks to dictate my notes."),
-            ("pl-term-pull-request-1", "Zrób pull rik łesta i poproś o przegląd.",
+            ("codex", "I used codecs to review my code.", "I Codex codecs to review my code."),
+            ("pull-request", "Zrób pull rik łesta i poproś o przegląd.",
              "Zrób pull pull requesta i poproś o przegląd."),
         ]:
             with self.subTest(after):
-                term = next(iter(SHARED[clip]["terms"]))
-                self.assertEqual(report.term_result(SHARED[clip], term, after), report.MISSED)
-                self.assertEqual(len(report.false_edits(SHARED[clip], before, after)), 1)
+                term = next(iter(MISHEARD[clip]["terms"]))
+                self.assertEqual(report.term_result(MISHEARD[clip], term, after), report.MISSED)
+                self.assertEqual(len(report.false_edits(MISHEARD[clip], before, after)), 1)
 
     def test_a_second_term_in_the_place_of_a_misheard_neighbor_is_a_false_edit(self):
         for clip, before, after in [
-            ("en-term-claude-1", "Axe Claude to explain the failing test.",
+            ("claude", "Axe Claude to explain the failing test.",
              "Claude Claude to explain the failing test."),
-            ("en-term-claude-1", "Axe Claude explain the failing test.",
+            ("claude", "Axe Claude explain the failing test.",
              "Claude Claude explain the failing test."),
         ]:
             with self.subTest(after):
-                self.assertEqual(report.false_edits(SHARED[clip], before, after), ["Axe → Claude"])
+                self.assertEqual(report.false_edits(MISHEARD[clip], before, after), ["Axe → Claude"])
 
     def test_a_term_added_beside_the_misheard_one_is_a_false_edit(self):
         self.assertEqual(
-            report.false_edits(SHARED["en-term-hex-1"], "I hacks to dictate my notes.",
-                               "I hacks Hex to dictate my notes."),
-            ["(nothing) → Hex"])
+            report.false_edits(MISHEARD["codex"], "I codecs to review my code.",
+                               "I codecs Codex to review my code."),
+            ["(nothing) → Codex"])
 
     def test_a_fixed_term_is_right_beside_misheard_neighbors(self):
         for clip, before, after in [
-            ("pl-term-commit-1", "Cofnij ostatni komit, boksuje testy.", "Cofnij ostatni commit, boksuje testy."),
-            ("en-term-openvocally-1", "I dictated this message with open vocally.",
+            ("commit", "Cofnij ostatni komit, boksuje testy.", "Cofnij ostatni commit, boksuje testy."),
+            ("openvocally", "I dictated this message with open vocally.",
              "I dictated this message with OpenVocally."),
-            ("en-term-claude-1", "Ask Clyde too explain the failing test.",
+            ("claude", "Ask Clyde too explain the failing test.",
              "Ask Claude too explain the failing test."),
-            ("pl-term-pull-request-1", "Zrób pull i poproś o przegląd.", "Zrób pull requesta i poproś o przegląd."),
+            ("pull-request", "Zrób pull i poproś o przegląd.", "Zrób pull requesta i poproś o przegląd."),
         ]:
             with self.subTest(after):
-                term = next(iter(SHARED[clip]["terms"]))
-                self.assertEqual(report.term_result(SHARED[clip], term, after), report.EXACT)
-                self.assertEqual(report.false_edits(SHARED[clip], before, after), [])
+                term = next(iter(MISHEARD[clip]["terms"]))
+                self.assertEqual(report.term_result(MISHEARD[clip], term, after), report.EXACT)
+                self.assertEqual(report.false_edits(MISHEARD[clip], before, after), [])
+
+    def test_a_fix_is_judged_by_the_alignment_with_the_most_right_words(self):
+        clip = {"text": "Open Raycast and then ask Codex for help.", "terms": {"Codex": "Codex"}}
+        before = "Open ray cast and ask code ex for help."
+        for after, edits in [
+            ("Open ray cast and ask Codex for help.", []),
+            ("Open ray cast and ask code Codex for help.", ["ex → Codex"]),
+        ]:
+            with self.subTest(after):
+                self.assertEqual(report.false_edits(clip, before, after), edits)
+                self.assertEqual(report.lost_words(clip, before, after), [])
 
     def test_failed_and_conflicting_runs_are_refused(self):
         row = {"model": "m", "fixture": "a", "text": "One."}

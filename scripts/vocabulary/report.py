@@ -35,26 +35,36 @@ def tokens(text):
 
 def alignment(reference, heard):
     """For each reference word, the index of the heard word it lines up with, or None. Second, the
-    number of substitutions, insertions and deletions."""
+    number of substitutions, insertions and deletions. Of the alignments with the fewest, it takes
+    one with the most right words."""
     rows, columns = len(reference) + 1, len(heard) + 1
-    cost = [[row + column if 0 in (row, column) else 0 for column in range(columns)] for row in range(rows)]
+
+    def paired(row, column):
+        edits, wrong = best[row - 1][column - 1]
+        differs = reference[row - 1] != heard[column - 1]
+        return edits + differs, wrong + differs
+
+    def skipped(cell, word):
+        edits, wrong = cell
+        return edits + 1, wrong + word
+
+    # Per cell the edits, then the reference words that are not right.
+    best = [[(row + column, row) for column in range(columns)] for row in range(rows)]
     for row in range(1, rows):
         for column in range(1, columns):
-            cost[row][column] = min(
-                cost[row - 1][column - 1] + (reference[row - 1] != heard[column - 1]),
-                cost[row - 1][column] + 1,
-                cost[row][column - 1] + 1)
+            best[row][column] = min(
+                paired(row, column), skipped(best[row - 1][column], 1), skipped(best[row][column - 1], 0))
     lined_up = [None] * len(reference)
     row, column = rows - 1, columns - 1
     while row > 0 and column > 0:
-        if cost[row][column] == cost[row - 1][column - 1] + (reference[row - 1] != heard[column - 1]):
+        if best[row][column] == paired(row, column):
             row, column = row - 1, column - 1
             lined_up[row] = column
-        elif cost[row][column] == cost[row - 1][column] + 1:
+        elif best[row][column] == skipped(best[row - 1][column], 1):
             row -= 1
         else:
             column -= 1
-    return lined_up, cost[-1][-1]
+    return lined_up, best[-1][-1][0]
 
 
 def right_words(reference, text):

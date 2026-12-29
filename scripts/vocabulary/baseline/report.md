@@ -9,8 +9,14 @@ scores. The columns are explained in [`../README.md`](../README.md#read-the-repo
   the `shipping` strategy, which is the app's own runtime, and `--pace settled --no-warmup`.
 - **`appleDictation`, `appleSpeech`:** the Debug app, through `apple-texts.sh`. Apple Speech has no
   Polish, so it has no `pl` or `mixed` texts.
-- **Reruns:** eight clips were reworded after the first pass and ran again on every model that has
-  their language.
+- **Reruns:** after the first pass of the `model-bench` models, `spoken` was reworded in 12 clips where
+  the voice swallowed or blurred ordinary words. Those clips ran again on all five models, and only the
+  new texts are kept. Two more rewordings did not help and were undone. The Apple models ran after that.
+  Later, seven clips got new sentences and ran again on every model of their language:
+  `en-term-oauth-1` and `mixed-term-form-3`, `-endpoint-1`, `-endpoint-2`, `-docker-1`, `-flag-1` and
+  `-test-3`. Two of them, `-endpoint-2` and `-docker-1`, were reworded once more after the
+  `model-bench` models misheard ordinary words, and ran on those models a second time. Only the texts of
+  the final sentences are kept.
 - **Latency:** not measured.
 
 This command rewrites everything from the Models heading down:
@@ -23,151 +29,155 @@ scripts/vocabulary/report.py scripts/vocabulary/baseline/texts.jsonl --update sc
 
 | Model | Language | Clips | WER | Terms right | Terms right % | Only spelling wrong | Missed | Distractors right | False terms |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| parakeetV3 | en | 80 | 6.9% | 24/51 | 47.1% | 17 | 10 | 30/31 | 0 |
-| parakeetV3 | mixed | 48 | 12.4% | 28/90 | 31.1% | 14 | 48 | 13/14 | 0 |
-| parakeetV3 | pl | 72 | 16.7% | 15/42 | 35.7% | 7 | 20 | 25/30 | 0 |
-| parakeetUltra | en | 80 | 6.3% | 25/51 | 49.0% | 16 | 10 | 30/31 | 0 |
-| parakeetUltra | mixed | 48 | 11.6% | 31/90 | 34.4% | 17 | 42 | 14/14 | 0 |
-| parakeetUltra | pl | 72 | 15.6% | 14/42 | 33.3% | 8 | 20 | 26/30 | 0 |
-| whisperTurbo | en | 80 | 6.0% | 26/51 | 51.0% | 16 | 9 | 30/31 | 0 |
-| whisperTurbo | mixed | 48 | 9.7% | 48/90 | 53.3% | 14 | 28 | 14/14 | 0 |
-| whisperTurbo | pl | 72 | 16.4% | 18/42 | 42.9% | 7 | 17 | 27/30 | 0 |
-| cohereNano | en | 80 | 6.0% | 27/51 | 52.9% | 16 | 8 | 30/31 | 0 |
-| cohereNano | mixed | 48 | 8.6% | 50/90 | 55.6% | 14 | 26 | 14/14 | 0 |
-| cohereNano | pl | 72 | 13.0% | 18/42 | 42.9% | 7 | 17 | 26/30 | 0 |
-| cohereFull | en | 80 | 4.0% | 33/51 | 64.7% | 12 | 6 | 31/31 | 0 |
-| cohereFull | mixed | 48 | 6.1% | 57/90 | 63.3% | 15 | 18 | 14/14 | 0 |
-| cohereFull | pl | 72 | 7.0% | 26/42 | 61.9% | 3 | 13 | 28/30 | 0 |
-| appleDictation | en | 80 | 15.5% | 11/51 | 21.6% | 17 | 23 | 24/31 | 0 |
-| appleDictation | mixed | 48 | 25.2% | 4/90 | 4.4% | 1 | 85 | 13/14 | 0 |
-| appleDictation | pl | 72 | 19.3% | 11/42 | 26.2% | 2 | 29 | 19/30 | 1 |
-| appleSpeech | en | 80 | 12.5% | 18/51 | 35.3% | 15 | 18 | 25/31 | 0 |
+| parakeetV3 | en | 83 | 2.7% | 32/51 | 62.7% | 12 | 7 | 40/40 | 0 |
+| parakeetV3 | mixed | 48 | 12.7% | 24/90 | 26.7% | 14 | 52 | 13/14 | 0 |
+| parakeetV3 | pl | 73 | 7.1% | 13/43 | 30.2% | 9 | 21 | 25/30 | 0 |
+| parakeetUltra | en | 83 | 2.5% | 31/51 | 60.8% | 11 | 9 | 40/40 | 0 |
+| parakeetUltra | mixed | 48 | 11.8% | 28/90 | 31.1% | 16 | 46 | 14/14 | 0 |
+| parakeetUltra | pl | 73 | 7.2% | 12/43 | 27.9% | 10 | 21 | 23/30 | 0 |
+| whisperTurbo | en | 83 | 2.0% | 30/51 | 58.8% | 16 | 5 | 39/40 | 0 |
+| whisperTurbo | mixed | 48 | 9.3% | 41/90 | 45.6% | 16 | 33 | 14/14 | 0 |
+| whisperTurbo | pl | 73 | 6.1% | 19/43 | 44.2% | 9 | 15 | 28/30 | 0 |
+| cohereNano | en | 83 | 2.3% | 33/51 | 64.7% | 11 | 7 | 40/40 | 0 |
+| cohereNano | mixed | 48 | 8.2% | 47/90 | 52.2% | 10 | 33 | 14/14 | 0 |
+| cohereNano | pl | 73 | 5.0% | 19/43 | 44.2% | 8 | 16 | 27/30 | 0 |
+| cohereFull | en | 83 | 1.9% | 36/51 | 70.6% | 11 | 4 | 40/40 | 0 |
+| cohereFull | mixed | 48 | 5.5% | 55/90 | 61.1% | 18 | 17 | 14/14 | 0 |
+| cohereFull | pl | 73 | 2.5% | 26/43 | 60.5% | 4 | 13 | 29/30 | 0 |
+| appleDictation | en | 83 | 7.7% | 14/51 | 27.5% | 10 | 27 | 37/40 | 0 |
+| appleDictation | mixed | 48 | 23.2% | 2/90 | 2.2% | 0 | 88 | 13/14 | 0 |
+| appleDictation | pl | 73 | 12.4% | 12/43 | 27.9% | 3 | 28 | 27/30 | 2 |
+| appleSpeech | en | 83 | 6.4% | 19/51 | 37.3% | 15 | 17 | 38/40 | 0 |
 
 ## Terms
 
 | Language | Term | parakeetV3 | parakeetUltra | whisperTurbo | cohereNano | cohereFull | appleDictation | appleSpeech |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| en | Aiden | ok | ok | ok | ok | ok | ok | Aiden → aid and |
 | en | API | ok | ok | ok | ok | ok | ok | ok |
-| en | CI | ok | ok | ok | ok | ok | ok | ok |
+| en | branch | ok | ok | ok | ok | ok | ok | ok |
+| en | CI | ok | ok | ok | ok | ok | CI → See I was read | ok |
 | en | Claude | ok | ok | ok | ok | ok | ok | ok |
-| en | Codex | Codex → codex | ok | Codex → 2 codecs | ok | ok | Codex → Who | Codex → codex |
-| en | Cursor | Cursor → cursor | Cursor → cursor | Cursor → cursor | Cursor → cursor | Cursor → cursor | Cursor → filing cursor | Cursor → cursor |
-| en | Dax | Dax → Ducks | Dax → Ducks | Dax → Dux | Dax → Ducks | Dax → Ducks | Dax → Ducks; Dax → Jack's | Dax → Ducks |
-| en | Figma | ok | ok | ok | ok | ok | Figma → Sigma | Figma → figma |
-| en | GitHub | ok | ok | ok | ok | ok | GitHub → Geetha | GitHub → Geethub |
-| en | GPUI | ok | ok | ok | ok | ok | ok | ok |
-| en | Hex | Hex → hex | Hex → hex | Hex → hex | Hex → hex | Hex → hex | Hex → hacks; Hex → he | ok |
-| en | HiveMind | HiveMind → Hive Mind | HiveMind → Hive Mind | HiveMind → hive mind | HiveMind → Hive Mind | ok | HiveMind → hive mind | HiveMind → hive mind |
-| en | JSON | ok | ok | ok | ok | ok | JSON → Jason | JSON → Jason |
-| en | Kit | ok | Kit → Git | Kit → Kid | ok | ok | Kit → kid | Kit → kid |
-| en | Kubernetes | ok | ok | ok | ok | ok | Kubernetes → Cuban needs; Kubernetes → Cuban eats | Kubernetes → Kubernitz; Kubernetes → Cuba needs |
-| en | Linear | ok | Linear → Dunan linear | ok | Linear → linear | Linear → linear | Linear → linear | ok |
+| en | Codex | Codex → codex | ok | Codex → codex | ok | ok | Codex → Hilda | Codex → codex |
+| en | Cursor | Cursor → cursor | Cursor → cursor | Cursor → cursor | Cursor → cursor | Cursor → cursor | Cursor → curse | Cursor → cursor |
+| en | Docker | ok | ok | ok | ok | ok | Docker → docker | ok |
+| en | Drizzle | ok | ok | Drizzle → drizzle | ok | ok | Drizzle → drizzle | Drizzle → drizzle |
+| en | endpoint | ok | ok | ok | ok | ok | endpoint → Dollar end point | ok |
+| en | feature flag | ok | ok | ok | ok | ok | ok | ok |
+| en | Figma | ok | ok | Figma → figmar | ok | ok | Figma → figment | Figma → figma |
+| en | GitHub | ok | ok | GitHub → github | ok | ok | GitHub → Geetha | GitHub → Geethub |
+| en | JSON | ok | ok | JSON → json | ok | ok | JSON → Jason | JSON → Jason |
+| en | Kubernetes | ok | ok | ok | ok | ok | Kubernetes → Cuban needs; Kubernetes → Cuban eats clustered | Kubernetes → Kuber needs; Kubernetes → Cuban eats clustered |
+| en | Linear | Linear → linear | Linear → linear | Linear → linear | Linear → linear | Linear → linear | Linear → linear | Linear → and linear |
 | en | LLM | ok | ok | ok | ok | ok | ok | ok |
-| en | nginx | nginx → Engine X | nginx → Engine X | nginx → NGINX | nginx → Nginx | nginx → Nginx | nginx → engine X | nginx → engine X |
-| en | Nguyen | Nguyen → Newen | Nguyen → Newen | ok | Nguyen → Newen | ok | Nguyen → Ewen | Nguyen → Newen |
-| en | Notion | Notion → notion | Notion → notion | ok | ok | ok | Notion → notion | Notion → notion |
-| en | OAuth | ok | ok | ok | ok | ok | OAuth → Olaf | OAuth → O off |
-| en | OpenCode | OpenCode → Open code; OpenCode → open code | OpenCode → Open code; OpenCode → open code | OpenCode → Open code; OpenCode → open code | OpenCode → Open code; OpenCode → open code | OpenCode → Open code; OpenCode → Open Code | OpenCode → (nothing); OpenCode → open code | OpenCode → Open code; OpenCode → open code |
-| en | OpenVocally | OpenVocally → open vocally; OpenVocally → Open vocally | OpenVocally → open vocally; OpenVocally → Open vocally | OpenVocally → open vocally; OpenVocally → Open vocally | OpenVocally → open vocally; OpenVocally → Open Vocally | OpenVocally → open vocally; OpenVocally → Open vocally | OpenVocally → open vocally; OpenVocally → Open vocally | OpenVocally → open vocally; OpenVocally → Open vocally |
-| en | Parakeet | Parakeet → parakeet | Parakeet → parakeet | Parakeet → parakeet | Parakeet → parakeet | ok | Parakeet → Lord parakeet | Parakeet → parakeet |
-| en | pnpm | pnpm → PNPM | pnpm → PNPM | pnpm → PNPM | pnpm → PNPM | ok | pnpm → PNPM | pnpm → PNPM |
-| en | Postgres | Postgres → postgars | ok | Postgres → postgas | Postgres → postgas | ok | Postgres → and posters | Postgres → posters |
-| en | Raycast | ok | ok | Raycast → raycast | ok | ok | Raycast → Ray cast | ok |
-| en | Rune | Rune → rune | ok | ok | ok | ok | Rune → room | Rune → Roon |
-| en | Scrawl | Scrawl → scroll | Scrawl → scroll | Scrawl → scroll | Scrawl → scroll | Scrawl → scroll | Scrawl → You scroll | Scrawl → You scroll |
-| en | Siobhan | Siobhan → Chavon | Siobhan → Chavon | ok | ok | ok | ok | ok |
+| en | nginx | nginx → engine X | nginx → engine X | nginx → NGINX | nginx → engine X | nginx → Nginx | nginx → engine X | nginx → engine X |
+| en | Nguyen | Nguyen → Newen | Nguyen → Newen | ok | Nguyen → Newen | ok | Nguyen → Ewen | Nguyen → Newin |
+| en | Notion | ok | ok | ok | ok | ok | Notion → notion | Notion → notion |
+| en | OAuth | ok | ok | ok | ok | ok | OAuth → O off, correct | OAuth → OR 3 direct |
+| en | OpenVocally | OpenVocally → open vocally; OpenVocally → Open vocally | OpenVocally → open vocally; OpenVocally → Open vocally | OpenVocally → open vocally; OpenVocally → Open vocally | OpenVocally → open vocally; OpenVocally → Open vocally | OpenVocally → open vocally; OpenVocally → Open vocally | OpenVocally → vocally; OpenVocally → Open vocally | OpenVocally → open vocally; OpenVocally → Open vocally |
+| en | Playwright | Playwright → playwright | Playwright → playwright | Playwright → playwright | Playwright → playwright | Playwright → playwright | Playwright → playwright test | Playwright → playwright |
+| en | pnpm | pnpm → PNPM | pnpm → PNPM | ok | pnpm → PNPM | ok | pnpm → PPM | pnpm → PNPM |
+| en | Postgres | ok | Postgres → Postgaz | Postgres → Postguz | Postgres → PostGIS | ok | Postgres → cashier post bill | Postgres → cashier. Postbus |
+| en | pull request | ok | ok | ok | ok | ok | pull request → pool request | pull request → bull request |
+| en | Raycast | Raycast → ray cast | Raycast → recast | Raycast → raycast | Raycast → raycast | Raycast → raycast | Raycast → rate cost | ok |
+| en | React | ok | ok | React → react | ok | ok | React → reacted | React → react |
+| en | Redis | ok | ok | ok | ok | ok | Redis → (nothing) | ok |
+| en | refactor | ok | ok | ok | ok | ok | ok | ok |
+| en | rollback | ok | ok | ok | ok | ok | ok | ok |
+| en | Siobhan | Siobhan → Chavan | Siobhan → Chavon | ok | ok | ok | ok | ok |
 | en | Slack | ok | ok | ok | ok | ok | ok | ok |
-| en | Sparkle | ok | ok | ok | ok | ok | Sparkle → sparkle | ok |
 | en | SQL | ok | ok | ok | ok | ok | ok | ok |
-| en | Supabase | Supabase → Superbase; Supabase → Superbase | Supabase → Superbase; Supabase → Superbase | Supabase → Superbase; Supabase → Superbase | Supabase → Superbase; Supabase → Superbase | Supabase → Superbase; Supabase → Superbase | Supabase → super bass; Supabase → Super bass | Supabase → Superbase; Supabase → Superbase |
-| en | SwiftUI | SwiftUI → Swift UI | SwiftUI → Swift UI | ok | SwiftUI → Swift UI | SwiftUI → Swift UI | SwiftUI → swift UI | ok |
-| en | Tailscale | Tailscale → tail scale | Tailscale → tailscale | Tailscale → tail scale | Tailscale → tail scale | Tailscale → tail scale | Tailscale → tail scale | Tailscale → tail scale |
-| en | TypeScript | TypeScript → and type script | TypeScript → and type script | TypeScript → and type script | TypeScript → and type script | ok | TypeScript → pastor and type script | TypeScript → pastor and type script |
-| en | useEffect | useEffect → use effect | useEffect → use effect | useEffect → use effect | useEffect → use effect | useEffect → use effect | useEffect → use effect | useEffect → use effect |
-| en | Vercel | Vercel → versal; Vercel → versal | Vercel → versal; Vercel → versal | Vercel → Versal; Vercel → versal | Vercel → Versal; Vercel → versal | Vercel → Versal; Vercel → versal | Vercel → Verel; Vercel → verse | Vercel → Versal; Vercel → versal |
-| en | WebSocket | WebSocket → web socket | WebSocket → web socket | WebSocket → web socket | WebSocket → web socket | WebSocket → web socket | WebSocket → web socket | WebSocket → web socket |
-| en | Xcode | ok | ok | ok | ok | ok | Xcode → X code | ok |
-| en | YAML | ok | ok | YAML → yaml | ok | ok | YAML → ML | YAML → Tamil |
+| en | staging | ok | ok | ok | ok | ok | ok | ok |
+| en | Supabase | Supabase → superbass; Supabase → Superbase | Supabase → Superbase; Supabase → Superbase | Supabase → Superbase; Supabase → Superbay | Supabase → super base; Supabase → Superbase | Supabase → Superbase; Supabase → Superbase | Supabase → super bass; Supabase → Superbase stop | Supabase → super baseful; Supabase → Superbased |
+| en | SwiftUI | SwiftUI → Swift UI | SwiftUI → Swift UI | ok | SwiftUI → Swift UI | SwiftUI → Swift UI | ok | ok |
+| en | Tailscale | Tailscale → tail scale | Tailscale → tail scale | Tailscale → tail scale | Tailscale → tailscale | Tailscale → tail scale | Tailscale → tail scale | Tailscale → tail scaled |
+| en | Tailwind | ok | Tailwind → tailwind | Tailwind → tailwind | ok | ok | Tailwind → tell wind | Tailwind → until wind |
+| en | TypeScript | ok | ok | ok | ok | ok | TypeScript → type squid tears | TypeScript → type script |
+| en | useEffect | useEffect → use effect | useEffect → use effect | useEffect → use effect | useEffect → use effect | useEffect → use effect | useEffect → to use effect | useEffect → use effect |
+| en | Vercel | Vercel → Versal; Vercel → versal | Vercel → Versal; Vercel → versal | Vercel → versal | Vercel → Versal; Vercel → Versal | Vercel → Versal; Vercel → versal | Vercel → Vermeil; Vercel → (nothing) | Vercel → Versal; Vercel → vessel |
+| en | webhook | ok | ok | ok | ok | ok | webhook → web look | webhook → web book |
+| en | WebSocket | WebSocket → web socket | WebSocket → web socket | WebSocket → web socket | WebSocket → web socket | WebSocket → web socket | WebSocket → socket | WebSocket → web socket |
+| en | Xcode | ok | ok | ok | ok | ok | Xcode → X code | Xcode → X code |
+| en | YAML | ok | ok | ok | ok | ok | YAML → camel | YAML → camel |
 | mixed | API | ok | ok | ok | ok | ok | API → (nothing); API → (nothing) | - |
-| mixed | branch | ok | ok | branchu → branczu | branchu → branczu | branchu → branczu | branchu → bratu | - |
-| mixed | CI | CI → sija i; CI → SII; CI → się jaj | CI → siaj; CI → konfigurację się; CI → się Aj | CI → si aj; CI → konfigurację i się | CI → SIA; CI → siaj | CI → siaj; CI → siła; CI → się i | CI → nasi; CI → się; CI → Przyspiesza | - |
-| mixed | commit | commit → komit; commity → komity | commit → komit; commity → komity | commity → komity | commity → komity | commity → komity | commit → komi; commity → komitety | - |
-| mixed | deploy | deployu → giployunex.js | deployu → giploju | ok | ok | ok | deploy → (nothing); deployu → next ja | - |
-| mixed | Docker | Dockera → docera | Dockera → do Scara | Dockerze → dotckerze | Dockera → do CKRA; Dockerze → Docskerze | Dockera → dockera | Dockera → do; Dockerze → Ustaw lokal Gresa | - |
-| mixed | Drizzle | Drizzle → Drizzl | Drizzle → drizzle; Drizzle → Drizzl | ok | ok | ok | Drizzle → które; Drizzle → (nothing) | - |
-| mixed | endpoint | endpointem → zęt po intem | endpointem → Nt po intem | ok | endpointem → zent po lintem | ok | endpointem → współdziałając; endpoint → Napiszę po; endpoint → swoim; endpoint → (nothing) | - |
-| mixed | ESLint | ESLint → SLINT; ESLint → S-Lint | ESLint → Slint; ESLint → S-Lint | ESLint → S-Lint | ESLint → S-Lint; ESLint → Eslind | ESLint → Slint; ESLint → Slint | ESLint → mogę; ESLint → (nothing) | - |
-| mixed | feature flag | feature flagą → feature flagu; feature flagą → feature flagu | feature flagą → feature flagu. Wyłącz; feature flagą → feature flagu | feature flagą → feature flagu; feature flagą → feature flagu | feature flagą → feature flagu; feature flagą → feature flagu | feature flagą → feature flagu; feature flagą → feature flagu | feature flagą → Flago wyłącz; feature flagą → Flago | - |
-| mixed | GitHub | GitHubie → gitabie | GitHubie → gitabie | ok | GitHubie → Gitabie | ok | GitHubie → gitarze | - |
+| mixed | branch | ok | ok | branchu → branczu | branchu → branczu | branchu → branczu | branchu → ranczu | - |
+| mixed | CI | CI → siej; CI → si jaj; CI → siaj | CI → SII | ok | CI → nasi jaj; CI → siaj | CI → nasi AI; CI → siaj; CI → siaj | CI → (nothing); CI → (nothing); CI → (nothing) | - |
+| mixed | commit | commit → komit; commity → komity | commit → komit; commity → komity | commit → Mikomit; commity → komity | commity → komity | commity → komity | commit → komi; commity → komitety | - |
+| mixed | deploy | deploy → Giploy; deployu → diploju | deploy → Giploy; deployu → diploju | ok | ok | ok | deploy → Pójść; deployu → Polo | - |
+| mixed | Docker | Dockera → dockara; Dockerze → dockerze | Dockera → Doccara; Dockerze → Dotskerze | Dockerze → dotckerze | Dockera → dockera; Dockerze → dockerze | Dockera → dockera; Dockerze → dockerze | Dockera → teraz; Dockerze → (nothing) | - |
+| mixed | Drizzle | Drizzle → drizzel; Drizzle → Drezy | Drizzle → drizzle; Drizzle → Drizel | ok | ok | ok | Drizzle → gry które; Drizzle → drodze | - |
+| mixed | endpoint | endpointem → NTPOIN-tem | endpointem → Ntpointem | endpoint → Endpoint | endpoint → Endpoint | ok | endpointem → policjantem; endpoint → ten point; endpoint → (nothing); endpoint → (nothing) | - |
+| mixed | ESLint | ESLint → S-lint; ESLint → S-Lint | ESLint → S-Lint; ESLint → S-Lint | ESLint → S-Lint; ESLint → S-Lint | ESLint → S-Lint; ESLint → S-Lint | ESLint → S-Lint; ESLint → Slint | ESLint → nie czekali; ESLint → (nothing) | - |
+| mixed | feature flag | ok | ok | ok | ok | ok | feature flagą → z flagą; feature flagą → flaga | - |
+| mixed | GitHub | GitHubie → gitie | GitHubie → gitabie | ok | GitHubie → Gitabie | ok | GitHubie → gitarze | - |
 | mixed | JSON | ok | ok | ok | ok | ok | JSON → Jason | - |
-| mixed | middleware | middleware → middleer | middleware → Middler | ok | ok | ok | middleware → Miller; middleware → Miler; middleware → (nothing) | - |
-| mixed | Next.js | Next.js → giployunex.js; Next.js → NextJ zgubi | Next.js → NextJS | ok | ok | ok | Next.js → next ja; Next.js → next zgubi | - |
-| mixed | Playwright | Playwrightem → playwrightem; Playwright → playwright | Playwrightem → playwrightem; Playwright → playwright | ok | Playwrightem → playwrightem | ok | Playwrightem → play; Playwright → Klej | - |
-| mixed | pnpm | pnpm → Pnp | pnpm → PNP | pnpm → PNPM | pnpm → PNPM | pnpm → PNPM | pnpm → (nothing) | - |
-| mixed | Postgres | Postgresie → postgresie; Postgres → postgres; Postgresa → postgresa; Postgresa → postgresa | Postgresie → postgresie; Postgres → postgres; Postgresa → postgresa; Postgresa → postgresa | Postgresie → postgresie; Postgres → postgres | Postgresie → postgresie; Postgres → postgres | ok | Postgresie → kongresie; Postgres → post gres; Postgresa → Ustaw lokal Gresa | - |
-| mixed | Prisma | Prismy → Prism; Prismie → prizmie | Prismy → Prism; Prismie → prismie | Prismy → Prism; Prismie → priźmie | Prismie → priśmie | Prismy → Prisma; Prismie → pryzmie | Prismy → (nothing); Prismie → pryzmie | - |
-| mixed | props | propsy → proxy | propsy → proxy; propsów → proksów; propsy → proxy | propsy → proxy | ok | ok | propsy → pro; propsów → włosów | - |
+| mixed | middleware | middleware → Middleware | middleware → middlear; middleware → Middleware | middleware → Middleware | middleware → Midlr; middleware → Midlure | ok | middleware → Miler; middleware → (nothing); middleware → (nothing) | - |
+| mixed | Next.js | Next.js → NexGJS; Next.js → NextJ zgubi | Next.js → aneks GJ jest milcze | ok | Next.js → aneks.js | ok | Next.js → aneks jest; Next.js → next | - |
+| mixed | Playwright | Playwrightem → playwright'em; Playwright → playright | Playwrightem → playwrightem | Playwright → playwright | Playwrightem → playwrightem | Playwright → playwright | Playwrightem → przeklikać latem; Playwright → Klej | - |
+| mixed | pnpm | pnpm → PNP | pnpm → PNPM | pnpm → PNPM | pnpm → PNPM | pnpm → PNPM | pnpm → M | - |
+| mixed | Postgres | Postgresie → postgresie; Postgres → postgres; Postgresa → postgresa; Postgresa → postgresa | Postgresie → postgresie; Postgres → postgres; Postgresa → postgresa; Postgresa → postgresa | Postgresie → postgresie; Postgres → post grę spadnie; Postgresa → postgresa | Postgres → postgrę spadnie; Postgresa → postgresa | Postgresie → postgresie; Postgres → postgres; Postgresa → postgresa | Postgresie → post dresie; Postgres → porę spadnie; Postgresa → post | - |
+| mixed | Prisma | Prismy → PRISM; Prismie → prizmie | Prismy → Prism; Prismie → prismie | Prismy → prismy; Prismie → priźmie | Prismie → piśmie | Prismie → pryzmie | Prismy → (nothing); Prismie → piśmie | - |
+| mixed | props | propsy → proxy; propsy → proxy; propsów → proksów; propsy → proxy | propsy → proxy; propsy → proxy; propsów → proksów; propsy → proxy | propsy → proxy; propsy → proksy; propsów → proksów; propsy → proxy | ok | ok | propsy → krosy; propsy → (nothing); propsów → jest krok | - |
 | mixed | pull request | ok | ok | ok | ok | ok | pull request → (nothing) | - |
-| mixed | React | Reacta → RIATA; Reacta → RIAKTA; Reactem → reactem | Reacta → Reactas listu; Reacta → React | ok | Reacta → reakta | ok | Reacta → lista; Reacta → jak; Reactem → (nothing) | - |
-| mixed | Redis | Redisie → redesie; Redisie → rebisie; Redisa → reguisa; Redisa → Rebisa | Redisie → revisie; Redisie → revisie; Redisa → regisa; Redisa → Regisa | Redisie → redisie; Redisa → Reddisa; Redisa → Reddisa | ok | ok | Redisie → się; Redisie → lesie; Redisa → Raisa; Redisa → Ustaw lokal Gresa | - |
-| mixed | refactor | ok | ok | ok | ok | ok | refactor → reflektor; refactor → reflektor | - |
-| mixed | rollback | ok | ok | ok | ok | ok | rollback → (nothing); rollback → (nothing) | - |
-| mixed | Slack | Slacku → slacku | Slacku → slacku | Slacku → slaku | ok | ok | Slacku → (nothing) | - |
-| mixed | SQL | ok | ok | ok | ok | ok | SQL → (nothing) | - |
-| mixed | staging | staging → stajink | ok | ok | ok | ok | stagingu → standingu; stagingu → standingu; staging → (nothing); stagingu → standingu | - |
-| mixed | Storybook | Storybooku → storybooku; Storybook → Storybug; Storybooku → storybooku | Storybooku → storybooku; Storybooku → storybooku | Storybooku → storybooku; Storybooku → storybooku | Storybook → storybook; Storybooku → storybooku | Storybooku → storybooku | Storybooku → story; Storybook → to; Storybooku → stoku | - |
-| mixed | Tailwind | Tailwinda → Stalwinda | Tailwinda → Stylewinda | Tailwindzie → tej luindzie; Tailwinda → Tailwind'a | Tailwinda → Stylewinda | Tailwinda → Stylewinda | Tailwindzie → stadzie; Tailwinda → tej dobie Osobne | - |
-| mixed | TanStack Query | TanStack Query → ThansTackQuery useń zbędne use it; TanStack Query → tan stack qr | TanStack Query → Thanstack QR i Use; TanStack Query → ten stack QR | TanStack Query → tanztak query; TanStack Query → tan stack query | TanStack Query → Tanstack Query Use Unzbędny Use State; TanStack Query → Tanstack query | TanStack Query → Tanstack Query; TanStack Query → ten stack query | TanStack Query → (nothing); TanStack Query → ten tekst | - |
-| mixed | Turborepo | Turborepo → turbori po; Turborepo → TurboRepo | Turborepo → Turbori po; Turborepo → TurboRepo | Turborepo → TurboRip opominie; Turborepo → Turbo Repo | Turborepo → Turboli popominie; Turborepo → TurboRipo | Turborepo → Turbo Repo; Turborepo → TurboRipo | Turborepo → turbo; Turborepo → turbo | - |
-| mixed | TypeScript | TypeScript → Type skrypt | TypeScript → Type skrypt | ok | ok | ok | TypeScript → skrypt | - |
-| mixed | useEffect | useEffect → Who cu use effect; useEffect → use-effekt; useEffect → Jus-infekt | useEffect → Fuku use Effect; useEffect → Jus effekt; useEffect → Justinfekt | useEffect → huku use effect; useEffect → już infekt; useEffect → już infekt | useEffect → HUK Use Infect; useEffect → use effect; useEffect → już Infect | useEffect → use effect; useEffect → use effect; useEffect → use effect | useEffect → Efekt; useEffect → jest; useEffect → jest efekt | - |
-| mixed | useMemo | useMemo → USMEMO; useMemo → Jusmemo | useMemo → USMemo; useMemo → Just memo | useMemo → Just Memo; useMemo → już memo | useMemo → ósmemo; useMemo → już memo | useMemo → UseMemo; useMemo → use memo | useMemo → ósmej; useMemo → moneta | - |
-| mixed | useState | useState → views z tejet; useState → ThansTackQuery useń zbędne use it; useState → use state | useState → trzyma views stayet; useState → niezbędne use stayet; useState → use state | useState → views state; useState → use state; useState → już state | useState → views state; useState → Use Unzbędny Use State; useState → use state | useState → ViewState; useState → use state; useState → use state | useState → wstęp; useState → zbędne; useState → jest | - |
-| mixed | Vercel | Vercelu → werselu | Vercelu → werselu | Vercelu → werselu | Vercelu → werselu | Vercelu → werselu | Vercelu → weselu | - |
-| mixed | Vite | Vite → wid; Vite → WIT | Vite → Nawid; Vite → WIT | Vite → vid; Vite → Vita | Vite → wid; Vite → VIT | Vite → VIT; Vite → WIT | Vite → (nothing); Vite → (nothing) | - |
-| mixed | Vitest | Vitest → Vitesdu; Vitest → witest | Vitest → Vites | Vitest → Witezd; Vitest → VTest | ok | ok | Vitest → (nothing); Vitest → mogę | - |
-| mixed | webhook | webhooka → webhoca | webhooka → Webhooka | ok | webhook → łeb hook | ok | webhook → (nothing); Webhook → My; webhooka → (nothing) | - |
-| mixed | Zod | Zodzie → zodzie; Zoda → Z; Zod → zot | Zodzie → zodzie; Zod → zot | Zodzie → zodzie; Zoda → ZODA; Zod → z od | Zodzie → zodzie; Zoda → ZODA; Zod → z od | Zodzie → ZODzie; Zoda → ZODA; Zod → z od | Zodzie → wodzie; Zoda → (nothing); Zod → (nothing) | - |
+| mixed | React | Reacta → osobne komponenty jak ta; Reacta → RIAK-ta; Reactem → jaktem | Reacta → jak ta; Reacta → Ryak Tatakmuli | Reacta → reacta | Reacta → reakta | ok | Reacta → (nothing); Reacta → jak; Reactem → tym | - |
+| mixed | Redis | Redisie → reguisie; Redisa → Readisa | Redisie → rebisie; Redisie → regiie; Redisa → Regisa; Redisa → Regisa | Redisie → rebisie; Redisie → regisie; Redisa → Rebisa; Redisa → reddisa | Redisie → rekisie; Redisa → Radisa | ok | Redisie → remisie; Redisie → red; Redisa → Raisa czy; Redisa → (nothing) | - |
+| mixed | refactor | refactor → refaktoryjnową | refactor → refaktoryjnową | ok | refactor → refaktory | ok | refactor → reflektor; refactor → reflektor | - |
+| mixed | rollback | ok | ok | ok | ok | ok | rollback → Robek; rollback → (nothing) | - |
+| mixed | Slack | ok | ok | ok | ok | ok | Slacku → stage | - |
+| mixed | SQL | ok | ok | ok | ok | ok | SQL → robię; SQL → (nothing) | - |
+| mixed | staging | staging → stajging | ok | ok | ok | ok | stagingu → standingu; stagingu → (nothing); staging → Pójść; stagingu → stage wyłącz | - |
+| mixed | Storybook | Storybook → storyb; Storybooku → storybooku | Storybooku → storybooku; Storybook → storybook; Storybooku → storybooku | Storybooku → storybooku; Storybook → storybook | Storybooku → storybooku | Storybooku → storybooku; Storybook → storybook | Storybooku → stoliku; Storybook → (nothing); Storybooku → 100 | - |
+| mixed | Tailwind | Tailwindzie → Tailuindzie; Tailwinda → klasy Luinda | Tailwindzie → Tejlindzie; Tailwinda → klasy Luinda | Tailwindzie → tej luindzie; Tailwinda → klastej Luinda | Tailwinda → klasy Luinde | Tailwinda → Tailwind | Tailwindzie → tej rundzie; Tailwinda → (nothing) | - |
+| mixed | TanStack Query | TanStack Query → tan stack culery; TanStack Query → Tanstack QR | TanStack Query → tan stack cholery; TanStack Query → Tanstack Qulery | TanStack Query → ten stack coolery; TanStack Query → tan stack query | TanStack Query → tan stack QR; TanStack Query → Tanstack QR | TanStack Query → ten stack QR; TanStack Query → Tanstack QR | TanStack Query → (nothing); TanStack Query → (nothing) | - |
+| mixed | Turborepo | Turborepo → Turboripo; Turborepo → TurboRepo | Turborepo → nie wpominie Turbo Repo; Turborepo → TurboRico | Turborepo → Turbo Repo; Turborepo → Turbo Repo | Turborepo → TurboRipo; Turborepo → TurboRipo | Turborepo → TurboRipo; Turborepo → TurboRipo | Turborepo → turbo; Turborepo → turbo | - |
+| mixed | TypeScript | TypeScript → Tajskrypt | TypeScript → Type skrypt | ok | ok | ok | TypeScript → Daj skrypt | - |
+| mixed | useEffect | useEffect → use effect; useEffect → use-effect; useEffect → use effect | useEffect → use infekt; useEffect → use effekt; useEffect → use effect | useEffect → już efekt; useEffect → już efekt; useEffect → już efekt | useEffect → use effect; useEffect → już efekt; useEffect → już efekt | useEffect → use effect; useEffect → use effect; useEffect → use effect | useEffect → efekt; useEffect → To jest efekt; useEffect → jest efekt | - |
+| mixed | useMemo | useMemo → 8; useMemo → Jus memo | useMemo → USME; useMemo → tuce memo | useMemo → just memo; useMemo → już memo | useMemo → ósmemo; useMemo → już memo | useMemo → use memo; useMemo → use memo | useMemo → (nothing); useMemo → (nothing) | - |
+| mixed | useState | useState → zostawił z tejt; useState → już stayek; useState → use stajec | useState → zostawił z tejet; useState → use stait; useState → use stajec | useState → state; useState → już state; useState → już state | useState → zostawił z state; useState → use state; useState → już stajetnie | useState → use state; useState → use state; useState → use state | useState → (nothing); useState → jest; useState → jest | - |
+| mixed | Vercel | Vercelu → werselu | Vercelu → Werselu | Vercelu → Werselu | Vercelu → werselu | Vercelu → werselu | Vercelu → weselu | - |
+| mixed | Vite | Vite → wid; Vite → WIT | Vite → wid; Vite → WIT | Vite → vid; Vite → VIT | Vite → wid; Vite → VIT | Vite → wid; Vite → wid | Vite → (nothing); Vite → Wit | - |
+| mixed | Vitest | Vitest → V test; Vitest → witest | Vitest → V-test; Vitest → witest | Vitest → V-test; Vitest → V-test | Vitest → V-test | ok | Vitest → test; Vitest → (nothing) | - |
+| mixed | webhook | webhook → łeb huki; Webhook → Łep huk; webhooka → łebhuka | webhook → Ulephook; webhooka → Webhooka | webhooka → Webhooka | webhook → łeb huk | ok | webhook → póki; Webhook → (nothing); webhooka → to | - |
+| mixed | Zod | Zodzie → zodzie; Zoda → zoda; Zod → zot | Zodzie → zodzie; Zod → Zot | Zodzie → zodzie; Zoda → ZODA; Zod → ZOT | Zodzie → zodzie; Zod → Zot | Zodzie → ZODzie; Zod → Zot | Zodzie → wodzie; Zoda → (nothing); Zod → azot | - |
 | pl | Allegro | ok | ok | ok | ok | ok | ok | - |
-| pl | API | API → Това е па изврат за пусто листа | API → Това по извраца пустолиста | API → Toła P. i zwraca apostolisty | API → EPI | API → EPI | API → (nothing) | - |
+| pl | API | ok | ok | ok | API → EPI | ok | API → (nothing) | - |
 | pl | BLIK | BLIKIEM → blikiem | BLIKIEM → blikiem | BLIKIEM → blikiem | BLIKIEM → blikiem | BLIKIEM → blikiem | ok | - |
-| pl | branch | ok | ok | branch → brancz | ok | ok | ok | - |
-| pl | Brzozowska | ok | ok | ok | ok | ok | ok | - |
-| pl | Claude | Claude'a → Kloda; Claude → Klot | Claude'a → Kloda; Claude → Klot | Claude'a → Kloda | Claude'a → Kloda; Claude → Klot | Claude'a → Kloda; Claude → Klot | Claude'a → loda; Claude → Klucz | - |
+| pl | branch | branch → brand | branch → brand | branch → brancz | ok | ok | ok | - |
+| pl | Brzozowska | ok | Brzozowskiej → rannie brzozowskiej | ok | ok | ok | ok | - |
+| pl | Claude | Claude'a → Cloda; Claude → Klot | Claude'a → Clauda; Claude → Klot | Claude'a → Cloda | Claude'a → Kloda | Claude'a → Kloda | Claude'a → loda; Claude → Klucz | - |
 | pl | Codex | Codexem → kodeksem | Codexem → kodeksem | Codexem → kodeksem | Codexem → kodeksem | Codexem → kodeksem | Codexem → kodeksem | - |
-| pl | commit | commit → komit, boksuje | commit → Co w niej ostatni komit, boksuje | commit → komit | ok | commit → komit | commit → komi | - |
-| pl | Cursor | Cursorze → kursorze | Cursorze → kursorze | Cursorze → kursorze | Cursorze → kursorze | Cursorze → kursorze | Cursorze → kolorze | - |
-| pl | deploy | ok | deploy → diploy | deploy → diplo i | ok | ok | deploy → (nothing) | - |
-| pl | Dudziak | ok | ok | ok | ok | ok | Dudziaka → Dudzika | - |
-| pl | Figma | Figmie → figmie; Figmę → figmę | Figmie → figmie; Figmę → figmę | Figmie → FIGmie; Figmę → Figma | Figmę → figmę | Figmę → Figma | Figmie → firmie; Figmę → firmę | - |
-| pl | GitHub | GitHubie → gitabie; GitHuba → gitaba | GitHubie → gitabie; GitHuba → gitaba | GitHubie → gitabie; GitHuba → Gitaba | GitHubie → Gitabie; GitHuba → GitHub | GitHubie → Gitabie | GitHubie → gitarze; GitHuba → GTA | - |
+| pl | commit | commit → komit | commit → komit | commit → komit | ok | commit → komit | commit → komi | - |
+| pl | Cursor | Cursorze → kursorze | Cursorze → kursorze | Cursorze → kursorze | Cursorze → kursorze | Cursorze → kursorze | Cursorze → kursie | - |
+| pl | deploy | deploy → diplo i | deploy → diplo i | ok | ok | ok | deploy → i | - |
+| pl | Dudziak | ok | ok | Dudziaka → dudziaka | Dudziaka → dudziaka | ok | Dudziaka → (nothing) | - |
+| pl | Figma | Figmie → figmie; Figmę → figmę | Figmie → figmie; Figmę → figmę | Figmie → FIGmie; Figmę → figmę | Figmie → firmie; Figmę → figmę | Figmę → figmę | Figmie → (nothing); Figmę → (nothing) | - |
+| pl | GitHub | GitHubie → gitabie; GitHuba → gitaba | GitHubie → gitabie; GitHuba → gitaba | GitHubie → gitabie; GitHuba → GitHub'a | GitHubie → Gitabie; GitHuba → Gitaba | GitHubie → Gitabie; GitHuba → Gitaba | GitHubie → gitarze; GitHuba → gitara | - |
 | pl | InPost | InPostu → impostu | InPostu → impostu | InPostu → in postu | InPostu → in postu | InPostu → impostu | ok | - |
-| pl | Jira | Jirze → girze | Jirze → girze | Jirze → gilze | Jirze → dżiże | Jirze → dzisze | Jirze → biurze | - |
-| pl | JSON | ok | ok | ok | ok | ok | JSON → Jason | - |
-| pl | KSeF | KSeF → ksew | KSeF → Ksew | KSeF → KSEF | KSeF → KSEF | KSeF → KSEF | KSeF → (nothing) | - |
-| pl | Kubernetes | ok | ok | ok | ok | ok | Kubernetesa → Kusa | - |
-| pl | MVP | ok | ok | ok | ok | ok | MVP → WiP | - |
-| pl | NIP | ok | ok | ok | ok | ok | NIP → (nothing) | - |
-| pl | Notion | Notion → nocean | Notion → notion | Notion → Sovnowszyn | ok | ok | ok | - |
-| pl | OpenVocally | OpenVocally → wołpen wokali | OpenVocally → open wokali | OpenVocally → Open Vocally | OpenVocally → open wokali | OpenVocally → Open Wokali | OpenVocally → wokali | - |
-| pl | PESEL | ok | ok | ok | ok | ok | PESEL → Pesel | - |
-| pl | Postgres | Postgresa → postgresa | Postgresa → postgresa | Postgresa → postgresa | Postgresa → postgresa | ok | ok | - |
-| pl | pull request | pull requesta → pól i kwesta | pull requesta → pól Requesta | ok | pull requesta → puliknesta | ok | pull requesta → (nothing) | - |
-| pl | RODO | RODO → Rodo | RODO → Rodo | ok | RODO → rodo | ok | RODO → jedną | - |
-| pl | Slack | ok | Slacku → slacku | Slacku → slaku | Slacku → slaku | ok | Slacku → (nothing) | - |
-| pl | SQL | SQL → sql | ok | ok | ok | ok | SQL → SKL | - |
-| pl | Supabase | Supabase → supa BS; Supabase'a → super bejsa | Supabase → Supa BS; Supabase'a → Superbasea | Supabase → Superberries; Supabase'a → Superbase'a | Supabase → Superbase; Supabase'a → Superbase'a | ok | Supabase → Trzymajmy super; Supabase'a → super | - |
-| pl | Szczygieł | ok | ok | ok | ok | ok | ok | - |
-| pl | TypeScript | TypeScript → taek skrypt | TypeScript → type skrypt | ok | ok | ok | TypeScript → skrypt | - |
-| pl | Vercel | Vercela → wersela; Vercelu → werselu | Vercela → wersela; Vercelu → werselu | Vercela → Wersela; Vercelu → werselu | Vercela → Wersela; Vercelu → werselu | Vercela → Wersela; Vercelu → werselu | Vercela → Wesela; Vercelu → weselu | - |
+| pl | Jira | Jirze → girze | Jirze → birze | Jirze → dzirze | Jirze → dziże | Jirze → dziurze | Jirze → (nothing) | - |
+| pl | JSON | JSON → Jason | ok | ok | JSON → Jason | JSON → Jason | JSON → Jason | - |
+| pl | KSeF | KSeF → ksef | KSeF → ksef | KSeF → Ksef | KSeF → Ksef | KSeF → KSEF | KSeF → chce | - |
+| pl | Kubernetes | Kubernetesa → kubernetesa | ok | ok | ok | ok | Kubernetesa → Kutesa | - |
+| pl | MVP | ok | ok | ok | ok | ok | MVP → (nothing) | - |
+| pl | NIP | ok | ok | ok | NIP → nip | ok | NIP → (nothing) | - |
+| pl | Notion | ok | ok | ok | ok | ok | ok | - |
+| pl | OpenVocally | OpenVocally → wołpen wokali | OpenVocally → open wokali | OpenVocally → open vocal | OpenVocally → Open wokalii | OpenVocally → open wokali | OpenVocally → dyktuje wokali | - |
+| pl | PESEL | ok | ok | ok | ok | ok | PESEL → pesel | - |
+| pl | Postgres | Postgresa → postgresa | Postgresa → postgresa | Postgresa → postgresa | ok | ok | ok | - |
+| pl | pull request | pull requesta → pul i kulesta | pull requesta → pól i kulesta | pull requesta → pul rikulesta | pull requesta → pulrikłesta | ok | pull requesta → (nothing) | - |
+| pl | RODO | ok | RODO → rogo | ok | RODO → rodo | ok | RODO → Rodo | - |
+| pl | Slack | Slacku → slacku | Slacku → slacku | Slacku → slaku | Slacku → slaku | ok | Slacku → szlaku | - |
+| pl | SQL | ok | ok | ok | ok | ok | SQL → (nothing) | - |
+| pl | Supabase | Supabase → supa BS; Supabase'a → supa bejsa | Supabase → Supa BS; Supabase'a → superbase | Supabase → Superberries; Supabase'a → sub-abase | Supabase → Superbase | Supabase'a → Supabeisa | Supabase → super; Supabase'a → Besa | - |
+| pl | Szczygieł | Szczygieł → Szczygił | Szczygieł → Szczygel | ok | ok | ok | ok | - |
+| pl | TypeScript | TypeScript → type skrypt | TypeScript → type skrypt | ok | ok | ok | TypeScript → skrypt | - |
+| pl | Vercel | Vercela → wersela; Vercelu → werselu | Vercela → wersela; Vercelu → werselu | Vercela → Wersela; Vercelu → wersę lubiiała | Vercela → Wersela; Vercelu → werselu | Vercela → wersela; Vercelu → werselu | Vercela → Wesela; Vercelu → lubię | - |
 | pl | Wojciech | ok | ok | ok | ok | ok | ok | - |
-| pl | Xcode | Xcode → Wix Code | Xcode → Urucham test Wix Code | ok | Xcode → test Weak Scope | ok | Xcode → (nothing) | - |
-| pl | ZUS | ok | ok | ok | ZUS → skład Klezus | ok | ZUS → zus | - |
+| pl | Xcode | Xcode → X kołt | Xcode → X kołt | ok | Xcode → X-Coat | ok | Xcode → (nothing) | - |
+| pl | ZUS | ZUS-u → ZUSU | ZUS → Zus; ZUS-u → ZUSu | ZUS → Nazus | ok | ok | ZUS → zus | - |
 | pl | Żabka | Żabce → żabce | Żabce → żabce | Żabce → żabce | Żabce → żabce | Żabce → żabce | ok | - |
 
 ## False terms
 
 | Model | Clip | Term | Text |
 | --- | --- | --- | --- |
-| appleDictation | pl-plain-szczygiel-1 | Szczygieł | Na gazie usiadł kolorowy Szczygieł |
+| appleDictation | pl-plain-zabka-1 | Żabka | Przyda się Żabka i taśma trzeba dokręcić Kran w kuchni |
+| appleDictation | pl-plain-szczygiel-1 | Szczygieł | Od świtu drze się Szczygieł pod oknem więc gdzieś pracuje w słuchawkach |
