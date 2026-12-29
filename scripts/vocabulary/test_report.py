@@ -5,6 +5,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import corpus as corpora
 import report
@@ -24,6 +25,7 @@ CORPUS = {
     ],
 }
 CLIPS = {clip["id"]: clip for clip in CORPUS["clips"]}
+SHARED = {clip["id"]: clip for clip in corpora.load(corpora.DEFAULT)["clips"]}
 PERFECT = {clip["id"]: clip["text"] for clip in CORPUS["clips"]}
 
 
@@ -101,6 +103,51 @@ class ReportTests(unittest.TestCase):
                         before={**PERFECT, "a": "Send it to open coat for review."})
         self.assertEqual((row["False edits"], row["Words broken"]), ("0", "1"))
 
+    def test_a_term_beside_what_it_should_replace_is_a_miss_and_a_false_edit(self):
+        for clip, before, after in [
+            ("en-term-openvocally-1", "I dictated this message with open vocally.",
+             "I dictated this message with open OpenVocally."),
+            ("en-term-claude-1", "Ask Clyde too explain the failing test.",
+             "Ask Clyde Claude explain the failing test."),
+            ("en-term-hex-1", "I used hacks to dictate my notes.", "I Hex hacks to dictate my notes."),
+            ("pl-term-pull-request-1", "Zrób pull rik łesta i poproś o przegląd.",
+             "Zrób pull pull requesta i poproś o przegląd."),
+        ]:
+            with self.subTest(after):
+                term = next(iter(SHARED[clip]["terms"]))
+                self.assertEqual(report.term_result(SHARED[clip], term, after), report.MISSED)
+                self.assertEqual(len(report.false_edits(SHARED[clip], before, after)), 1)
+
+    def test_a_second_term_in_the_place_of_a_misheard_neighbor_is_a_false_edit(self):
+        for clip, before, after in [
+            ("en-term-claude-1", "Axe Claude to explain the failing test.",
+             "Claude Claude to explain the failing test."),
+            ("en-term-claude-1", "Axe Claude explain the failing test.",
+             "Claude Claude explain the failing test."),
+        ]:
+            with self.subTest(after):
+                self.assertEqual(report.false_edits(SHARED[clip], before, after), ["Axe → Claude"])
+
+    def test_a_term_added_beside_the_misheard_one_is_a_false_edit(self):
+        self.assertEqual(
+            report.false_edits(SHARED["en-term-hex-1"], "I hacks to dictate my notes.",
+                               "I hacks Hex to dictate my notes."),
+            ["(nothing) → Hex"])
+
+    def test_a_fixed_term_is_right_beside_misheard_neighbors(self):
+        for clip, before, after in [
+            ("pl-term-commit-1", "Cofnij ostatni komit, boksuje testy.", "Cofnij ostatni commit, boksuje testy."),
+            ("en-term-openvocally-1", "I dictated this message with open vocally.",
+             "I dictated this message with OpenVocally."),
+            ("en-term-claude-1", "Ask Clyde too explain the failing test.",
+             "Ask Claude too explain the failing test."),
+            ("pl-term-pull-request-1", "Zrób pull i poproś o przegląd.", "Zrób pull requesta i poproś o przegląd."),
+        ]:
+            with self.subTest(after):
+                term = next(iter(SHARED[clip]["terms"]))
+                self.assertEqual(report.term_result(SHARED[clip], term, after), report.EXACT)
+                self.assertEqual(report.false_edits(SHARED[clip], before, after), [])
+
     def test_failed_and_conflicting_runs_are_refused(self):
         row = {"model": "m", "fixture": "a", "text": "One."}
         for rows in ([{**row, "error": "engineFailed"}], [row, {**row, "text": "Two."}]):
@@ -140,6 +187,38 @@ class CorpusTests(unittest.TestCase):
             (Path(folder) / ".git").mkdir()
             with self.assertRaises(SystemExit):
                 corpora.load(private)
+
+    def test_audio_follows_the_recording_and_not_its_text(self):
+        def convert(command, check):
+            source, out = Path(command[command.index("-i") + 1]), Path(command[-1])
+            out.write_bytes(source.read_bytes())
+            converted.append(out.stem)
+
+        def run(text, *options):
+            (folder / "corpus.json").write_text(json.dumps(
+                {**CORPUS, "synthetic": False, "clips": [{**CLIPS["a"], "voice": "recorded", "text": text}]}))
+            converted.clear()
+            with mock.patch("sys.argv", ["corpus.py", "--corpus", str(folder), *options]), \
+                    mock.patch.object(corpora.subprocess, "run", convert), mock.patch("builtins.print"):
+                corpora.main()
+            return converted
+
+        converted = []
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            (folder / "recordings").mkdir()
+            recording = folder / "recordings" / "a.m4a"
+            recording.write_bytes(b"one")
+            self.assertEqual(run("Send it to OpenCode."), ["a"])
+            self.assertEqual(run("Send this to OpenCode."), [])
+            recording.write_bytes(b"two")
+            with self.assertRaises(SystemExit):
+                run("Send this to OpenCode.", "--check")
+            self.assertEqual(run("Send this to OpenCode."), ["a"])
+            self.assertEqual((folder / "audio" / "a.flac").read_bytes(), b"two")
+            (folder / "recordings" / "a.wav").write_bytes(b"three")
+            with self.assertRaises(SystemExit):
+                run("Send this to OpenCode.")
 
 
 if __name__ == "__main__":

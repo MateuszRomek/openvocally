@@ -3,11 +3,12 @@
 
 A corpus is a folder with corpus.json and audio/<clip id>.flac. A clip whose voice is a macOS
 voice is synthesized with `say`. A clip whose voice is "recorded" is converted from
-recordings/<clip id>.<any audio type>. Both need ffmpeg. audio.json keeps what each file says, so
-audio whose voice or sentence changed is written again.
+recordings/<clip id>.<any audio type>. Both need ffmpeg. audio.json keeps the voice and sentence of
+each synthetic file and the hash of each recording, so audio is written again when they change.
 """
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -33,7 +34,14 @@ def load(folder):
     return corpus
 
 
-def says(clip):
+def recordings(folder, clip):
+    return sorted((folder / "recordings").glob(f"{clip['id']}.*"))
+
+
+def made_from(folder, clip):
+    if clip["voice"] == RECORDED:
+        content = b"".join(file.read_bytes() for file in recordings(folder, clip))
+        return f"{RECORDED}: {hashlib.sha256(content).hexdigest()}"
     return f"{clip['voice']}: {clip.get('spoken', clip['text'])}"
 
 
@@ -83,9 +91,10 @@ def write_audio(folder, clip):
     out.parent.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory() as work:
         if clip["voice"] == RECORDED:
-            source = next(iter(sorted((folder / "recordings").glob(f"{clip['id']}.*"))), None)
-            if source is None:
-                sys.exit(f"{clip['id']}: no recordings/{clip['id']}.* in {folder}")
+            found = recordings(folder, clip)
+            if len(found) != 1:
+                sys.exit(f"{clip['id']}: needs one recordings/{clip['id']}.* in {folder}, has {len(found)}")
+            source = found[0]
         else:
             source = Path(work) / "speech.aiff"
             subprocess.run(
@@ -106,14 +115,15 @@ def main():
     ids = {clip["id"] for clip in corpus["clips"]}
     if corpus["synthetic"] and (args.corpus / "recordings").exists():
         found.append("recordings/: a synthetic corpus holds no recordings; keep them in a private corpus")
-    said_path = args.corpus / "audio.json"
-    said = json.loads(said_path.read_text(encoding="utf-8")) if said_path.exists() else {}
+    made_path = args.corpus / "audio.json"
+    made = json.loads(made_path.read_text(encoding="utf-8")) if made_path.exists() else {}
+    wanted = {clip["id"]: made_from(args.corpus, clip) for clip in corpus["clips"]}
     missing = [
         clip for clip in corpus["clips"]
-        if said.get(clip["id"]) != says(clip) or not (args.corpus / "audio" / f"{clip['id']}.flac").exists()
+        if made.get(clip["id"]) != wanted[clip["id"]] or not (args.corpus / "audio" / f"{clip['id']}.flac").exists()
     ]
     if args.check:
-        found += [f"{clip['id']}: no audio of this sentence; run scripts/vocabulary/corpus.py" for clip in missing]
+        found += [f"{clip['id']}: audio missing or out of date; run scripts/vocabulary/corpus.py" for clip in missing]
         found += [
             f"{file.name}: audio of no clip; delete it"
             for file in sorted((args.corpus / "audio").glob("*")) if file.stem not in ids
@@ -123,9 +133,8 @@ def main():
     if not args.check:
         with ThreadPoolExecutor(4) as pool:
             list(pool.map(lambda clip: write_audio(args.corpus, clip), missing))
-        said = {clip["id"]: says(clip) for clip in corpus["clips"]}
-        said_path.write_text(
-            json.dumps(said, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        made_path.write_text(
+            json.dumps(wanted, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

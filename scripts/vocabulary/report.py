@@ -72,14 +72,18 @@ def bare(word):
 
 
 def place(clip, term, text):
-    """Where the text writes the term: the words between the nearest right words on each side of it."""
+    """Where the text writes the term: the words between the nearest right words on each side of it.
+    Second and third, how many words the reference has there before and after the term."""
     form = clip["terms"][term]
     found = right_words(clip["text"], text)
     start = corpora.position(clip["text"], form)
     end = start + len(words(form))
-    first = next((at + 1 for at in reversed(found[:start]) if at is not None), 0)
-    last = next((at for at in found[end:] if at is not None), len(tokens(text)))
-    return range(first, last)
+    left = next((at for at in reversed(range(start)) if found[at] is not None), None)
+    right = next((at for at in range(end, len(found)) if found[at] is not None), None)
+    first = 0 if left is None else found[left] + 1
+    last = len(tokens(text)) if right is None else found[right]
+    return (range(first, last), start if left is None else start - left - 1,
+            (len(found) if right is None else right) - end)
 
 
 def spellings(clip, term):
@@ -90,32 +94,29 @@ def spellings(clip, term):
     return [straight(spelled) for spelled in forms]
 
 
-def term_spans(clip, term, text):
-    """The indexes of the words that write the term exactly, in its place. Empty when none do."""
+def term_span(clip, term, text, form=bare):
+    """The indexes of the words that write the term in its place, compared by `form`. Empty when none
+    do, when more words are left beside them than the reference has there, or when two spans do."""
     heard = tokens(text)
-    where = place(clip, term, text)
-    for start in where:
-        for end in range(start + 1, where.stop + 1):
-            if bare(" ".join(heard[start:end])) in spellings(clip, term):
-                return range(start, end)
-    return range(0)
+    where, before, after = place(clip, term, text)
+    wanted = {form(spelled) for spelled in spellings(clip, term)}
+    found = [
+        range(start, end)
+        for start in where[:before + 1] for end in range(max(start + 1, where.stop - after), where.stop + 1)
+        if form(" ".join(heard[start:end])) in wanted
+    ]
+    return found[0] if len(found) == 1 else range(0)
 
 
 def written_as(clip, term, text):
-    where = place(clip, term, text)
+    where = place(clip, term, text)[0]
     return bare(" ".join(tokens(text)[where.start:where.stop])) or "(nothing)"
 
 
 def term_result(clip, term, text):
-    if term_spans(clip, term, text):
+    if term_span(clip, term, text):
         return EXACT
-    where = place(clip, term, text)
-    heard = words(text)[where.start:where.stop]
-    wanted = {key(spelled) for spelled in spellings(clip, term)}
-    spelled = any(
-        "".join(heard[start:end]) in wanted
-        for start in range(len(heard)) for end in range(start + 1, len(heard) + 1))
-    return SPELLING if spelled else MISSED
+    return SPELLING if term_span(clip, term, text, form=key) else MISSED
 
 
 def term_patterns(corpus):
@@ -137,21 +138,26 @@ def false_terms(patterns, clip, text):
     for term, pattern in patterns.items():
         count = len(pattern.findall(straight(text)))
         if count and term in clip.get("terms", {}):
-            where = place(clip, term, text)
-            count -= bool(pattern.search(straight(" ".join(tokens(text)[where.start:where.stop]))))
+            count -= bool(pattern.search(straight(written_as(clip, term, text))))
         found += [term] * count
     return found
 
 
 def false_edits(clip, before, after):
-    """Every change from before to after that does not write a term exactly in its place."""
+    """Every change from before to after that does not write a term exactly in its place. Added words
+    must also fill the place: beside a leftover word, the misheard term may still be there."""
     old, new = [bare(word) for word in tokens(before)], [bare(word) for word in tokens(after)]
-    fixed = {at for term in clip.get("terms", {}) for at in term_spans(clip, term, after)}
+    fixed, filled = set(), set()
+    for term in clip.get("terms", {}):
+        span = term_span(clip, term, after)
+        fixed.update(span)
+        if span == place(clip, term, after)[0]:
+            filled.update(span)
     changes = SequenceMatcher(None, old, new, autojunk=False).get_opcodes()
     return [
         f"{' '.join(old[a:b]) or '(nothing)'} \u2192 {' '.join(new[c:d]) or '(nothing)'}"
         for kind, a, b, c, d in changes
-        if kind != "equal" and (c == d or not fixed.issuperset(range(c, d)))
+        if kind != "equal" and (c == d or not (filled if kind == "insert" else fixed).issuperset(range(c, d)))
     ]
 
 

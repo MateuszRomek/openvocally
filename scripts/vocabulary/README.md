@@ -44,8 +44,20 @@ scripts/vocabulary/report.py --before scripts/vocabulary/baseline/texts.jsonl co
 | False edits | With `--before`: changes that do not write a term exactly in its place. |
 | Words broken | With `--before`: words that were right before the corrector and wrong after it. |
 
-A corrector makes a false replacement with every false edit and every broken word. Zero in n clips
-shows only that the true rate is probably under 3/n, so 61 distractor clips show under 5%.
+A term's place is the text between the nearest right words on each side of it. The term is right there
+only if it stands once, with no more other words before or after it than the expected text has there.
+So `with open OpenVocally` is a miss, and the edit that made it from `with open vocally` is false.
+
+Every false edit and every broken word is a false replacement. Two kinds are not counted, because the
+text alone does not show which words were the misheard term:
+
+- The term swallows a neighbor that the model already had wrong. The misheard term may span both words.
+- The term replaces only one of several wrong words, and the ones left may be misheard neighbors. For
+  `wiadomość w OpenVocally`, the edit from `wiadomość wołpen wokali` to `wiadomość wołpen OpenVocally`
+  counts as right.
+
+Zero in n clips shows only that the true rate is probably under 3/n, so 61 distractor clips show under
+5%.
 
 ## The corpus
 
@@ -63,7 +75,7 @@ shows only that the true rate is probably under 3/n, so 61 distractor clips show
 | `source` | `hex` for a sentence adapted from [Hex](https://github.com/anomalyco/hex), MIT, see `corpus/LICENSE.hex.txt`. |
 
 After an edit, run `scripts/vocabulary/corpus.py`. It writes the audio of new and changed sentences and
-records in `audio.json` what each file says.
+records in `audio.json` what each file was made from.
 
 Synthetic speech is clean and evenly paced, and there is one Polish voice. Compare models and
 correctors with it, and check conclusions on recordings of people.
@@ -73,6 +85,7 @@ correctors with it, and check conclusions on recordings of people.
 Keep your own terms and voice in a folder outside the repository, with the same `corpus.json` but
 `"synthetic": false`. Give each recorded clip `"voice": "recorded"`, put the audio in
 `recordings/<clip id>.m4a` (any type ffmpeg reads) and run
-`scripts/vocabulary/corpus.py --corpus <dir>`. Pass the folder to `model-bench --corpus`, with
+`scripts/vocabulary/corpus.py --corpus <dir>`. Run it again after you replace a recording. Keep one
+file per clip there. A new `text` alone does not change the audio. Pass the folder to `model-bench --corpus`, with
 `--out` outside the repository too, and to `report.py --corpus`. The scripts refuse a private corpus inside a
 git checkout, and recordings in a corpus marked synthetic, which the shared one is.
