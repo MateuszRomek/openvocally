@@ -41,19 +41,20 @@ Release to paste on an M1 Pro with 32 GB and macOS 27.2.1, measured with `dictat
 
 | Model | Tier | `en-short` | `pl-short` | `en-long`, 70 s | `pl-long`, 57 s |
 | --- | --- | --- | --- | --- | --- |
-| Parakeet v3 | 1, but 2 on `pl-short` | 133 / 168 | 148 / 274 | 546 / 625 (a) | 451 / 470 (a) |
+| Parakeet v3 | 1 | 150 / 177 (c) | 179 / 198 (c) | 546 / 625 (a) | 451 / 470 (a) |
 | Parakeet Ultra | 1 | 148 / 172 (b) | 160 / 206 (b) | 659 / 720 (b) | 646 / 649 (b) |
 | Whisper Turbo | 2 | 317 / 738 (a) | 372 / 374 (a) | not run | not run |
 | Cohere Transcribe 2.0 Nano | 2 | 221 / 261 | 392 / 462 | 328 / 356 (a) | 284 / 287 (a) |
 | Cohere Transcribe 2.0 | 3 | 956 / 1835 | 1156 / 1435 | 1439 / 1560 | 1000 / 1029 |
 
-The tier follows the slowest run of the short fixtures, except for Whisper Turbo, which has only 5 runs of each.
+`en-short` and `pl-short` set the tier, 10 runs each, and the slower of the two decides. With 10 runs, the p95 is the slowest run. In the table that is `pl-short`, except for the first runs after a launch of Whisper Turbo and Cohere Transcribe 2.0. Whisper Turbo has only 5 runs of each. The long fixtures show what a long dictation costs and don't set the tier.
 
 - Numbers without a letter are from the afternoon of 2026-12-29, with the app compiled with `-O`. The host load was 2 to 7 for `en-short`, 7 to 20 for `pl-short` and 9 to 37 for the long fixtures.
 - (a) Earlier on 2026-12-29, also with `-O`, with a host load of 3 to 22 and 5 runs of each Whisper Turbo fixture. The code that keeps the Cohere models in memory changed after these runs.
 - (b) On 2026-12-28 with FluidAudio 0.18.8, in a Debug build without `-O`, with a host load of 16 to 50.
+- (c) In the evening of 2026-12-29, in a Debug build without `-O`, with a host load of 4 to 6.
 
-Runs over the limit of the tier that `ModelID.speed` gives the model: 1 of 10 Parakeet v3 runs of `pl-short` took 274 ms, against 250 ms, and the first Whisper Turbo run of `en-short` after a launch took 738 ms, against 500 ms. The slowest Cohere Transcribe 2.0 runs of `en-short`, 1305 and 1835 ms, were also the first ones after a launch.
+Runs over the limit of the tier that `ModelID.speed` gives the model: the first Whisper Turbo run of `en-short` after a launch took 738 ms, against 500 ms. One of 10 earlier Parakeet v3 runs of `pl-short` took 274 ms, against 250 ms, at a host load of 7 to 20. It did not come back in the 10 runs of (c). The slowest Cohere Transcribe 2.0 runs of `en-short`, 1305 and 1835 ms, were also the first ones after a launch.
 
 `scripts/latency/model-bench` reports a tier from engine time only. `make dictation-harness MODEL=all HARNESS_RUNS=10` measures the whole flow for every installed model. Add the text drawn in the target app before assigning a model its tier. A text feature that adds time can move a model to a slower tier, so measure the tiers again when a text feature ships.
 
