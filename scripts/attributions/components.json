@@ -112,6 +112,22 @@
     ]
   },
   {
+    "id": "cohere-transcribe-2-nano",
+    "name": "Cohere Transcribe 2.0 Nano (Core ML)",
+    "kind": "model",
+    "source": "FluidInference/cohere-transcribe-2.0-nano-coreml",
+    "version": "e7abe35295a4d6e7cea3d8c81655f7223f10b31f",
+    "url": "https://huggingface.co/FluidInference/cohere-transcribe-2.0-nano-coreml",
+    "license": "Apache-2.0",
+    "copyright": "cohere-transcribe-2.0-nano by Cohere and Cohere Labs (https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano). Modified: converted to Core ML with int8 weights by FluidInference. Downloaded on first use, not bundled.",
+    "texts": [
+      {
+        "file": "LICENSE",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+      }
+    ]
+  },
+  {
     "id": "sparkle",
     "name": "Sparkle",
     "kind": "package",

@@ -309,6 +309,24 @@ struct KeepWarmTests {
     #expect(pings.events.last == "ping done")
   }
 
+  @Test func `the press after an idle unload pings the reloaded model before the transcription`()
+    async throws
+  {
+    let runtime = runtime()
+    await runtime.activate(.hosted(.parakeetV3))
+    await clock.sleepers(atLeast: 1)
+    clock.advance(by: .seconds(20 * 60))
+    await eventually { await runtime.isLoaded == false }
+    #expect(await runtime.isLoaded == false)
+    #expect(pings.events.isEmpty)
+
+    await runtime.warm()
+    await clock.sleepers(atLeast: 2)
+    #expect(try await runtime.transcribe([0]) == "text")
+    await runtime.shutDown()
+    #expect(pings.events == ["ping", "ping done", "transcribe"])
+  }
+
   @Test func `cooling down stops the pings`() async throws {
     let runtime = runtime()
     await runtime.activate(.hosted(.parakeetV3))

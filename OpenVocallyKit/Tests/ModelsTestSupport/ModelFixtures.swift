@@ -47,6 +47,7 @@ extension HostedModel {
   public static let parakeetV3 = hosted(.parakeetV3)
   public static let parakeetUltra = hosted(.parakeetUltra)
   public static let whisperTurbo = hosted(.whisperTurbo)
+  public static let cohereNano = hosted(.cohereNano)
 
   private static func hosted(_ id: ModelID) -> HostedModel {
     switch id.provider {

@@ -3,12 +3,14 @@ import Foundation
 public enum Engine: String, CaseIterable, Sendable {
   case parakeet
   case whisper
+  case cohere
   case apple
 
   public var name: String {
     switch self {
     case .parakeet: "Parakeet"
     case .whisper: "Whisper"
+    case .cohere: "Cohere"
     case .apple: "Apple"
     }
   }
@@ -26,7 +28,8 @@ struct ModelFile: Sendable, Hashable {
 public struct ModelManifest: Sendable, Hashable {
   let repository: String
   let revision: String
-  /// Prepended to each file's path on disk. Parakeet keeps the folder FluidAudio loads from.
+  /// Prepended to each file's path on disk. Parakeet keeps the folder FluidAudio loads from, and
+  /// Cohere's paths already carry theirs.
   let localPrefix: String
   let files: [ModelFile]
 
@@ -48,6 +51,7 @@ public enum ModelID: String, CaseIterable, Sendable, Identifiable {
   case parakeetV3 = "parakeet-tdt-0.6b-v3-coreml"
   case parakeetUltra = "parakeet-ultra-coreml"
   case whisperTurbo = "large-v3-turbo"
+  case cohereNano = "cohere-transcribe-2.0-nano-coreml"
   case appleDictation = "apple-dictation-transcriber"
   case appleSpeech = "apple-speech-transcriber"
 
@@ -61,6 +65,7 @@ public enum ModelID: String, CaseIterable, Sendable, Identifiable {
     case .parakeetV3: .hosted(HostedModel(id: self, engine: .parakeet(.v3), pinned: .parakeetV3))
     case .parakeetUltra: .hosted(HostedModel(id: self, engine: .parakeet(.ultra), pinned: .parakeetUltra))
     case .whisperTurbo: .hosted(HostedModel(id: self, engine: .whisper, pinned: .whisperTurbo))
+    case .cohereNano: .hosted(HostedModel(id: self, engine: .cohere(.nano), pinned: .cohereNano))
     case .appleDictation: .system(.dictation)
     case .appleSpeech: .system(.speech)
     }
@@ -78,6 +83,7 @@ public enum ModelID: String, CaseIterable, Sendable, Identifiable {
     case .parakeetV3: "Parakeet v3"
     case .parakeetUltra: "Parakeet Ultra"
     case .whisperTurbo: "Whisper Turbo"
+    case .cohereNano: "Cohere Transcribe 2.0 Nano"
     case .appleDictation: "Dictation"
     case .appleSpeech: "Speech"
     }
@@ -91,6 +97,8 @@ public enum ModelID: String, CaseIterable, Sendable, Identifiable {
       "Moondream's retraining of Parakeet v3. Same 25 languages, with fewer mistakes."
     case .whisperTurbo:
       "OpenAI's Whisper large-v3, pruned for speed. Much faster, with a minor drop in quality."
+    case .cohereNano:
+      "Cohere's small transcription model. Detects the language on its own and adds punctuation and capitals."
     case .appleDictation:
       "Apple's dictation model, the one macOS keyboard dictation uses. Transcribes one language you choose."
     case .appleSpeech:
@@ -121,11 +129,11 @@ public struct HostedModel: Sendable, Hashable, Identifiable {
 
   var rawValue: String { id.rawValue }
 
-  /// Where the model lives under the local-models folder: a folder per Parakeet model, a
-  /// `ggml-*.bin` file per Whisper model.
+  /// Where the model lives under the local-models folder: a `ggml-*.bin` file per Whisper
+  /// model, a folder for every other.
   var installPath: String {
     switch engine {
-    case .parakeet: "\(engine.engine.rawValue)/\(rawValue)"
+    case .parakeet, .cohere: "\(engine.engine.rawValue)/\(rawValue)"
     case .whisper: "\(engine.engine.rawValue)/ggml-\(rawValue).bin"
     }
   }
@@ -133,7 +141,7 @@ public struct HostedModel: Sendable, Hashable, Identifiable {
   /// Whisper is one file, installed by moving that file. The others install as a folder.
   var isSingleFile: Bool {
     switch engine {
-    case .parakeet: false
+    case .parakeet, .cohere: false
     case .whisper: true
     }
   }
@@ -143,11 +151,13 @@ public struct HostedModel: Sendable, Hashable, Identifiable {
 public enum HostedEngine: Sendable, Hashable {
   case parakeet(ParakeetVariant)
   case whisper
+  case cohere(CohereVariant)
 
   var engine: Engine {
     switch self {
     case .parakeet: .parakeet
     case .whisper: .whisper
+    case .cohere: .cohere
     }
   }
 
@@ -156,6 +166,7 @@ public enum HostedEngine: Sendable, Hashable {
     switch self {
     case .parakeet: 25
     case .whisper: 99
+    case .cohere: 14
     }
   }
 }
@@ -163,6 +174,10 @@ public enum HostedEngine: Sendable, Hashable {
 public enum ParakeetVariant: Sendable, Hashable {
   case v3
   case ultra
+}
+
+public enum CohereVariant: Sendable, Hashable {
+  case nano
 }
 
 extension ModelID {

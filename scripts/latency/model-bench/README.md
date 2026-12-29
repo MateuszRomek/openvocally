@@ -41,12 +41,12 @@ the fixtures:
 swift run -c release --package-path scripts/latency/model-bench model-bench --help
 ```
 
-- **Models:** `parakeetV3`, `parakeetUltra`, `whisperTurbo`, or `all`. By default every installed
+- **Models:** `parakeetV3`, `parakeetUltra`, `whisperTurbo`, `cohereNano`, or `all`. By default every installed
   model runs. The bench searches the Release app's model folder, then the Debug app's, and skips a model it cannot find with a printed line.
 - **Fixtures:** the default set is `en-short`, `en-noisy`, `pl-short`, `silence` (from
   `scripts/fixtures`) and `en-1s`, `pl-1s`, `en-quiet-end`, `noise-3s`, `pl-numbers`,
-  `en-15s`, `en-30s` (from `fixtures/`). `all` adds `en-29s`, `en-31s` and the long
-  fixtures; name any of them to run it alone.
+  `en-15s`, `en-30s` (from `fixtures/`). `all` adds `en-29s`, `en-31s`, the long fixtures, and
+  `mixed-terms` and `mixed-switch`, which mix Polish and English; name any of them to run it alone.
 - **No speech:** a fixture whose reference is empty or `-` (`silence`, `noise-3s`) expects no
   text. A run that reports no speech counts as a success with empty text; its WER is 0 for no
   text and 1 for any text.
@@ -105,8 +105,8 @@ New keys and columns are added at the end. Existing ones are never renamed.
 ## Add a strategy
 
 1. Add a file in `Sources/model-bench/Experiments/` with an `actor` that conforms to `Strategy`
-   (`Sources/model-bench/Core/Strategy.swift`) for one engine's model type: `ParakeetModel`
-   or `WhisperModel`.
+   (`Sources/model-bench/Core/Strategy.swift`) for one engine's model type: `ParakeetModel`,
+   `WhisperModel` or `CohereModel`.
 2. Add the type to that engine's list in `Sources/model-bench/Engines/Registry.swift`.
 3. If the strategy needs engine internals, add fields to the engine's model in
    `Sources/model-bench/Engines/` and load them there. Copying shipping code into this package is
