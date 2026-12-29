@@ -95,7 +95,7 @@ agent, to a colleague or to a friend.
 
 | Field | Meaning |
 | --- | --- |
-| `id`, `language` | The clip's name and the language of its sentence: `en`, `pl` or `mixed`, which is Polish IT dictation with English terms. |
+| `id`, `language` | The clip's name and the language of its sentence: `en`, `pl` or `mixed`, which is Polish IT dictation with English terms, and ordinary Polish sentences with only a distractor for those terms. |
 | `voice` | A macOS voice, or `recorded` for a person. |
 | `text` | The exact text expected. |
 | `spoken` | What the voice reads when `text` would be read wrong, such as `githabie` for `GitHubie`. |

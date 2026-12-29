@@ -26,7 +26,7 @@
 {"model": "parakeetV3", "fixture": "en-term-pnpm-1", "text": "Use PNPM in this repo, please, you just created another lock file."}
 {"model": "parakeetV3", "fixture": "en-term-useeffect-1", "text": "You don't need a use effect here, just compute it while rendering."}
 {"model": "parakeetV3", "fixture": "en-term-websocket-1", "text": "The web socket drops every time my laptop goes to sleep, and it never reconnects."}
-{"model": "parakeetV3", "fixture": "en-term-oauth-1", "text": "Everyone got logged out last night, I think we broke the OAuth call back."}
+{"model": "parakeetV3", "fixture": "en-term-oauth-1", "text": "Everyone got logged out last night, I think we broke the OAuth redirect."}
 {"model": "parakeetV3", "fixture": "en-term-json-1", "text": "Don't draw me a table, just return JSON so I can feed it to the script."}
 {"model": "parakeetV3", "fixture": "en-term-yaml-1", "text": "The workflow didn't even start, somebody messed up the indentation in the YAML file."}
 {"model": "parakeetV3", "fixture": "en-term-api-llm-1", "text": "The API times out because we wait for the LLM to finish, so stream the answer instead."}
@@ -163,9 +163,9 @@
 {"model": "parakeetV3", "fixture": "mixed-term-hook-3", "text": "Albo daj tu Jus memo, albo wyciągnij te tablice wyżej, bo use effect odpala się przy każdym kliknięciu."}
 {"model": "parakeetV3", "fixture": "mixed-term-form-1", "text": "Zrób walidację w zodzie, tylko schemat ma być wspólny z NTPOIN-tem, nie pisz go drugi raz."}
 {"model": "parakeetV3", "fixture": "mixed-term-form-2", "text": "Dobra, schemat zoda jest, ale kto sprawdza te dane na serwerze, dorzuć to w middleware."}
-{"model": "parakeetV3", "fixture": "mixed-term-form-3", "text": "Tutaj skrypt ma ludzi, że adres może być pusty, a zot to przepuszcza, kto tu ma rację?"}
-{"model": "parakeetV3", "fixture": "mixed-term-endpoint-1", "text": "Dorób endpoint, który oddaje faktury jako JSON i trzymaj wynik w Redisie, bo strasznie długo się liczy."}
-{"model": "parakeetV3", "fixture": "mixed-term-endpoint-2", "text": "Ten endpoint się wykłada, jak ktoś nie ma adresu, popraw SQL i dopisz na to test."}
+{"model": "parakeetV3", "fixture": "mixed-term-form-3", "text": "Tajskrypt krzyczy, że adres może być pusty, a zot to przepuszcza, kto tu ma rację?"}
+{"model": "parakeetV3", "fixture": "mixed-term-endpoint-1", "text": "Zrób mi endpoint, który oddaje faktury jako JSON i trzymaj wynik w Redisie, bo strasznie długo się liczy."}
+{"model": "parakeetV3", "fixture": "mixed-term-endpoint-2", "text": "Ten endpoint się wykłada, jak ktoś nie ma adresu, zobacz, co robi SQL i dopisz na to test."}
 {"model": "parakeetV3", "fixture": "mixed-term-service-1", "text": "Wyrzuć powiadomienia do osobnego serwisu. Niech czeka na łeb huki zapisuje w postgresie, co poszło."}
 {"model": "parakeetV3", "fixture": "mixed-term-service-2", "text": "Gdzie my w ogóle sprawdzamy token, powinno to robić middleware, zanim cokolwiek dojdzie do API."}
 {"model": "parakeetV3", "fixture": "mixed-term-webhook-1", "text": "Łep huk od płatności przychodzi podwójnie i klient dostaje dwa potwierdzenia. Zapisuj w reguisie, co już było."}
@@ -177,19 +177,19 @@
 {"model": "parakeetV3", "fixture": "mixed-term-cache-2", "text": "Przy każdym wejściu na ekran pytamy API o to samo, ustaw coś sensownego w Tanstack QR."}
 {"model": "parakeetV3", "fixture": "mixed-term-test-1", "text": "Rabaty sprawdź w V test, to zwykła funkcja, a cały koszyk przeklikaj playwright'em."}
 {"model": "parakeetV3", "fixture": "mixed-term-test-2", "text": "Na stagingu ten przycisk jest, a playright go nie widzi, tylko na siej u mnie przechodzi."}
-{"model": "parakeetV3", "fixture": "mixed-term-test-3", "text": "Nic dziwnego, że test nie widzi przycisku, jest schowany za feature flagu, wyłącz ją na siaj."}
+{"model": "parakeetV3", "fixture": "mixed-term-test-3", "text": "Test nie widzi przycisku, bo schowaliśmy go za feature flagą i nikt jej nie włączył na si jaj."}
 {"model": "parakeetV3", "fixture": "mixed-term-ci-1", "text": "Da się jakoś przyspieszyć siaj, niech witest nie czeka na S-lint, a pakiety bez zmian nie w pominie Turboripo."}
 {"model": "parakeetV3", "fixture": "mixed-term-ci-2", "text": "Znowu S-Lint blokuje mi komit przez kolejność importów, popraw to, tylko nie wyłączaj całej reguły."}
 {"model": "parakeetV3", "fixture": "mixed-term-build-1", "text": "Ten projekt z jaktem startuje w nieskończoność, przenieś go na wid, tylko sprawdź czy storyb dalej wstaje."}
 {"model": "parakeetV3", "fixture": "mixed-term-package-1", "text": "Wydziel te przyciski do osobnego pakietu w TurboRepo, buduj go przez WIT, a warianty pokaż w storybooku."}
-{"model": "parakeetV3", "fixture": "mixed-term-docker-1", "text": "Czemu obraz dockara jest taki wielki, zrób instalację przez PNPM w osobnym kroku i skopiuj tylko to, co potrzebne."}
+{"model": "parakeetV3", "fixture": "mixed-term-docker-1", "text": "Czemu bez dockara startuje to od razu, a w kontenerze całe wieki, zrób instalację przez PNP w osobnym kroku, i skopiuj tylko to, co potrzebne."}
 {"model": "parakeetV3", "fixture": "mixed-term-docker-2", "text": "Nie chce stawiać postgresa ręcznie, a Redisa tym bardziej: zrób to w dockerze jedną komendo."}
 {"model": "parakeetV3", "fixture": "mixed-term-review-1", "text": "Zerknij na ten pull request, niby sam refaktor, a formularz działa inaczej, uwagi wpisz na gitie."}
 {"model": "parakeetV3", "fixture": "mixed-term-review-2", "text": "Na tym branchu masz refaktoryjnową funkcję naraz, rozbij to na osobne komity, nie da się tego czytać."}
 {"model": "parakeetV3", "fixture": "mixed-term-deploy-1", "text": "Puść Giploy na sam stajging i napisz na Slacku, czy Middleware dalej wylogowuje ludzi."}
 {"model": "parakeetV3", "fixture": "mixed-term-deploy-2", "text": "Po diploju jest pusta strona, a NexGJS milczy. Zrób rollback od razu na werselu, przyczyny poszukamy później."}
 {"model": "parakeetV3", "fixture": "mixed-term-bug-1", "text": "Słuchaj, odświeżam stronę i mnie wylogowuję. Albo NextJ zgubi sesję, albo endpoint od logowania dostaje pusty token."}
-{"model": "parakeetV3", "fixture": "mixed-term-flag-1", "text": "Schowaj ten panel za feature flagu, klienci niech go jeszcze nie widzą, ale na stagingu włącz wszystkim."}
+{"model": "parakeetV3", "fixture": "mixed-term-flag-1", "text": "Schowaj ten panel za feature flagą i na stagingu włącz go wszystkim, ale klienci niech go jeszcze nie widzą."}
 {"model": "parakeetV3", "fixture": "mixed-plain-state-1", "text": "Sprawdź stan kąta, zanim to zamówisz, czynsz jeszcze nie zszedł."}
 {"model": "parakeetV3", "fixture": "mixed-plain-react-1", "text": "Ich reakcja była do przewidzenia, nikt nie lubi podwyżek w środku roku."}
 {"model": "parakeetV3", "fixture": "mixed-plain-webhook-1", "text": "Te haki w łazience znowu odpadły, kupił jakieś porządne, a nie naklej."}
@@ -230,7 +230,7 @@
 {"model": "parakeetUltra", "fixture": "en-term-pnpm-1", "text": "Use PNPM in this repo, please, you just created another lock file."}
 {"model": "parakeetUltra", "fixture": "en-term-useeffect-1", "text": "You don't need a use effect here, just compute it while rendering."}
 {"model": "parakeetUltra", "fixture": "en-term-websocket-1", "text": "The web socket drops every time my laptop goes to sleep, and it never reconnects."}
-{"model": "parakeetUltra", "fixture": "en-term-oauth-1", "text": "Everyone got logged out last night, I think we broke the OAuth call back."}
+{"model": "parakeetUltra", "fixture": "en-term-oauth-1", "text": "Everyone got logged out last night, I think we broke the OAuth redirect."}
 {"model": "parakeetUltra", "fixture": "en-term-json-1", "text": "Don't draw me a table, just return JSON so I can feed it to the script."}
 {"model": "parakeetUltra", "fixture": "en-term-yaml-1", "text": "The workflow didn't even start. Somebody messed up the indentation in the YAML file."}
 {"model": "parakeetUltra", "fixture": "en-term-api-llm-1", "text": "The API times out because we wait for the LLM to finish, so stream the answer instead."}
@@ -367,9 +367,9 @@
 {"model": "parakeetUltra", "fixture": "mixed-term-hook-3", "text": "Albo daj tuce memo, albo wyciągnij tę tablicę wyżej, bo use effect odpala się przy każdym kliknięciu."}
 {"model": "parakeetUltra", "fixture": "mixed-term-form-1", "text": "Zrób walidację w zodzie, tylko schemat ma być wspólny z Ntpointem, nie pisz go drugi raz."}
 {"model": "parakeetUltra", "fixture": "mixed-term-form-2", "text": "Dobra, schemat z Zoda jest, ale kto sprawdza te dane na serwerze, dorzuć to w middleware."}
-{"model": "parakeetUltra", "fixture": "mixed-term-form-3", "text": "Tajskrypt ma ludzi, że adres może być pusty, a Zot to przepuszcza. Kto tu ma rację?"}
-{"model": "parakeetUltra", "fixture": "mixed-term-endpoint-1", "text": "Dorób endpoint, który oddaje faktury jako JSON i trzymaj wynik w rebisie, bo strasznie długo się liczy."}
-{"model": "parakeetUltra", "fixture": "mixed-term-endpoint-2", "text": "Ten endpoint się wykłada, jak ktoś nie ma adresu, popraw SQL i dopisz na to test."}
+{"model": "parakeetUltra", "fixture": "mixed-term-form-3", "text": "Type skrypt krzyczy, że adres może być pusty, a Zot to przepuszcza, kto tu ma rację?"}
+{"model": "parakeetUltra", "fixture": "mixed-term-endpoint-1", "text": "Zrób mi endpoint, który oddaje faktury jako JSON i trzymaj wynik w rebisie, bo strasznie długo się liczy."}
+{"model": "parakeetUltra", "fixture": "mixed-term-endpoint-2", "text": "Ten endpoint się wykłada, jak ktoś nie ma adresu, zobacz, co robi SQL i dopisz na to test."}
 {"model": "parakeetUltra", "fixture": "mixed-term-service-1", "text": "Wyrzuć powiadomienia do osobnego serwisu. Niech czeka na Ulephook i zapisuje w postgresie, co poszło."}
 {"model": "parakeetUltra", "fixture": "mixed-term-service-2", "text": "Gdzie my w ogóle sprawdzamy token, powinno to robić middlear, zanim cokolwiek dojdzie do API."}
 {"model": "parakeetUltra", "fixture": "mixed-term-webhook-1", "text": "Webhook od płatności przychodzi podwójnie i klient dostaje dwa potwierdzenia. Zapisuj w regiie, co już było."}
@@ -381,19 +381,19 @@
 {"model": "parakeetUltra", "fixture": "mixed-term-cache-2", "text": "Przy każdym wejściu na ekran pytamy API o to samo. Ustaw coś sensownego w Tanstack Qulery."}
 {"model": "parakeetUltra", "fixture": "mixed-term-test-1", "text": "Rabaty sprawdź w V-test to zwykła funkcja, a cały koszyk przeklikaj playwrightem."}
 {"model": "parakeetUltra", "fixture": "mixed-term-test-2", "text": "Na stagingu ten przycisk jest, a Playwright go nie widzi, tylko na CI u mnie przechodzi."}
-{"model": "parakeetUltra", "fixture": "mixed-term-test-3", "text": "Nic dziwnego, że test nie widzi przycisku, jest schowany za feature flagą, wyłączy ją na SI."}
+{"model": "parakeetUltra", "fixture": "mixed-term-test-3", "text": "Test nie widzi przycisku, bo schowaliśmy go za feature flagą i nikt jej nie włączył na SII."}
 {"model": "parakeetUltra", "fixture": "mixed-term-ci-1", "text": "Da się jakoś przyspieszyć CI, niech witest nie czeka na S-Lint, a pakiety bez zmian nie wpominie Turbo Repo."}
 {"model": "parakeetUltra", "fixture": "mixed-term-ci-2", "text": "Znowu S-Lint blokuje mi komit przez kolejność importów, popraw to, tylko nie wyłączaj całej reguły."}
 {"model": "parakeetUltra", "fixture": "mixed-term-build-1", "text": "Ten projekt z Reactem startuje w nieskończoność, przenieś go na wid, tylko sprawdź, czy storybook dalej wstaje."}
 {"model": "parakeetUltra", "fixture": "mixed-term-package-1", "text": "Wydziel te przyciski do osobnego pakietu w TurboRico, buduj go przez WIT, a warianty pokaż w storybooku."}
-{"model": "parakeetUltra", "fixture": "mixed-term-docker-1", "text": "Czemu obraz Docskera jest taki wielki, zrób instalację przez PNPM w osobnym kroku i skopiuj tylko to, co potrzebne."}
+{"model": "parakeetUltra", "fixture": "mixed-term-docker-1", "text": "Czemu bez Doccara startuje to od razu, a w kontenerze całe wieki, zrób instalację przez PNPM w osobnym kroku i skopiuj tylko to, co potrzebne."}
 {"model": "parakeetUltra", "fixture": "mixed-term-docker-2", "text": "Nie chcę stawiać postgresa ręcznie, a Regisa tym bardziej. Zrób to w Dotskerze jedną komendo."}
 {"model": "parakeetUltra", "fixture": "mixed-term-review-1", "text": "Zerknij na ten pull request, niby sam refaktor, a formularz działa inaczej. Uwagi wpisz na gitabie."}
 {"model": "parakeetUltra", "fixture": "mixed-term-review-2", "text": "Na tym branchu masz refaktoryjnową funkcję naraz, rozbij to na osobne komity, nie da się tego czytać."}
 {"model": "parakeetUltra", "fixture": "mixed-term-deploy-1", "text": "Puść Giploy na sam staging i napisz na Slacku, czy Middleware dalej wylogowuje ludzi."}
 {"model": "parakeetUltra", "fixture": "mixed-term-deploy-2", "text": "Po diploju jest pusta strona, aneks GJ jest milcze. Zrób rollback od razu na Werselu. Przyczyny poszukamy później."}
 {"model": "parakeetUltra", "fixture": "mixed-term-bug-1", "text": "Słuchaj, odświeżam stronę i mnie wylogowuję, albo Next.js gubi sesję, albo endpoint od logowania dostaję pusty token."}
-{"model": "parakeetUltra", "fixture": "mixed-term-flag-1", "text": "Schowaj ten panel za feature flagu. Klienci niech go jeszcze nie widzą, ale na stagingu włącz wszystkim."}
+{"model": "parakeetUltra", "fixture": "mixed-term-flag-1", "text": "Schowaj ten panel za feature flagą i na stagingu włącz go wszystkim, ale klienci niech go jeszcze nie widzą."}
 {"model": "parakeetUltra", "fixture": "mixed-plain-state-1", "text": "Sprawdź stan konta, zanim to zamówisz, czynsz jeszcze nie zszedł."}
 {"model": "parakeetUltra", "fixture": "mixed-plain-react-1", "text": "Ich reakcja była do przewidzenia, nikt nie lubi podwyżek w środku roku."}
 {"model": "parakeetUltra", "fixture": "mixed-plain-webhook-1", "text": "Te haki w łazience znowu odpadły, kupi jakieś porządne, a nie naklej."}
@@ -434,7 +434,7 @@
 {"model": "whisperTurbo", "fixture": "en-term-pnpm-1", "text": "Use pnpm in this repo. Please. You just created another lock file."}
 {"model": "whisperTurbo", "fixture": "en-term-useeffect-1", "text": "You don't need a use effect here. Just compute it while rendering."}
 {"model": "whisperTurbo", "fixture": "en-term-websocket-1", "text": "The web socket drops every time my laptop goes to sleep, and it never reconnects."}
-{"model": "whisperTurbo", "fixture": "en-term-oauth-1", "text": "Everyone got logged out last night. I think we broke the OAuth callback."}
+{"model": "whisperTurbo", "fixture": "en-term-oauth-1", "text": "Everyone got logged out last night. I think we broke the OAuth redirect."}
 {"model": "whisperTurbo", "fixture": "en-term-json-1", "text": "Don't draw me a table, just return json so I can feed it to the script."}
 {"model": "whisperTurbo", "fixture": "en-term-yaml-1", "text": "The workflow didn't even start. Somebody messed up the indentation in the YAML file."}
 {"model": "whisperTurbo", "fixture": "en-term-api-llm-1", "text": "The API times out because we wait for the LLM to finish, so stream the answer instead."}
@@ -571,9 +571,9 @@
 {"model": "whisperTurbo", "fixture": "mixed-term-hook-3", "text": "albo daj tu już memo, albo wyciągnij te tablice wyżej, bo już efekt odpala się przy każdym kliknięciu."}
 {"model": "whisperTurbo", "fixture": "mixed-term-form-1", "text": "Zrób walidację w zodzie, tylko schemat ma być wspólny z endpointem, nie pisz go drugi raz."}
 {"model": "whisperTurbo", "fixture": "mixed-term-form-2", "text": "Dobra, schemat z ZODA jest, ale kto sprawdza te dane na serwerze, dorzuć to w middleware."}
-{"model": "whisperTurbo", "fixture": "mixed-term-form-3", "text": "TypeScript marudzi, że adres może być pusty, a ZOT to przepuszcza. Kto tu ma rację?"}
-{"model": "whisperTurbo", "fixture": "mixed-term-endpoint-1", "text": "Do root endpoint, który oddaje faktury jako JSON, i trzymaj wynik w rebisie, bo strasznie długo się liczy."}
-{"model": "whisperTurbo", "fixture": "mixed-term-endpoint-2", "text": "Ten endpoint się wykłada, jak ktoś nie ma adresu. Popraw SQL i dopisz na to test."}
+{"model": "whisperTurbo", "fixture": "mixed-term-form-3", "text": "TypeScript krzyczy, że adres może być pusty, a ZOT to przepuszcza. Kto tu ma rację?"}
+{"model": "whisperTurbo", "fixture": "mixed-term-endpoint-1", "text": "Zrób mi endpoint, który oddaje faktury jako JSON, i trzymaj wynik w rebisie, bo strasznie długo się liczy."}
+{"model": "whisperTurbo", "fixture": "mixed-term-endpoint-2", "text": "Ten endpoint się wykłada, jak ktoś nie ma adresu. Zobacz, co robi SQL, i dopisz na to test."}
 {"model": "whisperTurbo", "fixture": "mixed-term-service-1", "text": "Wyrzuć powiadomienia do osobnego serwisu. Niech czeka na webhook i zapisuje w postgresie, co poszło."}
 {"model": "whisperTurbo", "fixture": "mixed-term-service-2", "text": "Gdzie my w ogóle sprawdzamy token, powinno to robić middleware, zanim cokolwiek dojdzie do API."}
 {"model": "whisperTurbo", "fixture": "mixed-term-webhook-1", "text": "Webhook od płatności przychodzi podwójnie i klient dostaje dwa potwierdzenia. Zapisuj w regisie, co już było."}
@@ -585,19 +585,19 @@
 {"model": "whisperTurbo", "fixture": "mixed-term-cache-2", "text": "Przy każdym wejściu na ekran pytamy API o to samo. Ustaw coś sensownego w tan stack query."}
 {"model": "whisperTurbo", "fixture": "mixed-term-test-1", "text": "Rabaty sprawdź w V-test, to zwykła funkcja, a cały koszyk przeklikaj Playwrightem."}
 {"model": "whisperTurbo", "fixture": "mixed-term-test-2", "text": "Na stagingu ten przycisk jest, a playwright go nie widzi. Tylko na CI, u mnie przechodzi."}
-{"model": "whisperTurbo", "fixture": "mixed-term-test-3", "text": "Nic dziwnego, że test nie widzi przycisku, jest schowany za feature flagu. Włącz ją na CI."}
+{"model": "whisperTurbo", "fixture": "mixed-term-test-3", "text": "Test nie widzi przycisku, bo schowaliśmy go za feature flagą i nikt jej nie włączył na CI."}
 {"model": "whisperTurbo", "fixture": "mixed-term-ci-1", "text": "Da się jakoś przyspieszyć CI, niech V-test nie czeka na S-Lint, a pakiety bez zmian niech pominie Turbo Repo."}
 {"model": "whisperTurbo", "fixture": "mixed-term-ci-2", "text": "Znowu S-Lint blokuje Mikomit przez kolejność importów. Popraw to, tylko nie wyłączaj całej reguły."}
 {"model": "whisperTurbo", "fixture": "mixed-term-build-1", "text": "Ten projekt z Reactem startuje w nieskończoność. Przenieś go na vid, tylko sprawdź, czy storybook dalej wstaje."}
 {"model": "whisperTurbo", "fixture": "mixed-term-package-1", "text": "Wydziel te przyciski do osobnego pakietu w Turbo Repo, buduj go przez VIT, a warianty pokaż w Storybooku."}
-{"model": "whisperTurbo", "fixture": "mixed-term-docker-1", "text": "Czemu obraz Dockera jest taki wielki? Zrób instalację przez PNPM w osobnym kroku i skopiuj tylko to, co potrzebne."}
+{"model": "whisperTurbo", "fixture": "mixed-term-docker-1", "text": "Czemu bez Dockera startuje to od razu, a w kontenerze całe wieki, zrób instalację przez PNPM w osobnym kroku i skopiuj tylko to, co potrzebne."}
 {"model": "whisperTurbo", "fixture": "mixed-term-docker-2", "text": "Nie chce stawiać postgresa ręcznie, a reddisa tym bardziej. Zrób to w dotckerze, jedną komendą."}
 {"model": "whisperTurbo", "fixture": "mixed-term-review-1", "text": "Zerknij na ten pull request, niby sam refaktor, a formularz działa inaczej. Uwagi wpisz na GitHubie."}
 {"model": "whisperTurbo", "fixture": "mixed-term-review-2", "text": "Na tym branczu masz refaktor i nową funkcję naraz. Rozbij to na osobne komity, nie da się tego czytać."}
 {"model": "whisperTurbo", "fixture": "mixed-term-deploy-1", "text": "Puść deploy na sam staging i napisz na Slacku, czy Middleware dalej wylogowuje ludzi."}
 {"model": "whisperTurbo", "fixture": "mixed-term-deploy-2", "text": "Po deployu jest pusta strona, a Next.js milczy. Zrób rollback od razu na Werselu, przyczyny poszukamy później."}
 {"model": "whisperTurbo", "fixture": "mixed-term-bug-1", "text": "Słuchaj, odświeżam stronę i mnie wylogowuje. Albo Next.js gubi sesję, albo Endpoint od logowania dostaje pusty token."}
-{"model": "whisperTurbo", "fixture": "mixed-term-flag-1", "text": "Schowaj ten panel za feature flagu. Klienci niech go jeszcze nie widzą, ale na stagingu włącz wszystkim."}
+{"model": "whisperTurbo", "fixture": "mixed-term-flag-1", "text": "Schowaj ten panel za feature flagą i na stagingu włącz go wszystkim, ale klienci niech go jeszcze nie widzą."}
 {"model": "whisperTurbo", "fixture": "mixed-plain-state-1", "text": "Sprawdź stan konta, zanim to zamówisz, czynsz jeszcze nie zszedł."}
 {"model": "whisperTurbo", "fixture": "mixed-plain-react-1", "text": "Ich reakcja była do przewidzenia, nikt nie lubi podwyżek w środku roku."}
 {"model": "whisperTurbo", "fixture": "mixed-plain-webhook-1", "text": "Te haki w łazience znowu odpadły, kup jakieś porządne, a nie naklej."}
@@ -638,7 +638,7 @@
 {"model": "cohereNano", "fixture": "en-term-pnpm-1", "text": "Use PNPM in this repo, please. You just created another lock file."}
 {"model": "cohereNano", "fixture": "en-term-useeffect-1", "text": "You don't need a use effect here, just compute it while rendering."}
 {"model": "cohereNano", "fixture": "en-term-websocket-1", "text": "The web socket drops every time my laptop goes to sleep, and it never reconnects."}
-{"model": "cohereNano", "fixture": "en-term-oauth-1", "text": "Everyone got logged out last night. I think we broke the OAuth callback."}
+{"model": "cohereNano", "fixture": "en-term-oauth-1", "text": "Everyone got logged out last night. I think we broke the OAuth redirect."}
 {"model": "cohereNano", "fixture": "en-term-json-1", "text": "Don't draw me a table, just return JSON so I can feed it to the script."}
 {"model": "cohereNano", "fixture": "en-term-yaml-1", "text": "The workflow didn't even start. Somebody messed up the indentation in the YAML file."}
 {"model": "cohereNano", "fixture": "en-term-api-llm-1", "text": "The API times out because we wait for the LLM to finish, so stream the answer instead."}
@@ -775,9 +775,9 @@
 {"model": "cohereNano", "fixture": "mixed-term-hook-3", "text": "Albo daj tu już memo, albo wyciągnij tę tablicę wyżej, bo już efekt odpala się przy każdym kliknięciu."}
 {"model": "cohereNano", "fixture": "mixed-term-form-1", "text": "Zrób walidację w zodzie, tylko schemat ma być wspólny z endpointem, nie pisz go drugi raz."}
 {"model": "cohereNano", "fixture": "mixed-term-form-2", "text": "Dobra, schemat z Zoda jest, ale kto sprawdza te dane na serwerze? Dorzuć to w Midlr."}
-{"model": "cohereNano", "fixture": "mixed-term-form-3", "text": "TypeScript marudzi, że adres może być pusty, a zod to przepuszcza. Kto tu ma rację?"}
-{"model": "cohereNano", "fixture": "mixed-term-endpoint-1", "text": "Dorób endpoint, który oddaje faktury jako JSON, i trzymaj wynik w Redisie, bo strasznie długo się liczy."}
-{"model": "cohereNano", "fixture": "mixed-term-endpoint-2", "text": "Ten endpoint się wykłada, jak ktoś nie ma adresu, po pref SQL i dopisz na to test."}
+{"model": "cohereNano", "fixture": "mixed-term-form-3", "text": "TypeScript krzyczy, że adres może być pusty, a Zot to przepuszcza. Kto tu ma rację?"}
+{"model": "cohereNano", "fixture": "mixed-term-endpoint-1", "text": "Zrób mi endpoint, który oddaje faktury jako JSON, i trzymaj wynik w Redisie, bo strasznie długo się liczy."}
+{"model": "cohereNano", "fixture": "mixed-term-endpoint-2", "text": "Ten endpoint się wykłada, jak ktoś nie ma adresu. Zobacz, co robi SQL, i dopisz na to test."}
 {"model": "cohereNano", "fixture": "mixed-term-service-1", "text": "Wyrzuć powiadomienia do osobnego serwisu. Niech czeka na łeb huk i zapisuje w Postgresie, co poszło."}
 {"model": "cohereNano", "fixture": "mixed-term-service-2", "text": "Gdzie my w ogóle sprawdzamy token? Powinno to robić middleware, zanim cokolwiek dojdzie do API."}
 {"model": "cohereNano", "fixture": "mixed-term-webhook-1", "text": "Webhook od płatności przychodzi podwójnie i klient dostaje dwa potwierdzenia. Zapisuj w rekisie, co już było."}
@@ -789,19 +789,19 @@
 {"model": "cohereNano", "fixture": "mixed-term-cache-2", "text": "Przy każdym wejściu na ekran pytamy API o to samo. Ustaw coś sensownego w Tanstack QR."}
 {"model": "cohereNano", "fixture": "mixed-term-test-1", "text": "Rabaty sprawdź w V-test, to zwykła funkcja, a cały koszyk przeklikaj playwrightem."}
 {"model": "cohereNano", "fixture": "mixed-term-test-2", "text": "Na stagingu ten przycisk jest, a Playwright go nie widzi, tylko nasi jaj, u mnie przechodzi."}
-{"model": "cohereNano", "fixture": "mixed-term-test-3", "text": "Nic dziwnego, że test nie widzi przycisku, jest schowany za feature flagu, wyłącz ją na CI."}
+{"model": "cohereNano", "fixture": "mixed-term-test-3", "text": "Test nie widzi przycisku, bo schowaliśmy go za feature flagą i nikt jej nie włączył na CI."}
 {"model": "cohereNano", "fixture": "mixed-term-ci-1", "text": "Da się jakoś przyspieszyć siaj, niech Vitest nie czeka na S-Lint, a pakiety bez zmian niech pominie TurboRipo."}
 {"model": "cohereNano", "fixture": "mixed-term-ci-2", "text": "Znowu S-Lint blokuje mi commit przez kolejność importów. Popraw to, tylko nie wyłączaj całej reguły."}
 {"model": "cohereNano", "fixture": "mixed-term-build-1", "text": "Ten projekt z Reactem startuje w nieskończoność. Przenieś go na wid, tylko sprawdź, czy Storybook dalej wstaje."}
 {"model": "cohereNano", "fixture": "mixed-term-package-1", "text": "Wydziel te przyciski do osobnego pakietu w TurboRipo, buduj go przez VIT, a warianty pokaż w Storybooku."}
-{"model": "cohereNano", "fixture": "mixed-term-docker-1", "text": "Czemu obraz Dotskera jest taki wielki? Zrób instalację przez PNPM w osobnym kroku i skopiuj tylko to, co potrzebne."}
+{"model": "cohereNano", "fixture": "mixed-term-docker-1", "text": "Czemu bez dockera startuje to od razu, a w kontenerze całe wieki? Zrób instalację przez PNPM w osobnym kroku i skopiuj tylko to, co potrzebne."}
 {"model": "cohereNano", "fixture": "mixed-term-docker-2", "text": "Nie chcę stawiać postgresa ręcznie, a Redisa tym bardziej. Zrób to w dockerze, jedną komendą."}
 {"model": "cohereNano", "fixture": "mixed-term-review-1", "text": "Zerknij na ten pull request, niby sam refaktor, a formularz działa inaczej. Uwagi wpisz na Gitabie."}
 {"model": "cohereNano", "fixture": "mixed-term-review-2", "text": "Na tym branczu masz refaktory i nową funkcję naraz. Rozbij to na osobne komity. Nie da się tego czytać."}
 {"model": "cohereNano", "fixture": "mixed-term-deploy-1", "text": "Puść deploy na sam staging i napisz na Slacku, czy Midlure dalej wylogowuje ludzi."}
 {"model": "cohereNano", "fixture": "mixed-term-deploy-2", "text": "Po deployu jest pusta strona, aneks.js milczy. Zrób rollback od razu na werselu, przyczyny poszukamy później."}
 {"model": "cohereNano", "fixture": "mixed-term-bug-1", "text": "Słuchaj, odświeżam stronę i mnie wylogowuje, albo Next.js gubi sesję, albo Endpoint od logowania dostaje pusty token."}
-{"model": "cohereNano", "fixture": "mixed-term-flag-1", "text": "Schowaj ten panel za feature flagu. Klienci niech go jeszcze nie widzą, ale na stagingu włącz wszystkim."}
+{"model": "cohereNano", "fixture": "mixed-term-flag-1", "text": "Schowaj ten panel za feature flagą i na stagingu włącz go wszystkim, ale klienci niech go jeszcze nie widzą."}
 {"model": "cohereNano", "fixture": "mixed-plain-state-1", "text": "Sprawdź stan konta, zanim to zamówisz, czynsz jeszcze nie zszedł."}
 {"model": "cohereNano", "fixture": "mixed-plain-react-1", "text": "Ich reakcja była do przewidzenia: nikt nie lubi podwyżek w środku roku."}
 {"model": "cohereNano", "fixture": "mixed-plain-webhook-1", "text": "Te haki w łazience znowu odpadły, kupię jakieś porządne, a nie naklej."}
@@ -842,7 +842,7 @@
 {"model": "cohereFull", "fixture": "en-term-pnpm-1", "text": "Use pnpm in this repo. Please, you just created another lock file."}
 {"model": "cohereFull", "fixture": "en-term-useeffect-1", "text": "You don't need a use effect here, just compute it while rendering."}
 {"model": "cohereFull", "fixture": "en-term-websocket-1", "text": "The web socket drops every time my laptop goes to sleep, and it never reconnects."}
-{"model": "cohereFull", "fixture": "en-term-oauth-1", "text": "Everyone got logged out last night, I think we broke the OAuth callback."}
+{"model": "cohereFull", "fixture": "en-term-oauth-1", "text": "Everyone got logged out last night, I think we broke the OAuth redirect."}
 {"model": "cohereFull", "fixture": "en-term-json-1", "text": "Don't draw me a table, just return JSON so I can feed it to the script."}
 {"model": "cohereFull", "fixture": "en-term-yaml-1", "text": "The workflow didn't even start. Somebody messed up the indentation in the YAML file."}
 {"model": "cohereFull", "fixture": "en-term-api-llm-1", "text": "The API times out because we wait for the LLM to finish, so, stream the answer instead."}
@@ -979,9 +979,9 @@
 {"model": "cohereFull", "fixture": "mixed-term-hook-3", "text": "Albo daj tu use memo, albo wyciągnij tę tablicę wyżej, bo use effect odpala się przy każdym kliknięciu."}
 {"model": "cohereFull", "fixture": "mixed-term-form-1", "text": "Zrób walidację w ZODzie, tylko schemat ma być wspólny z endpointem, nie pisz go drugi raz."}
 {"model": "cohereFull", "fixture": "mixed-term-form-2", "text": "Dobra, schemat z Zoda jest, ale kto sprawdza te dane na serwerze? Dorzuć to w middleware."}
-{"model": "cohereFull", "fixture": "mixed-term-form-3", "text": "TypeScript marudzi, że adres może być pusty, a Zot to przepuszcza. Kto tu ma rację?"}
-{"model": "cohereFull", "fixture": "mixed-term-endpoint-1", "text": "Dorób endpoint, który oddaje faktury jako JSON, i trzymaj wynik w Redisie, bo strasznie długo się liczy."}
-{"model": "cohereFull", "fixture": "mixed-term-endpoint-2", "text": "Ten endpoint się wykłada, jak ktoś nie ma adresu. Popraw SQL i dopisz na to test."}
+{"model": "cohereFull", "fixture": "mixed-term-form-3", "text": "TypeScript krzyczy, że adres może być pusty, a Zot to przepuszcza. Kto tu ma rację?"}
+{"model": "cohereFull", "fixture": "mixed-term-endpoint-1", "text": "Zrób mi endpoint, który oddaje faktury jako JSON i trzymaj wynik w Redisie, bo strasznie długo się liczy."}
+{"model": "cohereFull", "fixture": "mixed-term-endpoint-2", "text": "Ten endpoint się wykłada, jak ktoś nie ma adresu. Zobacz, co robi SQL, i dopisz na to test."}
 {"model": "cohereFull", "fixture": "mixed-term-service-1", "text": "Wyrzuć powiadomienia do osobnego serwisu. Niech czeka na webhook i zapisuje w postgresie, co poszło."}
 {"model": "cohereFull", "fixture": "mixed-term-service-2", "text": "Gdzie my w ogóle sprawdzamy token? Powinno to robić middleware, zanim cokolwiek dojdzie do API."}
 {"model": "cohereFull", "fixture": "mixed-term-webhook-1", "text": "Webhook od płatności przychodzi podwójnie i klient dostaje dwa potwierdzenia. Zapisuj w Redisie, co już było."}
@@ -993,19 +993,19 @@
 {"model": "cohereFull", "fixture": "mixed-term-cache-2", "text": "Przy każdym wejściu na ekran pytamy API o to samo: ustaw coś sensownego w Tanstack QR."}
 {"model": "cohereFull", "fixture": "mixed-term-test-1", "text": "Rabaty sprawdź w Vitest, to zwykła funkcja, a cały koszyk przeklikaj Playwrightem."}
 {"model": "cohereFull", "fixture": "mixed-term-test-2", "text": "Na stagingu ten przycisk jest, a playwright go nie widzi, tylko nasi AI u mnie przechodzi."}
-{"model": "cohereFull", "fixture": "mixed-term-test-3", "text": "Nic dziwnego, że test nie widzi przycisku, jest schowany za feature flagu. Włącz ją na siaj."}
+{"model": "cohereFull", "fixture": "mixed-term-test-3", "text": "Test nie widzi przycisku, bo schowaliśmy go za feature flagą i nikt jej nie włączył na siaj."}
 {"model": "cohereFull", "fixture": "mixed-term-ci-1", "text": "Da się jakoś przyspieszyć siaj, niech Vitest nie czeka na S-Lint, a pakiety bez zmian niech pominie TurboRipo."}
 {"model": "cohereFull", "fixture": "mixed-term-ci-2", "text": "Znowu Slint blokuje mi commit przez kolejność importów. Popraw to, tylko nie wyłączaj całej reguły."}
 {"model": "cohereFull", "fixture": "mixed-term-build-1", "text": "Ten projekt z Reactem startuje w nieskończoność. Przenieś go na wid, tylko sprawdź, czy storybook dalej wstaje."}
 {"model": "cohereFull", "fixture": "mixed-term-package-1", "text": "Wydziel te przyciski do osobnego pakietu w TurboRipo, buduj go przez wid, a warianty pokaż w Storybooku."}
-{"model": "cohereFull", "fixture": "mixed-term-docker-1", "text": "Czemu obraz do Dockera jest taki wielki? Zrób instalację przez PNPM w osobnym kroku i skopiuj tylko to, co potrzebne."}
+{"model": "cohereFull", "fixture": "mixed-term-docker-1", "text": "Czemu bez dockera startuje to od razu, a w kontenerze całe wieki? Zrób instalację przez PNPM w osobnym kroku i skopiuj tylko to, co potrzebne."}
 {"model": "cohereFull", "fixture": "mixed-term-docker-2", "text": "Nie chcę stawiać postgresa ręcznie, a Redisa tym bardziej. Zrób to w dockerze, jedną komendą."}
 {"model": "cohereFull", "fixture": "mixed-term-review-1", "text": "Zerknij na ten pull request, niby sam refaktor, a formularz działa inaczej. Uwagi wpisz na GitHubie."}
 {"model": "cohereFull", "fixture": "mixed-term-review-2", "text": "Na tym branczu masz refaktor i nową funkcję naraz. Rozbij to na osobne komity, nie da się tego czytać."}
 {"model": "cohereFull", "fixture": "mixed-term-deploy-1", "text": "Puść deploy na sam staging i napisz na Slacku, czy middleware dalej wylogowuje ludzi."}
 {"model": "cohereFull", "fixture": "mixed-term-deploy-2", "text": "Po deployu jest pusta strona, a Next.js milczy. Zrób rollback od razu na werselu, przyczyny poszukamy później."}
 {"model": "cohereFull", "fixture": "mixed-term-bug-1", "text": "Słuchaj, odświeżam stronę i mnie wylogowuje. Albo Next.js gubi sesję, albo endpoint od logowania dostaje pusty token."}
-{"model": "cohereFull", "fixture": "mixed-term-flag-1", "text": "Schowaj ten panel za feature flagu. Klienci niech go jeszcze nie widzą, ale na stagingu włącz wszystkim."}
+{"model": "cohereFull", "fixture": "mixed-term-flag-1", "text": "Schowaj ten panel za feature flagą i na stagingu włącz go wszystkim, ale klienci niech go jeszcze nie widzą."}
 {"model": "cohereFull", "fixture": "mixed-plain-state-1", "text": "Sprawdź stan konta, zanim to zamówisz, czynsz jeszcze nie zszedł."}
 {"model": "cohereFull", "fixture": "mixed-plain-react-1", "text": "Ich reakcja była do przewidzenia, nikt nie lubi podwyżek w środku roku."}
 {"model": "cohereFull", "fixture": "mixed-plain-webhook-1", "text": "Te haki w łazience znowu odpadły, kup jakieś porządne, a nie naklej."}
@@ -1046,7 +1046,7 @@
 {"model": "appleDictation", "fixture": "en-term-pnpm-1", "text": "Use PPM in this repo please you just created another lock file"}
 {"model": "appleDictation", "fixture": "en-term-useeffect-1", "text": "You don't need to use effect here just compute it while rendering"}
 {"model": "appleDictation", "fixture": "en-term-websocket-1", "text": "The socket drops every time my laptop goes to sleep, and it never reconnect"}
-{"model": "appleDictation", "fixture": "en-term-oauth-1", "text": "Everyone got logged out last night. I think we broke the O off call back."}
+{"model": "appleDictation", "fixture": "en-term-oauth-1", "text": "Everyone got logged out last night. I think we broke the O off, correct"}
 {"model": "appleDictation", "fixture": "en-term-json-1", "text": "Don't draw me a table just return Jason so I can feed it to the script"}
 {"model": "appleDictation", "fixture": "en-term-yaml-1", "text": "The workflow didn't even start. Somebody messed up the indentation in the camel file."}
 {"model": "appleDictation", "fixture": "en-term-api-llm-1", "text": "The API times out because we wait for the LLM to finish so stream the answer instead"}
@@ -1183,9 +1183,9 @@
 {"model": "appleDictation", "fixture": "mixed-term-hook-3", "text": "Albo daj tu albo wyciągnij te tablice wyżej bo jest efekt odpala się przy każdym kliknięciu"}
 {"model": "appleDictation", "fixture": "mixed-term-form-1", "text": "Zrób walidację w wodzie tylko schemat ma być wspólny policjantem nie pisz go drugi raz"}
 {"model": "appleDictation", "fixture": "mixed-term-form-2", "text": "Dobra schemat jest ale kto sprawdza te dane na serwerze dorzuć to Miler"}
-{"model": "appleDictation", "fixture": "mixed-term-form-3", "text": "Skrypt marudzi że adres może być pusty azot to przepuszcza kto tu ma rację"}
-{"model": "appleDictation", "fixture": "mixed-term-endpoint-1", "text": "Point który oddaje faktury jako Jason i trzymaj wynik w lesie bo strasznie długo się liczy"}
-{"model": "appleDictation", "fixture": "mixed-term-endpoint-2", "text": "Się wykłada jak ktoś nie ma dresu popraw i dopisz na to test"}
+{"model": "appleDictation", "fixture": "mixed-term-form-3", "text": "Daj skrypt krzyczy że adres może być pusty azot to przepuszcza kto tu ma rację"}
+{"model": "appleDictation", "fixture": "mixed-term-endpoint-1", "text": "Zrób mi ten point który oddaje faktury jako Jason i trzymaj wynik w remisie bo strasznie długo się liczy"}
+{"model": "appleDictation", "fixture": "mixed-term-endpoint-2", "text": "Się wykłada jak ktoś nie ma dresu zobacz co robię i dopisz na to test"}
 {"model": "appleDictation", "fixture": "mixed-term-service-1", "text": "Wyrzuć powiadomienia do osobnego serwisu niech czeka póki zapisuje w post dresie co poszło"}
 {"model": "appleDictation", "fixture": "mixed-term-service-2", "text": "Gdzie my w ogóle sprawdzamy to powinno to robić zanim cokolwiek dojdzie do"}
 {"model": "appleDictation", "fixture": "mixed-term-webhook-1", "text": "Płatności przychodzi podwójnie klient dostaje dwa potwierdzenia zapisuj w red co już było"}
@@ -1197,19 +1197,19 @@
 {"model": "appleDictation", "fixture": "mixed-term-cache-2", "text": "Przy każdym wejściu na ekran to samo ustaw coś sensownego"}
 {"model": "appleDictation", "fixture": "mixed-term-test-1", "text": "Rabaty test to zwykła funkcja a cały Koszyk przeklikać latem"}
 {"model": "appleDictation", "fixture": "mixed-term-test-2", "text": "Ten przycisk jest a Klej go nie widzi tylko u mnie przechodzi"}
-{"model": "appleDictation", "fixture": "mixed-term-test-3", "text": "Nic dziwnego że to nie widzi przycisku jest schowany za Flago na"}
+{"model": "appleDictation", "fixture": "mixed-term-test-3", "text": "To nie widzi przycisku bo schowaliśmy go z flagą i nikt jej nie włączył na"}
 {"model": "appleDictation", "fixture": "mixed-term-ci-1", "text": "Da się jakoś przyspieszyć nie nie czekali a pakiety bez zmian nie pominie turbo"}
 {"model": "appleDictation", "fixture": "mixed-term-ci-2", "text": "Znowu blokuje mi komi przez kolejność importów popraw to tylko nie wyłączaj całej reguły"}
 {"model": "appleDictation", "fixture": "mixed-term-build-1", "text": "Ten projekt tym startuje w nieskończoność przenieś go na tylko sprawdź czy dalej wstaje"}
 {"model": "appleDictation", "fixture": "mixed-term-package-1", "text": "Wydziel te przyciski do osobnego pakietu w turbo Buduj go przez Wit a warianty pokaż w 100"}
-{"model": "appleDictation", "fixture": "mixed-term-docker-1", "text": "Czemu obraz jest taki wielki zrób instalację przez w osobnym kroku i skopiuj tylko to co potrzebne"}
+{"model": "appleDictation", "fixture": "mixed-term-docker-1", "text": "Czemu teraz startuje to od razu a w kontenerze całe wieki zrób instalację przez M w osobnym kroku i skopiuj tylko to co potrzebne"}
 {"model": "appleDictation", "fixture": "mixed-term-docker-2", "text": "Nie chce stawiać post ręcznie a tym bardziej zrób to w jedną komendą"}
 {"model": "appleDictation", "fixture": "mixed-term-review-1", "text": "Zerknij na ten niby sam reflektor a formularz działa inaczej uwagi wpisz na gitarze"}
 {"model": "appleDictation", "fixture": "mixed-term-review-2", "text": "Na tym ranczu masz reflektor nową funkcję Naraz rozbij Osobne komitety nie da się tego czytać"}
 {"model": "appleDictation", "fixture": "mixed-term-deploy-1", "text": "Pójść na stage czy dalej wylogowuje ludzi"}
 {"model": "appleDictation", "fixture": "mixed-term-deploy-2", "text": "Polo jest pusta strona aneks jest milczy zrób od razu na weselu przyczyny poszukamy później"}
 {"model": "appleDictation", "fixture": "mixed-term-bug-1", "text": "Słuchaj odświeżam stronę i mnie wylogowuje albo next sesję albo logowania dostaje pusty tok"}
-{"model": "appleDictation", "fixture": "mixed-term-flag-1", "text": "Schowaj ten panel za flaga klienci niech go jeszcze nie widzą ale na wszystkim"}
+{"model": "appleDictation", "fixture": "mixed-term-flag-1", "text": "Schowaj ten panel za flaga na stage wyłącz go wszystkim ale klienci niech go jeszcze nie widzą"}
 {"model": "appleDictation", "fixture": "mixed-plain-state-1", "text": "Sprawdź stan konta zanim to zamówisz czy jeszcze nie zszedł"}
 {"model": "appleDictation", "fixture": "mixed-plain-react-1", "text": "Ich reakcja była do przewidzenia nikt nie lubi podwyżek w środku roku"}
 {"model": "appleDictation", "fixture": "mixed-plain-webhook-1", "text": "Te haki w łazience znowu odpadły Kup jakieś porządne a nie na Klej"}
@@ -1250,7 +1250,7 @@
 {"model": "appleSpeech", "fixture": "en-term-pnpm-1", "text": "Use PNPM in this repo. Please, you just created another lock file."}
 {"model": "appleSpeech", "fixture": "en-term-useeffect-1", "text": "You don't need a use effect here. Just compute it while rendering."}
 {"model": "appleSpeech", "fixture": "en-term-websocket-1", "text": "The web socket drops every time my laptop goes to sleep, and it never reconnects."}
-{"model": "appleSpeech", "fixture": "en-term-oauth-1", "text": "Everyone got logged out last night. I think we broke the O off call back."}
+{"model": "appleSpeech", "fixture": "en-term-oauth-1", "text": "Everyone got logged out last night. I think we broke the OR 3 direct."}
 {"model": "appleSpeech", "fixture": "en-term-json-1", "text": "Don't draw me a table. Just return Jason so I can feed it to the script."}
 {"model": "appleSpeech", "fixture": "en-term-yaml-1", "text": "The workflow didn't even start. Somebody messed up the indentation in the camel file."}
 {"model": "appleSpeech", "fixture": "en-term-api-llm-1", "text": "The API times out because we wait for the LLM to finish, so stream the answer instead."}

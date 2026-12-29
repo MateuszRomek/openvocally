@@ -164,6 +164,17 @@ class ReportTests(unittest.TestCase):
                 self.assertEqual(report.term_result(MISHEARD[clip], term, after), report.EXACT)
                 self.assertEqual(report.false_edits(MISHEARD[clip], before, after), [])
 
+    def test_a_fix_is_judged_by_the_alignment_with_the_most_right_words(self):
+        clip = {"text": "Open Raycast and then ask Codex for help.", "terms": {"Codex": "Codex"}}
+        before = "Open ray cast and ask code ex for help."
+        for after, edits in [
+            ("Open ray cast and ask Codex for help.", []),
+            ("Open ray cast and ask code Codex for help.", ["ex → Codex"]),
+        ]:
+            with self.subTest(after):
+                self.assertEqual(report.false_edits(clip, before, after), edits)
+                self.assertEqual(report.lost_words(clip, before, after), [])
+
     def test_failed_and_conflicting_runs_are_refused(self):
         row = {"model": "m", "fixture": "a", "text": "One."}
         for rows in ([{**row, "error": "engineFailed"}], [row, {**row, "text": "Two."}]):
