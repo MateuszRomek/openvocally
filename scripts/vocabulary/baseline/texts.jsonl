@@ -174,7 +174,7 @@
 {"model": "parakeetV3", "fixture": "mixed-term-test-1", "text": "Dopisz testy w Vitesdu do funkcji liczącej rabat, a cały koszyk sprawdź playwrightem."}
 {"model": "parakeetV3", "fixture": "mixed-term-test-2", "text": "Dlaczego playwright nie widzi tego przycisku, na stagingu działa, a na sija i ciągle się wywala?"}
 {"model": "parakeetV3", "fixture": "mixed-term-test-3", "text": "Przycisk jest schowany za feature flagu, włącz ją w konfiguracji SII i uruchom testy jeszcze raz."}
-{"model": "parakeetV3", "fixture": "mixed-term-ci-1", "text": "Przyspiesz się jaj, witest i S Lint mogą działać równolle, a turbori po pominie pakiety bez zmian."}
+{"model": "parakeetV3", "fixture": "mixed-term-ci-1", "text": "Przyspiesz się jaj, teraz witest i SLINT mogą działać równolegle, a turbori po pominie pakiety bez zmian."}
 {"model": "parakeetV3", "fixture": "mixed-term-ci-2", "text": "S-Lint znowu blokuje komit, popraw kolejność importów i nie wyłączaj tej reguły w całym pliku."}
 {"model": "parakeetV3", "fixture": "mixed-term-build-1", "text": "Przenieś ten projekt z reactem na wid, bo start trwa za długo, potem sprawdź, czy Storybug dalej się buduje."}
 {"model": "parakeetV3", "fixture": "mixed-term-package-1", "text": "Wydziel przyciski do wspólnego pakietu, buduj go w WIT i dodaj do TurboRepo, każdy wariant opisz w storybooku."}
@@ -374,7 +374,7 @@
 {"model": "parakeetUltra", "fixture": "mixed-term-test-1", "text": "Dopisz testy w Vites do funkcji liczącej rabat, a cały koszyk sprawdź playwrightem."}
 {"model": "parakeetUltra", "fixture": "mixed-term-test-2", "text": "Dlaczego playwright nie widzi tego przycisku, na stagingu działa, a na siaj ciągle się wywala?"}
 {"model": "parakeetUltra", "fixture": "mixed-term-test-3", "text": "Przycisk jest schowany za feature flagu. Wyłącz ją w konfigurację się i uruchom testy jeszcze raz."}
-{"model": "parakeetUltra", "fixture": "mixed-term-ci-1", "text": "Przyspiesz się i, witest i Slint mogą działać równolegle, a Turbo i po minie pakiety bez zmian."}
+{"model": "parakeetUltra", "fixture": "mixed-term-ci-1", "text": "Przyspiesz się Aj, teraz Vitest i Slint mogą działać równolegle, a Turbori po pominie pakiety bez zmian."}
 {"model": "parakeetUltra", "fixture": "mixed-term-ci-2", "text": "S-Lint znowu blokuje komit, popraw kolejność importów i nie wyłączaj tej reguły w całym pliku."}
 {"model": "parakeetUltra", "fixture": "mixed-term-build-1", "text": "Przenieś ten projekt z Reactem Nawid, bo start trwa za długo, potem sprawdź, czy Storybook dalej się buduje."}
 {"model": "parakeetUltra", "fixture": "mixed-term-package-1", "text": "Wydziel przyciski do wspólnego pakietu, buduj go w WIT i dodaj do TurboRepo, każdy wariant opisz w storybooku."}
@@ -574,7 +574,7 @@
 {"model": "whisperTurbo", "fixture": "mixed-term-test-1", "text": "Dopisz testy w Witezd do funkcji liczącej rabat, a cały koszyk sprawdź Playwrightem."}
 {"model": "whisperTurbo", "fixture": "mixed-term-test-2", "text": "Dlaczego Playwright nie widzi tego przycisku, na stagingu działa, a na si aj ciągle się wywala?"}
 {"model": "whisperTurbo", "fixture": "mixed-term-test-3", "text": "Przycisk jest schowany za feature flagu. Włącz ją w konfigurację i się uruchom testy jeszcze raz."}
-{"model": "whisperTurbo", "fixture": "mixed-term-ci-1", "text": "Przyspiesz CI. VTEST i ESLint mogą działać równolegle, a TurboRip opominie pakiety bez zmian."}
+{"model": "whisperTurbo", "fixture": "mixed-term-ci-1", "text": "Przyspiesz CI. Teraz VTest i ESLint mogą działać równolegle, a TurboRip opominie pakiety bez zmian."}
 {"model": "whisperTurbo", "fixture": "mixed-term-ci-2", "text": "S-Lint znowu blokuje commit. Popraw kolejność importów i nie wyłączaj tej reguły w całym pliku."}
 {"model": "whisperTurbo", "fixture": "mixed-term-build-1", "text": "Przenieś ten projekt z Reactem na vid, bo start trwa za długo, potem sprawdź, czy Storybook dalej się buduje."}
 {"model": "whisperTurbo", "fixture": "mixed-term-package-1", "text": "Wydziel przyciski do wspólnego pakietu, buduj go w Vita i dodaj do Turbo Repo. Każdy wariant opisz w storybooku."}
@@ -774,7 +774,7 @@
 {"model": "cohereNano", "fixture": "mixed-term-test-1", "text": "Dopisz testy w Vitest do funkcji liczącej rabat, a cały koszyk sprawdź playwrightem."}
 {"model": "cohereNano", "fixture": "mixed-term-test-2", "text": "Dlaczego Playwright nie widzi tego przycisku? Na stagingu działa, a na CI ciągle się wywala."}
 {"model": "cohereNano", "fixture": "mixed-term-test-3", "text": "Przycisk jest schowany za feature flagu. Włącz ją w konfiguracji SIA i uruchom testy jeszcze raz."}
-{"model": "cohereNano", "fixture": "mixed-term-ci-1", "text": "Przyspiesz siaj, Vitest i S-Lint mogą działać równolegle, a Turboli popominie pakiety bez zmian."}
+{"model": "cohereNano", "fixture": "mixed-term-ci-1", "text": "Przyspiesz siaj, teraz Vitest i S-Lint mogą działać równolegle, a Turboli popominie pakiety bez zmian."}
 {"model": "cohereNano", "fixture": "mixed-term-ci-2", "text": "Eslind znowu blokuje commit, popraw kolejność importów i nie wyłączaj tej reguły w całym pliku."}
 {"model": "cohereNano", "fixture": "mixed-term-build-1", "text": "Przenieś ten projekt z Reactem na wid, bo start trwa za długo. Potem sprawdź, czy storybook dalej się buduje."}
 {"model": "cohereNano", "fixture": "mixed-term-package-1", "text": "Wydziel przyciski do wspólnego pakietu, buduj go w VIT i dodaj do TurboRipo. Każdy wariant opisz w storybooku."}
@@ -974,7 +974,7 @@
 {"model": "cohereFull", "fixture": "mixed-term-test-1", "text": "Dopisz testy w Vitest do funkcji liczącej rabat, a cały koszyk sprawdź Playwrightem."}
 {"model": "cohereFull", "fixture": "mixed-term-test-2", "text": "Dlaczego Playwright nie widzi tego przycisku? Na stagingu działa, a na siaj ciągle się wywala."}
 {"model": "cohereFull", "fixture": "mixed-term-test-3", "text": "Przycisk jest schowany za feature flagu. Włącz ją w konfiguracji siła i uruchom testy jeszcze raz."}
-{"model": "cohereFull", "fixture": "mixed-term-ci-1", "text": "Przyspiesz się i Vitest i Slint mogą działać równolegle, a Turbo Repo pominie pakiety bez zmian."}
+{"model": "cohereFull", "fixture": "mixed-term-ci-1", "text": "Przyspiesz się i teraz Vitest i Slint mogą działać równolegle, a Turbo Repo pominie pakiety bez zmian."}
 {"model": "cohereFull", "fixture": "mixed-term-ci-2", "text": "Slint znowu blokuje commit. Popraw kolejność importów i nie wyłączaj tej reguły w całym pliku."}
 {"model": "cohereFull", "fixture": "mixed-term-build-1", "text": "Przenieś ten projekt z Reactem na VIT, bo start trwa za długo. Potem sprawdź, czy Storybook dalej się buduje."}
 {"model": "cohereFull", "fixture": "mixed-term-package-1", "text": "Wydziel przyciski do wspólnego pakietu, buduj go w WIT i dodaj do TurboRipo. Każdy wariant opisz w storybooku."}
@@ -1174,7 +1174,7 @@
 {"model": "appleDictation", "fixture": "mixed-term-test-1", "text": "Dopisz testy do funkcji liczącej rabat a cały Koszyk sprawdź play"}
 {"model": "appleDictation", "fixture": "mixed-term-test-2", "text": "Dlaczego Klej nie widzi tego przycisku na standingu działa a nasi ciągle się wywala"}
 {"model": "appleDictation", "fixture": "mixed-term-test-3", "text": "Przycisk jest schowany za Flago wyłącz ją w konfiguracji się jeszcze raz"}
-{"model": "appleDictation", "fixture": "mixed-term-ci-1", "text": "Przyspieszy mogą działać równolegle a turbo pominie pakiety bez zmian"}
+{"model": "appleDictation", "fixture": "mixed-term-ci-1", "text": "Przyspiesza teraz mogę działać równolegle a turbo pominie pakiety bez zmian"}
 {"model": "appleDictation", "fixture": "mixed-term-ci-2", "text": "Znowu blokuje komi popraw kolejność importów i nie wyłączaj tej reguły w całym pliku"}
 {"model": "appleDictation", "fixture": "mixed-term-build-1", "text": "Przynieś ten projekt bo start trwa za długo potem sprawdź czy to dalej się buduje"}
 {"model": "appleDictation", "fixture": "mixed-term-package-1", "text": "Wydziel przyciski do wspólnego pakietu Buduj go dodaj do turbo każdy wariant w stoku"}

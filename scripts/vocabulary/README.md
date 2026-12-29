@@ -77,8 +77,8 @@ text alone does not show which words were the misheard term:
   `wiadomość w OpenVocally`, the edit from `wiadomość wołpen wokali` to `wiadomość wołpen OpenVocally`
   counts as right.
 
-Zero in n clips shows only that the true rate is probably under 3/n, so 73 distractor clips show under
-4.2%.
+Zero in n clips shows only that the true rate is probably under 3/n, so the 75 clips with a distractor
+show under 4%.
 
 ## The corpus
 
