@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Tests report.py and corpus.py on a small made-up corpus."""
 
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
 import corpus as corpora
 import report
@@ -37,8 +40,8 @@ class ReportTests(unittest.TestCase):
     def test_perfect_text_has_no_errors(self):
         for language in ("en", "pl"):
             row = model_row(PERFECT, language, before=PERFECT)
-            self.assertEqual((row["WER"], row["Terms right %"], row["False terms"], row["Words broken"]),
-                             ("0.0%", "100.0%", "0", "0"))
+            self.assertEqual((row["WER"], row["Terms right %"], row["False terms"], row["False edits"], row["Words broken"]),
+                             ("0.0%", "100.0%", "0", "0", "0"))
 
     def test_term_results(self):
         self.assertEqual(self.result("a", "Send it to OpenCode for review"), report.EXACT)
@@ -59,7 +62,7 @@ class ReportTests(unittest.TestCase):
             ("Send it to open coat for review.", "open coat"), ("Send it to for review.", "(nothing)"),
             ("Send it to Cody.", "Cody"),
         ]:
-            self.assertEqual(report.written_as(CLIPS["a"]["text"], "OpenCode", text), heard)
+            self.assertEqual(report.written_as(CLIPS["a"], "OpenCode", text), heard)
 
     def test_word_error_rate_counts_every_edit(self):
         self.assertEqual(model_row({"a": "Send to open code for review", "b": PERFECT["b"]}, "en")["WER"], "25.0%")
@@ -76,6 +79,36 @@ class ReportTests(unittest.TestCase):
         heard = {**PERFECT, "a": "Send it to Open Code for review."}
         row = model_row(PERFECT, "en", before=heard)
         self.assertEqual((row["Terms right"], row["Words broken"]), ("1/1", "0"))
+
+    def test_a_false_edit_is_found_whatever_the_model_wrote_before(self):
+        for before, after in [
+            ("We packed a first aid kid.", "We packed a first aid Kit."),
+            ("We packed a Kit aid kid.", "We packed a Kit aid Kit."),
+            ("We packed a first aid kid.", "We packed a first aid Vercelem."),
+            ("We packed a first aid kit.", "We packed a first aid KIT."),
+            ("We packed a first aid kit.", "We packed a first kit."),
+        ]:
+            row = model_row({**PERFECT, "b": after}, "en", before={**PERFECT, "b": before})
+            self.assertEqual(row["False edits"], "1", after)
+
+    def test_a_term_in_the_wrong_place_is_a_miss_and_a_false_term(self):
+        text = "Send it to Cody for OpenCode."
+        self.assertEqual(self.result("a", text), report.MISSED)
+        self.assertEqual(report.false_terms(report.term_patterns(CORPUS), CLIPS["a"], text), ["OpenCode"])
+
+    def test_a_term_that_swallows_a_right_word_broke_it(self):
+        row = model_row({**PERFECT, "a": "Send it to OpenCode review."}, "en",
+                        before={**PERFECT, "a": "Send it to open coat for review."})
+        self.assertEqual((row["False edits"], row["Words broken"]), ("0", "1"))
+
+    def test_failed_and_conflicting_runs_are_refused(self):
+        row = {"model": "m", "fixture": "a", "text": "One."}
+        for rows in ([{**row, "error": "engineFailed"}], [row, {**row, "text": "Two."}]):
+            with tempfile.NamedTemporaryFile("w", suffix=".jsonl") as file:
+                file.write("\n".join(map(json.dumps, rows)))
+                file.flush()
+                with self.assertRaises(SystemExit):
+                    report.read_results(Path(file.name), CLIPS)
 
     def test_part_of_a_language_is_incomplete_and_a_whole_missing_language_is_not(self):
         _, incomplete = report.score(CORPUS, {"m": {"a": PERFECT["a"]}})
@@ -95,7 +128,18 @@ class CorpusTests(unittest.TestCase):
         self.assertIn("the text has no 'OpenCode'", self.problems(text="Nothing here.")[0])
         self.assertIn("'Kit', which its terms don't list", self.problems(text="OpenCode and Kit.")[0])
         self.assertIn("is not in the vocabulary", self.problems(distractors={"Rune": "review"})[0])
+        self.assertIn("the text has no 'OpenCode'", self.problems(text="An OpenCode-based flow.")[0])
         self.assertIn("holds no recordings", self.problems(voice="recorded")[0])
+
+    def test_a_private_corpus_inside_a_checkout_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            private = Path(folder) / "mine"
+            private.mkdir()
+            (private / "corpus.json").write_text(json.dumps({**CORPUS, "synthetic": False}))
+            self.assertFalse(corpora.load(private)["synthetic"])
+            (Path(folder) / ".git").mkdir()
+            with self.assertRaises(SystemExit):
+                corpora.load(private)
 
 
 if __name__ == "__main__":

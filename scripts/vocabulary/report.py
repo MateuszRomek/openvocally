@@ -14,9 +14,11 @@ import json
 import re
 import sys
 from collections import Counter, defaultdict
+from difflib import SequenceMatcher
 from pathlib import Path
 
 import corpus as corpora
+from corpus import words
 
 EXACT, SPELLING, MISSED = "exact", "spelling", "missed"
 
@@ -54,56 +56,66 @@ def alignment(reference, heard):
     return lined_up, cost[-1][-1]
 
 
-def words(text):
-    """The words the app's own word error rate compares: no case, no punctuation."""
-    return [key(word) for word in tokens(text)]
-
-
 def right_words(reference, text):
-    """Which reference words the text has, one flag per word."""
+    """For each reference word, the index of the same word in the text, or None."""
     expected, heard = words(reference), words(text)
     lined_up, _ = alignment(expected, heard)
-    return [at is not None and heard[at] == word for word, at in zip(expected, lined_up)]
+    return [at if at is not None and heard[at] == word else None for word, at in zip(expected, lined_up)]
 
 
 def straight(text):
     return text.replace("\u2019", "'")
 
 
-def has_exact(text, form):
-    return any(
-        corpora.contains(straight(text), straight(spelled)) for spelled in {form, form[0].upper() + form[1:]})
+def bare(word):
+    return straight(word).strip(".,;:?!\"\u201e\u201d\u201c()")
 
 
-def has_letters(text, form):
-    """True when neighbouring words spell the form, whatever their case, spaces and punctuation."""
-    heard, wanted = words(text), key(form)
-    return any(
-        "".join(heard[start:end]) == wanted
-        for start in range(len(heard)) for end in range(start + 1, len(heard) + 1))
+def place(clip, term, text):
+    """Where the text writes the term: the words between the nearest right words on each side of it."""
+    form = clip["terms"][term]
+    found = right_words(clip["text"], text)
+    start = corpora.position(clip["text"], form)
+    end = start + len(words(form))
+    first = next((at + 1 for at in reversed(found[:start]) if at is not None), 0)
+    last = next((at for at in found[end:] if at is not None), len(tokens(text)))
+    return range(first, last)
 
 
-def written_as(reference, form, text):
-    """What the text has between the nearest right words on each side of `form`."""
-    expected, heard = words(reference), tokens(text)
-    lined_up = [
-        at if at is not None and key(heard[at]) == word else None
-        for word, at in zip(expected, alignment(expected, words(text))[0])
-    ]
-    wanted = words(form)
-    start = next(at for at in range(len(expected)) if expected[at:at + len(wanted)] == wanted)
-    end = start + len(wanted)
-    first = next((lined_up[at] + 1 for at in reversed(range(start)) if lined_up[at] is not None), 0)
-    last = next((lined_up[at] for at in range(end, len(expected)) if lined_up[at] is not None), len(heard))
-    return " ".join(heard[first:last]).strip(".,?!") or "(nothing)"
+def spellings(clip, term):
+    form = clip["terms"][term]
+    forms = [form, *clip.get("accept", {}).get(term, [])]
+    if corpora.position(clip["text"], form) == 0:
+        forms += [spelled[0].upper() + spelled[1:] for spelled in forms]
+    return [straight(spelled) for spelled in forms]
+
+
+def term_spans(clip, term, text):
+    """The indexes of the words that write the term exactly, in its place. Empty when none do."""
+    heard = tokens(text)
+    where = place(clip, term, text)
+    for start in where:
+        for end in range(start + 1, where.stop + 1):
+            if bare(" ".join(heard[start:end])) in spellings(clip, term):
+                return range(start, end)
+    return range(0)
+
+
+def written_as(clip, term, text):
+    where = place(clip, term, text)
+    return bare(" ".join(tokens(text)[where.start:where.stop])) or "(nothing)"
 
 
 def term_result(clip, term, text):
-    form = clip["terms"][term]
-    forms = [form, *clip.get("accept", {}).get(term, [])]
-    if any(has_exact(text, spelled) for spelled in forms):
+    if term_spans(clip, term, text):
         return EXACT
-    return SPELLING if any(has_letters(text, spelled) for spelled in forms) else MISSED
+    where = place(clip, term, text)
+    heard = words(text)[where.start:where.stop]
+    wanted = {key(spelled) for spelled in spellings(clip, term)}
+    spelled = any(
+        "".join(heard[start:end]) in wanted
+        for start in range(len(heard)) for end in range(start + 1, len(heard) + 1))
+    return SPELLING if spelled else MISSED
 
 
 def term_patterns(corpus):
@@ -120,24 +132,50 @@ def term_patterns(corpus):
 
 
 def false_terms(patterns, clip, text):
-    """Vocabulary terms the text has more often than the reference does."""
+    """Every vocabulary term the text has anywhere but in that term's place, once per occurrence."""
+    found = []
+    for term, pattern in patterns.items():
+        count = len(pattern.findall(straight(text)))
+        if count and term in clip.get("terms", {}):
+            where = place(clip, term, text)
+            count -= bool(pattern.search(straight(" ".join(tokens(text)[where.start:where.stop]))))
+        found += [term] * count
+    return found
+
+
+def false_edits(clip, before, after):
+    """Every change from before to after that does not write a term exactly in its place."""
+    old, new = [bare(word) for word in tokens(before)], [bare(word) for word in tokens(after)]
+    fixed = {at for term in clip.get("terms", {}) for at in term_spans(clip, term, after)}
+    changes = SequenceMatcher(None, old, new, autojunk=False).get_opcodes()
     return [
-        term for term, pattern in patterns.items()
-        if len(pattern.findall(straight(text))) > len(pattern.findall(straight(clip["text"])))
+        f"{' '.join(old[a:b]) or '(nothing)'} \u2192 {' '.join(new[c:d]) or '(nothing)'}"
+        for kind, a, b, c, d in changes
+        if kind != "equal" and (c == d or not fixed.issuperset(range(c, d)))
     ]
 
 
+def lost_words(clip, before, after):
+    """Reference words that were right before and are not after."""
+    pairs = zip(tokens(clip["text"]), right_words(clip["text"], before), right_words(clip["text"], after))
+    return [word for word, was, now in pairs if was is not None and now is None]
+
+
 def read_results(path, clips):
-    """Texts by model and clip. A clip played more than once counts its first run."""
+    """Texts by model and clip. Repeated runs of a clip must agree."""
     texts, strategies = defaultdict(dict), defaultdict(set)
     for line in path.read_text(encoding="utf-8").splitlines():
         if not line.strip():
             continue
         row = json.loads(line)
-        if row["fixture"] not in clips:
-            sys.exit(f"{path}: {row['fixture']} is not a clip of this corpus")
-        strategies[row["model"]].add(row.get("strategy"))
-        texts[row["model"]].setdefault(row["fixture"], row["text"])
+        model, clip, text = row["model"], row["fixture"], row["text"]
+        if clip not in clips:
+            sys.exit(f"{path}: {clip} is not a clip of this corpus")
+        if row.get("error"):
+            sys.exit(f"{path}: {model} failed on {clip}: {row['error']}")
+        strategies[model].add(row.get("strategy"))
+        if texts[model].setdefault(clip, text) != text:
+            sys.exit(f"{path}: {model} has two texts for {clip}; keep one run")
     mixed = [model for model, used in strategies.items() if len(used) > 1]
     if mixed:
         sys.exit(f"{path}: more than one strategy for {', '.join(mixed)}; score them one at a time")
@@ -167,7 +205,7 @@ def score(corpus, texts, before=None):
                 continue
             if len(played) < len(clips):
                 incomplete.append(f"{model}: {len(played)} of {len(clips)} {language} clips")
-            errors = total = broken = kept = distractors = 0
+            errors = total = broken = edited = kept = distractors = 0
             hits = Counter()
             false = []
             for clip in played:
@@ -177,36 +215,31 @@ def score(corpus, texts, before=None):
                 for term, form in clip.get("terms", {}).items():
                     result = term_result(clip, term, text)
                     hits[result] += 1
-                    heard = form if result == EXACT else written_as(clip["text"], form, text)
+                    heard = form if result == EXACT else written_as(clip, term, text)
                     per_term[(language, term)][model].append((result, form, heard))
                 for word in clip.get("distractors", {}).values():
                     distractors += 1
-                    kept += has_letters(text, word)
+                    kept += corpora.position(text, word) is not None
                 for term in false_terms(patterns, clip, text):
                     false.append(term)
                     false_rows.append([model, clip["id"], term, text])
                 if before is not None:
-                    earlier = before[model].get(clip["id"])
-                    if earlier is None:
-                        sys.exit(f"--before has no {clip['id']} for {model}")
-                    lost = [
-                        word for word, was, now in zip(
-                            tokens(clip["text"]), right_words(clip["text"], earlier),
-                            right_words(clip["text"], text)) if was and not now
-                    ]
+                    earlier = before[model][clip["id"]]
+                    edits, lost = false_edits(clip, earlier, text), lost_words(clip, earlier, text)
+                    edited += len(edits)
                     broken += len(lost)
-                    if lost:
-                        broken_rows.append([model, clip["id"], " ".join(lost), text])
+                    if edits or lost:
+                        broken_rows.append([model, clip["id"], "; ".join(edits), " ".join(lost), text])
             terms = sum(hits.values())
             rows.append([
                 model, language, len(played), percent(errors, total), f"{hits[EXACT]}/{terms}",
                 percent(hits[EXACT], terms), hits[SPELLING], hits[MISSED], f"{kept}/{distractors}", len(false),
-                *([broken] if before is not None else [])
+                *([edited, broken] if before is not None else [])
             ])
 
     header = [
         "Model", "Language", "Clips", "WER", "Terms right", "Terms right %", "Only spelling wrong", "Missed",
-        "Distractors right", "False terms", *(["Words broken"] if before is not None else [])
+        "Distractors right", "False terms", *(["False edits", "Words broken"] if before is not None else [])
     ]
     parts = ["## Models", table(header, rows), "## Terms"]
     models = list(texts)
@@ -225,7 +258,7 @@ def score(corpus, texts, before=None):
     if false_rows:
         parts += ["## False terms", table(["Model", "Clip", "Term", "Text"], false_rows)]
     if broken_rows:
-        parts += ["## Broken words", table(["Model", "Clip", "Lost", "Text"], broken_rows)]
+        parts += ["## False replacements", table(["Model", "Clip", "Edits", "Words broken", "Text"], broken_rows)]
     return "\n\n".join(parts) + "\n", incomplete
 
 
@@ -249,7 +282,10 @@ def main():
                 texts[model].update(by_clip)
         return texts
 
-    report, incomplete = score(corpus, gather(args.results), gather(args.before) if args.before else None)
+    texts, before = gather(args.results), gather(args.before) if args.before else None
+    if before is not None and {m: t.keys() for m, t in texts.items()} != {m: t.keys() for m, t in before.items()}:
+        sys.exit("--before and the corrected texts must have the same models and clips")
+    report, incomplete = score(corpus, texts, before)
     print(report)
     if incomplete:
         sys.exit("Incomplete: " + "; ".join(incomplete))

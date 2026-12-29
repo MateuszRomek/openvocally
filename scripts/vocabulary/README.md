@@ -16,8 +16,8 @@ right, and whether a text corrector fixes the rest without touching ordinary wor
 ```sh
 swift run -c release --package-path scripts/latency/model-bench model-bench \
   --corpus scripts/vocabulary/corpus --strategies shipping --pace settled --runs 1 --no-warmup \
-  --gap-ms 1 --out /tmp/terms
-scripts/vocabulary/report.py /tmp/terms/results.jsonl
+  --gap-ms 1
+scripts/vocabulary/report.py scripts/latency/model-bench/results/<timestamp>/results.jsonl
 ```
 
 This gives text, not latency: the pace is not real time. `report.py` takes several files, so add the
@@ -36,14 +36,15 @@ scripts/vocabulary/report.py --before scripts/vocabulary/baseline/texts.jsonl co
 | Column | Meaning |
 | --- | --- |
 | WER | Word error rate, without case and punctuation, as in the app. |
-| Terms right | Terms written exactly as expected, with case and inflection. |
+| Terms right | Terms written exactly as expected, with case and inflection, in the right place. |
 | Only spelling wrong | The right letters with the wrong case, spaces or punctuation, such as `Open code`. |
 | Missed | Other letters, such as `Superbase`. The Terms table shows what was written. |
 | Distractors right | Ordinary words that sound like a term and came out right. |
-| False terms | A vocabulary term, in its own case, in a text that should not have it. |
+| False terms | A vocabulary term, in its own case, anywhere but in its place. |
+| False edits | With `--before`: changes that do not write a term exactly in its place. |
 | Words broken | With `--before`: words that were right before the corrector and wrong after it. |
 
-A corrector makes a false replacement when it adds a false term or breaks a word. Zero in n clips
+A corrector makes a false replacement with every false edit and every broken word. Zero in n clips
 shows only that the true rate is probably under 3/n, so 61 distractor clips show under 5%.
 
 ## The corpus
@@ -61,7 +62,8 @@ shows only that the true rate is probably under 3/n, so 61 distractor clips show
 | `distractors` | Term to the ordinary word in the text that sounds like it. |
 | `source` | `hex` for a sentence adapted from [Hex](https://github.com/anomalyco/hex), MIT, see `corpus/LICENSE.hex.txt`. |
 
-After an edit, run `scripts/vocabulary/corpus.py`, with `--redo <id>` for a clip whose sentence changed.
+After an edit, run `scripts/vocabulary/corpus.py`. It writes the audio of new and changed sentences and
+records in `audio.json` what each file says.
 
 Synthetic speech is clean and evenly paced, and there is one Polish voice. Compare models and
 correctors with it, and check conclusions on recordings of people.
@@ -72,5 +74,5 @@ Keep your own terms and voice in a folder outside the repository, with the same 
 `"synthetic": false`. Give each recorded clip `"voice": "recorded"`, put the audio in
 `recordings/<clip id>.m4a` (any type ffmpeg reads) and run
 `scripts/vocabulary/corpus.py --corpus <dir>`. Pass the folder to `model-bench --corpus`, with
-`--out` outside the repository too, and to `report.py --corpus`. The check refuses recordings in a
-corpus marked synthetic, which the shared one is.
+`--out` outside the repository too, and to `report.py --corpus`. The scripts refuse a private corpus inside a
+git checkout, and recordings in a corpus marked synthetic, which the shared one is.

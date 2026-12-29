@@ -17,17 +17,18 @@ USAGE
   [[ "${1:-}" == "--help" ]] && exit 0 || exit 64
 fi
 
-cd "$(dirname "$0")/../.."
 model="$1"
 language="$2"
-corpus="${3:-$PWD/scripts/vocabulary/corpus}"
+here="$(cd "$(dirname "$0")" && pwd)"
+corpus="$(cd "${3:-$here/corpus}" && pwd)"
+cd "$here/../.."
 case "$language" in
   en) locale=en_US ;;
   pl) locale=pl_PL ;;
   *) echo "LANGUAGE must be en or pl." >&2 && exit 64 ;;
 esac
 if [[ "${DEBUG_APP_LOCK_HELD:-}" != 1 ]]; then
-  exec scripts/with-debug-app.sh "$0" "$model" "$language" "$corpus"
+  exec scripts/with-debug-app.sh scripts/vocabulary/apple-texts.sh "$model" "$language" "$corpus"
 fi
 
 # The app may not read the repo in a privacy-protected folder such as Desktop.
