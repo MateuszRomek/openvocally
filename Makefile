@@ -21,6 +21,8 @@ lint:
 	./scripts/attributions/generate.py --check
 	./scripts/lint-scripts.sh
 	./scripts/latency/check-dictation-latency.sh
+	./scripts/vocabulary/corpus.py --check
+	./scripts/vocabulary/test_report.py
 
 format:
 	swift format format --in-place --recursive App OpenVocallyKit scripts/latency/capture-probe \

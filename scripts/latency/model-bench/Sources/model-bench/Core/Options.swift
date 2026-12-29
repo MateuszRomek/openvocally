@@ -26,6 +26,9 @@ struct Options: Equatable {
   var out: String?
   var modelDirectory: String?
   var lockPath = BenchLock.defaultPath
+  /// A vocabulary corpus folder whose clips replace the fixtures.
+  var corpus: String?
+  var warmup = true
   var help = false
   var plan = false
 
@@ -55,6 +58,10 @@ struct Options: Equatable {
       switch flag {
       case "--help", "-h": help = true
       case "--plan": plan = true
+      case "--no-warmup": warmup = false
+      case "--corpus":
+        corpus = try value(flag)
+        if fixtures == .standard { fixtures = .all }
       case "--models": models = try list(flag)
       case "--strategies": strategies = try list(flag)
       case "--fixtures": fixtures = try list(flag).map(FixtureChoice.named) ?? .all
@@ -89,6 +96,7 @@ func usage(strategies: [String: [String]], fixtures: [String]) -> String {
     model-bench [--models <ids>|all] [--strategies <names>|all] [--fixtures <ids>|all] [--runs <n>]
                 [--long-runs <n>] [--pace realtime|instant|settled] [--out <dir>] [--model-dir <dir>]
                 [--gap-ms <ms>] [--release-gap-ms <ms>] [--long-seconds <s>] [--lock <path>] [--plan]
+                [--corpus <dir>] [--no-warmup]
 
       Times push-to-talk release to final text for each local model and strategy. Each fixture is
       played into the strategy in 20 ms chunks; the clock starts when the last chunk is appended
@@ -115,6 +123,9 @@ func usage(strategies: [String: [String]], fixtures: [String]) -> String {
       --gap-ms       idle pause before each run (default 500)
       --release-gap-ms  digital silence appended to each fixture before the release, a user who
                      stops talking and then lets go of the key (default 0)
+      --corpus       a vocabulary corpus folder (scripts/vocabulary); its clips replace the fixtures, and
+                     all of them run unless --fixtures names some
+      --no-warmup    skip the discarded run before each fixture's timed runs, for text without timing
       --lock         flock file held while a model loads and is timed (default \(BenchLock.defaultPath))
 
       Writes results.jsonl (one line per timed run), summary.tsv and meta.json to --out.

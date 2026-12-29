@@ -1,0 +1,76 @@
+# Measure how models write terms
+
+This folder measures which terms (names, companies, code, acronyms) each speech model writes
+right, and whether a text corrector fixes the rest without touching ordinary words.
+
+- `corpus/` holds the shared corpus: `corpus.json` and one FLAC file per clip. All of the audio is
+  synthetic, from macOS voices.
+- `corpus.py` checks a corpus and writes the audio it is missing.
+- `report.py` scores texts against a corpus.
+- `apple-texts.sh` gets texts from the Apple models. `model-bench` covers all the others.
+- `baseline/` holds the texts of every model and the report made from them, so a corrector can be
+  scored without running a model.
+
+## Score the models
+
+```sh
+swift run -c release --package-path scripts/latency/model-bench model-bench \
+  --corpus scripts/vocabulary/corpus --strategies shipping --pace settled --runs 1 --no-warmup \
+  --gap-ms 1 --out /tmp/terms
+scripts/vocabulary/report.py /tmp/terms/results.jsonl
+```
+
+This gives text, not latency: the pace is not real time. `report.py` takes several files, so add the
+output of `apple-texts.sh` for the Apple models.
+
+## Score a corrector
+
+Write the corrected texts as JSONL with the same `model` and `fixture` and the new `text`:
+
+```sh
+scripts/vocabulary/report.py --before scripts/vocabulary/baseline/texts.jsonl corrected.jsonl
+```
+
+## Read the report
+
+| Column | Meaning |
+| --- | --- |
+| WER | Word error rate, without case and punctuation, as in the app. |
+| Terms right | Terms written exactly as expected, with case and inflection. |
+| Only spelling wrong | The right letters with the wrong case, spaces or punctuation, such as `Open code`. |
+| Missed | Other letters, such as `Superbase`. The Terms table shows what was written. |
+| Distractors right | Ordinary words that sound like a term and came out right. |
+| False terms | A vocabulary term, in its own case, in a text that should not have it. |
+| Words broken | With `--before`: words that were right before the corrector and wrong after it. |
+
+A corrector makes a false replacement when it adds a false term or breaks a word. Zero in n clips
+shows only that the true rate is probably under 3/n, so 61 distractor clips show under 5%.
+
+## The corpus
+
+`corpus.json` has a `vocabulary` (term to kind) and `clips`:
+
+| Field | Meaning |
+| --- | --- |
+| `id`, `language` | The clip's name and the language of its sentence, `en` or `pl`. |
+| `voice` | A macOS voice, or `recorded` for a person. |
+| `text` | The exact text expected. |
+| `spoken` | What the voice reads when `text` would be read wrong, such as `githabie` for `GitHubie`. |
+| `terms` | Term to the form the text has, so inflected forms count: `{"Vercel": "Vercelu"}`. |
+| `accept` | Other correct spellings of a term. |
+| `distractors` | Term to the ordinary word in the text that sounds like it. |
+| `source` | `hex` for a sentence adapted from [Hex](https://github.com/anomalyco/hex), MIT, see `corpus/LICENSE.hex.txt`. |
+
+After an edit, run `scripts/vocabulary/corpus.py`, with `--redo <id>` for a clip whose sentence changed.
+
+Synthetic speech is clean and evenly paced, and there is one Polish voice. Compare models and
+correctors with it, and check conclusions on recordings of people.
+
+## Private recordings
+
+Keep your own terms and voice in a folder outside the repository, with the same `corpus.json` but
+`"synthetic": false`. Give each recorded clip `"voice": "recorded"`, put the audio in
+`recordings/<clip id>.m4a` (any type ffmpeg reads) and run
+`scripts/vocabulary/corpus.py --corpus <dir>`. Pass the folder to `model-bench --corpus`, with
+`--out` outside the repository too, and to `report.py --corpus`. The check refuses recordings in a
+corpus marked synthetic, which the shared one is.

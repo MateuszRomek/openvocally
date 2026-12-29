@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Tests report.py and corpus.py on a small made-up corpus."""
+
+import unittest
+
+import corpus as corpora
+import report
+
+CORPUS = {
+    "synthetic": True,
+    "vocabulary": {"OpenCode": "name", "Vercel": "company", "Kit": "person", "Supabase": "company"},
+    "clips": [
+        {"id": "a", "language": "en", "voice": "Samantha", "text": "Send it to OpenCode for review.",
+         "terms": {"OpenCode": "OpenCode"}},
+        {"id": "b", "language": "en", "voice": "Samantha", "text": "We packed a first aid kit.",
+         "distractors": {"Kit": "kit"}},
+        {"id": "c", "language": "pl", "voice": "Zosia", "text": "Wrzuć to na Vercela.",
+         "terms": {"Vercel": "Vercela"}},
+        {"id": "d", "language": "pl", "voice": "Zosia", "text": "Pobierz listę z Supabase'a.",
+         "terms": {"Supabase": "Supabase'a"}},
+    ],
+}
+CLIPS = {clip["id"]: clip for clip in CORPUS["clips"]}
+PERFECT = {clip["id"]: clip["text"] for clip in CORPUS["clips"]}
+
+
+def model_row(texts, language, before=None):
+    markdown, _ = report.score(CORPUS, {"m": texts}, before and {"m": before})
+    lines = [line.strip("| ").split(" | ") for line in markdown.splitlines() if line.startswith("|")]
+    return dict(zip(lines[0], next(line for line in lines if line[:2] == ["m", language])))
+
+
+class ReportTests(unittest.TestCase):
+    def result(self, clip, text):
+        return report.term_result(CLIPS[clip], next(iter(CLIPS[clip]["terms"])), text)
+
+    def test_perfect_text_has_no_errors(self):
+        for language in ("en", "pl"):
+            row = model_row(PERFECT, language, before=PERFECT)
+            self.assertEqual((row["WER"], row["Terms right %"], row["False terms"], row["Words broken"]),
+                             ("0.0%", "100.0%", "0", "0"))
+
+    def test_term_results(self):
+        self.assertEqual(self.result("a", "Send it to OpenCode for review"), report.EXACT)
+        self.assertEqual(self.result("a", "Send it to Open Code for review."), report.SPELLING)
+        self.assertEqual(self.result("a", "Send it to open codes for review."), report.MISSED)
+
+    def test_a_curly_apostrophe_is_right_and_a_missing_one_is_spelling(self):
+        self.assertEqual(self.result("d", "Pobierz listę z Supabase\u2019a."), report.EXACT)
+        self.assertEqual(self.result("d", "Pobierz listę z Supabasea."), report.SPELLING)
+
+    def test_a_wrong_inflection_is_a_miss_but_not_a_false_term(self):
+        text = "Wrzuć to na Vercel."
+        self.assertEqual(self.result("c", text), report.MISSED)
+        self.assertEqual(report.false_terms(report.term_patterns(CORPUS), CLIPS["c"], text), [])
+
+    def test_written_as_shows_what_replaced_the_term(self):
+        for text, heard in [
+            ("Send it to open coat for review.", "open coat"), ("Send it to for review.", "(nothing)"),
+            ("Send it to Cody.", "Cody"),
+        ]:
+            self.assertEqual(report.written_as(CLIPS["a"]["text"], "OpenCode", text), heard)
+
+    def test_word_error_rate_counts_every_edit(self):
+        self.assertEqual(model_row({"a": "Send to open code for review", "b": PERFECT["b"]}, "en")["WER"], "25.0%")
+
+    def test_a_corrector_that_capitalizes_an_ordinary_word_made_a_false_term(self):
+        row = model_row({**PERFECT, "b": "We packed a first aid Kit."}, "en", before=PERFECT)
+        self.assertEqual((row["False terms"], row["Words broken"]), ("1", "0"))
+
+    def test_a_corrector_that_replaces_a_right_word_broke_it(self):
+        row = model_row({**PERFECT, "b": "We packed a first aid Vercel."}, "en", before=PERFECT)
+        self.assertEqual((row["False terms"], row["Words broken"]), ("1", "1"))
+
+    def test_a_corrector_that_fixes_a_term_breaks_nothing(self):
+        heard = {**PERFECT, "a": "Send it to Open Code for review."}
+        row = model_row(PERFECT, "en", before=heard)
+        self.assertEqual((row["Terms right"], row["Words broken"]), ("1/1", "0"))
+
+    def test_part_of_a_language_is_incomplete_and_a_whole_missing_language_is_not(self):
+        _, incomplete = report.score(CORPUS, {"m": {"a": PERFECT["a"]}})
+        self.assertEqual(incomplete, ["m: 1 of 2 en clips"])
+        _, incomplete = report.score(CORPUS, {"m": {"a": PERFECT["a"], "b": PERFECT["b"]}})
+        self.assertEqual(incomplete, [])
+
+
+class CorpusTests(unittest.TestCase):
+    def problems(self, **changes):
+        return corpora.problems({**CORPUS, "clips": [{**CLIPS["a"], **changes}]})
+
+    def test_a_good_corpus_has_no_problems(self):
+        self.assertEqual(corpora.problems(CORPUS), [])
+
+    def test_faults(self):
+        self.assertIn("the text has no 'OpenCode'", self.problems(text="Nothing here.")[0])
+        self.assertIn("'Kit', which its terms don't list", self.problems(text="OpenCode and Kit.")[0])
+        self.assertIn("is not in the vocabulary", self.problems(distractors={"Rune": "review"})[0])
+        self.assertIn("holds no recordings", self.problems(voice="recorded")[0])
+
+
+if __name__ == "__main__":
+    unittest.main()
