@@ -67,20 +67,29 @@ several files, repeat `--before` for each.
 
 A term's place is the text between the nearest right words on each side of it. The term is right there
 only if it stands once, with no more other words before or after it than the expected text has there.
-So `with open OpenVocally` is a miss, and the edit that made it from `with open vocally` is false.
+So `in open OpenVocally` is a miss, and the edit that made it from `in open vocally` is false.
 
 Every false edit and every broken word is a false replacement. Two kinds are not counted, because the
 text alone does not show which words were the misheard term:
 
 - The term swallows a neighbor that the model already had wrong. The misheard term may span both words.
 - The term replaces only one of several wrong words, and the ones left may be misheard neighbors. For
-  `wiadomość w OpenVocally`, the edit from `wiadomość wołpen wokali` to `wiadomość wołpen OpenVocally`
+  `dyktuję w OpenVocally`, the edit from `dyktuję wołpen wokali` to `dyktuję wołpen OpenVocally`
   counts as right.
 
-Zero in n clips shows only that the true rate is probably under 3/n, so the 75 clips with a distractor
+Zero in n clips shows only that the true rate is probably under 3/n, so the 84 clips with a distractor
 show under 4%.
 
 ## The corpus
+
+The shared corpus has 204 clips. All sentences are written for it, as things a developer dictates to an
+agent, to a colleague or to a friend.
+
+| Language | Clips | Terms | Term places | Clips with a distractor |
+| --- | --- | --- | --- | --- |
+| en | 83 | 45 | 51 | 40 |
+| pl | 73 | 36 | 43 | 30 |
+| mixed | 48 | 40 | 90 | 14 |
 
 `corpus.json` has a `vocabulary` (term to kind) and `clips`:
 
@@ -93,7 +102,6 @@ show under 4%.
 | `terms` | Term to the form the text has, so inflected forms count: `{"Vercel": "Vercelu"}`. |
 | `accept` | Other correct spellings of a term. |
 | `distractors` | Term to the ordinary word in the text that sounds like it. |
-| `source` | `hex` for a sentence adapted from [Hex](https://github.com/anomalyco/hex), MIT, see `corpus/LICENSE.hex.txt`. |
 
 After an edit, run `scripts/vocabulary/corpus.py`. It writes the audio of new and changed sentences and
 records in `audio.json` what each file was made from. Then update the baseline.
