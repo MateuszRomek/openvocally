@@ -19,6 +19,9 @@
       case captures, capturesUnderOverlay
     }
 
+    /// The capture callbacks hold the playground weakly, so it needs an owner.
+    private static var playground: PillPlayground?
+
     static var isRequested: Bool {
       UserDefaults.standard.bool(forKey: "overlayDemo")
     }
@@ -30,7 +33,9 @@
     static func run(_ overlay: PillHost) async {
       let scenario = Self.scenario
       if scenario == .captures || scenario == .capturesUnderOverlay {
-        await PillPlayground(overlay).run(underOverlay: scenario == .capturesUnderOverlay)
+        let playground = PillPlayground(overlay)
+        self.playground = playground
+        await playground.run(underOverlay: scenario == .capturesUnderOverlay)
         return
       }
       while !Task.isCancelled {
