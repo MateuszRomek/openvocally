@@ -45,7 +45,7 @@ Preconditions:
 - The harness replaces the microphone with the fixture, the key press with a scripted press and the paste with a recorder, unless `--paste receiver` runs the real paste into the helper. A change to the real hotkey tap, the microphone capture or the paste needs the user to check it by hand; say so instead of calling it verified.
 - The fixture plays in real time from the press, so the recording tail stage is empty and no sound cue plays.
 - LB-02 depends on the model. Report the model with the number.
-- Cohere Transcribe pieces join with a space, so a cut in the middle of a sentence can add a full stop and a capital. The word error rate ignores both; read the text of `en-long` and `pl-long`.
+- Whisper and Cohere Transcribe pieces are transcribed one by one, so a cut in the middle of a sentence can add a full stop and a capital. The word error rate ignores both; read the text of `en-long` and `pl-long`.
 - Cohere Transcribe 2.0 needs about 1 s after the release, and its first load compiles for about 20 to 30 s. The compiled copy takes another 4 GB in the Caches folder of the app or tool that loads it, so check the free disk space first.
 - The Apple models stream: they transcribe while the fixture plays, so their LB-02 is mostly the final pass after the release.
 - `--runs` is 1 to 10. Report the median and the max.

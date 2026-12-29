@@ -13,6 +13,13 @@ struct WhisperDecodingTests {
     #expect(text == "Hello there. Bye.")
   }
 
+  @Test func `Japanese segments join without a space`() throws {
+    let text = try WhisperDecoding.transcribe(sampleCount: 31 * 16_000) { _ in
+      .segments(["長い録音です。", "", "続きます。"])
+    }
+    #expect(text == "長い録音です。続きます。")
+  }
+
   @Test func `empty text is final`() {
     var calls = 0
     #expect(throws: TranscriptionError.noSpeech) {

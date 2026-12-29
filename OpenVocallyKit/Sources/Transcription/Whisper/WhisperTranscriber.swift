@@ -204,8 +204,8 @@ enum WhisperDecoding {
       case .aborted: throw .cancelled
       case .failed: failures += 1
       case .segments(let segments):
-        let text = segments.joined(separator: "\n").split(whereSeparator: \.isWhitespace).joined(
-          separator: " ")
+        let text = JoinedText.join(
+          segments.map { $0.split(whereSeparator: \.isWhitespace).joined(separator: " ") })
         guard !text.isEmpty else {
           if let repeating { return repeating }
           throw .noSpeech
