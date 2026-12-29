@@ -1,7 +1,4 @@
 #!/bin/bash
-# Regenerates the WAVs in this folder from fixtures.tsv with macOS speech synthesis.
-# The committed WAVs are the source of truth. Voices change between macOS
-# releases, so rerun this only when adding or editing a fixture.
 set -euo pipefail
 
 if [[ "${1:-}" == "--help" ]]; then

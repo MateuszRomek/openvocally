@@ -19,7 +19,6 @@
       case captures, capturesUnderOverlay
     }
 
-    /// The capture callbacks hold the playground weakly, so it needs an owner.
     private static var playground: PillPlayground?
 
     static var isRequested: Bool {

@@ -24,7 +24,6 @@
       pastes.withLock { $0.append(Paste(text: text, at: at)) }
     }
 
-    /// The pastes since the last call.
     func take() -> [Paste] {
       pastes.withLock { pastes in
         defer { pastes = [] }

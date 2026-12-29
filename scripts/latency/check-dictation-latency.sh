@@ -34,7 +34,6 @@ if ! ./dictation-results.py "$results" 2 transcribing >/dev/null; then
   echo "dictation-results.py rejects the complete sample results." >&2
   status=1
 fi
-# Edits the sample with sed and expects dictation-results.py to name the problem.
 rejects() {
   local output
   if output="$(./dictation-results.py <(sed -E "$1" "$results") 2 transcribing 2>&1 >/dev/null)" ||

@@ -19,9 +19,7 @@
     let failure: String?
   }
 
-  /// The output line of a dictation the harness cancelled.
   struct CancelledRunResult: Encodable {
-    /// The stage the scenario cancels in.
     let cancelled: DictationScenario.CancelStage
     let fixture: String
     let mode: String

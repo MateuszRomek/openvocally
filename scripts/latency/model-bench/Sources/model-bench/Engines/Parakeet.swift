@@ -2,8 +2,7 @@ import Foundation
 import Models
 import Transcription
 
-/// What every Parakeet strategy shares, loaded once per model. Add fields when a strategy
-/// needs engine internals, and load them in `load`.
+/// What every Parakeet strategy shares, loaded once per model.
 struct ParakeetModel: WholeBufferTranscriber {
   let transcriber: ParakeetTranscriber
 

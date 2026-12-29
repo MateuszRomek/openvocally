@@ -52,12 +52,10 @@
     private static var output: [String] = []
     private static var feedbackMs: Double?
     private static var shownSession: SessionID?
-    /// The phases since the last press.
-    private static var phases: [DictationPhase] = []
+    private static var phasesSincePress: [DictationPhase] = []
     private static var waiter: Waiter?
     private static var waiterID = 0
-    /// Cancels the current dictation once it transcribes.
-    private static var cancelTranscription: (() -> Void)?
+    private static var onTranscribing: (() -> Void)?
     /// The paster whose restore the run waits for, so the app never quits while the target
     /// may still read the paste.
     private static var paster: Paster?
@@ -156,7 +154,7 @@
       let screenshots = HarnessScreenshots(pipeline: pipeline, pill: feedback.pill)
       let updates = Task {
         for await update in pipeline.updates {
-          if update.phase == .transcribing { cancelTranscription?() }
+          if update.phase == .transcribing { onTranscribing?() }
           screenshots?.observe(update)
           feedback.show(update)
           observe(update)
@@ -216,8 +214,6 @@
       return (model, .played)
     }
 
-    /// Plays a dictation and cancels it in `stage` with the command the cancel shortcut sends. The
-    /// line is written after the gap, so a paste that comes late still counts.
     private static func playCancelled(
       _ run: DictationScenario.Run, in stage: DictationScenario.CancelStage, length: Duration,
       down: DictationCommand, up: DictationCommand, keys: AsyncStream<StampedCommand>.Continuation,
@@ -233,23 +229,23 @@
           case .recording:
             try? await Task.sleep(for: length / 2)
             press(.cancel)
-            // The user still lets go of a held key; a second toggle would start a new dictation.
-            if run.mode == .pushToTalk { press(up) }
+            if run.mode == .pushToTalk { press(.pushToTalkStop) }
           case .transcribing:
-            cancelTranscription = { press(.cancel) }
+            onTranscribing = { press(.cancel) }
             try? await Task.sleep(for: length)
             press(up)
           }
         }
       }
-      cancelTranscription = nil
+      onTranscribing = nil
       try? await Task.sleep(for: gap)
+      let latePastes = recorder.take()
       append(
         CancelledRunResult(
           cancelled: stage, fixture: URL(filePath: run.fixture).lastPathComponent, mode: run.mode.rawValue,
-          phases: phases.map { String(String(describing: $0).prefix { $0 != "(" }) },
-          pastes: recorder.take().count,
-          failure: phases.lazy.compactMap(failure(of:)).first))
+          phases: phasesSincePress.map { String(String(describing: $0).prefix { $0 != "(" }) },
+          pastes: latePastes.count,
+          failure: phasesSincePress.lazy.compactMap(failure(of:)).first))
     }
 
     /// Deletes capture files before paste-last: drop-one the first by name, drop-all every one.
@@ -277,7 +273,7 @@
         shownSession = update.session
         feedbackMs = HostTime.now().milliseconds(since: pressedAt)
       }
-      phases.append(update.phase)
+      phasesSincePress.append(update.phase)
       if let waiter, waiter.isDone(update.phase) {
         self.waiter = nil
         waiter.continuation.resume(returning: update.phase)
@@ -293,13 +289,12 @@
       }
     }
 
-    /// Runs `trigger` and waits for a phase that `isDone` accepts, or nil after `limit`.
     private static func wait(
       until isDone: @escaping (DictationPhase) -> Bool, within limit: Duration, _ trigger: () -> Void
     ) async -> DictationPhase? {
       waiterID += 1
       let id = waiterID
-      phases = []
+      phasesSincePress = []
       return await withCheckedContinuation { continuation in
         waiter = Waiter(isDone: isDone, continuation: continuation)
         trigger()
