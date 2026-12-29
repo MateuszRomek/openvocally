@@ -33,7 +33,7 @@ else
   status=1
 fi
 
-running="$(ps -axo pid=,comm= | awk '/\.build\/DerivedData(-perf)?\/Build\/Products\/Debug\/OpenVocally\.app\/Contents\/MacOS\/OpenVocally$/ { print }')"
+running="$(ps -axo pid=,comm= | awk '/\.build\/DerivedData(-perf)?\/Build\/Products\/Debug\/OpenVocally Dev\.app\/Contents\/MacOS\/OpenVocally$/ { print }')"
 if [[ -n "$running" ]]; then
   echo "running Debug copies:"
   printf '%s\n' "$running" | sed 's/^/  /'
