@@ -3,7 +3,7 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: scripts/latency/dictation-latency.sh [--last DURATION | --start "YYYY-MM-DD HH:MM:SS" [--end "YYYY-MM-DD HH:MM:SS"]] [--runs N] [--pid PID] [--from FILE]
+Usage: scripts/latency/dictation-latency.sh [--last DURATION | --start "YYYY-MM-DD HH:MM:SS" [--end "YYYY-MM-DD HH:MM:SS"]] [--runs N] [--pid PID] [--from FILE] [--results FILE]
 
 Reads the latency signposts the app emits (subsystem com.openvocally.app,
 category latency) from the unified log, OpenVocally process only (the package tests emit the same
@@ -25,9 +25,13 @@ signposts), and prints n, median, p95 (nearest rank) and max in milliseconds for
   --pid    count only this process. A Release and a Debug app both run as OpenVocally, so a
            dictation in one lands in the other's window without it.
   --from   read log show ndjson from FILE instead of the unified log
+  --results  take LB-01 and LB-02 from the dictation harness results in FILE, not the log
+
+macOS keeps these signposts in memory and drops the oldest after a few minutes, so read a
+session soon after it ends.
 
 Then it splits LB-02 into stages per run. A run opens at pressToCaptureRequested and closes
-at LB-02; runs without LB-02 are dropped. "other" is LB-02 minus the measured stages
+at LB-02; a run missing either in the log is dropped. "other" is LB-02 minus the measured stages
 (inbox hops and queueing). LB-02-audio is the recorded audio length.
 
 Exits non-zero when LB-01 or LB-02 has fewer than --runs samples.
@@ -40,13 +44,14 @@ end=""
 runs=10
 pid=""
 from=""
+results=""
 while (($# > 0)); do
   case "$1" in
     --help | -h)
       usage
       exit 0
       ;;
-    --last | --start | --end | --runs | --pid | --from)
+    --last | --start | --end | --runs | --pid | --from | --results)
       (($# >= 2)) || {
         echo "Missing value for $1" >&2
         exit 64
@@ -58,6 +63,7 @@ while (($# > 0)); do
         --runs) runs="$2" ;;
         --pid) pid="$2" ;;
         --from) from="$2" ;;
+        --results) results="$2" ;;
       esac
       shift 2
       ;;
@@ -97,6 +103,21 @@ samples="$(
     sed -nE 's/.*"eventMessage":"ms=([0-9.]+)".*"signpostName":"([A-Za-z0-9-]+)".*/\2 \1/p; s/.*"signpostName":"([A-Za-z0-9-]+)".*"eventMessage":"ms=([0-9.]+)".*/\1 \2/p'
 )"
 
+marks="$samples"
+if [[ -n "$results" ]]; then
+  marks="$(
+    printf '%s\n' "$samples" | awk '$1 != "LB-01" && $1 != "LB-02"'
+    python3 -I -c '
+import json, sys
+for line in open(sys.argv[1], encoding="utf-8"):
+    run = json.loads(line)
+    for mark, key in (("LB-01", "lb01Ms"), ("LB-02", "lb02Ms")):
+        if run.get(key) is not None:
+            print("%s %.2f" % (mark, run[key]))
+' "$results"
+  )"
+fi
+
 # Prints "n median p95 max" for the numbers on stdin, or "0 - - -".
 stats() {
   sort -n | awk '{ v[NR] = $1 }
@@ -110,7 +131,7 @@ stats() {
 status=0
 printf '%-24s %5s %10s %10s %10s\n' mark n median_ms p95_ms max_ms
 for mark in LB-01 LB-01-hold LB-02 pressToCaptureRequested CAP-01 CAP-02 CAP-03 CAP-04; do
-  read -r n median p95 max < <(printf '%s\n' "$samples" | awk -v m="$mark" '$1 == m { print $2 }' | stats)
+  read -r n median p95 max < <(printf '%s\n' "$marks" | awk -v m="$mark" '$1 == m { print $2 }' | stats)
   printf '%-24s %5s %10s %10s %10s\n' "$mark" "$n" "$median" "$p95" "$max"
   if [[ "$mark" == LB-01 || "$mark" == LB-02 ]] && ((n < runs)); then
     echo "$mark: $n runs found, $runs required." >&2
@@ -122,12 +143,13 @@ stages="tail resample transcribe process pasteSetup keyPost"
 runs_table="$(
   printf '%s\n' "$samples" | awk -v stages="$stages" '
     BEGIN { ns = split(stages, s, " ") }
-    function reset() { delete seen; for (i = 1; i <= ns; i++) seen[s[i]] = ""; audio = "" }
+    function reset() { open = 0; delete seen; for (i = 1; i <= ns; i++) seen[s[i]] = ""; audio = "" }
     BEGIN { reset() }
-    $1 == "pressToCaptureRequested" { reset(); next }
+    $1 == "pressToCaptureRequested" { reset(); open = 1; next }
     $1 == "LB-02-audio" { audio = $2; next }
     $1 ~ /^LB-02-/ { seen[substr($1, 7)] = $2; next }
     $1 == "LB-02" {
+      if (!open) { reset(); next }
       other = $2
       for (i = 1; i <= ns; i++) {
         if (seen[s[i]] != "") { print s[i], seen[s[i]]; other -= seen[s[i]] }
@@ -140,6 +162,10 @@ runs_table="$(
 
 echo
 echo "LB-02 stages"
+logged="$(printf '%s\n' "$runs_table" | awk '$1 == "other" { n++ } END { print n + 0 }')"
+if [[ -n "$results" ]] && ((logged < runs)); then
+  echo "The unified log still holds $logged of $runs runs. The stage and CAP rows cover only what it holds."
+fi
 printf '%-24s %5s %10s %10s %10s\n' stage n median_ms p95_ms max_ms
 for stage in $stages other; do
   read -r n median p95 max < <(printf '%s\n' "$runs_table" | awk -v m="$stage" '$1 == m { print $2 }' | stats)

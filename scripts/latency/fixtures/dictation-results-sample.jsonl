@@ -1,0 +1,4 @@
+{"cancelled":"transcribing","failure":"aborted","fixture":"en-short.wav","mode":"pushToTalk","pastes":0,"phases":["starting","recording","stopping","transcribing","failed","idle"]}
+{"fixture":"en-short.wav","lb01Ms":41.004,"lb02Ms":151.006,"match":true,"mode":"pushToTalk","pastes":1,"run":1,"text":"One.","wordErrorRate":0}
+{"fixture":"en-short.wav","lb01Ms":51.004,"lb02Ms":251.006,"match":true,"mode":"pushToTalk","pastes":1,"run":2,"text":"Two.","wordErrorRate":0}
+{"accessibilityTrusted":true,"matched":2,"runs":2,"summary":true,"withText":2}
