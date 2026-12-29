@@ -109,7 +109,8 @@ New keys and columns are added at the end. Existing ones are never renamed.
    `WhisperModel` or `CohereModel`.
 2. Add the type to that engine's list in `Sources/model-bench/Engines/Registry.swift`.
 3. If the strategy needs engine internals, add fields to the engine's model in
-   `Sources/model-bench/Engines/` and load them there. Copying shipping code into this package is
+   `Sources/model-bench/Engines/` and load them there. A strategy that imports FluidAudio adds it to
+   `Package.swift` with `traits: []`, as `OpenVocallyKit/Package.swift` does. Copying shipping code into this package is
    fine; shipping code never depends on it.
 
 Two strategies are built in for every engine:

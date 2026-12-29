@@ -1,0 +1,37 @@
+# Models
+
+The Models screen lists every speech model by engine. The user downloads a model, cancels the download, makes a model active with **Use** and deletes one to free disk space. The active model has an **Active** tag, which reads **Loading** while the model loads.
+
+## Sub-features
+
+- `models-download` **Download** shows the progress, then **Verifying**, and the row then offers **Use**. Other downloads are disabled meanwhile. A failed download shows its reason and **Try Again**.
+- `models-cancel` **Cancel** stops the download, the row offers **Download** again with no message, and no part of the model stays on disk.
+- `models-use` **Use** moves the **Active** tag to that row and loads the model.
+- `models-delete` **Delete…** asks first and says how much space it frees and, for the active model, which model replaces it. The only model left can't be deleted.
+
+## How to get to it (user POV)
+
+- Open the main window and choose **Models** in the sidebar, or **Settings** > **Open Models** when no model is ready.
+- **Show in Finder** and **Delete…** are in the row's **More** menu and its context menu. Apple models have neither, because macOS manages their files.
+
+## Driving it with the scripts
+
+No launch argument opens the Models screen or presses its buttons. A script can prove the logic and that a model dictates. The screen itself needs a person, or computer-use the user agreed to.
+
+Preconditions:
+
+- **Never delete a model the user downloaded, and never delete in a launch without `-modelFolder`.** A delete test uses an isolated model folder, with a small model in it. Copy `local-models/parakeet/parakeet-tdt-0.6b-v3-coreml` (about 460 MB) from the folder the doctor prints, or let the test download it. Cohere Transcribe 2.0 is 4 GB and takes as much again in Caches.
+
+- **Logic (script).** Run `swift test --package-path OpenVocallyKit --filter 'ModelsTests|TranscriptionTests'`. Exit code 0. It covers download, cancel, a failed check, Use, delete with its replacement, and the compiled copies, all in temporary folders.
+- **A model dictates (script).** Run `scripts/latency/dictation-harness.sh --runs 3 --model <id>`. It loads the model as **Use** does, but keeps the active model.
+- **Download into an empty folder (person).** Run `make onboarding FRESH=1 STEP=model` (`onboarding.md`). It downloads over the network.
+- **The screen (person or computer-use).** Run `scripts/with-debug-app.sh scripts/run-debug.sh -modelFolder <absolute scratch folder>` and open **Models**. Download Parakeet v3, cancel it, download it again, then add a second model to try **Use** and **Delete…**. After each step list the scratch folder: a cancel leaves no `.download` folder and a delete leaves no model folder. Quit with `make dev-clean`.
+- **Proof.** Screenshots of the row before and after, and the listing of the scratch folder. List the real `local-models` folder before and after; it must not change.
+
+## Gotchas
+
+- `-dataFolder` isolates only the history, recordings and captures. The app still reads, downloads and deletes models in the real `~/Library/Application Support/com.openvocally.app.debug/local-models`.
+- `-modelFolder <absolute path>` isolates the model files. A delete in that launch never touches the compiled copies in `~/Library/Caches/com.openvocally.app.debug/com.apple.e5rt.e5bundlecache`.
+- Nothing isolates that Caches folder. Core ML picks it by bundle ID, so loading a model from a scratch folder can still add a compiled copy there. An unmarked copy goes with the next delete in a normal launch. Removing copies with a model can be driven only in a normal launch, so prove it with `CompiledCopiesTests`.
+- Nothing isolates the active model either. **Use**, and a launch or a delete that falls back to another model, store `transcription.modelID` in the Debug app's preferences. Read it before with `defaults read com.openvocally.app.debug transcription.modelID`, and have the user pick their model again if it changed.
+- The dictation harness never writes that preference.
