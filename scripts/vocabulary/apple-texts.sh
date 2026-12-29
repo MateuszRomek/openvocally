@@ -12,7 +12,7 @@ showing. Nothing is pasted. model-bench covers every other model without the app
 
   MODEL     apple-dictation-transcriber or apple-speech-transcriber (no Polish), printed as
             appleDictation and appleSpeech, the names in baseline/texts.jsonl
-  LANGUAGE  en or pl
+  LANGUAGE  en, pl or mixed (Polish with English terms, in the Polish locale)
   CORPUS    corpus folder (default: scripts/vocabulary/corpus)
 USAGE
   [[ "${1:-}" == "--help" ]] && exit 0 || exit 64
@@ -25,8 +25,8 @@ corpus="$(cd "${3:-$here/corpus}" && pwd)"
 cd "$here/../.."
 case "$language" in
   en) locale=en_US ;;
-  pl) locale=pl_PL ;;
-  *) echo "LANGUAGE must be en or pl." >&2 && exit 64 ;;
+  pl | mixed) locale=pl_PL ;;
+  *) echo "LANGUAGE must be en, pl or mixed." >&2 && exit 64 ;;
 esac
 case "$model" in
   apple-dictation-transcriber) name=appleDictation ;;

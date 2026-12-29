@@ -77,8 +77,8 @@ text alone does not show which words were the misheard term:
   `wiadomość w OpenVocally`, the edit from `wiadomość wołpen wokali` to `wiadomość wołpen OpenVocally`
   counts as right.
 
-Zero in n clips shows only that the true rate is probably under 3/n, so 61 distractor clips show under
-5%.
+Zero in n clips shows only that the true rate is probably under 3/n, so 73 distractor clips show under
+4.2%.
 
 ## The corpus
 
@@ -86,7 +86,7 @@ Zero in n clips shows only that the true rate is probably under 3/n, so 61 distr
 
 | Field | Meaning |
 | --- | --- |
-| `id`, `language` | The clip's name and the language of its sentence, `en` or `pl`. |
+| `id`, `language` | The clip's name and the language of its sentence: `en`, `pl` or `mixed`, which is Polish IT dictation with English terms. |
 | `voice` | A macOS voice, or `recorded` for a person. |
 | `text` | The exact text expected. |
 | `spoken` | What the voice reads when `text` would be read wrong, such as `githabie` for `GitHubie`. |
