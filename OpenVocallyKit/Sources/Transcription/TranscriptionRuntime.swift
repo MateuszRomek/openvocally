@@ -1,4 +1,3 @@
-import FluidAudio
 import Foundation
 import Models
 import os
@@ -78,22 +77,24 @@ public actor TranscriptionRuntime {
   }
 
   public static func live(folder: ModelFolder) -> TranscriptionRuntime {
-    // FluidAudio can log transcript text. Set before the first load.
-    AppLogger.minimumLevel = .warning
-    return TranscriptionRuntime { (loaded) throws(TranscriptionError) in
+    TranscriptionRuntime { (loaded) throws(TranscriptionError) in
       switch loaded {
-      case .hosted(let model):
-        return try await folder.compiling(model) { () async throws(TranscriptionError) -> any Transcriber in
-          let location = folder.location(of: model)
-          switch model.engine {
-          case .parakeet(let variant):
-            return try await ParakeetTranscriber.load(variant, modelDirectory: location)
-          case .whisper: return try await WhisperTranscriber.load(modelFile: location)
-          case .cohere(let variant):
-            return try await CohereTranscriber.load(variant, modelDirectory: location)
-          }
-        }
+      case .hosted(let model): return try await loadHosted(model, from: folder)
       case .system(let model, let locale): return try await AppleSpeech.load(model, locale: locale)
+      }
+    }
+  }
+
+  private static func loadHosted(
+    _ model: HostedModel, from folder: ModelFolder
+  ) async throws(TranscriptionError) -> any Transcriber {
+    let location = folder.location(of: model)
+    return try await folder.compiling(model) { () async throws(TranscriptionError) -> any Transcriber in
+      switch model.engine {
+      case .parakeet(let variant):
+        return try await ParakeetTranscriber.load(variant, modelDirectory: location)
+      case .whisper: return try await WhisperTranscriber.load(modelFile: location)
+      case .cohere(let variant): return try await CohereTranscriber.load(variant, modelDirectory: location)
       }
     }
   }

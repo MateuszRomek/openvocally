@@ -63,10 +63,10 @@ public final class FakeFetcher: ModelFetching {
   private let state = Mutex<(fetched: [String], gate: CheckedContinuation<Void, Never>?, released: Bool)>(
     ([], nil, false))
   public let overrides: [String: Data]
-  public let failure: DownloadError?
+  public let failure: (any Error)?
   public let waits: Bool
 
-  public init(overrides: [String: Data] = [:], failure: DownloadError? = nil, waits: Bool = false) {
+  public init(overrides: [String: Data] = [:], failure: (any Error)? = nil, waits: Bool = false) {
     self.overrides = overrides
     self.failure = failure
     self.waits = waits
@@ -83,7 +83,7 @@ public final class FakeFetcher: ModelFetching {
   }
 
   public func fetch(_ url: URL, to destination: URL, progress: @escaping @Sendable (Int64) -> Void)
-    async throws(DownloadError)
+    async throws
   {
     let path = Fixture.contents.keys.first { url.path().hasSuffix("/" + $0) } ?? url.lastPathComponent
     state.withLock { $0.fetched.append(path) }
@@ -96,14 +96,10 @@ public final class FakeFetcher: ModelFetching {
         if released { continuation.resume() }
       }
     }
-    if Task.isCancelled { throw .cancelled }
+    if Task.isCancelled { throw DownloadError.cancelled }
     if let failure { throw failure }
     let data = overrides[path] ?? Fixture.contents[path] ?? Data()
     progress(Int64(data.count))
-    do {
-      try data.write(to: destination)
-    } catch {
-      throw .fileSystem
-    }
+    try data.write(to: destination)
   }
 }
