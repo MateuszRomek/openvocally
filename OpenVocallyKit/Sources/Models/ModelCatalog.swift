@@ -35,6 +35,16 @@ public struct ModelManifest: Sendable, Hashable {
 
   public var totalBytes: Int64 { files.reduce(0) { $0 + $1.size } }
 
+  /// Free disk space an install needs. On the first load Core ML writes a compiled copy, about as
+  /// large as the files for Cohere Transcribe 2.0 (4.25 GB for 4.26 GB). The copies of the other
+  /// Core ML models in the app's cache are smaller, so they get some room to spare.
+  public func requiredSpace(for engine: HostedEngine) -> Int64 {
+    switch engine {
+    case .parakeet, .cohere: 2 * totalBytes
+    case .whisper: totalBytes
+    }
+  }
+
   func remoteURL(for file: ModelFile) -> URL {
     guard let base = URL(string: "https://huggingface.co/\(repository)/resolve/\(revision)/") else {
       preconditionFailure("The manifest for \(repository) has an invalid repository name")
@@ -108,6 +118,36 @@ public enum ModelID: String, CaseIterable, Sendable, Identifiable {
       "Apple's dictation model, the one macOS keyboard dictation uses. Transcribes one language you choose."
     case .appleSpeech:
       "Apple's newer general transcription model, with full punctuation. Transcribes one language you choose."
+    }
+  }
+}
+
+/// How long the text takes after the release, by the tiers in docs/latency-budgets.md.
+public enum ModelSpeed: Sendable {
+  /// Tier 1: p95 under 250 ms.
+  case instant
+  /// Tier 2: p95 under 500 ms.
+  case fast
+  /// Tier 3: p95 of 500 ms or more.
+  case slow
+
+  public var name: String {
+    switch self {
+    case .instant: "Instant"
+    case .fast: "Fast"
+    case .slow: "Slow"
+    }
+  }
+}
+
+extension ModelID {
+  /// Measured on an M1 Pro, see docs/latency-budgets.md. Nil without a measured tier.
+  public var speed: ModelSpeed? {
+    switch self {
+    case .parakeetV3, .parakeetUltra: .instant
+    case .whisperTurbo, .cohereNano: .fast
+    case .cohereFull: .slow
+    case .appleDictation, .appleSpeech: nil
     }
   }
 }

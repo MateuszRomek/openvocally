@@ -35,6 +35,19 @@ Each local model gets a tier from its release-to-text p95 over the whole flow on
 | 2 | under 500 ms | Usable, but noticeably slower. |
 | 3 | 500 ms or more | Slow. |
 
+`ModelID.speed` holds the tier of each hosted model, and the Models screen shows it as Instant, Fast or Slow. The Apple models have no measured tier, so they show none.
+
+Release to paste on 2026-12-29 (M1 Pro with 32 GB, macOS 27.2.1, `dictation-harness.sh`, app compiled with `-O`, synthetic speech, host load 3 to 22). Median and max in ms, 10 runs for the short fixtures (5 for Whisper Turbo) and 3 for the long ones:
+
+| Model | Tier | `en-short` | `pl-short` | `en-long`, 70 s | `pl-long`, 57 s |
+| --- | --- | --- | --- | --- | --- |
+| Parakeet v3 | 1 | 125 / 137 | 173 / 305 | 546 / 625 | 451 / 470 |
+| Whisper Turbo | 2 | 317 / 738 | 372 / 374 | not run | not run |
+| Cohere Transcribe 2.0 Nano | 2 | 226 / 277 | 325 / 573 | 328 / 356 | 284 / 287 |
+| Cohere Transcribe 2.0 | 3 | 939 / 1095 | 1072 / 1148 | 1236 / 1278 | 1123 / 1635 |
+
+Some maxima are over the limit of the tier: 738 ms was Whisper's first dictation after a launch, 4 of 10 Parakeet runs of `pl-short` took 270 to 305 ms, and 2 of 10 Nano runs took 548 and 573 ms. Parakeet Ultra was not run that day.
+
 `scripts/latency/model-bench` reports a tier from engine time only. `make dictation-harness MODEL=all HARNESS_RUNS=10` measures the whole flow for every installed model. Add the text drawn in the target app before assigning a model its tier. A text feature that adds time can move a model to a slower tier, so measure the tiers again when a text feature ships.
 
 ### Transcripts and Home

@@ -59,6 +59,20 @@ struct ModelCatalogTests {
       folder.location(of: .cohereNano).path().hasSuffix(
         "local-models/cohere/cohere-transcribe-2.0-nano-coreml/"))
   }
+
+  @Test func `every hosted model has a speed and system models have none`() {
+    #expect(
+      ModelID.allCases.map(\.speed) == [.instant, .instant, .fast, .fast, .slow, nil, nil])
+    #expect([ModelSpeed.instant, .fast, .slow].map(\.name) == ["Instant", "Fast", "Slow"])
+  }
+
+  @Test func `a Core ML model needs room for its compiled copy`() {
+    for model in [HostedModel.parakeetV3, .parakeetUltra, .cohereNano, .cohereFull] {
+      #expect(model.pinned.requiredSpace(for: model.engine) == 2 * model.pinned.totalBytes)
+    }
+    let whisper = HostedModel.whisperTurbo
+    #expect(whisper.pinned.requiredSpace(for: whisper.engine) == whisper.pinned.totalBytes)
+  }
 }
 
 struct ModelFolderTests {
@@ -146,6 +160,35 @@ struct ModelDownloaderTests {
     }
     #expect(!folder.isInstalled(.parakeetV3))
     #expect(stagingEntries().isEmpty)
+  }
+
+  @Test(arguments: [HostedModel.parakeetV3, .whisperTurbo, .cohereFull])
+  func `a model that does not fit downloads nothing`(model: HostedModel) async throws {
+    defer { try? FileManager.default.removeItem(at: folder.root) }
+    let required = Fixture.manifest(model).requiredSpace(for: model.engine)
+    let fetcher = FakeFetcher()
+    await #expect(throws: DownloadError.diskFull) {
+      try await ModelDownloader(folder: folder, fetcher: fetcher, freeSpace: { _ in required - 1 })
+        .install(model) { _ in }
+    }
+    #expect(fetcher.fetched.isEmpty)
+    #expect(stagingEntries().isEmpty)
+
+    try await ModelDownloader(folder: folder, fetcher: fetcher, freeSpace: { _ in required })
+      .install(model) { _ in }
+    #expect(folder.isInstalled(model))
+  }
+
+  @Test func `a volume that does not report its free space still downloads`() async throws {
+    defer { try? FileManager.default.removeItem(at: folder.root) }
+    try await ModelDownloader(folder: folder, fetcher: FakeFetcher(), freeSpace: { _ in nil })
+      .install(.whisperTurbo) { _ in }
+    #expect(folder.isInstalled(.whisperTurbo))
+  }
+
+  @Test func `the free space of a real folder is known`() throws {
+    let free = try #require(ModelDownloader.freeSpace(at: FileManager.default.temporaryDirectory))
+    #expect(free > 0)
   }
 
   @Test func `only one model downloads at a time`() async throws {

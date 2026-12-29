@@ -42,13 +42,23 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "models"
 public actor ModelDownloader {
   private let folder: ModelFolder
   private let fetcher: any ModelFetching
+  private let freeSpace: @Sendable (URL) -> Int64?
   private let now: @Sendable () -> Date
   private var active: HostedModel?
 
-  public init(folder: ModelFolder, fetcher: any ModelFetching, now: @escaping @Sendable () -> Date = { .now })
-  {
+  public init(folder: ModelFolder, fetcher: any ModelFetching) {
+    self.init(folder: folder, fetcher: fetcher, freeSpace: Self.freeSpace)
+  }
+
+  /// `freeSpace` returns the bytes free on the volume of a folder, or nil when unknown.
+  init(
+    folder: ModelFolder, fetcher: any ModelFetching,
+    freeSpace: @escaping @Sendable (URL) -> Int64? = ModelDownloader.freeSpace,
+    now: @escaping @Sendable () -> Date = { .now }
+  ) {
     self.folder = folder
     self.fetcher = fetcher
+    self.freeSpace = freeSpace
     self.now = now
   }
 
@@ -81,6 +91,14 @@ public actor ModelDownloader {
     defer { try? FileManager.default.removeItem(at: staging) }
     let manifest = folder.manifest(of: model)
     let total = manifest.totalBytes
+    let required = manifest.requiredSpace(for: model.engine)
+    try Self.makeFolder(folder.root)
+    if let free = freeSpace(folder.root), free < required {
+      logger.notice(
+        "Not enough disk space for \(model.rawValue, privacy: .public): \(free, privacy: .public) of \(required, privacy: .public) bytes free"
+      )
+      throw .diskFull
+    }
     logger.notice(
       "Model download started: \(model.rawValue, privacy: .public), \(total, privacy: .public) bytes, replacing: \(replacing, privacy: .public)"
     )
@@ -123,6 +141,17 @@ public actor ModelDownloader {
     } catch {
       throw Self.fileError(error)
     }
+  }
+
+  /// Counts what macOS would purge for a download the user asked for, as Finder does. Some
+  /// volumes don't support that count and report zero, so zero falls back to the plain count.
+  static func freeSpace(at url: URL) -> Int64? {
+    let keys: Set<URLResourceKey> = [
+      .volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey,
+    ]
+    guard let values = try? url.resourceValues(forKeys: keys) else { return nil }
+    if let free = values.volumeAvailableCapacityForImportantUsage, free > 0 { return free }
+    return values.volumeAvailableCapacity.map(Int64.init)
   }
 
   private static func makeFolder(_ url: URL) throws(DownloadError) {
