@@ -333,8 +333,9 @@ public actor TranscriptionRuntime {
     guard model != nil else { throw .modelNotInstalled }
     let load = loaded ?? startLoad()
     inUse += 1
-    // A ping still running finishes beside this call: it uses the Core ML models directly, which
-    // run predictions concurrently, and waiting for it cost up to 95 ms.
+    // A ping still running finishes beside this call, since waiting for it cost up to 95 ms.
+    // FluidAudio runs Cohere through Core ML's synchronous prediction, which Apple documents for
+    // one thread at a time; 390 overlapping runs gave the same text as runs on their own.
     warming?.cancel()
     defer {
       early = []

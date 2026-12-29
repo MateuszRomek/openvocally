@@ -26,7 +26,8 @@ struct ModelCatalogTests {
   }
 
   @Test func `only models macOS installs have nothing to download`() {
-    #expect(ModelID.hosted.map(\.id) == [.parakeetV3, .parakeetUltra, .whisperTurbo, .cohereNano])
+    #expect(
+      ModelID.hosted.map(\.id) == [.parakeetV3, .parakeetUltra, .whisperTurbo, .cohereNano, .cohereFull])
   }
 
   @Test(arguments: ModelID.allCases)
@@ -41,7 +42,8 @@ struct ModelCatalogTests {
     #expect(
       ModelID.allCases.map(\.rawValue) == [
         "parakeet-tdt-0.6b-v3-coreml", "parakeet-ultra-coreml", "large-v3-turbo",
-        "cohere-transcribe-2.0-nano-coreml", "apple-dictation-transcriber", "apple-speech-transcriber",
+        "cohere-transcribe-2.0-nano-coreml", "cohere-transcribe-2.0-coreml", "apple-dictation-transcriber",
+        "apple-speech-transcriber",
       ])
   }
 
@@ -109,7 +111,7 @@ struct ModelDownloaderTests {
     }
   }
 
-  @Test(arguments: [HostedModel.parakeetV3, .parakeetUltra, .whisperTurbo, .cohereNano])
+  @Test(arguments: [HostedModel.parakeetV3, .parakeetUltra, .whisperTurbo, .cohereNano, .cohereFull])
   func `a verified download is installed and the staging folder is gone`(model: HostedModel)
     async throws
   {

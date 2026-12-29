@@ -128,6 +128,22 @@
     ]
   },
   {
+    "id": "cohere-transcribe-2",
+    "name": "Cohere Transcribe 2.0 (Core ML)",
+    "kind": "model",
+    "source": "FluidInference/cohere-transcribe-2.0-coreml",
+    "version": "3f6bb6d6f043ce1b3f642a1e879f3aea01ece01c",
+    "url": "https://huggingface.co/FluidInference/cohere-transcribe-2.0-coreml",
+    "license": "Apache-2.0",
+    "copyright": "cohere-transcribe-2.0 by Cohere and Cohere Labs (https://huggingface.co/CohereLabs/cohere-transcribe-2.0). Modified: converted to Core ML with fp16 weights by FluidInference. Downloaded on first use, not bundled.",
+    "texts": [
+      {
+        "file": "LICENSE",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+      }
+    ]
+  },
+  {
     "id": "sparkle",
     "name": "Sparkle",
     "kind": "package",

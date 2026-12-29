@@ -52,6 +52,7 @@ public enum ModelID: String, CaseIterable, Sendable, Identifiable {
   case parakeetUltra = "parakeet-ultra-coreml"
   case whisperTurbo = "large-v3-turbo"
   case cohereNano = "cohere-transcribe-2.0-nano-coreml"
+  case cohereFull = "cohere-transcribe-2.0-coreml"
   case appleDictation = "apple-dictation-transcriber"
   case appleSpeech = "apple-speech-transcriber"
 
@@ -66,6 +67,7 @@ public enum ModelID: String, CaseIterable, Sendable, Identifiable {
     case .parakeetUltra: .hosted(HostedModel(id: self, engine: .parakeet(.ultra), pinned: .parakeetUltra))
     case .whisperTurbo: .hosted(HostedModel(id: self, engine: .whisper, pinned: .whisperTurbo))
     case .cohereNano: .hosted(HostedModel(id: self, engine: .cohere(.nano), pinned: .cohereNano))
+    case .cohereFull: .hosted(HostedModel(id: self, engine: .cohere(.full), pinned: .cohereFull))
     case .appleDictation: .system(.dictation)
     case .appleSpeech: .system(.speech)
     }
@@ -84,6 +86,7 @@ public enum ModelID: String, CaseIterable, Sendable, Identifiable {
     case .parakeetUltra: "Parakeet Ultra"
     case .whisperTurbo: "Whisper Turbo"
     case .cohereNano: "Cohere Transcribe 2.0 Nano"
+    case .cohereFull: "Cohere Transcribe 2.0"
     case .appleDictation: "Dictation"
     case .appleSpeech: "Speech"
     }
@@ -99,6 +102,8 @@ public enum ModelID: String, CaseIterable, Sendable, Identifiable {
       "OpenAI's Whisper large-v3, pruned for speed. Much faster, with a minor drop in quality."
     case .cohereNano:
       "Cohere's small transcription model. Detects the language on its own and adds punctuation and capitals."
+    case .cohereFull:
+      "Cohere's full-size transcription model. Same 14 languages as Nano, but slower and a much larger download."
     case .appleDictation:
       "Apple's dictation model, the one macOS keyboard dictation uses. Transcribes one language you choose."
     case .appleSpeech:
@@ -178,6 +183,7 @@ public enum ParakeetVariant: Sendable, Hashable {
 
 public enum CohereVariant: Sendable, Hashable {
   case nano
+  case full
 }
 
 extension ModelID {
