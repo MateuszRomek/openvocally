@@ -8,9 +8,11 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "models"
 /// The copies Core ML compiles on a model's first load. It keeps them in the app's Caches folder
 /// after the model's files are gone, 4.25 GB for Cohere Transcribe 2.0.
 ///
-/// Core ML names a copy by a hash and doesn't always write down the model it came from. So a copy
-/// that appears while one model loads gets that model's id in an extended attribute, and a delete
-/// removes the copies that carry the id. A copy without one stays.
+/// Core ML names a copy by a hash that doesn't identify the model. So a copy that appears while
+/// only one model loads gets that model's id in an extended attribute. Any other copy stays
+/// unmarked, and every delete removes it, since keeping one can waste gigabytes. That can cost
+/// another model its copy: it keeps working, and its next load compiles again, once, in about
+/// half a minute on an M1 Pro.
 package final class CompiledCopies: Sendable {
   static let attribute = "com.openvocally.model"
 
@@ -19,14 +21,16 @@ package final class CompiledCopies: Sendable {
   private let state = Mutex(State())
 
   private struct State {
-    var loading: [HostedModel] = []
-    /// The copies that were there before the loads running now, or already carry an id.
-    var known: Set<URL> = []
+    var loads = 0
+    /// The only model that loaded since `loads` was last zero, or nil after a second one joined.
+    var owner: HostedModel?
+    /// The copies from before those loads.
+    var earlier: Set<URL> = []
+    /// Set by a delete during those loads, for when the last one ends.
+    var kept: Set<String>?
   }
 
-  package init(root: URL) {
-    self.root = root
-  }
+  package init(root: URL) { self.root = root }
 
   convenience init(bundleIdentifier: String) {
     self.init(
@@ -37,45 +41,43 @@ package final class CompiledCopies: Sendable {
 
   func loadBegan(_ model: HostedModel) {
     state.withLock { state in
-      if state.loading.isEmpty { state.known = Set(copies()) } else { claim(&state) }
-      state.loading.append(model)
-    }
-  }
-
-  func loadEnded(_ model: HostedModel) {
-    state.withLock { state in
-      claim(&state)
-      if let index = state.loading.firstIndex(of: model) { state.loading.remove(at: index) }
-    }
-  }
-
-  /// Marks the copies that appeared since the last call. While two models load at once a new copy
-  /// could be from either, so it waits until one of them is done.
-  private func claim(_ state: inout State) {
-    guard let model = state.loading.first, state.loading.allSatisfy({ $0 == model }) else { return }
-    let new = Set(copies()).subtracting(state.known)
-    for copy in new { Self.mark(copy, as: model) }
-    state.known.formUnion(new)
-  }
-
-  func delete(of model: HostedModel) {
-    var unknown = 0
-    for copy in copies() {
-      switch Self.owner(of: copy) {
-      case model.rawValue:
-        do {
-          try FileManager.default.removeItem(at: copy)
-        } catch {
-          logger.error(
-            "Couldn't delete a compiled copy of \(model.rawValue, privacy: .public): \(error.localizedDescription, privacy: .private)"
-          )
-        }
-      case nil: unknown += 1
-      default: break
+      if state.loads == 0 {
+        state.owner = model
+        state.earlier = Set(copies())
+      } else if state.owner != model {
+        state.owner = nil
       }
+      state.loads += 1
     }
-    if unknown > 0 {
-      logger.notice("Kept \(unknown, privacy: .public) compiled copies of an unknown model")
+  }
+
+  func loadEnded() {
+    state.withLock { state in
+      state.loads -= 1
+      guard state.loads == 0 else { return }
+      if let owner = state.owner {
+        for copy in Set(copies()).subtracting(state.earlier) { Self.mark(copy, as: owner) }
+      }
+      if let kept = state.kept { remove(keeping: kept, unmarked: true) }
+      state.kept = nil
+    }
+  }
+
+  /// Removes every copy not marked for a model in `kept`. A running load may still be writing an
+  /// unmarked copy, so those wait until the last load ends.
+  func delete(keeping kept: Set<String>) {
+    state.withLock { state in
+      remove(keeping: kept, unmarked: state.loads == 0)
+      if state.loads > 0 { state.kept = state.kept?.intersection(kept) ?? kept }
+    }
+  }
+
+  private func remove(keeping kept: Set<String>, unmarked: Bool) {
+    for copy in copies() {
+      guard Self.owner(of: copy).map({ !kept.contains($0) }) ?? unmarked else { continue }
+      do { try FileManager.default.removeItem(at: copy) } catch {
+        logger.error("Couldn't delete a compiled copy: \(error.localizedDescription, privacy: .private)")
+      }
     }
   }
 
@@ -101,10 +103,9 @@ package final class CompiledCopies: Sendable {
     return length > 0 ? String(decoding: value.prefix(length), as: UTF8.self) : nil
   }
 
+  /// A copy that can't be marked counts as unmarked, so a failure costs only a compile.
   private static func mark(_ copy: URL, as model: HostedModel) {
     let value = Array(model.rawValue.utf8)
-    if setxattr(copy.path, attribute, value, value.count, 0, XATTR_NOFOLLOW) != 0 {
-      logger.error("Couldn't mark a compiled copy of \(model.rawValue, privacy: .public)")
-    }
+    setxattr(copy.path, attribute, value, value.count, 0, XATTR_NOFOLLOW)
   }
 }

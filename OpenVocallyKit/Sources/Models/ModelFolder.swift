@@ -60,22 +60,21 @@ public struct ModelFolder: Sendable {
   }
 
   public func delete(_ model: HostedModel) throws {
+    defer {
+      let others = ModelID.hosted.filter { $0 != model && isInstalled($0) }
+      compiled?.delete(keeping: Set(others.map(\.rawValue)))
+    }
     try FileManager.default.removeItem(at: location(of: model))
-    compiled?.delete(of: model)
   }
 
-  /// Runs `load` for `model` and marks the copies Core ML compiles during it, so `delete` finds
-  /// them. Core ML finishes a load that was cancelled, so a copy can land after the delete, and
-  /// is removed here.
+  /// Runs `load` for `model` and marks the copies Core ML compiles during it, so a delete of
+  /// another model keeps them.
   package func compiling<Loaded, Failure>(
     _ model: HostedModel, _ load: () async throws(Failure) -> Loaded
   ) async throws(Failure) -> Loaded {
     guard let compiled, model.engine.hasCompiledCopy else { return try await load() }
     compiled.loadBegan(model)
-    defer {
-      compiled.loadEnded(model)
-      if !FileManager.default.fileExists(atPath: location(of: model).path) { compiled.delete(of: model) }
-    }
+    defer { compiled.loadEnded() }
     return try await load()
   }
 

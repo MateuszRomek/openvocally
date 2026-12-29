@@ -136,7 +136,7 @@ public actor ModelDownloader {
     let location = folder.location(of: model)
     do {
       try Self.makeFolder(location.deletingLastPathComponent())
-      if manager.fileExists(atPath: location.path) { try manager.removeItem(at: location) }
+      if manager.fileExists(atPath: location.path) { try folder.delete(model) }
       try manager.moveItem(at: source, to: location)
     } catch {
       throw Self.fileError(error)
