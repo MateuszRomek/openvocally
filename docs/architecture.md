@@ -68,22 +68,26 @@ The main actor runs SwiftUI, `AppModel`, the overlay and the settings. It reads 
 
 ## Speech models
 
-Six models ship in the catalog (`OpenVocallyKit/Sources/Models/ModelCatalog.swift`):
+Seven models ship in the catalog (`OpenVocallyKit/Sources/Models/ModelCatalog.swift`):
 
 - Parakeet v3 and Parakeet Ultra run on Core ML through FluidAudio.
 - Whisper Turbo runs on whisper.cpp with Metal. `make whisper` builds whisper.cpp from a pinned commit with one patch from `scripts/whisper`.
-- Cohere Transcribe 2.0 Nano runs on Core ML through FluidAudio.
+- Cohere Transcribe 2.0 Nano and Cohere Transcribe 2.0 run on Core ML through FluidAudio.
 - Apple Dictation and Apple Speech run through SpeechAnalyzer on macOS 26 or newer. macOS installs their files, one set per language.
 
-`ModelID.provider` is the one switch from a model to where it comes from: `.hosted(HostedModel)` for the four models OpenVocally downloads, `.system(SystemModel)` for the two that macOS installs. Every other fact about a model, such as its engine, its install path and how it loads, derives from that value. A new model or engine fails the build at each switch that must handle it.
+`ModelID.provider` is the one switch from a model to where it comes from: `.hosted(HostedModel)` for the five models OpenVocally downloads, `.system(SystemModel)` for the two that macOS installs. Every other fact about a model, such as its engine, its install path and how it loads, derives from that value. A new model or engine fails the build at each switch that must handle it.
 
-The app downloads no hosted model until the user picks one. `ModelDownloader` fetches each file from Hugging Face at a pinned revision into a hidden folder, checks its size and SHA-256 against `ModelManifests.swift`, and then moves the model into place. `scripts/models/pin-manifests.py` generates the manifests. `ModelFolder` is the only reader of a manifest, so tests swap in small ones by building a folder with them.
+The app downloads no hosted model until the user picks one. `ModelDownloader` first checks that the disk has room for the files and, for a Core ML model, for the compiled copy Core ML makes on the first load. It then fetches each file from Hugging Face at a pinned revision into a hidden folder, checks its size and SHA-256 against `ModelManifests.swift`, and then moves the model into place. `scripts/models/pin-manifests.py` generates the manifests. `ModelFolder` is the only reader of a manifest, so tests swap in small ones by building a folder with them.
+
+Core ML keeps the compiled copies in `~/Library/Caches/<bundle ID>/com.apple.e5rt.e5bundlecache`, named by a hash that doesn't identify the model. `CompiledCopies` therefore marks each copy that appears while only one model loads with an extended attribute, `com.openvocally.model`, that holds the model's id. A copy stays unmarked when two models loaded at once, when the app quit during the load, or when an app version from before the marking made it.
+
+`ModelFolder.delete` removes the model's files and every copy that isn't marked for another installed model, so the unmarked ones go too. While a model loads, the unmarked copies wait until the last load ends, because that load may still be writing one. Downloading a model again removes copies by the same rule. An installed model can lose an unmarked copy this way. It keeps working while it is loaded, and its next load compiles a new copy, once. On an M1 Pro that load takes 24 to 29 s for Parakeet v3 and Nano instead of about 0.5 s.
 
 `Provisioner` (`OpenVocallyKit/Sources/Transcription/Provisioner.swift`) checks, installs and removes both kinds. A system model needs a language before it can be checked or loaded. `ResolvedModel` holds a model together with that language, and it is what the runtime loads, so a system model without a language cannot reach the loader.
 
 `ModelLibrary` owns what the Models screen shows. It keeps one entry per model in `ModelStates`, and each entry runs at most one piece of work at a time: a check, an install or a removal. An entry's result is written only with the token its work was given, so a slow check cannot overwrite an install that finished after it started. Views read `state(of:)` and never ask which kind of model they show. After every change the library works out what the runtime should hold and applies it from one task, in order.
 
-`TranscriptionRuntime` loads the active model at launch and after a model change. It unloads the model after 20 idle minutes and loads it again at the next dictation. The dictation harness loads a model through `Provisioner.prepare` and the runtime alone, so it never starts `ModelLibrary` or changes the stored active model.
+`TranscriptionRuntime` loads the active model at launch and after a model change. It unloads the model after 20 idle minutes and loads it again at the next dictation. While you speak it calls the model's `keepWarm()` once a second. Most engines run a short silent pass there. On an M1 Pro, Cohere Transcribe 2.0 runs on the CPU from a 4 GB file that Core ML maps into memory, so its ping reads that file back in when macOS dropped it (`MappedFiles`). The dictation harness loads a model through `Provisioner.prepare` and the runtime alone, so it never starts `ModelLibrary` or changes the stored active model.
 
 ## Storage
 

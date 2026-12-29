@@ -83,12 +83,15 @@ public actor TranscriptionRuntime {
     return TranscriptionRuntime { (loaded) throws(TranscriptionError) in
       switch loaded {
       case .hosted(let model):
-        switch model.engine {
-        case .parakeet(let variant):
-          return try await ParakeetTranscriber.load(variant, modelDirectory: folder.location(of: model))
-        case .whisper: return try await WhisperTranscriber.load(modelFile: folder.location(of: model))
-        case .cohere(let variant):
-          return try await CohereTranscriber.load(variant, modelDirectory: folder.location(of: model))
+        return try await folder.compiling(model) { () async throws(TranscriptionError) -> any Transcriber in
+          let location = folder.location(of: model)
+          switch model.engine {
+          case .parakeet(let variant):
+            return try await ParakeetTranscriber.load(variant, modelDirectory: location)
+          case .whisper: return try await WhisperTranscriber.load(modelFile: location)
+          case .cohere(let variant):
+            return try await CohereTranscriber.load(variant, modelDirectory: location)
+          }
         }
       case .system(let model, let locale): return try await AppleSpeech.load(model, locale: locale)
       }
@@ -333,8 +336,7 @@ public actor TranscriptionRuntime {
     guard model != nil else { throw .modelNotInstalled }
     let load = loaded ?? startLoad()
     inUse += 1
-    // A ping still running finishes beside this call: it uses the Core ML models directly, which
-    // run predictions concurrently, and waiting for it cost up to 95 ms.
+    // A ping still running finishes beside this call, since waiting for it cost up to 95 ms.
     warming?.cancel()
     defer {
       early = []

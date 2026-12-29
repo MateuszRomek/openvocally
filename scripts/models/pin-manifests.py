@@ -31,6 +31,12 @@ COHERE_NANO_FILES = [
     "q8/cohere_decoder_cache_external_v5_int8.mlmodelc",
     "q8/vocab.json",
 ]
+COHERE_FULL_FILES = [
+    "f16/cohere_encoder_v3.mlmodelc",
+    "f16/cohere_cross_kv.mlmodelc",
+    "f16/cohere_decoder_cache_external_v5.mlmodelc",
+    "f16/vocab.json",
+]
 MODELS = [
     ("parakeetV3", "FluidInference/parakeet-tdt-0.6b-v3-coreml",
      "7dd20fe6b1797d35f5e3307e8b1732d9a178edfe", PARAKEET_FILES, "parakeet-tdt-0.6b-v3/"),
@@ -40,6 +46,8 @@ MODELS = [
      "5359861c739e955e79d9a303bcbc70fb988958b1", ["ggml-large-v3-turbo.bin"], ""),
     ("cohereNano", "FluidInference/cohere-transcribe-2.0-nano-coreml",
      "e7abe35295a4d6e7cea3d8c81655f7223f10b31f", COHERE_NANO_FILES, ""),
+    ("cohereFull", "FluidInference/cohere-transcribe-2.0-coreml",
+     "3f6bb6d6f043ce1b3f642a1e879f3aea01ece01c", COHERE_FULL_FILES, ""),
 ]
 
 

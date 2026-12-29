@@ -35,6 +35,13 @@ public struct ModelManifest: Sendable, Hashable {
 
   public var totalBytes: Int64 { files.reduce(0) { $0 + $1.size } }
 
+  /// Free disk space an install needs. On the first load Core ML writes a compiled copy, about as
+  /// large as the files for Cohere Transcribe 2.0 (4.25 GB for 4.26 GB). The copies of the other
+  /// Core ML models in the app's cache are smaller, so they get some room to spare.
+  public func requiredSpace(for engine: HostedEngine) -> Int64 {
+    engine.hasCompiledCopy ? 2 * totalBytes : totalBytes
+  }
+
   func remoteURL(for file: ModelFile) -> URL {
     guard let base = URL(string: "https://huggingface.co/\(repository)/resolve/\(revision)/") else {
       preconditionFailure("The manifest for \(repository) has an invalid repository name")
@@ -52,6 +59,7 @@ public enum ModelID: String, CaseIterable, Sendable, Identifiable {
   case parakeetUltra = "parakeet-ultra-coreml"
   case whisperTurbo = "large-v3-turbo"
   case cohereNano = "cohere-transcribe-2.0-nano-coreml"
+  case cohereFull = "cohere-transcribe-2.0-coreml"
   case appleDictation = "apple-dictation-transcriber"
   case appleSpeech = "apple-speech-transcriber"
 
@@ -66,6 +74,7 @@ public enum ModelID: String, CaseIterable, Sendable, Identifiable {
     case .parakeetUltra: .hosted(HostedModel(id: self, engine: .parakeet(.ultra), pinned: .parakeetUltra))
     case .whisperTurbo: .hosted(HostedModel(id: self, engine: .whisper, pinned: .whisperTurbo))
     case .cohereNano: .hosted(HostedModel(id: self, engine: .cohere(.nano), pinned: .cohereNano))
+    case .cohereFull: .hosted(HostedModel(id: self, engine: .cohere(.full), pinned: .cohereFull))
     case .appleDictation: .system(.dictation)
     case .appleSpeech: .system(.speech)
     }
@@ -84,6 +93,7 @@ public enum ModelID: String, CaseIterable, Sendable, Identifiable {
     case .parakeetUltra: "Parakeet Ultra"
     case .whisperTurbo: "Whisper Turbo"
     case .cohereNano: "Cohere Transcribe 2.0 Nano"
+    case .cohereFull: "Cohere Transcribe 2.0"
     case .appleDictation: "Dictation"
     case .appleSpeech: "Speech"
     }
@@ -99,10 +109,42 @@ public enum ModelID: String, CaseIterable, Sendable, Identifiable {
       "OpenAI's Whisper large-v3, pruned for speed. Much faster, with a minor drop in quality."
     case .cohereNano:
       "Cohere's small transcription model. Detects the language on its own and adds punctuation and capitals."
+    case .cohereFull:
+      "Cohere's full-size transcription model. Same 14 languages as Nano, but slower and a much larger download."
     case .appleDictation:
       "Apple's dictation model, the one macOS keyboard dictation uses. Transcribes one language you choose."
     case .appleSpeech:
       "Apple's newer general transcription model, with full punctuation. Transcribes one language you choose."
+    }
+  }
+}
+
+/// How long the text takes after the release, by the tiers in docs/latency-budgets.md.
+public enum ModelSpeed: Sendable {
+  /// Tier 1: p95 under 250 ms.
+  case instant
+  /// Tier 2: p95 under 500 ms.
+  case fast
+  /// Tier 3: p95 of 500 ms or more.
+  case slow
+
+  public var name: String {
+    switch self {
+    case .instant: "Instant"
+    case .fast: "Fast"
+    case .slow: "Slow"
+    }
+  }
+}
+
+extension ModelID {
+  /// Measured on an M1 Pro, see docs/latency-budgets.md. Nil without a measured tier.
+  public var speed: ModelSpeed? {
+    switch self {
+    case .parakeetV3, .parakeetUltra: .instant
+    case .whisperTurbo, .cohereNano: .fast
+    case .cohereFull: .slow
+    case .appleDictation, .appleSpeech: nil
     }
   }
 }
@@ -161,6 +203,14 @@ public enum HostedEngine: Sendable, Hashable {
     }
   }
 
+  /// Core ML writes a compiled copy on the first load.
+  var hasCompiledCopy: Bool {
+    switch self {
+    case .parakeet, .cohere: true
+    case .whisper: false
+    }
+  }
+
   /// The languages the model card states.
   public var languageCount: Int {
     switch self {
@@ -178,6 +228,7 @@ public enum ParakeetVariant: Sendable, Hashable {
 
 public enum CohereVariant: Sendable, Hashable {
   case nano
+  case full
 }
 
 extension ModelID {

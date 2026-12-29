@@ -47,7 +47,7 @@ struct ModelsView: View {
 
   private func deleteMessage(_ model: ModelID) -> String {
     let size = library.state(of: model).downloadSize?.formatted(.byteCount(style: .file))
-    let frees = "\(size.map { "This frees \($0). " } ?? "")You can download it again later."
+    let frees = "\(size.map { "This frees at least \($0). " } ?? "")You can download it again later."
     guard model == library.active, let replacement = library.replacement(for: model) else { return frees }
     return "\(replacement.name) becomes the active model. \(frees)"
   }
@@ -68,6 +68,7 @@ private struct ModelRow: View {
   let model: ModelID
   let delete: () -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var isLoadLong = false
 
   /// What the Active tag animates on: appearing on the model just picked, and Loading turning
   /// into Active in place.
@@ -79,6 +80,7 @@ private struct ModelRow: View {
   private var current: ModelState { library.state(of: model) }
   private var isInstalled: Bool { current.readiness == .installed }
   private var isActive: Bool { current.isActive }
+  private var isLoading: Bool { isActive && isInstalled && library.runtime == .loading }
 
   var body: some View {
     LabeledContent {
@@ -102,6 +104,12 @@ private struct ModelRow: View {
         }
         .motion(.confirm, value: ActiveBadge(shown: activeTag != nil, runtime: library.runtime))
         languages
+        if isLoading, isLoadLong {
+          Text("Getting ready. The first load can take up to a minute.")
+            .textStyle(.callout)
+            .foregroundStyle(.secondary)
+            .transition(.opacity)
+        }
         if let problem {
           Label {
             Text(problem).textStyle(.callout).foregroundStyle(.secondary)
@@ -113,18 +121,28 @@ private struct ModelRow: View {
         }
       }
       .motion(.windowUnfold, value: problem)
+      .motion(.windowUnfold, value: isLoading && isLoadLong)
       .motion(.windowReveal, value: library.runtime)
     }
     .contextMenu { if current.isOnDisk { menuItems } }
+    .task(id: isLoading) {
+      isLoadLong = false
+      guard isLoading, (try? await Task.sleep(for: Self.longLoad)) != nil else { return }
+      isLoadLong = true
+    }
   }
 
-  /// The languages, then the download size or who installs it.
+  /// A load after the first takes under a second, so only Core ML's compile gets the note.
+  private static let longLoad = Duration.seconds(2)
+
+  /// The languages, the speed when it is measured, then the download size or who installs it.
   private var facts: [String] {
     let current = current
     return [
       "\(current.languageCount) languages",
+      model.speed?.name,
       current.downloadSize?.formatted(.byteCount(style: .file)) ?? "Installed by macOS",
-    ]
+    ].compactMap(\.self)
   }
 
   /// Only the active row is tagged, with the runtime's state once it is on disk.
@@ -139,7 +157,7 @@ private struct ModelRow: View {
 
   private var problem: String? {
     let current = current
-    if let failure = current.failure { return failure.message(downloadSize: current.downloadSize) }
+    if let failure = current.failure { return failure.message(requiredSpace: current.requiredSpace) }
     guard current.isActive, current.readiness == .installed, library.runtime == .failed else { return nil }
     return current.recovery.loadFailure
   }
@@ -317,16 +335,16 @@ extension Recovery {
 }
 
 extension InstallError {
-  func message(downloadSize: Int64?) -> String {
+  func message(requiredSpace: Int64?) -> String {
     switch self {
-    case .download(let error): error.message(downloadSize: downloadSize)
+    case .download(let error): error.message(requiredSpace: requiredSpace)
     case .system(let error): error.message
     }
   }
 }
 
 extension DownloadError {
-  fileprivate func message(downloadSize: Int64?) -> String {
+  fileprivate func message(requiredSpace: Int64?) -> String {
     switch self {
     case .busy: "Another model is downloading. Finish or cancel it first."
     case .cancelled: "The download was cancelled."
@@ -334,8 +352,8 @@ extension DownloadError {
     case .server(let status): "Hugging Face answered with error \(status). Try again later."
     case .corrupted: "The download didn't match the published files, so nothing was installed. Try again."
     case .diskFull:
-      if let size = downloadSize?.formatted(.byteCount(style: .file)) {
-        "Not enough disk space. Free up \(size) and try again."
+      if let size = requiredSpace?.formatted(.byteCount(style: .file)) {
+        "Not enough disk space. The model needs \(size) free."
       } else {
         "Not enough disk space. Free up some space and try again."
       }

@@ -7,16 +7,29 @@ import Testing
 
 struct CohereTranscriberTests {
   static let vocabulary = "vocab.json"
-  static let installedFiles = [
-    "cohere_encoder_v3.mlmodelc", "cohere_cross_kv.mlmodelc",
-    "cohere_decoder_cache_external_v5_int8.mlmodelc",
-    vocabulary,
-  ]
+
+  static func installedFiles(of variant: CohereVariant) -> [String] {
+    let decoder =
+      switch variant {
+      case .nano: "cohere_decoder_cache_external_v5_int8.mlmodelc"
+      case .full: "cohere_decoder_cache_external_v5.mlmodelc"
+      }
+    return ["cohere_encoder_v3.mlmodelc", "cohere_cross_kv.mlmodelc", decoder, vocabulary]
+  }
+
+  static func folder(of variant: CohereVariant) -> String {
+    switch variant {
+    case .nano: "q8"
+    case .full: "f16"
+    }
+  }
+
+  static let variants: [CohereVariant] = [.nano, .full]
 
   let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-  var folder: URL { directory.appending(path: "q8") }
 
-  func install(_ files: some Sequence<String>) throws {
+  func install(_ files: some Sequence<String>, of variant: CohereVariant) throws {
+    let folder = directory.appending(path: Self.folder(of: variant))
     for file in files {
       let url = folder.appending(path: file)
       if file == Self.vocabulary {
@@ -29,19 +42,27 @@ struct CohereTranscriberTests {
     }
   }
 
-  @Test func `the build names the pinned files`() {
-    let build = CohereTranscriber.build(of: .nano)
-    #expect(build.folder == "q8")
-    #expect(build.files == Set(Self.installedFiles))
+  @Test(arguments: variants)
+  func `the build names the pinned files`(variant: CohereVariant) {
+    let build = CohereTranscriber.build(of: variant)
+    #expect(build.folder == Self.folder(of: variant))
+    #expect(build.files == Set(Self.installedFiles(of: variant)))
   }
 
-  @Test(arguments: installedFiles)
-  func `a missing file means not installed`(missing: String) async throws {
+  @Test func `only Nano runs the whole model to stay warm`() {
+    #expect(CohereTranscriber.build(of: .nano).ping == .silence)
+    #expect(CohereTranscriber.build(of: .full).ping == .files)
+  }
+
+  @Test(arguments: variants, 0..<4)
+  func `a missing file means not installed`(variant: CohereVariant, missing: Int) async throws {
     defer { try? FileManager.default.removeItem(at: directory) }
-    try install(Self.installedFiles.filter { $0 != missing })
+    var files = Self.installedFiles(of: variant)
+    files.remove(at: missing)
+    try install(files, of: variant)
 
     await #expect(throws: TranscriptionError.modelNotInstalled) {
-      try await CohereTranscriber.load(.nano, modelDirectory: directory)
+      try await CohereTranscriber.load(variant, modelDirectory: directory)
     }
   }
 
@@ -51,14 +72,17 @@ struct CohereTranscriberTests {
     }
   }
 
-  @Test func `a corrupt model fails without deleting it`() async throws {
+  @Test(arguments: variants)
+  func `a corrupt model fails without deleting it`(variant: CohereVariant) async throws {
     defer { try? FileManager.default.removeItem(at: directory) }
-    try install(Self.installedFiles)
+    let files = Self.installedFiles(of: variant)
+    try install(files, of: variant)
 
     await #expect(throws: TranscriptionError.engineFailed) {
-      try await CohereTranscriber.load(.nano, modelDirectory: directory)
+      try await CohereTranscriber.load(variant, modelDirectory: directory)
     }
-    for file in Self.installedFiles {
+    let folder = directory.appending(path: Self.folder(of: variant))
+    for file in files {
       #expect(FileManager.default.fileExists(atPath: folder.appending(path: file).path))
     }
   }
@@ -80,12 +104,18 @@ struct CohereTranscriberTests {
 }
 
 struct CohereManifestTests {
-  @Test func `Cohere installs every file FluidAudio loads`() {
-    let build = CohereTranscriber.build(of: .nano)
-    let manifest = HostedModel.cohereNano.pinned
+  @Test(arguments: [(CohereVariant.nano, HostedModel.cohereNano), (.full, .cohereFull)])
+  func `Cohere installs the files FluidAudio loads and no others`(
+    variant: CohereVariant, model: HostedModel
+  ) {
+    #expect(model.engine == .cohere(variant))
+    let build = CohereTranscriber.build(of: variant)
+    let manifest = model.pinned
     let paths = Set(manifest.files.map { manifest.localPath(for: $0) })
     for file in build.files {
       #expect(paths.contains { $0.hasPrefix("\(build.folder)/\(file)") }, "\(file)")
     }
+    let components = Set(paths.map { $0.split(separator: "/").prefix(2).joined(separator: "/") })
+    #expect(components == Set(build.files.map { "\(build.folder)/\($0)" }))
   }
 }

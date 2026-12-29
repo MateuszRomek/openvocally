@@ -197,4 +197,59 @@ extension ModelManifest {
         sha256: "43439bf10b6818ed8df748a119abd0c8bd8d4d783baf5fa470d3a16903311076"),
     ]
   )
+  static let cohereFull = ModelManifest(
+    repository: "FluidInference/cohere-transcribe-2.0-coreml",
+    revision: "3f6bb6d6f043ce1b3f642a1e879f3aea01ece01c",
+    localPrefix: "",
+    files: [
+      ModelFile(
+        path: "f16/cohere_encoder_v3.mlmodelc/analytics/coremldata.bin", size: 243,
+        sha256: "699b1f2afbe09908a18ef8687ef5a1eeb1cee9904fe6cb2a8a703e8e82168c0c"),
+      ModelFile(
+        path: "f16/cohere_encoder_v3.mlmodelc/coremldata.bin", size: 758,
+        sha256: "cf06615b0fd4142d70ad106540b98c46118774275a802baa4276d3ee1e16df14"),
+      ModelFile(
+        path: "f16/cohere_encoder_v3.mlmodelc/metadata.json", size: 3548,
+        sha256: "14acc0ede98484a08d9a41ebae8251a156cf6ed187ab6ce73167db42152c5a53"),
+      ModelFile(
+        path: "f16/cohere_encoder_v3.mlmodelc/model.mil", size: 2_272_105,
+        sha256: "fa911ab22e2bd70f261a1ed79114acce9f7dea8184dcde4b22316ecec6dcd6c1"),
+      ModelFile(
+        path: "f16/cohere_encoder_v3.mlmodelc/weights/weight.bin", size: 3_949_896_320,
+        sha256: "60d281eac35b82692881902d0bdb6cb2eeadd0ccd9d56268f69a350f764fac25"),
+      ModelFile(
+        path: "f16/cohere_cross_kv.mlmodelc/analytics/coremldata.bin", size: 243,
+        sha256: "cb3554cefd2b1cd94daa244af33b02239d6d7a6ee2e7a5a312018bffd40b5744"),
+      ModelFile(
+        path: "f16/cohere_cross_kv.mlmodelc/coremldata.bin", size: 940,
+        sha256: "f48584ecbc0debd0b21f62d0d497b91cd005d511f340337ccd847f25b8b92237"),
+      ModelFile(
+        path: "f16/cohere_cross_kv.mlmodelc/metadata.json", size: 6777,
+        sha256: "b914afd381683a0f49c56bd4a48a64b2e8412be4f68418cb054796bf94958b9d"),
+      ModelFile(
+        path: "f16/cohere_cross_kv.mlmodelc/model.mil", size: 43866,
+        sha256: "c58a1e7a280ca2a3acd7de523ab1224fdacb75388dd1ecdc291df58c8aa7eafe"),
+      ModelFile(
+        path: "f16/cohere_cross_kv.mlmodelc/weights/weight.bin", size: 33_560_192,
+        sha256: "6c07f51721a18b68fcea4bf4538dd88989b3cbf23ba9daa9c9b11be614a72dcb"),
+      ModelFile(
+        path: "f16/cohere_decoder_cache_external_v5.mlmodelc/analytics/coremldata.bin", size: 243,
+        sha256: "767d051285c50bd3dc2ccf3354cdbcc90a0458d535b2befcf8165f39e521d368"),
+      ModelFile(
+        path: "f16/cohere_decoder_cache_external_v5.mlmodelc/coremldata.bin", size: 2079,
+        sha256: "da7de13506314bf4c3204a4d5860b8ce6ef537647c9be47d18e152b4f3b9e9cc"),
+      ModelFile(
+        path: "f16/cohere_decoder_cache_external_v5.mlmodelc/metadata.json", size: 18562,
+        sha256: "3655358ed5c8d1386955851feb7601a04d5296b57f8d3eeede38454d2578fb1f"),
+      ModelFile(
+        path: "f16/cohere_decoder_cache_external_v5.mlmodelc/model.mil", size: 331542,
+        sha256: "f7b79aee7310a9366a0ec3f23074259047627992fadef6928189bceb82989d5d"),
+      ModelFile(
+        path: "f16/cohere_decoder_cache_external_v5.mlmodelc/weights/weight.bin", size: 268_674_112,
+        sha256: "d1fc1eb268a83833030a283c21467b07c19a8659ccd8194bce35ea4e437218a7"),
+      ModelFile(
+        path: "f16/vocab.json", size: 322131,
+        sha256: "43439bf10b6818ed8df748a119abd0c8bd8d4d783baf5fa470d3a16903311076"),
+    ]
+  )
 }

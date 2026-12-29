@@ -23,6 +23,8 @@ public struct ModelState: Equatable, Sendable {
   public let files: URL?
   /// The bytes OpenVocally downloads. Nil for a model macOS installs.
   public let downloadSize: Int64?
+  /// The free disk space a download needs. Nil for a model macOS installs.
+  public let requiredSpace: Int64?
   public let canRemove: Bool
   public let languageCount: Int
   public let recovery: Recovery
@@ -141,7 +143,7 @@ public enum RemoveError: Error, Equatable, Sendable {
       return ModelState(
         id: model, readiness: readiness, isOnDisk: entry.presence == .present, isActive: isActive,
         failure: entry.failure, language: nil, files: provisioner.folder.location(of: hosted),
-        downloadSize: provisioner.downloadSize(hosted),
+        downloadSize: provisioner.downloadSize(hosted), requiredSpace: provisioner.requiredSpace(hosted),
         canRemove: entry.isReady && (!isActive || replacement(for: model) != nil),
         languageCount: hosted.engine.languageCount, recovery: .downloadAgain, installBlocker: blocker)
     case .system:
@@ -150,7 +152,8 @@ public enum RemoveError: Error, Equatable, Sendable {
         canChange: Self.canRelocate(entry))
       return ModelState(
         id: model, readiness: readiness, isOnDisk: entry.presence == .present, isActive: isActive,
-        failure: entry.failure, language: language, files: nil, downloadSize: nil, canRemove: false,
+        failure: entry.failure, language: language, files: nil, downloadSize: nil,
+        requiredSpace: nil, canRemove: false,
         languageCount: entry.languages.count, recovery: .tryAgain, installBlocker: blocker)
     }
   }

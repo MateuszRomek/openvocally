@@ -41,7 +41,7 @@ the fixtures:
 swift run -c release --package-path scripts/latency/model-bench model-bench --help
 ```
 
-- **Models:** `parakeetV3`, `parakeetUltra`, `whisperTurbo`, `cohereNano`, or `all`. By default every installed
+- **Models:** `parakeetV3`, `parakeetUltra`, `whisperTurbo`, `cohereNano`, `cohereFull`, or `all`. By default every installed
   model runs. The bench searches the Release app's model folder, then the Debug app's, and skips a model it cannot find with a printed line.
 - **Fixtures:** the default set is `en-short`, `en-noisy`, `pl-short`, `silence` (from
   `scripts/fixtures`) and `en-1s`, `pl-1s`, `en-quiet-end`, `noise-3s`, `pl-numbers`,
@@ -70,7 +70,7 @@ swift run -c release --package-path scripts/latency/model-bench model-bench --he
   word. The runtime transcribes at a pause while the user records, so its gain shows only
   when the gap leaves time for that call.
 
-A full run of four models takes about an hour. Keep the machine otherwise idle while it runs.
+A full run of five models takes over an hour. Keep the machine otherwise idle while it runs.
 
 ## Read the results
 
