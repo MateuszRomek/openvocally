@@ -32,7 +32,8 @@ session soon after it ends.
 
 Then it splits LB-02 into stages per run. A run opens at pressToCaptureRequested and closes
 at LB-02; a run missing either in the log is dropped. "other" is LB-02 minus the measured stages
-(inbox hops and queueing). LB-02-audio is the recorded audio length.
+(inbox hops and queueing). LB-02-audio is the recorded audio length. The process stage is LB-11, the
+text step. The app reports two decimals, so a 0.00 prints as <0.01.
 
 Exits non-zero when LB-01 or LB-02 has fewer than --runs samples.
 EOF
@@ -118,9 +119,9 @@ for line in open(sys.argv[1], encoding="utf-8"):
   )"
 fi
 
-# Prints "n median p95 max" for the numbers on stdin, or "0 - - -".
+# Prints "n median p95 max" for the numbers on stdin, or "0 - - -". A 0.00 prints as <0.01.
 stats() {
-  sort -n | awk '{ v[NR] = $1 }
+  sort -n | awk '{ v[NR] = $1 == "0.00" ? "<0.01" : $1 }
     END {
       if (NR == 0) { print "0 - - -"; exit }
       m = int((NR + 1) / 2); p = int((95 * NR + 99) / 100)

@@ -7,8 +7,9 @@ Usage: scripts/latency/check-dictation-latency.sh
 
 Runs dictation-latency.sh --from on the sample log and compares it with
 fixtures/dictation-latency-sample.expected. Then checks that harness results prove a run whose
-first signposts the log dropped, and that dictation-results.py rejects results with a run that is
-missing, has no text or was not measured, or with a cancelled dictation that pasted.
+first signposts the log dropped, that a stage of 0.00 ms prints as <0.01, and that
+dictation-results.py rejects results with a run that is missing, has no text or was not measured,
+or with a cancelled dictation that pasted.
 USAGE
   exit 0
 fi
@@ -22,11 +23,12 @@ if ! diff -u fixtures/dictation-latency-sample.expected <(./dictation-latency.sh
   status=1
 fi
 
-if ! table="$(./dictation-latency.sh --from <(tail -n +5 "$log") --results "$results" --runs 2)" ||
+if ! table="$(./dictation-latency.sh --from <(tail -n +5 "$log" | sed '/process/s/ms=2.00/ms=0.00/') --results "$results" --runs 2)" ||
   ! grep -qE '^LB-01 +2 +41\.00 +51\.00 +51\.00$' <<<"$table" ||
   ! grep -qE '^LB-02 +2 +151\.01 +251\.01 +251\.01$' <<<"$table" ||
+  ! grep -qE '^process +1 +<0\.01 +<0\.01 +<0\.01$' <<<"$table" ||
   ! grep -qE '^other +1 ' <<<"$table" || ! grep -q 'still holds 1 of 2 runs' <<<"$table"; then
-  printf '%s\n' "${table:-}" "dictation-latency.sh --results must take LB-01 and LB-02 from the results and say what the log lost." >&2
+  printf '%s\n' "${table:-}" "dictation-latency.sh --results must take LB-01 and LB-02 from the results, say what the log lost, and print 0.00 as <0.01." >&2
   status=1
 fi
 
