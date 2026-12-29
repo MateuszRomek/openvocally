@@ -53,15 +53,29 @@ func fixtureCatalog() throws -> [(id: String, wav: URL, reference: String)] {
   return catalog
 }
 
+/// The clips of a vocabulary corpus: a folder with corpus.json and audio/<clip id>.flac.
+func corpusCatalog(_ folder: URL) throws -> [(id: String, wav: URL, reference: String)] {
+  struct Corpus: Decodable {
+    struct Clip: Decodable {
+      let id: String
+      let text: String
+    }
+    let clips: [Clip]
+  }
+  let corpus = try JSONDecoder().decode(
+    Corpus.self, from: Data(contentsOf: folder.appending(path: "corpus.json")))
+  return corpus.clips.map { ($0.id, folder.appending(path: "audio/\($0.id).flac"), $0.text) }
+}
+
 func loadFixture(id: String, wav: URL, reference: String) throws -> Fixture {
   let audio = try AVAudioFile(forReading: wav)
   let format = audio.processingFormat
   guard format.sampleRate == 16_000, format.channelCount == 1,
     let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(audio.length))
-  else { throw BenchError("\(id).wav is not 16 kHz mono") }
+  else { throw BenchError("\(wav.lastPathComponent) is not 16 kHz mono") }
   try audio.read(into: buffer)
   guard let channel = buffer.floatChannelData?[0] else {
-    throw BenchError("\(id).wav did not decode to float samples")
+    throw BenchError("\(wav.lastPathComponent) did not decode to float samples")
   }
   let samples = Array(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
   return Fixture(id: id, reference: reference, samples: samples)

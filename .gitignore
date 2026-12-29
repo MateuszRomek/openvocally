@@ -7,3 +7,7 @@ OpenVocallyKit/.swiftpm/
 .claude/worktrees/
 .claude/settings.local.json
 OpenVocallyKit/Vendor/
+scripts/vocabulary/*/
+!scripts/vocabulary/corpus/
+!scripts/vocabulary/baseline/
+scripts/vocabulary/corpus/recordings/
