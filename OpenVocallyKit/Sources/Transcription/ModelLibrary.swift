@@ -156,8 +156,9 @@ public enum RemoveError: Error, Equatable, Sendable {
     }
   }
 
-  /// Sweeps old downloads, checks what is installed and loads the active model. A hosted active
-  /// model needs nothing from macOS, so it loads before the speech assets answer.
+  /// Cleans up what an earlier quit interrupted, checks what is installed and loads the active
+  /// model. A hosted active model needs nothing from macOS, so it loads before the speech assets
+  /// answer.
   public func start() async {
     guard !started else { return }
     started = true
@@ -166,7 +167,7 @@ public enum RemoveError: Error, Equatable, Sendable {
     stateTask = Task { [weak self] in
       for await state in transcription.states { self?.runtime = state }
     }
-    await provisioner.sweepStaleDownloads()
+    await provisioner.cleanUpAfterQuit()
     await check(
       offered.compactMap { model in
         guard let resolved = states[model].resolved, case .hosted = resolved else { return nil }
