@@ -83,12 +83,15 @@ public actor TranscriptionRuntime {
     return TranscriptionRuntime { (loaded) throws(TranscriptionError) in
       switch loaded {
       case .hosted(let model):
-        switch model.engine {
-        case .parakeet(let variant):
-          return try await ParakeetTranscriber.load(variant, modelDirectory: folder.location(of: model))
-        case .whisper: return try await WhisperTranscriber.load(modelFile: folder.location(of: model))
-        case .cohere(let variant):
-          return try await CohereTranscriber.load(variant, modelDirectory: folder.location(of: model))
+        return try await folder.compiling(model) { () async throws(TranscriptionError) -> any Transcriber in
+          let location = folder.location(of: model)
+          switch model.engine {
+          case .parakeet(let variant):
+            return try await ParakeetTranscriber.load(variant, modelDirectory: location)
+          case .whisper: return try await WhisperTranscriber.load(modelFile: location)
+          case .cohere(let variant):
+            return try await CohereTranscriber.load(variant, modelDirectory: location)
+          }
         }
       case .system(let model, let locale): return try await AppleSpeech.load(model, locale: locale)
       }

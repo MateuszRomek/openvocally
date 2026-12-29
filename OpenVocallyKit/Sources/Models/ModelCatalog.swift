@@ -39,10 +39,7 @@ public struct ModelManifest: Sendable, Hashable {
   /// large as the files for Cohere Transcribe 2.0 (4.25 GB for 4.26 GB). The copies of the other
   /// Core ML models in the app's cache are smaller, so they get some room to spare.
   public func requiredSpace(for engine: HostedEngine) -> Int64 {
-    switch engine {
-    case .parakeet, .cohere: 2 * totalBytes
-    case .whisper: totalBytes
-    }
+    engine.hasCompiledCopy ? 2 * totalBytes : totalBytes
   }
 
   func remoteURL(for file: ModelFile) -> URL {
@@ -203,6 +200,14 @@ public enum HostedEngine: Sendable, Hashable {
     case .parakeet: .parakeet
     case .whisper: .whisper
     case .cohere: .cohere
+    }
+  }
+
+  /// Core ML writes a compiled copy on the first load.
+  public var hasCompiledCopy: Bool {
+    switch self {
+    case .parakeet, .cohere: true
+    case .whisper: false
     }
   }
 

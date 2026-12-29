@@ -120,9 +120,9 @@ public struct CohereTranscriber: Sendable {
     samples + repeatElement(0, count: max(0, shortestInput - samples.count))
   }
 
-  /// For `.silence`, transcribes one second of silence and drops the output. The encoder keeps the Neural Engine
-  /// clocked up. The decoder reads its weights back into memory: Core ML maps them from a cache
-  /// file, and after macOS drops those pages the next decode took about 300 ms longer.
+  /// For `.silence`, transcribes one second of silence and drops the output. The encoder keeps the
+  /// Neural Engine clocked up. The decoder reads its weights back into memory: Core ML maps them
+  /// from a cache file, and after macOS drops those pages the next decode took about 300 ms longer.
   @concurrent
   public func keepWarm() async {
     switch ping {

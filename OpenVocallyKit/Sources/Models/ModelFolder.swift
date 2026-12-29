@@ -5,13 +5,19 @@ import Foundation
 public struct ModelFolder: Sendable {
   public let root: URL
   let manifests: @Sendable (HostedModel) -> ModelManifest
+  /// Nil for a folder outside the app's own data, which must not touch the app's cache.
+  let compiled: CompiledCopies?
 
   public init(root: URL) {
     self.init(root: root) { $0.pinned }
   }
 
-  init(root: URL, manifests: @escaping @Sendable (HostedModel) -> ModelManifest) {
+  init(
+    root: URL, compiled: CompiledCopies? = nil,
+    manifests: @escaping @Sendable (HostedModel) -> ModelManifest
+  ) {
     self.root = root
+    self.compiled = compiled
     self.manifests = manifests
   }
 
@@ -24,7 +30,9 @@ public struct ModelFolder: Sendable {
     ModelFolder(
       root: URL.applicationSupportDirectory
         .appending(path: bundleIdentifier, directoryHint: .isDirectory)
-        .appending(path: "local-models", directoryHint: .isDirectory))
+        .appending(path: "local-models", directoryHint: .isDirectory),
+      compiled: CompiledCopies(bundleIdentifier: bundleIdentifier)
+    ) { $0.pinned }
   }
 
   public func location(of model: HostedModel) -> URL {
@@ -53,6 +61,22 @@ public struct ModelFolder: Sendable {
 
   public func delete(_ model: HostedModel) throws {
     try FileManager.default.removeItem(at: location(of: model))
+    compiled?.delete(of: model)
+  }
+
+  /// Runs `load` for `model` and marks the copies Core ML compiles during it, so `delete` finds
+  /// them. Core ML finishes a load that was cancelled, so a copy can land after the delete, and
+  /// is removed here.
+  package func compiling<Loaded, Failure>(
+    _ model: HostedModel, _ load: () async throws(Failure) -> Loaded
+  ) async throws(Failure) -> Loaded {
+    guard let compiled, model.engine.hasCompiledCopy else { return try await load() }
+    compiled.loadBegan(model)
+    defer {
+      compiled.loadEnded(model)
+      if !FileManager.default.fileExists(atPath: location(of: model).path) { compiled.delete(of: model) }
+    }
+    return try await load()
   }
 
   static let staleAge: TimeInterval = 60 * 60
