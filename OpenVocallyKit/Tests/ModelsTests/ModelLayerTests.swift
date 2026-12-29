@@ -67,11 +67,11 @@ struct ModelCatalogTests {
   }
 
   @Test func `a Core ML model needs room for its compiled copy`() {
+    let folder = ModelFolder(root: FileManager.default.temporaryDirectory)
     for model in [HostedModel.parakeetV3, .parakeetUltra, .cohereNano, .cohereFull] {
-      #expect(model.pinned.requiredSpace(for: model.engine) == 2 * model.pinned.totalBytes)
+      #expect(folder.requiredSpace(for: model) == 2 * model.pinned.totalBytes)
     }
-    let whisper = HostedModel.whisperTurbo
-    #expect(whisper.pinned.requiredSpace(for: whisper.engine) == whisper.pinned.totalBytes)
+    #expect(folder.requiredSpace(for: .whisperTurbo) == HostedModel.whisperTurbo.pinned.totalBytes)
   }
 }
 
@@ -155,19 +155,25 @@ struct ModelDownloaderTests {
   @Test func `a network failure leaves no partial model`() async throws {
     defer { try? FileManager.default.removeItem(at: folder.root) }
     await #expect(throws: DownloadError.offline) {
-      try await ModelDownloader(folder: folder, fetcher: FakeFetcher(failure: .offline)).install(.parakeetV3)
-      { _ in }
+      try await ModelDownloader(folder: folder, fetcher: FakeFetcher(failure: DownloadError.offline)).install(
+        .parakeetV3
+      ) { _ in }
     }
     #expect(!folder.isInstalled(.parakeetV3))
     #expect(stagingEntries().isEmpty)
   }
 
-  @Test(arguments: [HostedModel.parakeetV3, .whisperTurbo, .cohereFull])
-  func `a model that does not fit downloads nothing`(model: HostedModel) async throws {
+  static let requiredSpace: [(HostedModel, Int64)] = [
+    (.parakeetV3, 2 * Fixture.manifest(.parakeetV3).totalBytes),
+    (.whisperTurbo, Fixture.manifest(.whisperTurbo).totalBytes),
+    (.cohereFull, 2 * Fixture.manifest(.cohereFull).totalBytes),
+  ]
+
+  @Test(arguments: requiredSpace)
+  func `a model that does not fit downloads nothing`(model: HostedModel, required: Int64) async throws {
     defer { try? FileManager.default.removeItem(at: folder.root) }
-    let required = Fixture.manifest(model).requiredSpace(for: model.engine)
     let fetcher = FakeFetcher()
-    await #expect(throws: DownloadError.diskFull) {
+    await #expect(throws: DownloadError.diskFull(requiredSpace: required)) {
       try await ModelDownloader(folder: folder, fetcher: fetcher, freeSpace: { _ in required - 1 })
         .install(model) { _ in }
     }
@@ -177,6 +183,28 @@ struct ModelDownloaderTests {
     try await ModelDownloader(folder: folder, fetcher: fetcher, freeSpace: { _ in required })
       .install(model) { _ in }
     #expect(folder.isInstalled(model))
+  }
+
+  @Test(arguments: requiredSpace, [CocoaError(.fileWriteOutOfSpace) as any Error, POSIXError(.ENOSPC)])
+  func `a disk that fills up during the download reports the space the model needs`(
+    model: (HostedModel, Int64), failure: any Error
+  ) async throws {
+    defer { try? FileManager.default.removeItem(at: folder.root) }
+    await #expect(throws: DownloadError.diskFull(requiredSpace: model.1)) {
+      try await ModelDownloader(folder: folder, fetcher: FakeFetcher(failure: failure)).install(model.0) {
+        _ in
+      }
+    }
+    #expect(!folder.isInstalled(model.0))
+    #expect(stagingEntries().isEmpty)
+  }
+
+  @Test func `any other write error is a file system error`() async throws {
+    defer { try? FileManager.default.removeItem(at: folder.root) }
+    let fetcher = FakeFetcher(failure: CocoaError(.fileWriteNoPermission))
+    await #expect(throws: DownloadError.fileSystem) {
+      try await ModelDownloader(folder: folder, fetcher: fetcher).install(.parakeetV3) { _ in }
+    }
   }
 
   @Test func `a volume that does not report its free space still downloads`() async throws {

@@ -11,7 +11,7 @@ public enum DownloadError: Error, Equatable, Sendable {
   case server(status: Int)
   /// A file arrived with a different size or SHA-256 than the manifest pins.
   case corrupted
-  case diskFull
+  case diskFull(requiredSpace: Int64)
   case fileSystem
 }
 
@@ -28,11 +28,12 @@ public enum DownloadProgress: Sendable, Equatable {
   }
 }
 
-/// Fetches one URL to a file. Tests swap in a fake; the app uses `URLSessionFetcher`.
+/// Fetches one URL to a file. Tests swap in a fake; the app uses `URLSessionFetcher`. A failure to
+/// write the file may be thrown as macOS reports it, and the downloader turns it into a `DownloadError`.
 public protocol ModelFetching: Sendable {
   /// `progress` reports the bytes of this file received so far.
   func fetch(_ url: URL, to destination: URL, progress: @escaping @Sendable (Int64) -> Void)
-    async throws(DownloadError)
+    async throws
 }
 
 private let logger = Logger(subsystem: "com.openvocally.app", category: "models")
@@ -72,6 +73,7 @@ public actor ModelDownloader {
     do {
       try await fetchAndInstall(model, replacing: replacing, progress: progress)
     } catch {
+      let error = downloadError(error, for: model)
       logger.notice(
         "Model download ended: \(model.rawValue, privacy: .public), \(String(describing: error), privacy: .public)"
       )
@@ -81,8 +83,8 @@ public actor ModelDownloader {
 
   private func fetchAndInstall(
     _ model: HostedModel, replacing: Bool, progress: @escaping @Sendable (DownloadProgress) -> Void
-  ) async throws(DownloadError) {
-    guard active == nil else { throw .busy }
+  ) async throws {
+    guard active == nil else { throw DownloadError.busy }
     active = model
     defer { active = nil }
     guard replacing || !folder.isInstalled(model) else { return }
@@ -91,13 +93,13 @@ public actor ModelDownloader {
     defer { try? FileManager.default.removeItem(at: staging) }
     let manifest = folder.manifest(of: model)
     let total = manifest.totalBytes
-    let required = manifest.requiredSpace(for: model.engine)
+    let required = folder.requiredSpace(for: model)
     try Self.makeFolder(folder.root)
     if let free = freeSpace(folder.root), free < required {
       logger.notice(
         "Not enough disk space for \(model.rawValue, privacy: .public): \(free, privacy: .public) of \(required, privacy: .public) bytes free"
       )
-      throw .diskFull
+      throw DownloadError.diskFull(requiredSpace: required)
     }
     logger.notice(
       "Model download started: \(model.rawValue, privacy: .public), \(total, privacy: .public) bytes, replacing: \(replacing, privacy: .public)"
@@ -105,7 +107,7 @@ public actor ModelDownloader {
     var finished: Int64 = 0
     progress(.downloading(received: 0, total: total))
     for file in manifest.files {
-      guard !Task.isCancelled else { throw .cancelled }
+      guard !Task.isCancelled else { throw DownloadError.cancelled }
       let destination = staging.appending(path: manifest.localPath(for: file))
       try Self.makeFolder(destination.deletingLastPathComponent())
       let before = finished
@@ -115,32 +117,28 @@ public actor ModelDownloader {
       finished += file.size
     }
 
-    guard !Task.isCancelled else { throw .cancelled }
+    guard !Task.isCancelled else { throw DownloadError.cancelled }
     progress(.verifying)
     for file in manifest.files {
       let url = staging.appending(path: manifest.localPath(for: file))
       guard try await Self.matches(url, file) else {
         logger.error(
           "\(model.rawValue, privacy: .public) failed verification at \(file.path, privacy: .public)")
-        throw .corrupted
+        throw DownloadError.corrupted
       }
-      guard !Task.isCancelled else { throw .cancelled }
+      guard !Task.isCancelled else { throw DownloadError.cancelled }
     }
     try moveIntoPlace(
       model, from: model.isSingleFile ? staging.appending(path: manifest.files[0].path) : staging)
     logger.notice("Model installed: \(model.rawValue, privacy: .public)")
   }
 
-  private func moveIntoPlace(_ model: HostedModel, from source: URL) throws(DownloadError) {
+  private func moveIntoPlace(_ model: HostedModel, from source: URL) throws {
     let manager = FileManager.default
     let location = folder.location(of: model)
-    do {
-      try Self.makeFolder(location.deletingLastPathComponent())
-      if manager.fileExists(atPath: location.path) { try folder.delete(model) }
-      try manager.moveItem(at: source, to: location)
-    } catch {
-      throw Self.fileError(error)
-    }
+    try Self.makeFolder(location.deletingLastPathComponent())
+    if manager.fileExists(atPath: location.path) { try folder.delete(model) }
+    try manager.moveItem(at: source, to: location)
   }
 
   /// Counts what macOS would purge for a download the user asked for, as Finder does. Some
@@ -154,40 +152,32 @@ public actor ModelDownloader {
     return values.volumeAvailableCapacity.map(Int64.init)
   }
 
-  private static func makeFolder(_ url: URL) throws(DownloadError) {
-    do {
-      try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-    } catch {
-      throw fileError(error)
-    }
+  private static func makeFolder(_ url: URL) throws {
+    try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
   }
 
-  static func fileError(_ error: any Error) -> DownloadError {
-    if let error = error as? CocoaError, error.code == .fileWriteOutOfSpace { return .diskFull }
-    if let error = error as? POSIXError, error.code == .ENOSPC { return .diskFull }
+  private func downloadError(_ error: any Error, for model: HostedModel) -> DownloadError {
+    if let error = error as? DownloadError { return error }
+    if (error as? CocoaError)?.code == .fileWriteOutOfSpace || (error as? POSIXError)?.code == .ENOSPC {
+      return .diskFull(requiredSpace: folder.requiredSpace(for: model))
+    }
     logger.error("Model file operation failed: \(error.localizedDescription, privacy: .public)")
     return .fileSystem
   }
 
   /// Hashes in 4 MB reads off the actor, so a 4 GB model doesn't hold the downloader.
-  @concurrent private static func matches(_ url: URL, _ file: ModelFile) async throws(DownloadError) -> Bool {
-    do {
-      let handle = try FileHandle(forReadingFrom: url)
-      defer { try? handle.close() }
-      var hash = SHA256()
-      var size: Int64 = 0
-      while let chunk = try handle.read(upToCount: 4 << 20), !chunk.isEmpty {
-        guard !Task.isCancelled else { throw DownloadError.cancelled }
-        hash.update(data: chunk)
-        size += Int64(chunk.count)
-      }
-      let digest = hash.finalize().map { String(format: "%02x", $0) }.joined()
-      return size == file.size && digest == file.sha256
-    } catch let error as DownloadError {
-      throw error
-    } catch {
-      throw fileError(error)
+  @concurrent private static func matches(_ url: URL, _ file: ModelFile) async throws -> Bool {
+    let handle = try FileHandle(forReadingFrom: url)
+    defer { try? handle.close() }
+    var hash = SHA256()
+    var size: Int64 = 0
+    while let chunk = try handle.read(upToCount: 4 << 20), !chunk.isEmpty {
+      guard !Task.isCancelled else { throw DownloadError.cancelled }
+      hash.update(data: chunk)
+      size += Int64(chunk.count)
     }
+    let digest = hash.finalize().map { String(format: "%02x", $0) }.joined()
+    return size == file.size && digest == file.sha256
   }
 }
 
@@ -199,7 +189,7 @@ public struct URLSessionFetcher: ModelFetching {
   public init() {}
 
   public func fetch(_ url: URL, to destination: URL, progress: @escaping @Sendable (Int64) -> Void)
-    async throws(DownloadError)
+    async throws
   {
     // The delegate of the async download(from:delegate:) never receives didWriteData (measured
     // 2026-10-15: 0 calls over a 23.6 MB file), so progress is read off the task instead.
@@ -212,7 +202,7 @@ public struct URLSessionFetcher: ModelFetching {
     }
     let result = await withTaskCancellationHandler {
       await withCheckedContinuation {
-        (continuation: CheckedContinuation<Result<Void, DownloadError>, Never>) in
+        (continuation: CheckedContinuation<Result<Void, any Error>, Never>) in
         let task = Self.session.downloadTask(with: url) { location, response, error in
           continuation.resume(returning: Self.complete(location, response, error, to: destination))
         }
@@ -228,7 +218,7 @@ public struct URLSessionFetcher: ModelFetching {
     await poller.value
     // The completion handler runs outside the task, so a cancel that races a network error
     // is resolved here.
-    if Task.isCancelled { throw .cancelled }
+    if Task.isCancelled { throw DownloadError.cancelled }
     try result.get()
   }
 
@@ -238,30 +228,25 @@ public struct URLSessionFetcher: ModelFetching {
   private static func complete(
     _ location: URL?, _ response: URLResponse?, _ error: (any Error)?, to destination: URL
   )
-    -> Result<Void, DownloadError>
+    -> Result<Void, any Error>
   {
     if let error { return .failure(networkError(error)) }
     if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-      return .failure(.server(status: http.statusCode))
+      return .failure(DownloadError.server(status: http.statusCode))
     }
-    guard let location else { return .failure(.fileSystem) }
-    do {
-      try FileManager.default.moveItem(at: location, to: destination)
-      return .success(())
-    } catch {
-      return .failure(ModelDownloader.fileError(error))
-    }
+    guard let location else { return .failure(DownloadError.fileSystem) }
+    return Result { try FileManager.default.moveItem(at: location, to: destination) }
   }
 
-  static func networkError(_ error: any Error) -> DownloadError {
-    if error is CancellationError || Task.isCancelled { return .cancelled }
-    guard let error = error as? URLError else { return ModelDownloader.fileError(error) }
+  private static func networkError(_ error: any Error) -> any Error {
+    if error is CancellationError || Task.isCancelled { return DownloadError.cancelled }
+    guard let error = error as? URLError else { return error }
     switch error.code {
-    case .cancelled: return .cancelled
-    case .cannotWriteToFile: return .fileSystem
+    case .cancelled: return DownloadError.cancelled
+    case .cannotWriteToFile: return DownloadError.fileSystem
     default:
       logger.error("Model download failed: \(error.code.rawValue, privacy: .public)")
-      return .offline
+      return DownloadError.offline
     }
   }
 }

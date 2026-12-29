@@ -129,12 +129,9 @@ public struct Provisioner: Sendable {
     folder.manifest(of: model).totalBytes
   }
 
-  func requiredSpace(_ model: HostedModel) -> Int64 {
-    folder.manifest(of: model).requiredSpace(for: model.engine)
-  }
-
-  @concurrent func sweepStaleDownloads() async {
+  @concurrent func cleanUpAfterQuit() async {
     folder.sweepStaleDownloads()
+    folder.finishInterruptedDelete()
   }
 
   @concurrent private static func stat(_ model: HostedModel, in folder: ModelFolder) async -> Bool {

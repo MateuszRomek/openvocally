@@ -157,7 +157,7 @@ private struct ModelRow: View {
 
   private var problem: String? {
     let current = current
-    if let failure = current.failure { return failure.message(requiredSpace: current.requiredSpace) }
+    if let failure = current.failure { return failure.message }
     guard current.isActive, current.readiness == .installed, library.runtime == .failed else { return nil }
     return current.recovery.loadFailure
   }
@@ -335,28 +335,24 @@ extension Recovery {
 }
 
 extension InstallError {
-  func message(requiredSpace: Int64?) -> String {
+  var message: String {
     switch self {
-    case .download(let error): error.message(requiredSpace: requiredSpace)
+    case .download(let error): error.message
     case .system(let error): error.message
     }
   }
 }
 
 extension DownloadError {
-  fileprivate func message(requiredSpace: Int64?) -> String {
+  fileprivate var message: String {
     switch self {
     case .busy: "Another model is downloading. Finish or cancel it first."
     case .cancelled: "The download was cancelled."
     case .offline: "Couldn't reach Hugging Face. Check your connection and try again."
     case .server(let status): "Hugging Face answered with error \(status). Try again later."
     case .corrupted: "The download didn't match the published files, so nothing was installed. Try again."
-    case .diskFull:
-      if let size = requiredSpace?.formatted(.byteCount(style: .file)) {
-        "Not enough disk space. The model needs \(size) free."
-      } else {
-        "Not enough disk space. Free up some space and try again."
-      }
+    case .diskFull(let bytes):
+      "Not enough disk space. The model needs \(bytes.formatted(.byteCount(style: .file))) free."
     case .fileSystem: "Couldn't save the model files. Try again."
     }
   }

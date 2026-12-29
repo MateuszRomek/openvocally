@@ -18,6 +18,9 @@ package final class CompiledCopies: Sendable {
 
   /// Holds one folder per macOS build, with one folder per copy in each.
   let root: URL
+  private var deleteMarker: URL {
+    root.deletingLastPathComponent().appending(path: "com.openvocally.interrupted-delete")
+  }
   private let state = Mutex(State())
 
   private struct State {
@@ -58,27 +61,59 @@ package final class CompiledCopies: Sendable {
       if let owner = state.owner {
         for copy in Set(copies()).subtracting(state.earlier) { Self.mark(copy, as: owner) }
       }
-      if let kept = state.kept { remove(keeping: kept, unmarked: true) }
+      if let kept = state.kept { finishDelete(keeping: kept) }
       state.kept = nil
     }
   }
 
+  var hasInterruptedDelete: Bool { FileManager.default.fileExists(atPath: deleteMarker.path) }
+
+  /// Runs `removeFiles`, then removes the copies, also when it throws. A quit or a crash at any
+  /// point leaves the marker for the next launch.
+  func delete(
+    keeping kept: () -> Set<String>, removingFiles removeFiles: () throws -> Void
+  ) rethrows {
+    do {
+      try FileManager.default.createDirectory(
+        at: deleteMarker.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try Data().write(to: deleteMarker, options: .atomic)
+    } catch {
+      logger.error("Couldn't mark a delete: \(error.localizedDescription, privacy: .private)")
+    }
+    defer { removeCopies(keeping: kept()) }
+    try removeFiles()
+  }
+
   /// Removes every copy not marked for a model in `kept`. A running load may still be writing an
   /// unmarked copy, so those wait until the last load ends.
-  func delete(keeping kept: Set<String>) {
+  func removeCopies(keeping kept: Set<String>) {
     state.withLock { state in
-      remove(keeping: kept, unmarked: state.loads == 0)
-      if state.loads > 0 { state.kept = state.kept?.intersection(kept) ?? kept }
+      if state.loads > 0 {
+        remove(keeping: kept, unmarked: false)
+        state.kept = state.kept?.intersection(kept) ?? kept
+      } else {
+        finishDelete(keeping: kept)
+      }
     }
   }
 
-  private func remove(keeping kept: Set<String>, unmarked: Bool) {
+  /// Keeps the marker when a copy couldn't be removed, so the next launch tries again.
+  private func finishDelete(keeping kept: Set<String>) {
+    guard remove(keeping: kept, unmarked: true) else { return }
+    try? FileManager.default.removeItem(at: deleteMarker)
+  }
+
+  /// False when a copy couldn't be removed.
+  @discardableResult private func remove(keeping kept: Set<String>, unmarked: Bool) -> Bool {
+    var removedAll = true
     for copy in copies() {
       guard Self.owner(of: copy).map({ !kept.contains($0) }) ?? unmarked else { continue }
       do { try FileManager.default.removeItem(at: copy) } catch {
         logger.error("Couldn't delete a compiled copy: \(error.localizedDescription, privacy: .private)")
+        removedAll = false
       }
     }
+    return removedAll
   }
 
   /// Only real folders two levels under `root`, so a symbolic link can't lead a delete outside.

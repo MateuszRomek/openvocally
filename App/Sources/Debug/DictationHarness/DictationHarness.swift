@@ -16,8 +16,9 @@
   /// model on WAV fixtures instead of the microphone. A scenario that names a model loads that one
   /// without changing the active model, and skips the runs when it isn't installed. Each run
   /// presses the shortcut, holds it for the fixture's length and releases it; the paste is
-  /// recorded instead of posted. With `-pasteReceiver PID` the real paste runs instead and posts
-  /// its Cmd+V to that process alone, so focus never moves. With `-pasteMode session` the
+  /// recorded instead of posted. A run with `cancel` is cancelled in that stage. With
+  /// `-pasteReceiver PID` the real paste runs instead and posts its Cmd+V to that process
+  /// alone, so focus never moves. With `-pasteMode session` the
   /// shipping paste runs: Accessibility and focus checks, then a Cmd+V to the session event tap,
   /// which lands in the frontmost app. Use it only inside a VM. One JSON line per run and a summary
   /// line go to PATH, then the app quits. The hotkeys never start, so no Accessibility grant is
@@ -51,8 +52,10 @@
     private static var output: [String] = []
     private static var feedbackMs: Double?
     private static var shownSession: SessionID?
-    private static var terminal: CheckedContinuation<DictationPhase?, Never>?
-    private static var terminalID = 0
+    private static var phasesSincePress: [DictationPhase] = []
+    private static var waiter: Waiter?
+    private static var waiterID = 0
+    private static var onTranscribing: (() -> Void)?
     /// The paster whose restore the run waits for, so the app never quits while the target
     /// may still read the paste.
     private static var paster: Paster?
@@ -64,6 +67,11 @@
       let history: History
       let feedback: DictationFeedback
       let capture: AudioCapture
+    }
+
+    private struct Waiter {
+      let isDone: (DictationPhase) -> Bool
+      let continuation: CheckedContinuation<DictationPhase?, Never>
     }
 
     private enum Outcome {
@@ -146,6 +154,7 @@
       let screenshots = HarnessScreenshots(pipeline: pipeline, pill: feedback.pill)
       let updates = Task {
         for await update in pipeline.updates {
+          if update.phase == .transcribing { onTranscribing?() }
           screenshots?.observe(update)
           feedback.show(update)
           observe(update)
@@ -157,16 +166,20 @@
         updates.cancel()
       }
 
-      for (index, run) in scenario.runs.enumerated() {
+      for run in scenario.runs {
         let samples = fixtures[run.fixture] ?? []
         fixture.load(samples)
         feedbackMs = nil
-        _ = recorder.take()
         let (down, up): (DictationCommand, DictationCommand) =
           run.mode == .pushToTalk ? (.pushToTalkStart, .pushToTalkStop) : (.toggle, .toggle)
         var presser: Task<HostTime, Never>?
         let length = Duration.seconds(Double(samples.count) / FixtureCapture.sampleRate)
-        let phase = await untilTerminal(within: length + runWait) {
+        if let stage = run.cancel {
+          await playCancelled(
+            run, in: stage, length: length, down: down, up: up, keys: keys, recorder: recorder)
+          continue
+        }
+        let phase = await wait(until: isTerminal, within: length + runWait) {
           presser = Task {
             keys.yield(StampedCommand(command: down, at: .now()))
             try? await Task.sleep(for: length)
@@ -176,13 +189,15 @@
           }
         }
         let releasedAt = await presser?.value
-        let paste = recorder.take()
+        let pastes = recorder.take()
+        let paste = pastes.last
         let text = paste?.text ?? ""
         let rate = run.expected.map { WordErrorRate.rate(reference: $0, hypothesis: text) }
         let result = DictationRunResult(
-          run: index + 1, fixture: URL(filePath: run.fixture).lastPathComponent, mode: run.mode.rawValue,
-          text: text, expected: run.expected, wordErrorRate: rate,
+          run: results.count + 1, fixture: URL(filePath: run.fixture).lastPathComponent,
+          mode: run.mode.rawValue, text: text, expected: run.expected, wordErrorRate: rate,
           match: !text.isEmpty && (rate.map { $0 <= scenario.maxWordErrorRate } ?? true),
+          pastes: pastes.count,
           lb01Ms: feedbackMs,
           lb02Ms: paste.flatMap { paste in releasedAt.map { paste.at.milliseconds(since: $0) } },
           failure: phase.flatMap(failure(of:)) ?? (phase == nil ? "timed out" : nil))
@@ -197,6 +212,40 @@
         try? await Task.sleep(for: gap)
       }
       return (model, .played)
+    }
+
+    private static func playCancelled(
+      _ run: DictationScenario.Run, in stage: DictationScenario.CancelStage, length: Duration,
+      down: DictationCommand, up: DictationCommand, keys: AsyncStream<StampedCommand>.Continuation,
+      recorder: PasteRecorder
+    ) async {
+      let press = { (command: DictationCommand) in
+        _ = keys.yield(StampedCommand(command: command, at: .now()))
+      }
+      _ = await wait(until: isIdle, within: length + runWait) {
+        Task {
+          press(down)
+          switch stage {
+          case .recording:
+            try? await Task.sleep(for: length / 2)
+            press(.cancel)
+            if run.mode == .pushToTalk { press(.pushToTalkStop) }
+          case .transcribing:
+            onTranscribing = { press(.cancel) }
+            try? await Task.sleep(for: length)
+            press(up)
+          }
+        }
+      }
+      onTranscribing = nil
+      try? await Task.sleep(for: gap)
+      let latePastes = recorder.take()
+      append(
+        CancelledRunResult(
+          cancelled: stage, fixture: URL(filePath: run.fixture).lastPathComponent, mode: run.mode.rawValue,
+          phases: phasesSincePress.map { String(String(describing: $0).prefix { $0 != "(" }) },
+          pastes: latePastes.count,
+          failure: phasesSincePress.lazy.compactMap(failure(of:)).first))
     }
 
     /// Deletes capture files before paste-last: drop-one the first by name, drop-all every one.
@@ -224,27 +273,36 @@
         shownSession = update.session
         feedbackMs = HostTime.now().milliseconds(since: pressedAt)
       }
-      switch update.phase {
-      case .complete, .failed:
-        let waiter = terminal
-        terminal = nil
-        waiter?.resume(returning: update.phase)
-      default: break
+      phasesSincePress.append(update.phase)
+      if let waiter, waiter.isDone(update.phase) {
+        self.waiter = nil
+        waiter.continuation.resume(returning: update.phase)
       }
     }
 
-    /// Runs `trigger` and waits for the session to complete or fail, or nil after `wait`.
-    private static func untilTerminal(within wait: Duration, _ trigger: () -> Void) async -> DictationPhase? {
-      terminalID += 1
-      let id = terminalID
+    private static func isIdle(_ phase: DictationPhase) -> Bool { phase == .idle }
+
+    private static func isTerminal(_ phase: DictationPhase) -> Bool {
+      switch phase {
+      case .complete, .failed: true
+      default: false
+      }
+    }
+
+    private static func wait(
+      until isDone: @escaping (DictationPhase) -> Bool, within limit: Duration, _ trigger: () -> Void
+    ) async -> DictationPhase? {
+      waiterID += 1
+      let id = waiterID
+      phasesSincePress = []
       return await withCheckedContinuation { continuation in
-        terminal = continuation
+        waiter = Waiter(isDone: isDone, continuation: continuation)
         trigger()
         Task {
-          try? await Task.sleep(for: wait)
-          guard terminalID == id, let waiter = terminal else { return }
-          terminal = nil
-          waiter.resume(returning: nil)
+          try? await Task.sleep(for: limit)
+          guard waiterID == id, let waiter else { return }
+          self.waiter = nil
+          waiter.continuation.resume(returning: nil)
         }
       }
     }

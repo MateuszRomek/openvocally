@@ -26,10 +26,18 @@ public struct CohereTranscriber: Sendable {
   struct Build {
     let model: CohereAsrConfig.Model
     let decoder: CoherePipeline.DecoderVariant
-    let decoderUnits: MLComputeUnits
     let ping: Ping
     let folder: String
-    let files: Set<String>
+    let decoderFile: String
+
+    var files: Set<String> {
+      [
+        ModelNames.CohereTranscribe.encoderV3CompiledFile,
+        ModelNames.CohereTranscribe.crossKVCompiledFile,
+        decoderFile,
+        ModelNames.CohereTranscribe.vocab,
+      ]
+    }
   }
 
   static func build(of variant: CohereVariant) -> Build {
@@ -37,32 +45,17 @@ public struct CohereTranscriber: Sendable {
     case .nano:
       Build(
         model: .transcribe2Nano, decoder: .v5Int8,
-        // The decoder runs one small step per token. On an M1 Pro `pl-short` took 305 ms from
-        // release to text on the CPU and 333 ms on the Neural Engine.
-        decoderUnits: .cpuOnly,
         ping: .silence,
         folder: "q8",
-        files: [
-          ModelNames.CohereTranscribe.encoderV3CompiledFile,
-          ModelNames.CohereTranscribe.crossKVCompiledFile,
-          ModelNames.CohereTranscribe.decoderCacheExternalV5Int8CompiledFile,
-          ModelNames.CohereTranscribe.vocab,
-        ])
+        decoderFile: ModelNames.CohereTranscribe.decoderCacheExternalV5Int8CompiledFile)
     case .full:
       Build(
         model: .transcribe2, decoder: .v5,
-        // `pl-short` took 1059 ms with the decoder on the CPU and 1491 ms on the Neural Engine.
-        decoderUnits: .cpuOnly,
         // The Neural Engine of an M1 Pro can't run this encoder, so Core ML runs it on the CPU,
         // which has no clock to keep up. A pass takes a second and slowed the release it met.
         ping: .files,
         folder: "f16",
-        files: [
-          ModelNames.CohereTranscribe.encoderV3CompiledFile,
-          ModelNames.CohereTranscribe.crossKVCompiledFile,
-          ModelNames.CohereTranscribe.decoderCacheExternalV5CompiledFile,
-          ModelNames.CohereTranscribe.vocab,
-        ])
+        decoderFile: ModelNames.CohereTranscribe.decoderCacheExternalV5CompiledFile)
     }
   }
 
@@ -72,6 +65,8 @@ public struct CohereTranscriber: Sendable {
   public static func load(_ variant: CohereVariant, modelDirectory: URL) async throws(TranscriptionError)
     -> CohereTranscriber
   {
+    // FluidAudio can log transcript text.
+    AppLogger.minimumLevel = .warning
     let build = build(of: variant)
     let folder = modelDirectory.appending(path: build.folder, directoryHint: .isDirectory)
     // FluidAudio falls back to an older encoder when the pinned one is missing.
@@ -80,9 +75,12 @@ public struct CohereTranscriber: Sendable {
     }
     guard installed else { throw .modelNotInstalled }
     do {
+      // The decoder runs one small step per token, which is faster on the CPU. On an M1 Pro
+      // `pl-short` took 305 ms from release to text for Nano and 1059 ms for the full model,
+      // against 333 and 1491 ms on the Neural Engine.
       let models = try await CoherePipeline.loadModels(
         encoderDir: folder, decoderDir: folder, vocabDir: folder, model: build.model,
-        decoderVariant: build.decoder, decoderComputeUnits: build.decoderUnits, wordTimestamps: false)
+        decoderVariant: build.decoder, decoderComputeUnits: .cpuOnly, wordTimestamps: false)
       try Task.checkCancellation()
       return CohereTranscriber(models: models, ping: build.ping)
     } catch {

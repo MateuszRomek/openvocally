@@ -25,6 +25,14 @@ public struct ModelFolder: Sendable {
     manifests(model)
   }
 
+  /// Free disk space an install needs. On the first load Core ML writes a compiled copy, about as
+  /// large as the files for Cohere Transcribe 2.0 (4.25 GB for 4.26 GB). The copies of the other
+  /// Core ML models in the app's cache are smaller, so they get some room to spare.
+  func requiredSpace(for model: HostedModel) -> Int64 {
+    let files = manifest(of: model).totalBytes
+    return model.engine.hasCompiledCopy ? 2 * files : files
+  }
+
   /// Keyed by bundle ID so Debug and Release keep separate models.
   public static func `default`(bundleIdentifier: String) -> ModelFolder {
     ModelFolder(
@@ -60,11 +68,16 @@ public struct ModelFolder: Sendable {
   }
 
   public func delete(_ model: HostedModel) throws {
-    defer {
-      let others = ModelID.hosted.filter { $0 != model && isInstalled($0) }
-      compiled?.delete(keeping: Set(others.map(\.rawValue)))
-    }
-    try FileManager.default.removeItem(at: location(of: model))
+    let removeFiles = { try FileManager.default.removeItem(at: location(of: model)) }
+    guard let compiled else { return try removeFiles() }
+    try compiled.delete(
+      keeping: { Set(ModelID.hosted.filter { $0 != model && isInstalled($0) }.map(\.rawValue)) },
+      removingFiles: removeFiles)
+  }
+
+  package func finishInterruptedDelete() {
+    guard let compiled, compiled.hasInterruptedDelete else { return }
+    compiled.removeCopies(keeping: Set(ModelID.hosted.filter(isInstalled).map(\.rawValue)))
   }
 
   /// Runs `load` for `model` and marks the copies Core ML compiles during it, so a delete of

@@ -23,8 +23,6 @@ public struct ModelState: Equatable, Sendable {
   public let files: URL?
   /// The bytes OpenVocally downloads. Nil for a model macOS installs.
   public let downloadSize: Int64?
-  /// The free disk space a download needs. Nil for a model macOS installs.
-  public let requiredSpace: Int64?
   public let canRemove: Bool
   public let languageCount: Int
   public let recovery: Recovery
@@ -143,7 +141,7 @@ public enum RemoveError: Error, Equatable, Sendable {
       return ModelState(
         id: model, readiness: readiness, isOnDisk: entry.presence == .present, isActive: isActive,
         failure: entry.failure, language: nil, files: provisioner.folder.location(of: hosted),
-        downloadSize: provisioner.downloadSize(hosted), requiredSpace: provisioner.requiredSpace(hosted),
+        downloadSize: provisioner.downloadSize(hosted),
         canRemove: entry.isReady && (!isActive || replacement(for: model) != nil),
         languageCount: hosted.engine.languageCount, recovery: .downloadAgain, installBlocker: blocker)
     case .system:
@@ -153,13 +151,14 @@ public enum RemoveError: Error, Equatable, Sendable {
       return ModelState(
         id: model, readiness: readiness, isOnDisk: entry.presence == .present, isActive: isActive,
         failure: entry.failure, language: language, files: nil, downloadSize: nil,
-        requiredSpace: nil, canRemove: false,
+        canRemove: false,
         languageCount: entry.languages.count, recovery: .tryAgain, installBlocker: blocker)
     }
   }
 
-  /// Sweeps old downloads, checks what is installed and loads the active model. A hosted active
-  /// model needs nothing from macOS, so it loads before the speech assets answer.
+  /// Cleans up what an earlier quit interrupted, checks what is installed and loads the active
+  /// model. A hosted active model needs nothing from macOS, so it loads before the speech assets
+  /// answer.
   public func start() async {
     guard !started else { return }
     started = true
@@ -168,7 +167,7 @@ public enum RemoveError: Error, Equatable, Sendable {
     stateTask = Task { [weak self] in
       for await state in transcription.states { self?.runtime = state }
     }
-    await provisioner.sweepStaleDownloads()
+    await provisioner.cleanUpAfterQuit()
     await check(
       offered.compactMap { model in
         guard let resolved = states[model].resolved, case .hosted = resolved else { return nil }

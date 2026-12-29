@@ -7,6 +7,7 @@ Usage: scripts/latency/dictation-harness.sh [--runs N] [--fixture ID] [--mode pt
                                            [--paste recorder|receiver] [--screenshots N]
                                            [--paste-last all|drop-one|drop-all]
                                            [--video CAP] [--videos N] [--whole-display]
+                                           [--cancel recording|transcribing]
 
 Proves the real dictation pipeline, overlay and speech model without a human, a microphone,
 Accessibility or a real paste. Builds the Debug app and launches it with -dictationHarness:
@@ -53,6 +54,10 @@ the fixture's reference. The overlay shows briefly on screen; no key event is po
   --videos   with --video: record N videos (1 to 5, default 1) one after another in each run;
              each but the last stops after two seconds. Without --fixture, more than one
              video, or a video with screenshots, plays en-long: en-short ends before them.
+  --cancel   before the runs, play one more dictation and send it the command the cancel shortcut
+             sends, halfway through the fixture or once it transcribes. It must paste nothing, end
+             as aborted, which shows no error, and go back to idle; the runs after it prove the
+             next dictation works. It is not one of --runs and has no latency numbers.
   TIMEOUT    seconds to wait for the app to finish (default 300)
 
 The app writes history to a scratch data folder under TMPDIR, never the real one, and reads
@@ -60,9 +65,13 @@ the installed models. Evidence (scenario, results.jsonl, latency.txt) stays in
 .build/dictation-harness/<timestamp>/, in one folder per model with --model. The summary prints
 one row per model: the median and max of LB-01, LB-02 and the word error rate.
 
-Exits non-zero when a run has no text, its word error rate is over 0.1 (one wrong word in
-ten; the 17-word en-short sentence allows one substitution), or the LB-01 or LB-02 count in
-the unified log differs from the run count.
+LB-01 and LB-02 come from results.jsonl, where the app writes them for each run. The unified log
+adds only the stages and the CAP marks. It keeps signposts in memory for a few minutes, so a long
+launch loses the first ones; latency.txt then says how many runs its stages cover.
+
+Exits non-zero when a run is missing, has no text or no LB-01 or LB-02, pasted other than once, or
+its word error rate is over 0.1 (one wrong word in ten; the 17-word en-short sentence allows one
+substitution).
 EOF
 }
 
@@ -76,6 +85,7 @@ video=""
 videos=1
 paste_last=""
 whole_display=""
+cancel=""
 while (($# > 0)); do
   case "$1" in
     --help | -h)
@@ -86,7 +96,7 @@ while (($# > 0)); do
       whole_display=1
       shift
       ;;
-    --runs | --fixture | --mode | --model | --paste | --screenshots | --video | --videos | --paste-last)
+    --runs | --fixture | --mode | --model | --paste | --screenshots | --video | --videos | --paste-last | --cancel)
       (($# >= 2)) || {
         echo "Missing value for $1" >&2
         exit 64
@@ -101,6 +111,7 @@ while (($# > 0)); do
         --paste-last) paste_last="$2" ;;
         --video) video="$2" ;;
         --videos) videos="$2" ;;
+        --cancel) cancel="$2" ;;
       esac
       shift 2
       ;;
@@ -154,6 +165,16 @@ if [[ -n "$paste_last" ]]; then
     exit 64
   fi
 fi
+if [[ -n "$cancel" ]]; then
+  [[ "$cancel" =~ ^(recording|transcribing)$ ]] || {
+    echo "--cancel must be recording or transcribing." >&2
+    exit 64
+  }
+  if ((screenshots > 0)) || [[ -n "$video" ]]; then
+    echo "--cancel does not combine with --screenshots or --video: their checks count every dictation." >&2
+    exit 64
+  fi
+fi
 case "$paste" in
   recorder | receiver) ;;
   *)
@@ -192,7 +213,7 @@ esac
 if [[ "${DEBUG_APP_LOCK_HELD:-}" != 1 ]]; then
   exec scripts/with-debug-app.sh scripts/latency/dictation-harness.sh --runs "$runs" --fixture "$fixture_id" \
     --mode "$mode" --paste "$paste" --screenshots "$screenshots" ${video:+--video "$video" --videos "$videos"} ${model:+--model "$model"} \
-    ${paste_last:+--paste-last "$paste_last"} ${whole_display:+--whole-display}
+    ${paste_last:+--paste-last "$paste_last"} ${whole_display:+--whole-display} ${cancel:+--cancel "$cancel"}
 fi
 
 row="$(awk -F'\t' -v id="$fixture_id" 'NR > 1 && $1 == id' scripts/fixtures/fixtures.tsv)"
@@ -256,13 +277,14 @@ play() {
   echo "== ${id:-active model}"
   python3 -I -c '
 import json, sys
-runs, fixture, mode, expected, model = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
+runs, fixture, mode, expected, model, cancel = int(sys.argv[1]), *sys.argv[2:]
 run = {"fixture": fixture, "mode": mode, "expected": expected}
-scenario = {"maxWordErrorRate": 0.1, "runs": [run] * runs}
+cancelled = [{"fixture": fixture, "mode": mode, "cancel": cancel}] if cancel else []
+scenario = {"maxWordErrorRate": 0.1, "runs": cancelled + [run] * runs}
 if model:
     scenario["model"] = model
 json.dump(scenario, sys.stdout, ensure_ascii=False)
-' "$runs" "$fixture" "$app_mode" "$expected" "$id" >"$scenario"
+' "$runs" "$fixture" "$app_mode" "$expected" "$id" "$cancel" >"$scenario"
   cp "$scenario" "$evidence/"
 
   start="$(date '+%Y-%m-%d %H:%M:%S')"
@@ -340,27 +362,7 @@ json.dump(scenario, sys.stdout, ensure_ascii=False)
   fi
 
   echo "Results: $evidence/results.jsonl"
-  python3 -I -c '
-import json, sys
-lines = [json.loads(line) for line in open(sys.argv[1], encoding="utf-8") if line.strip()]
-runs = [line for line in lines if "run" in line]
-summary = lines[-1]
-ok = True
-for run in runs:
-    wer = run.get("wordErrorRate")
-    print("run %s: match=%s wer=%s lb01=%s lb02=%s failure=%s text=%r" % (
-        run["run"], run["match"], wer if wer is None else round(wer, 3), run.get("lb01Ms"),
-        run.get("lb02Ms"), run.get("failure"), run["text"]))
-    if not run["text"] or not run["match"]:
-        ok = False
-if summary.get("failure"):
-    print("harness failure: %s" % summary["failure"])
-    ok = False
-if len(runs) != int(sys.argv[2]):
-    print("%d runs reported, %s expected" % (len(runs), sys.argv[2]))
-    ok = False
-sys.exit(0 if ok else 1)
-' "$results" "$runs" || status=1
+  scripts/latency/dictation-results.py "$results" "$runs" ${cancel:+"$cancel"} || status=1
 
   if [[ -n "$receiver_pid" ]]; then
     cp "$received" "$evidence/received.jsonl"
@@ -421,15 +423,8 @@ sys.exit(0 if ok and (not paste_last or last_ok) else 1)
     cp "$scratch/data/Captures/"*.png "$scratch/data/Captures/"*.mp4 "$evidence/" 2>/dev/null || true
     cp "$scratch/overlay/"*.png "$evidence/" 2>/dev/null || true
   fi
-  scripts/latency/dictation-latency.sh --start "$start" --end "$end" --runs "$runs" --pid "$pid" | tee "$latency" || status=1
-  local mark n
-  for mark in LB-01 LB-02; do
-    n="$(awk -v m="$mark" '$1 == m { print $2; exit }' "$latency")"
-    if [[ "$n" != "$runs" ]]; then
-      echo "$mark: $n signposts, $runs expected." >&2
-      status=1
-    fi
-  done
+  scripts/latency/dictation-latency.sh --start "$start" --end "$end" --runs "$runs" --pid "$pid" \
+    --results "$results" | tee "$latency" || status=1
   python3 -I -c '
 import json, statistics, sys
 marks = {}

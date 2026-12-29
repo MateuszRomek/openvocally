@@ -31,6 +31,7 @@ Each feature file starts with an H1 title and one paragraph on the user-visible 
 - [Dictation](./dictation.md) covers hold and toggle dictation from press to pasted text, the latency budgets and the history save.
 - [Overlay](./overlay.md) covers the dictation pill over full-screen apps.
 - [Dictation pill](./pill.md) covers the pill's panel: every scene, appearance and Reduce Motion, on every display.
+- [Models](./models.md) covers the Models screen: download, cancel, Use and delete.
 - [Transcripts](./transcripts.md) covers Home and Transcripts on a large history: open, scroll, select, sidebar and minimum width.
 - [Onboarding](./onboarding.md) covers each first-run step.
 - [Design Gallery](./design-gallery.md) covers the design tokens and components in light, dark and Increase Contrast.

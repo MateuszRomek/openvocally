@@ -35,13 +35,6 @@ public struct ModelManifest: Sendable, Hashable {
 
   public var totalBytes: Int64 { files.reduce(0) { $0 + $1.size } }
 
-  /// Free disk space an install needs. On the first load Core ML writes a compiled copy, about as
-  /// large as the files for Cohere Transcribe 2.0 (4.25 GB for 4.26 GB). The copies of the other
-  /// Core ML models in the app's cache are smaller, so they get some room to spare.
-  public func requiredSpace(for engine: HostedEngine) -> Int64 {
-    engine.hasCompiledCopy ? 2 * totalBytes : totalBytes
-  }
-
   func remoteURL(for file: ModelFile) -> URL {
     guard let base = URL(string: "https://huggingface.co/\(repository)/resolve/\(revision)/") else {
       preconditionFailure("The manifest for \(repository) has an invalid repository name")

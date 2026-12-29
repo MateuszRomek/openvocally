@@ -5,17 +5,23 @@
   /// The runs a dictation harness plays, read from the JSON file `-dictationHarness` names:
   /// `{"maxWordErrorRate": 0.1, "model": "large-v3-turbo", "runs": [{"fixture": "/abs/en-short.wav",
   /// "mode": "pushToTalk", "expected": "Please move…"}]}`. Without `model` the runs use the active
-  /// model.
+  /// model. A run with `"cancel": "recording"` or `"transcribing"` is cancelled in that stage.
   struct DictationScenario: Decodable, Equatable {
     enum Mode: String, Decodable {
       case pushToTalk
       case toggle
     }
 
+    enum CancelStage: String, Codable {
+      case recording
+      case transcribing
+    }
+
     struct Run: Decodable, Equatable {
       let fixture: String
       let mode: Mode
       let expected: String?
+      let cancel: CancelStage?
     }
 
     let runs: [Run]

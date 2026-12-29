@@ -11,7 +11,7 @@
       let at: HostTime
     }
 
-    private let last = Mutex<Paste?>(nil)
+    private let pastes = Mutex<[Paste]>([])
 
     func paste(_ transcript: Transcript) -> PasteOutcome {
       let now = HostTime.now()
@@ -21,14 +21,13 @@
 
     /// Keeps a paste that really ran, with the moment its Cmd+V was posted.
     func record(_ text: String, at: HostTime) {
-      last.withLock { $0 = Paste(text: text, at: at) }
+      pastes.withLock { $0.append(Paste(text: text, at: at)) }
     }
 
-    /// The paste since the last call, if any.
-    func take() -> Paste? {
-      last.withLock { last in
-        defer { last = nil }
-        return last
+    func take() -> [Paste] {
+      pastes.withLock { pastes in
+        defer { pastes = [] }
+        return pastes
       }
     }
   }

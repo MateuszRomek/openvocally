@@ -30,6 +30,8 @@ public struct ParakeetTranscriber: Sendable {
   public static func load(_ variant: ParakeetVariant, modelDirectory: URL) async throws(TranscriptionError)
     -> ParakeetTranscriber
   {
+    // FluidAudio can log transcript text.
+    AppLogger.minimumLevel = .warning
     let (version, repo) = fluidAudioModel(variant)
     let repository = modelDirectory.appending(path: repo.folderName, directoryHint: .isDirectory)
     // loadLocal opens the components before it checks that the last one exists, so a missing

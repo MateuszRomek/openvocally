@@ -65,7 +65,7 @@ Every script writes its proof under `.build`, and the proof outlives cleanup:
 
 | Script | Evidence |
 | --- | --- |
-| `dictation-harness.sh` | `.build/dictation-harness/<timestamp>/` (one folder per model with `--model`) with `scenario.json`, `results.jsonl` (text, word error rate and timings per run) and `latency.txt` (LB-01 and LB-02 from the unified log) |
+| `dictation-harness.sh` | `.build/dictation-harness/<timestamp>/` (one folder per model with `--model`) with `scenario.json`, `results.jsonl` (text, word error rate, LB-01 and LB-02 per run) and `latency.txt` (their median, p95 and max, and the stages from the unified log) |
 | `gallery-shots.sh` | `.build/design-gallery/<section>.png` |
 | `onboarding/shots.sh` | `.build/onboarding-shots/<step>.png` |
 | `transcripts-latency.sh` | `.build/transcripts-latency/` |
@@ -81,7 +81,7 @@ Proof standards:
 
 - Exercise the real path. The dictation harness replaces only the three boundaries a script cannot reach: the microphone (a WAV fixture), the key press (a scripted press and release) and the paste (recorded, never posted). The pipeline, the model, the overlay and the history save are the real ones.
 - Open every PNG you cite and say what it shows. A blank or wrong window passes a lazy check.
-- Check side effects, not only the screen. For dictation, read `results.jsonl` for the text and `latency.txt` for the signpost counts.
+- Check side effects, not only the screen. For dictation, read `results.jsonl` for the text and `latency.txt` for LB-01 and LB-02.
 - The harness writes history to a scratch `-dataFolder` under `TMPDIR`. The real database at `~/Library/Application Support/com.openvocally.app.debug/openvocally.sqlite` must not change. If your change touches storage, compare its modification time before and after.
 - Never log or paste transcript text from the user's own data. Fixture text is fine.
 

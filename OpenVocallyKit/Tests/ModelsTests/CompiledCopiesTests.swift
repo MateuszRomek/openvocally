@@ -163,6 +163,80 @@ struct CompiledCopiesTests {
     #expect(CompiledCopies.owner(of: outside) == nil)
   }
 
+  func relaunchAfterQuit(loading model: HostedModel, _ work: () throws -> Void) throws -> ModelFolder {
+    let compiled = try #require(folder.compiled)
+    compiled.loadBegan(model)
+    try work()
+    return ModelFolder(root: folder.root, compiled: CompiledCopies(root: compiled.root)) {
+      Fixture.manifest($0)
+    }
+  }
+
+  @Test func `a launch finishes a delete that the app quit during the load of`() async throws {
+    defer { cleanUp() }
+    try Fixture.install(.cohereFull, in: folder)
+    try Fixture.install(.parakeetV3, in: folder)
+    try await folder.compiling(.parakeetV3) { try compile("parakeet") }
+    let relaunched = try relaunchAfterQuit(loading: .cohereFull) {
+      try compile("encoder")
+      try folder.delete(.cohereFull)
+      try compile("after the delete")
+    }
+
+    relaunched.finishInterruptedDelete()
+    #expect(copies == ["parakeet"])
+
+    try compile("from a later load the app quit in")
+    relaunched.finishInterruptedDelete()
+    #expect(copies == ["parakeet", "from a later load the app quit in"])
+  }
+
+  @Test func `a launch finishes a delete that stopped after the files were gone`() async throws {
+    defer { cleanUp() }
+    try Fixture.install(.cohereFull, in: folder)
+    try await folder.compiling(.cohereFull) { try compile("encoder") }
+    let compiled = try #require(folder.compiled)
+    try compiled.delete(
+      keeping: { [] },
+      removingFiles: {
+        try FileManager.default.removeItem(at: folder.location(of: .cohereFull))
+        #expect(copies == ["encoder"])
+        folder.finishInterruptedDelete()
+        #expect(copies.isEmpty)
+      })
+  }
+
+  @Test func `a copy that couldn't be deleted goes at a later launch`() throws {
+    defer { cleanUp() }
+    try Fixture.install(.cohereFull, in: folder)
+    try compile("encoder")
+    let build = base.appending(path: "cache/26B131").path
+    try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: build)
+    try folder.delete(.cohereFull)
+    #expect(copies == ["encoder"])
+
+    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: build)
+    folder.finishInterruptedDelete()
+
+    #expect(copies.isEmpty)
+  }
+
+  @Test func `a launch keeps every copy when no delete was interrupted`() async throws {
+    defer { cleanUp() }
+    try Fixture.install(.cohereFull, in: folder)
+    try Fixture.install(.parakeetV3, in: folder)
+    try compile("from an older version")
+    try await folder.compiling(.parakeetV3) {
+      try compile("parakeet")
+      try folder.delete(.cohereFull)
+    }
+    try compile("half written")
+
+    folder.finishInterruptedDelete()
+
+    #expect(copies == ["parakeet", "half written"])
+  }
+
   @Test func `a missing cache doesn't fail a delete`() throws {
     defer { cleanUp() }
     try Fixture.install(.parakeetV3, in: folder)

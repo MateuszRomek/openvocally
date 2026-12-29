@@ -9,17 +9,13 @@ let package = Package(
   name: "model-bench",
   platforms: [.macOS(.v26)],
   products: [.executable(name: "model-bench", targets: ["model-bench"])],
-  dependencies: [
-    .package(path: "../../../OpenVocallyKit"),
-    .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.18.8"),
-  ],
+  dependencies: [.package(path: "../../../OpenVocallyKit")],
   targets: [
     .executableTarget(
       name: "model-bench",
       dependencies: [
         .product(name: "Models", package: "OpenVocallyKit"),
         .product(name: "Transcription", package: "OpenVocallyKit"),
-        .product(name: "FluidAudio", package: "FluidAudio"),
       ],
       swiftSettings: strict
     ),

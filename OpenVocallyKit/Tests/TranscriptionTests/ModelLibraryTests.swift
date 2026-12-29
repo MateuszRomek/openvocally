@@ -53,7 +53,7 @@ import Testing
 
   @Test func `a failed download is kept for the retry message and a cancel is not`() async throws {
     defer { try? FileManager.default.removeItem(at: folder.root) }
-    let library = library(fetcher: FakeFetcher(failure: .offline))
+    let library = library(fetcher: FakeFetcher(failure: DownloadError.offline))
     await library.start()
     library.install(.parakeetV3)
     await eventually { !library.isInstalling }
@@ -118,6 +118,35 @@ import Testing
     try await library.remove(.whisperTurbo)
     #expect(library.installedModels == [.parakeetV3])
     #expect(!FileManager.default.fileExists(atPath: folder.location(of: .whisperTurbo).path))
+  }
+
+  @Test func `a launch finishes an interrupted delete before it loads a model`() async throws {
+    let base = folder.root
+    defer { try? FileManager.default.removeItem(at: base) }
+    let cache = base.appending(path: "cache")
+    let copy = cache.appending(path: "26B131/encoder")
+    let folder = ModelFolder(root: base.appending(path: "models"), compiled: CompiledCopies(root: cache)) {
+      Fixture.manifest($0)
+    }
+    try Fixture.install(.cohereFull, in: folder)
+    try Fixture.install(.parakeetV3, in: folder)
+    try FileManager.default.createDirectory(at: copy, withIntermediateDirectories: true)
+    let quit = CompiledCopies(root: cache)
+    quit.loadBegan(.cohereFull)
+    try ModelFolder(root: folder.root, compiled: quit) { Fixture.manifest($0) }.delete(.cohereFull)
+
+    let copyAtLoad = Mutex<Bool?>(nil)
+    let runtime = TranscriptionRuntime(load: { (_) throws(TranscriptionError) in
+      copyAtLoad.withLock { $0 = FileManager.default.fileExists(atPath: copy.path) }
+      throw .cancelled
+    })
+    let library = ModelLibrary(
+      provisioner: Provisioner(folder: folder, fetcher: FakeFetcher(), system: NoSystemModels()),
+      runtime: runtime, preferences: ModelPreferences(defaults: defaults))
+    await library.start()
+    _ = await runtime.settled()
+
+    #expect(copyAtLoad.withLock { $0 } == false)
   }
 
   @Test func `the saved model is read back and an unknown one falls back`() {
