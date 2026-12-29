@@ -53,7 +53,7 @@ import Testing
 
   @Test func `a failed download is kept for the retry message and a cancel is not`() async throws {
     defer { try? FileManager.default.removeItem(at: folder.root) }
-    let library = library(fetcher: FakeFetcher(failure: .offline))
+    let library = library(fetcher: FakeFetcher(failure: DownloadError.offline))
     await library.start()
     library.install(.parakeetV3)
     await eventually { !library.isInstalling }

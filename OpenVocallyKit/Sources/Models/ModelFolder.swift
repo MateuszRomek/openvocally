@@ -25,6 +25,14 @@ public struct ModelFolder: Sendable {
     manifests(model)
   }
 
+  /// Free disk space an install needs. On the first load Core ML writes a compiled copy, about as
+  /// large as the files for Cohere Transcribe 2.0 (4.25 GB for 4.26 GB). The copies of the other
+  /// Core ML models in the app's cache are smaller, so they get some room to spare.
+  func requiredSpace(for model: HostedModel) -> Int64 {
+    let files = manifest(of: model).totalBytes
+    return model.engine.hasCompiledCopy ? 2 * files : files
+  }
+
   /// Keyed by bundle ID so Debug and Release keep separate models.
   public static func `default`(bundleIdentifier: String) -> ModelFolder {
     ModelFolder(
