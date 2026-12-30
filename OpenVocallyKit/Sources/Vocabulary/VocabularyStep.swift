@@ -46,11 +46,11 @@ public actor VocabularyStep {
 
   /// What `heard` is to a dictation of its transcript.
   enum Effect {
-    /// The term alone already writes `heard`: "Github" as GitHub, or "wersela" as Vercela. As a taught
+    /// The term alone already writes `heard`: "Github" as GitHub, or "wersela" as Vercela. As a wrong
     /// spelling "wersela" would lose its ending.
     case isWritten
-    /// Each of the words is an ordinary one, and teaching them changes them, here and in sentences that
-    /// mean the word.
+    /// Each of the words is an ordinary one, and as a wrong spelling they change, here and in sentences
+    /// that mean the word.
     case changesOrdinaryWords
     case changesNoOrdinaryWord
   }
@@ -70,7 +70,7 @@ public actor VocabularyStep {
     {
       return .isWritten
     }
-    entries[position].soundsLike.append(heard)
+    entries[position].wrongSpellings.append(heard)
     let changes = await written != self.written(range, in: transcript, with: Vocabulary(entries: entries))
     guard changes else { return .changesNoOrdinaryWord }
     let isOrdinary = await dictionary.knowsEveryWord(of: heard, in: transcript, patience: Self.fixPatience)

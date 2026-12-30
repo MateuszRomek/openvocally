@@ -204,7 +204,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
 
   #if DEBUG
     private func add(_ word: DictationScenario.Word) {
-      vocabulary.store.teach(word.soundsLike ?? [], as: word.term)
+      vocabulary.store.add(word.term, wrongSpellings: word.soundsLike ?? [])
     }
   #endif
 

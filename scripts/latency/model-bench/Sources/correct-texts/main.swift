@@ -10,7 +10,7 @@ let usage = """
     scripts/vocabulary/report.py --before can score it. Prints the time per text.
 
     --in, --out          JSONL with a text per line, as report.py reads it; every other field is kept
-    --sounds-like        term to its spoken forms (default: <corpus>/sounds-like.json when it exists)
+    --sounds-like        term to its wrong spellings (default: <corpus>/sounds-like.json when it exists)
     --write-vocabulary   writes the app's vocabulary.json into a data folder instead
   """
 
@@ -49,7 +49,7 @@ func vocabulary(of corpus: URL, soundsLike file: URL?) throws -> Vocabulary {
   let soundsLike = try forms.map {
     try JSONDecoder().decode([String: [String]].self, from: Data(contentsOf: $0))
   }
-  return Vocabulary(entries: terms.map { .init(term: $0, soundsLike: soundsLike?[$0] ?? []) })
+  return Vocabulary(entries: terms.map { .init(term: $0, wrongSpellings: soundsLike?[$0] ?? []) })
 }
 
 func correct(_ input: URL, into output: URL, with vocabulary: Vocabulary) async throws {

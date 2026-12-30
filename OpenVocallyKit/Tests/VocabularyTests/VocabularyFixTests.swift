@@ -39,7 +39,7 @@ import VocabularyCore
     VocabularyFix((transcript as NSString).range(of: selected), in: transcript, for: bench.store)
   }
 
-  @Test func teachesTheNextDictation() async throws {
+  @Test func changesTheNextDictation() async throws {
     let bench = try await bench()
     defer { bench.remove() }
     let fix = try #require(fix("wersel", bench))
@@ -48,7 +48,7 @@ import VocabularyCore
     #expect(fix.changesOrdinaryWords == nil)
     #expect(bench.store.words.isEmpty)
     #expect(await fix.save() == "Vercel")
-    #expect(bench.store.words.map(\.entry) == [.init(term: "Vercel", soundsLike: ["wersel"])])
+    #expect(bench.store.words.map(\.entry) == [.init(term: "Vercel", wrongSpellings: ["wersel"])])
     #expect(try await bench.dictate("na wersel") == "na Vercel")
   }
 
@@ -65,12 +65,12 @@ import VocabularyCore
   }
 
   @Test func joinsAWordThatExists() async throws {
-    let bench = try await bench([.init(term: "Vercel", soundsLike: ["versel"])])
+    let bench = try await bench([.init(term: "Vercel", wrongSpellings: ["versel"])])
     defer { bench.remove() }
     let fix = try #require(fix("wersel", bench))
     fix.right = "vercel"
     #expect(await fix.save() == "Vercel")
-    #expect(bench.store.words.map(\.entry) == [.init(term: "Vercel", soundsLike: ["versel", "wersel"])])
+    #expect(bench.store.words.map(\.entry) == [.init(term: "Vercel", wrongSpellings: ["versel", "wersel"])])
   }
 
   @Test(arguments: [
@@ -89,7 +89,7 @@ import VocabularyCore
     #expect(fix.changesOrdinaryWords == right)
     #expect(bench.store.words.isEmpty)
     #expect(await fix.save() == right)
-    #expect(bench.store.words.map(\.entry) == [.init(term: right, soundsLike: [heard])])
+    #expect(bench.store.words.map(\.entry) == [.init(term: right, wrongSpellings: [heard])])
     #expect(
       try await bench.dictate(transcript) == transcript.replacingOccurrences(of: heard, with: right))
   }
@@ -166,7 +166,7 @@ import VocabularyCore
 
   @Test(arguments: [("wersela", "Vercela"), ("werselu", "Vercelu")])
   func addsTheWordAloneWhenThatAlreadyKeepsTheEnding(heard: String, written: String) async throws {
-    let bench = try await bench([.init(term: "Mm", soundsLike: [heard])])
+    let bench = try await bench([.init(term: "Mm", wrongSpellings: [heard])])
     defer { bench.remove() }
     let transcript = "Nie ma \(heard) dzisiaj."
     let fix = try #require(fix(heard, in: transcript, bench))
@@ -176,8 +176,8 @@ import VocabularyCore
     #expect(try await bench.dictate(transcript) == "Nie ma \(written) dzisiaj.")
   }
 
-  @Test func aTaughtWordAlreadyWritesItsEndings() async throws {
-    let entry = Vocabulary.Entry(term: "Cursor", soundsLike: ["kursor"])
+  @Test func aWrongSpellingAlreadyWritesItsEndings() async throws {
+    let entry = Vocabulary.Entry(term: "Cursor", wrongSpellings: ["kursor"])
     let bench = try await bench([entry])
     defer { bench.remove() }
     let transcript = "Nie ma kursora dzisiaj."
@@ -194,15 +194,15 @@ import VocabularyCore
   @Test(arguments: [["Wersel", "x y z"], ["wer sel", "x y z"]], ["Aa", "Bb", "Yy", "Zz"])
   func movesASpellingToTheLatestWord(spellings: [String], right: String) async throws {
     let bench = try await bench([
-      .init(term: "Bb"), .init(term: "Mm", soundsLike: spellings), .init(term: "Yy"),
+      .init(term: "Bb"), .init(term: "Mm", wrongSpellings: spellings), .init(term: "Yy"),
     ])
     defer { bench.remove() }
     let fix = try #require(fix("wersel", bench))
     fix.right = right
     #expect(await fix.save() == right)
     #expect(fix.owner == nil)
-    #expect(bench.store.word(named: "Mm")?.soundsLike == ["x y z"])
-    #expect(bench.store.word(named: right)?.soundsLike == ["wersel"])
+    #expect(bench.store.word(named: "Mm")?.wrongSpellings == ["x y z"])
+    #expect(bench.store.word(named: right)?.wrongSpellings == ["wersel"])
     #expect(try await bench.dictate("na wersel") == "na \(right)")
   }
 

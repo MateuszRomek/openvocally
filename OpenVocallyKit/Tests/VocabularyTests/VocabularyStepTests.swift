@@ -7,7 +7,7 @@ import VocabularyCore
 @testable import Vocabulary
 
 @Suite struct VocabularyStepTests {
-  private let vocabulary = Vocabulary(entries: [.init(term: "Vercel", soundsLike: ["wersel"])])
+  private let vocabulary = Vocabulary(entries: [.init(term: "Vercel", wrongSpellings: ["wersel"])])
 
   @Test func correctsATranscript() async throws {
     let step = VocabularyStep(dictionary: FakeDictionary(misheard: ["wersel"]), limit: .seconds(60))
@@ -58,7 +58,7 @@ private struct SlowDictionary: WordDictionary {
   ) async -> (String, Duration) {
     let step = VocabularyStep(dictionary: dictionary)
     await step.use(
-      Vocabulary(entries: (0..<terms).map { .init(term: "Vercel\($0)", soundsLike: ["wersel"]) }))
+      Vocabulary(entries: (0..<terms).map { .init(term: "Vercel\($0)", wrongSpellings: ["wersel"]) }))
     var corrected = ""
     let time = await ContinuousClock().measure { corrected = await step.corrected(text) }
     return (corrected, time)
@@ -94,7 +94,7 @@ private struct SlowDictionary: WordDictionary {
     defer { try? FileManager.default.removeItem(at: folder) }
     let file = VocabularyFile(folder: folder)
     let vocabulary = Vocabulary(entries: [
-      .init(term: "Cursor", soundsLike: ["kursor"]), .init(term: "Żabka"),
+      .init(term: "Cursor", wrongSpellings: ["kursor"]), .init(term: "Żabka"),
     ])
     try file.save(vocabulary)
     #expect(try file.load() == vocabulary)
@@ -106,6 +106,31 @@ private struct SlowDictionary: WordDictionary {
     #expect(try VocabularyFile(folder: folder).load() == Vocabulary(entries: [.init(term: "BLIK")]))
   }
 
+  @Test func keepsTheKeysOfAFileThatExists() throws {
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let json = """
+      {
+        "version" : 1,
+        "vocabulary" : {
+          "entries" : [
+            {
+              "soundsLike" : [
+                "kursor"
+              ],
+              "term" : "Cursor"
+            }
+          ]
+        }
+      }
+      """
+    try write(json)
+    let file = VocabularyFile(folder: folder)
+    let vocabulary = try file.load()
+    #expect(vocabulary == Vocabulary(entries: [.init(term: "Cursor", wrongSpellings: ["kursor"])]))
+    try file.save(vocabulary)
+    #expect(try String(contentsOf: file.url, encoding: .utf8) == json)
+  }
+
   @Test func ignoresAKeyItDoesNotKnow() throws {
     defer { try? FileManager.default.removeItem(at: folder) }
     try write(
@@ -113,7 +138,7 @@ private struct SlowDictionary: WordDictionary {
     )
     #expect(
       try VocabularyFile(folder: folder).load()
-        == Vocabulary(entries: [.init(term: "Cursor", soundsLike: ["kursor"])]))
+        == Vocabulary(entries: [.init(term: "Cursor", wrongSpellings: ["kursor"])]))
   }
 
   @Test(arguments: [
@@ -198,11 +223,12 @@ struct SystemDictionaryTests {
     ("Otwórz to w cloud code dzisiaj.", "Otwórz to w Claude Code dzisiaj."),
     ("We keep the cloud code here.", "We keep the Claude Code here."),
   ])
-  func alwaysReplacesATaughtSpelling(heard: String, written: String) async {
-    let taught = Vocabulary(entries: [
-      .init(term: "Tony", soundsLike: ["to nie"]), .init(term: "Claude Code", soundsLike: ["cloud code"]),
+  func alwaysReplacesAWrongSpelling(heard: String, written: String) async {
+    let vocabulary = Vocabulary(entries: [
+      .init(term: "Tony", wrongSpellings: ["to nie"]),
+      .init(term: "Claude Code", wrongSpellings: ["cloud code"]),
     ])
-    #expect(await dictate(heard, with: taught) == written)
+    #expect(await dictate(heard, with: vocabulary) == written)
   }
 
   @Test(arguments: [
@@ -227,7 +253,7 @@ struct SystemDictionaryTests {
     #expect(next == transcript.replacingOccurrences(of: heard, with: right))
   }
 
-  /// Terms that nobody taught another spelling.
+  /// Terms that have no wrong spellings.
   private static let own = Vocabulary(
     entries: ["ChangeSet", "Turborepo", "DatabaseSync", "SuperSprawa"].map { .init(term: $0) })
 

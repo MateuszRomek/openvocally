@@ -14,7 +14,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
     fileprivate(set) var entry: Vocabulary.Entry
 
     public var term: String { entry.term }
-    public var soundsLike: [String] { entry.soundsLike }
+    public var wrongSpellings: [String] { entry.wrongSpellings }
 
     fileprivate init(_ entry: Vocabulary.Entry) {
       id = UUID()
@@ -104,11 +104,11 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
 
   /// Adds the word `text`, which may exist already, with more wrong spellings. A spelling with no effect
   /// is left out. Nil when `text` has nothing to find a term by.
-  @discardableResult public func teach(_ spellings: [String] = [], as text: String) -> Word.ID? {
+  @discardableResult public func add(_ text: String, wrongSpellings: [String] = []) -> Word.ID? {
     guard state == .ready, let term = Self.term(text) else { return nil }
     let id = word(named: term)?.id ?? insert(Word(Vocabulary.Entry(term: term)))
-    if let index = index(of: id), !spellings.isEmpty {
-      setSpellings(words[index].soundsLike + spellings, at: index)
+    if let index = index(of: id), !wrongSpellings.isEmpty {
+      setWrongSpellings(words[index].wrongSpellings + wrongSpellings, at: index)
     }
     apply()
     return id
@@ -119,13 +119,13 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   @discardableResult func rename(_ id: Word.ID, to text: String) -> Word.ID? {
     guard let index = index(of: id), let term = Self.term(text) else { return nil }
     if let word = word(named: term), word.id != id {
-      let spellings = words.remove(at: index).soundsLike
-      spell(word.id, word.soundsLike + spellings)
+      let spellings = words.remove(at: index).wrongSpellings
+      setWrongSpellings(word.wrongSpellings + spellings, of: word.id)
       return word.id
     }
     guard words[index].term != term else { return id }
     words[index].entry.term = term
-    words[index].entry.soundsLike.removeAll { $0 == term }
+    words[index].entry.wrongSpellings.removeAll { $0 == term }
     forget(term, exceptIn: term)
     sort()
     apply()
@@ -134,13 +134,13 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
 
   /// Gives the word these wrong spellings and no others. Each leaves another word that has it. One with no
   /// effect is left out.
-  func spell(_ id: Word.ID, _ spellings: [String]) {
+  func setWrongSpellings(_ spellings: [String], of id: Word.ID) {
     guard let index = index(of: id) else { return }
-    setSpellings(spellings, at: index)
+    setWrongSpellings(spellings, at: index)
     apply()
   }
 
-  private func setSpellings(_ spellings: [String], at index: Int) {
+  private func setWrongSpellings(_ spellings: [String], at index: Int) {
     let term = words[index].term
     var entry = Vocabulary.Entry(term: term)
     for spelling in spellings.map(Self.oneLine) where refusal(of: spelling, for: term) == nil {
@@ -177,7 +177,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   public func restore(_ word: Word) {
     guard state == .ready else { return }
     if !words.contains(where: { $0.isNamed(word.term) }) { insert(word) }
-    teach(word.soundsLike, as: word.term)
+    add(word.term, wrongSpellings: word.wrongSpellings)
   }
 
   /// Keeps the unreadable file under another name and starts an empty vocabulary.
@@ -208,7 +208,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   }
 
   /// What the words heard would do as a wrong spelling of `term`.
-  struct Lesson {
+  struct Outcome {
     let term: String
     /// Another word that the words heard are themselves, so they can't be a wrong spelling.
     let owner: String?
@@ -217,7 +217,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
 
   /// Judges the words at `range` where they stand in `transcript`. Changes nothing. Nil when `right` has
   /// nothing to find a term by.
-  func lesson(_ range: Range<String.Index>, in transcript: String, as right: String) async -> Lesson? {
+  func outcome(of range: Range<String.Index>, in transcript: String, as right: String) async -> Outcome? {
     guard let right = Self.term(right) else { return nil }
     let heard = String(transcript[range])
     // The latest correction wins, so `heard` leaves another word that has it.
@@ -228,7 +228,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
     let owner = owner(of: heard, exceptFor: term)
     let effect = await step.effect(
       of: range, in: transcript, on: Vocabulary(entries: entries), at: position)
-    return Lesson(term: term, owner: owner, effect: effect)
+    return Outcome(term: term, owner: owner, effect: effect)
   }
 
   func word(named term: String) -> Word? {
@@ -309,17 +309,18 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
 extension Vocabulary.Entry {
   /// Adds a spelling that is neither the term nor known yet. "cursor" for Cursor is one.
   fileprivate func adding(_ spelling: String) -> Vocabulary.Entry {
-    guard spelling != term, !soundsLike.contains(where: { $0.lowercased() == spelling.lowercased() }) else {
+    guard spelling != term, !wrongSpellings.contains(where: { $0.lowercased() == spelling.lowercased() })
+    else {
       return self
     }
     var entry = self
-    entry.soundsLike.append(spelling)
+    entry.wrongSpellings.append(spelling)
     return entry
   }
 
   func removing(_ spelling: String) -> Vocabulary.Entry {
     var entry = self
-    entry.soundsLike.removeAll { VocabularyIndex.isSame($0, as: spelling) }
+    entry.wrongSpellings.removeAll { VocabularyIndex.isSame($0, as: spelling) }
     return entry
   }
 }

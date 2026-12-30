@@ -12,7 +12,7 @@ struct WordRow: View {
 
   var body: some View {
     ArrowColumns {
-      side(.spellings)
+      side(.wrongSpellings)
       ArrowColumns.arrow.opacity(hasArrow ? 1 : 0)
       HStack(spacing: Space.m.points) {
         side(.term)
@@ -33,7 +33,7 @@ struct WordRow: View {
     .onHover { isHovered = $0 }
     .contextMenu {
       Button("Edit Word") { edit(.term) }
-      Button("Edit Wrong Spellings") { edit(.spellings) }
+      Button("Edit Wrong Spellings") { edit(.wrongSpellings) }
       Divider()
       Button("Delete", role: .destructive, action: delete)
     }
@@ -44,13 +44,13 @@ struct WordRow: View {
   /// Shows where a wrong spelling goes, also in the row of a new word.
   private var showsAdd: Bool { isActive || page.lastAdded == word.id }
 
-  private var hasArrow: Bool { showsAdd || !word.soundsLike.isEmpty }
+  private var hasArrow: Bool { showsAdd || !word.wrongSpellings.isEmpty }
 
   private var refusal: VocabularyStore.Refusal? {
     page.refused.flatMap { $0.word == word.id ? $0.refusal : nil }
   }
 
-  private var spellings: String { word.soundsLike.joined(separator: ", ") }
+  private var spellings: String { word.wrongSpellings.joined(separator: ", ") }
 
   private func edit(_ side: VocabularyPage.Side) { page.begin(.init(word: word.id, side: side)) }
 
@@ -89,8 +89,8 @@ struct WordRow: View {
   private func label(of side: VocabularyPage.Side) -> String {
     switch side {
     case .term: word.term
-    case .spellings where spellings.isEmpty: "Add a wrong spelling of \(word.term)"
-    case .spellings: "\(spellings) becomes \(word.term)"
+    case .wrongSpellings where spellings.isEmpty: "Add a wrong spelling of \(word.term)"
+    case .wrongSpellings: "\(spellings) becomes \(word.term)"
     }
   }
 
@@ -106,7 +106,7 @@ struct WordRow: View {
         focus = .new
       }
     case .down: if let next = page.word(after: word.id) { go(to: next, side) }
-    case .left: go(to: word.id, .spellings)
+    case .left: go(to: word.id, .wrongSpellings)
     case .right: go(to: word.id, .term)
     @unknown default: break
     }

@@ -13,7 +13,7 @@
   @MainActor enum VocabularyHarness {
     static var isRequested: Bool { UserDefaults.standard.string(forKey: "vocabularyHarness") != nil }
 
-    private static let words: [(term: String, soundsLike: [String])] = [
+    private static let words: [(term: String, wrongSpellings: [String])] = [
       ("Claude", ["klod"]), ("Cursor", ["kursor", "cursor"]), ("Figma", []),
       ("GitHub", ["githab", "git hab"]),
       ("Kubernetes", []), ("Notion", []), ("PostgreSQL", ["post gres"]),
@@ -159,7 +159,7 @@
       page.query = "wrong spelling 7"
       await settle()
       await shot("narrow-search", window, folder)
-      await edit("Term 495", .spellings, page)
+      await edit("Term 495", .wrongSpellings, page)
       await shot("narrow-editing", window, folder)
       write(", ej", in: window)
       key(.enter, in: window.firstResponder)
@@ -184,7 +184,7 @@
     private static func loseAndRetry(_ page: VocabularyPage, _ window: NSWindow, _ folder: URL) async {
       let path = page.store.fileURL.path(percentEncoded: false)
       try? FileManager.default.setAttributes([.immutable: true], ofItemAtPath: path)
-      page.store.teach(as: "Linear")
+      page.store.add("Linear")
       await page.store.finish()
       await shot("unsaved", window, folder)
       try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: path)
@@ -201,7 +201,7 @@
         await press(.enter)
       }
 
-      guard await click("Claude", .spellings, page, window) else { return }
+      guard await click("Claude", .wrongSpellings, page, window) else { return }
       check("a click on the left side edits it", typing(in: window)?.string == "klod")
       check(
         "with the insertion point at the end",
@@ -232,7 +232,7 @@
       await press(.enter)
       (window.firstResponder as? NSTextView)?.selectAll(nil)
       write("Claude", in: window)
-      guard await click("Figma", .spellings, page, window, keepsEdit: true) else { return }
+      guard await click("Figma", .wrongSpellings, page, window, keepsEdit: true) else { return }
       check("a click on another side keeps what was typed", word("Claude") != nil)
       check("and edits that one", typing(in: window)?.string == "")
       write("figmar", in: window)
@@ -240,7 +240,7 @@
         let header = NSPoint(x: content.bounds.maxX - 60, y: 70)
         await mouse(in: window, at: content.convert(header, to: nil))
       }
-      check("a click elsewhere keeps it too", word("Figma")?.soundsLike == ["figmar"] && page.edit == nil)
+      check("a click elsewhere keeps it too", word("Figma")?.wrongSpellings == ["figmar"] && page.edit == nil)
 
       guard await click("Figma", .term, page, window) else { return }
       await enter("claude")
@@ -359,7 +359,7 @@
       write("vercel", in: window)
       await press(.enter, in: window)
       await shot("adding-exists", window, folder)
-      for word in words { page.store.teach(word.soundsLike, as: word.term) }
+      for word in words { page.store.add(word.term, wrongSpellings: word.wrongSpellings) }
       await page.store.finish()
       page.clearNotes()
       await shot("words", window, folder)
