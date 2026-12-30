@@ -249,7 +249,7 @@
     ) {
       let height = textStorage?.attribute(.font, at: range.location, effectiveRange: nil)
         .flatMap { $0 as? NSFont }.map(defaultLineHeight(for:))
-      // The fill would hide a full stop right after the word.
+      // The full width would hide a full stop right after the word.
       let next = range.location + range.length
       let isSpaceAfter =
         textStorage.map { next >= $0.length || $0.mutableString.character(at: next) == 32 }
@@ -257,7 +257,7 @@
       color.setFill()
       for rect in UnsafeBufferPointer(start: rects, count: count) {
         var rect = rect.insetBy(dx: -Self.outset, dy: 0)
-        if !isSpaceAfter { rect.size.width -= Self.outset }
+        if !isSpaceAfter { rect.size.width -= Self.outset / 2 }
         // Without the space between lines.
         rect.size.height = min(rect.height, height ?? rect.height)
         NSBezierPath(roundedRect: rect, xRadius: Space.xs.points, yRadius: Space.xs.points).fill()
