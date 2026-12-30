@@ -3,7 +3,6 @@
   import SwiftUI
   import Vocabulary
 
-  /// A word of the vocabulary. It opens in place.
   struct WordRow: View {
     let page: VocabularyPage
     let word: VocabularyStore.Word

@@ -20,7 +20,7 @@ The code is split into a Swift package and a thin app target.
 | `Models` | The model catalog, pinned manifests and the downloader. |
 | `Transcription` | Installs and loads models, and runs the Parakeet, Whisper, Cohere and Apple speech engines. |
 | `VocabularyCore` | Finds the user's terms in a transcript and writes them their way. It has no dependencies. |
-| `Vocabulary` | The text step around `VocabularyCore`: the vocabulary file and the macOS spelling dictionaries. |
+| `Vocabulary` | The user's words around `VocabularyCore`: the text step, the vocabulary file, the macOS spelling dictionaries and the model of the Vocabulary page. |
 | `Paste` | Writes the transcript to the clipboard, posts Command-V, and restores the clipboard. |
 | `Dictation` | `DictationPipeline`, which connects the state machine to capture, transcription, paste and storage. |
 | `Overlay` | The dictation pill, one panel per display, and the Capture key's selection overlay. |
@@ -32,7 +32,7 @@ The code is split into a Swift package and a thin app target.
 
 ### App target
 
-`App/Sources` has one folder per area. `App/` holds `AppModel`, the composition root that starts the modules in order and shuts them down in order. `Home`, `Transcripts`, `Models`, `Settings` and `Onboarding` hold the screens. `Debug/` holds the Design Gallery and the harnesses that drive the app in tests, and builds only in Debug.
+`App/Sources` has one folder per area. `App/` holds `AppModel`, the composition root that starts the modules in order and shuts them down in order. `Home`, `Transcripts`, `Vocabulary`, `Models`, `Settings` and `Onboarding` hold the screens. `Debug/` holds the Design Gallery and the harnesses that drive the app in tests, and builds only in Debug.
 
 ## One dictation, start to finish
 
@@ -101,25 +101,31 @@ A vocabulary entry is a term, the ways it sounds (`soundsLike`), and `always`, w
 
 1. `VocabularyIndex.correction(of:)` finds every place that may be a term: the same letters in another case or spacing, a spoken form, or a close sound, each with a Polish ending. An English `'s` at the end stays as it is, and so do the symbols of a term such as `.env` or `Kahoot!` that the text already has. An ending it does not know, as in `deploye`, leaves the word alone.
 2. The `WordDictionary` says which of the words heard there are ordinary.
-3. `Correction.text(ordinary:)` replaces the places that are not ordinary words, the closest match first.
+3. `Correction.corrected(ordinary:)` replaces the places that are not ordinary words, the closest match first. Its `CorrectedText` keeps what was heard at each place.
 
 `use state` and `web socket` are ordinary English words as well as terms. A Polish sentence has no use for them, so there they are the term. In any other sentence they need a sign: a capital, an article before `use state`, or no subject or modal verb before `web socket`. A term that does not show it is two words, such as Tailscale, is never joined there from ordinary words.
 
 `VocabularyStep` gives a correction 150 ms. After that the text goes on as it was heard, so a long text never holds up the paste.
 
-`scripts/vocabulary` measures the corrector.
+`VocabularyStore` owns the words and is the only writer of `vocabulary.json`. After a change it first gives the words to `VocabularyStep`, so the next dictation uses them, and then writes the file. One task does both, in order, and changes made while it works go into its next round. When the file can't be read, the store refuses changes until the user starts a new list, and that renames the old file instead of replacing it. A person who edits the file by hand must quit the app first, because the app reads it once.
+
+`VocabularyPage` holds what the page shows: the search, the open word and the word being taught. To tell what teaching a word would do, it runs the correction with the new entry on the last dictation (`VocabularyStep.effect(of:at:in:)`). So the page and a dictation always agree on which words are ordinary.
+
+The last dictation on the page is the newest transcript in history. `VocabularyStep` also sends each corrected text to the store through a stream that never holds up the paste. When that text is the newest transcript, the page marks what the vocabulary changed. What was heard stays in memory until the next dictation or until the app quits, and never goes to disk.
+
+`scripts/vocabulary` measures the corrector and walks the page.
 
 ## Storage
 
 All data lives under `~/Library/Application Support/<bundle ID>`. Debug and Release builds have different bundle IDs, so they never share data.
 
 - `openvocally.sqlite` is the database. Migrations are named, ordered and append-only. A shipped migration is never edited. A new one comes with a committed snapshot (`scripts/storage/record-snapshot.sh`) that the tests check.
-- `vocabulary.json` holds the user's vocabulary, with a version number. Without the file the vocabulary is empty. The app does not write it yet.
+- `vocabulary.json` holds the user's vocabulary, with a version number. Without the file the vocabulary is empty. A file that couldn't be read is kept as `vocabulary-<time>-<random>.json` once the user starts a new list.
 - `recordings/` holds the audio of a dictation while it transcribes. The audio of a failed dictation stays in `recordings/failed` for 7 days.
 - `local-models/` holds the downloaded models.
 - `Captures/` holds the screenshots and videos taken while dictating, named `<UTC time>-<random>.png|mp4` when taken and never renamed. The database stores each file name with its transcript. Deleting a transcript, by hand or through retention, queues its files in `capture_trash`, and `CaptureStore` deletes them.
 
-Preferences, such as the theme and the sound volume, live in `UserDefaults`. Secrets would go in the Keychain. The app stores none today.
+Preferences, such as the theme, the sound volume and whether the vocabulary is on, live in `UserDefaults`. Secrets would go in the Keychain. The app stores none today.
 
 ## Updates
 

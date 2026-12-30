@@ -10,7 +10,6 @@
     let dictation: DictatedText
     let pick: ClosedRange<Int>?
     let onPick: (ClosedRange<Int>?) -> Void
-    /// The pick is made: the mouse button is up, or Return was pressed.
     let onFinish: () -> Void
 
     /// About eight lines. A longer dictation scrolls.
@@ -63,7 +62,6 @@
 
     private var dictation: DictatedText?
     private var pick: ClosedRange<Int>?
-    /// Where an extended pick started.
     private var anchor = 0
     private var isShowing = false
 
@@ -145,7 +143,7 @@
       return NSRange(words[pick.lowerBound].range.lowerBound..<words[pick.upperBound].range.upperBound)
     }
 
-    /// The words a selection touches. An insertion point touches the word on either side.
+    /// An insertion point touches the word on either side.
     private func words(touching range: NSRange) -> ClosedRange<Int>? {
       guard let words = dictation?.words else { return nil }
       let touches = { (word: DictatedText.Word) in

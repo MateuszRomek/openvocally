@@ -188,7 +188,6 @@
       check("a retry saves it", page.store.isSaved)
     }
 
-    /// Opens, closes, deletes and restores words with the mouse and the keyboard.
     private static func walkTheWords(_ page: VocabularyPage, _ window: NSWindow, _ folder: URL) async {
       func open() -> String? { page.store.words.first { $0.id == page.openWord }?.term }
       func press(_ key: Key) async {
@@ -228,7 +227,6 @@
       find(NSTextField.self, in: window) { $0.placeholderString?.hasPrefix("Add a word") == true }
     }
 
-    /// Types two words into the field, and adds the rest directly.
     private static func addAsAPerson(_ page: VocabularyPage, _ window: NSWindow, _ folder: URL) async {
       guard let field = newWordField(in: window) else {
         checks.append("FAIL no field for a new word")

@@ -40,7 +40,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   static let enabledKey = "vocabulary.enabled"
 
   public private(set) var state = State.loading
-  /// By term.
+  /// Sorted by term.
   public private(set) var words: [Word] = []
   /// The last change is on disk.
   public private(set) var isSaved = true
@@ -63,6 +63,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   @ObservationIgnored private var onDisk = Vocabulary()
   @ObservationIgnored private var needsApplying = false
   @ObservationIgnored private var applying: Task<Void, Never>?
+  /// The look at how the last dictation reads after a change.
+  @ObservationIgnored private(set) var reading: Task<Void, Never>?
   @ObservationIgnored private var listening: Task<Void, Never>?
   /// This run's last dictation, with what was heard. It is never written to disk.
   @ObservationIgnored private var corrected: CorrectedText?
@@ -79,7 +81,6 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
     isOn = defaults.object(forKey: Self.enabledKey) == nil || defaults.bool(forKey: Self.enabledKey)
   }
 
-  /// The text step of every dictation.
   public nonisolated var processor: TextProcessor { step.processor }
 
   /// Launch, before the first dictation. Later calls read a file that could not be read again.
@@ -92,7 +93,10 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
     }
     guard state != .ready else { return }
     do throws(VocabularyFile.ReadError) {
-      onDisk = try await Self.read(file)
+      let read = try await Self.read(file)
+      // Another call may have been faster, and the words may have changed since.
+      guard state != .ready else { return }
+      onDisk = read
       words = onDisk.entries.map(Word.init)
       sort()
       state = .ready
@@ -239,9 +243,10 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
         needsApplying = false
         await use()
         await write()
-        await readAgain()
       }
       applying = nil
+      // On its own, so slow spelling dictionaries never hold up the next change or quitting.
+      reading = Task { await readAgain() }
     }
   }
 
@@ -266,8 +271,9 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
 
   private func readAgain() async {
     guard let pasted = lastDictation?.pasted else { return }
+    let asked = vocabulary
     let now = await step.reading(of: pasted.heard)
-    guard lastDictation?.pasted == pasted else { return }
+    guard lastDictation?.pasted == pasted, vocabulary == asked else { return }
     lastDictation = LastDictation(pasted, now: now)
   }
 

@@ -4,7 +4,6 @@
   import SwiftUI
   import Vocabulary
 
-  /// Where the keyboard is on the Vocabulary page.
   enum VocabularyFocus: Hashable {
     case newWord
     case rightForm
@@ -116,8 +115,9 @@
     }
 
     private var wordsSection: some View {
-      Section {
-        if page.words.isEmpty {
+      let words = page.words
+      return Section {
+        if words.isEmpty {
           Text(
             page.isSearching
               ? "No word matches “\(page.query)”."
@@ -127,9 +127,9 @@
         } else {
           // One row of the form for all words, because a form builds every row at once: 500 took two seconds.
           LazyVStack(spacing: 0) {
-            ForEach(page.words) { word in
+            ForEach(words) { word in
               VStack(spacing: 0) {
-                if word.id != page.words.first?.id { Divider() }
+                if word.id != words.first?.id { Divider() }
                 WordRow(page: page, word: word, focus: $focus, delete: { delete(word.id) })
               }
               .id(word.id)
@@ -141,7 +141,7 @@
         HStack(spacing: Space.s.points) {
           Text("Words")
           if !store.words.isEmpty {
-            Text(page.words.count, format: .number).foregroundStyle(.secondary).monospacedDigit()
+            Text(words.count, format: .number).foregroundStyle(.secondary).monospacedDigit()
           }
         }
         .accessibilityElement(children: .combine)

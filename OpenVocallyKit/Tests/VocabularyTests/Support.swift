@@ -41,6 +41,12 @@ func temporaryFolder() -> URL {
     page = VocabularyPage(store: store)
   }
 
+  /// Waits until the last change is on disk and the last dictation shows how it reads now.
+  func settle() async {
+    await store.finish()
+    await store.reading?.value
+  }
+
   func relaunched() async throws -> Bench {
     await store.finish()
     let next = try Bench(misheard: misheard, folder: folder, suite: suite)

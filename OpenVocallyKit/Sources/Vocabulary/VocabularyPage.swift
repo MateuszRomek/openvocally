@@ -11,7 +11,6 @@ import VocabularyCore
     case exists(String)
   }
 
-  /// A word about to be taught.
   public struct Lesson: Sendable, Equatable {
     /// The picked words as they were heard.
     public let heard: String
@@ -20,7 +19,6 @@ import VocabularyCore
     let entry: Vocabulary.Entry
   }
 
-  /// What teaching a word did.
   public struct Taught: Equatable {
     public let term: String
     public let heard: String
@@ -40,7 +38,6 @@ import VocabularyCore
   public var newWord = ""
   public var openWord: VocabularyStore.Word.ID?
   public private(set) var note: Note?
-  /// What the picked words should be.
   public var right = ""
   public var always = false
   /// What teaching would do, once `right` is typed and the engine has answered.
@@ -55,7 +52,6 @@ import VocabularyCore
 
   public func clearNote() { note = nil }
 
-  /// Leaving the page.
   public func close() {
     query = ""
     note = nil
@@ -77,7 +73,7 @@ import VocabularyCore
     }
   }
 
-  /// Adds the typed word. A word that exists opens instead.
+  /// A word that exists opens instead.
   public func add() {
     let typed = newWord
     switch store.add(typed) {
@@ -112,7 +108,6 @@ import VocabularyCore
 
   public var pick: ClosedRange<Int>? { picked?.words }
 
-  /// Picks words of the last dictation, or none.
   public func pick(_ words: ClosedRange<Int>?) {
     guard words != pick else { return }
     guard let words, let dictation, words.upperBound < dictation.text.words.count else {
@@ -132,7 +127,6 @@ import VocabularyCore
     effect = nil
   }
 
-  /// What was heard in the picked words.
   public var heard: String? { picked.map { $0.dictation.text.heard(in: $0.words) } }
 
   /// The user's term when the one picked word is a place that the vocabulary changed.
@@ -141,7 +135,6 @@ import VocabularyCore
     return picked.dictation.text.words[picked.words.lowerBound].term
   }
 
-  /// Opens the word that changed the picked place.
   public func openChangedWord() {
     openWord = changedTerm.flatMap(store.word(named:))?.id
     clearPick()

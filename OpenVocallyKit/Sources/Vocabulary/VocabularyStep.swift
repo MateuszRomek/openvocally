@@ -29,7 +29,6 @@ public actor VocabularyStep {
     (dictations, dictated) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
   }
 
-  /// The next text is corrected with `vocabulary`.
   public func use(_ vocabulary: Vocabulary) async {
     index = VocabularyIndex(vocabulary)
     // The first lookup starts macOS's spelling service and language guess, so it goes before a dictation.

@@ -208,7 +208,6 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     }
   }
 
-  /// What a dictation's text goes through before the paste.
   private func textProcessor() async -> TextProcessor {
     #if FEATURE_VOCABULARY
       await vocabulary.store.load()
@@ -291,8 +290,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     await shutdown?.value
   }
 
-  /// Shutdown order: pipeline, recording, transcription, shortcuts, vocabulary, retention, database. Cancelling the
-  /// pipeline run aborts an in-flight transcription; a history save still queued is dropped.
+  /// Shutdown order: pipeline, recording, transcription, shortcuts, vocabulary, retention, database.
+  /// Cancelling the pipeline run aborts an in-flight transcription; a history save still queued is dropped.
   /// An inference that ignores cancellation gets 1.5 s and transcription shutdown 0.8 s, so the
   /// later stages still run.
   private func stopInOrder() async {

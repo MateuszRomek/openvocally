@@ -17,7 +17,7 @@ import VocabularyCore
     await bench.page.foresee()
     bench.page.always = always
     await bench.page.teach()
-    await bench.store.finish()
+    await bench.settle()
   }
 
   @Test func addsAWordAndOpensOneThatExists() async throws {
@@ -101,7 +101,7 @@ import VocabularyCore
     await bench.page.foresee()
     #expect(bench.page.effect == .isOrdinary)
     await bench.page.teach()
-    await bench.store.finish()
+    await bench.settle()
     #expect(bench.page.taught?.effect == .isOrdinary)
     #expect(bench.page.dictation?.text.text == "Otwórz kursor.")
 

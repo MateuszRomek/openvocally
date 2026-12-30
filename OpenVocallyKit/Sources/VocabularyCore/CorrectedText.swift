@@ -25,7 +25,6 @@ public struct CorrectedText: Sendable, Equatable {
     self.parts = parts
   }
 
-  /// A text in which nothing changed.
   public init(unchanged text: String) {
     parts = [.kept(text)]
   }
