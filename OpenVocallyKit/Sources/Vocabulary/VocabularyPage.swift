@@ -21,6 +21,7 @@ import VocabularyCore
   /// The term of the open word as it is being typed.
   public var typedTerm = ""
   public private(set) var note: Note?
+  private var fixes: [VocabularyStore.Word.ID: [String]] = [:]
 
   public init(store: VocabularyStore) {
     self.store = store
@@ -49,6 +50,17 @@ import VocabularyCore
     return store.words.filter { word in
       ([word.term] + word.soundsLike).contains { $0.localizedStandardContains(query) }
     }
+  }
+
+  /// The spellings that a dictation really turns into the word, once `checkFixes` has found out.
+  public func fixes(of word: VocabularyStore.Word) -> [String] {
+    word.soundsLike.filter { fixes[word.id]?.contains($0) == true }
+  }
+
+  /// Call it again after the words change.
+  public func checkFixes() async {
+    let fixes = await store.fixes()
+    if !Task.isCancelled { self.fixes = fixes }
   }
 
   /// Returns the new word. One that exists opens instead. Either way the search ends, so the list shows the word.

@@ -170,14 +170,47 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
 
   /// Adds `heard` as a wrong spelling of the word `right`, which may be new. A `heard` that is too short
   /// to have an effect adds the word alone. Nil when `right` has nothing to find a term by.
-  @discardableResult func teach(_ heard: String, as right: String) -> Word.ID? {
+  @discardableResult func teach(_ heard: String, as right: String, always: Bool = false) -> Word.ID? {
     guard let naming = add(right) else { return nil }
     let id =
       switch naming {
       case .done(let id), .taken(let id): id
       }
     addSpelling(heard, to: id)
+    if always { setAlways(true, for: id) }
     return id
+  }
+
+  enum Lesson: Equatable {
+    /// The next dictation writes `term`.
+    case works(term: String)
+    /// `heard` is an ordinary word, so only `always` replaces it.
+    case ordinary(term: String)
+    /// `heard` belongs to another word, so nothing would change.
+    case taken(by: String)
+  }
+
+  /// What `teach` would do. Changes nothing. Nil when `right` has nothing to find a term by.
+  func lesson(_ heard: String, as right: String) async -> Lesson? {
+    guard let right = Self.term(right) else { return nil }
+    var entries = words.map(\.entry)
+    let position = words.firstIndex { $0.isNamed(right) } ?? entries.endIndex
+    if position == entries.endIndex { entries.append(Vocabulary.Entry(term: right)) }
+    entries[position] = entries[position].adding(heard)
+    let owner = words.indices.first { $0 != position && words[$0].entry.isWritten(heard) }
+    let term = entries[position].term
+    switch await step.effect(on: heard, of: Vocabulary(entries: entries), at: position) {
+    case .written: return .works(term: term)
+    case .ordinary: return .ordinary(term: term)
+    case .none: return owner.map { .taken(by: words[$0].term) } ?? .works(term: term)
+    }
+  }
+
+  /// The spellings that a dictation really turns into each word.
+  func fixes() async -> [Word.ID: [String]] {
+    let words = words
+    let fixes = await step.fixes(of: Vocabulary(entries: words.map(\.entry)))
+    return Dictionary(uniqueKeysWithValues: zip(words.map(\.id), fixes))
   }
 
   func word(named term: String) -> Word? {
@@ -263,10 +296,13 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
 extension Vocabulary.Entry {
   /// Adds a spelling that is neither the term nor known yet.
   fileprivate func adding(_ spelling: String) -> Vocabulary.Entry {
-    let known = [term] + soundsLike
-    guard !known.contains(where: { $0.lowercased() == spelling.lowercased() }) else { return self }
+    guard !isWritten(spelling) else { return self }
     var entry = self
     entry.soundsLike.append(spelling)
     return entry
+  }
+
+  fileprivate func isWritten(_ spelling: String) -> Bool {
+    ([term] + soundsLike).contains { $0.lowercased() == spelling.lowercased() }
   }
 }

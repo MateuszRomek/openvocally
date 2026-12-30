@@ -74,8 +74,8 @@
     }
 
     private var fixes: String? {
-      word.soundsLike.isEmpty
-        ? nil : "fixes " + word.soundsLike.map { "“\($0)”" }.joined(separator: ", ")
+      let fixes = page.fixes(of: word)
+      return fixes.isEmpty ? nil : "fixes " + fixes.map { "“\($0)”" }.joined(separator: ", ")
     }
 
     /// Takes the clicks and keys of the row. It lies behind the text, because a key typed in the
@@ -170,11 +170,7 @@
           .transition(.opacity)
         }
         if word.always || !ordinary.isEmpty {
-          SettingRow("Always replace", subtitle: alwaysExplained) {
-            Toggle("Always replace", isOn: always).labelsHidden().switchStyle()
-          }
-          .padding(.top, .xs)
-          .transition(.opacity)
+          AlwaysReplace(term: word.term, ordinary: ordinary, isOn: always).padding(.top, .xs)
         }
       }
       .padding(.vertical, .m)
@@ -185,18 +181,6 @@
         if !Task.isCancelled { self.ordinary = ordinary }
       }
       .onChange(of: spelling) { isTooShort = false }
-    }
-
-    private var alwaysExplained: String {
-      let named = ordinary.prefix(2).map { "“\($0)”" }.joined(separator: " and ")
-      guard word.always else {
-        return ordinary.count == 1
-          ? "\(named) is also an ordinary word, so OpenVocally leaves it alone."
-          : "\(named) are also ordinary words, so OpenVocally leaves them alone."
-      }
-      return ordinary.isEmpty
-        ? "Writes “\(word.term)” even when you mean an ordinary word."
-        : "Turns \(named) into “\(word.term)” even when you mean the ordinary word."
     }
 
     private var spellings: some View {
@@ -229,6 +213,32 @@
         isTooShort = !spelling.isEmpty
       }
       spellingFocused = true
+    }
+  }
+
+  /// The switch for a word that is heard as an ordinary word too.
+  struct AlwaysReplace: View {
+    let term: String
+    let ordinary: [String]
+    @Binding var isOn: Bool
+
+    var body: some View {
+      SettingRow("Always replace", subtitle: explained) {
+        Toggle("Always replace", isOn: $isOn).labelsHidden().switchStyle()
+      }
+      .transition(.opacity)
+    }
+
+    private var explained: String {
+      let named = ordinary.prefix(2).map { "“\($0)”" }.joined(separator: " and ")
+      guard isOn else {
+        return ordinary.count == 1
+          ? "\(named) is also an ordinary word, so OpenVocally leaves it alone."
+          : "\(named) are also ordinary words, so OpenVocally leaves them alone."
+      }
+      return ordinary.isEmpty
+        ? "Writes “\(term)” even when you mean an ordinary word."
+        : "Turns \(named) into “\(term)” even when you mean the ordinary word."
     }
   }
 

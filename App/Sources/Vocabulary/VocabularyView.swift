@@ -28,6 +28,7 @@
       content
         .navigationTitle("Vocabulary")
         .task { await store.load() }
+        .task(id: store.words) { await page.checkFixes() }
         .onDisappear(perform: page.close)
     }
 

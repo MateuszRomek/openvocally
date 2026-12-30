@@ -11,7 +11,7 @@ public actor VocabularyStep {
   private let limit: Duration
   /// How long a dictation waits for the spelling dictionaries.
   private static let patience = Duration.milliseconds(60)
-  /// How long the Vocabulary page waits for them. No paste depends on it.
+  /// How long the Vocabulary page and a fix wait for them. No paste depends on it.
   private static let pagePatience = Duration.seconds(2)
 
   private let dictionary: any WordDictionary
@@ -54,12 +54,55 @@ public actor VocabularyStep {
     let term = entry.term.lowercased().trimmingCharacters(in: .alphanumerics.inverted)
     var ordinary: [String] = []
     for form in entry.soundsLike + [term] where !ordinary.contains(form) {
-      func written(with index: VocabularyIndex) async -> String {
-        await Self.correct(form, with: index, asking: dictionary, patience: Self.pagePatience)
-      }
-      if await written(with: index) != written(with: always) { ordinary.append(form) }
+      if await written(form, with: index) != written(form, with: always) { ordinary.append(form) }
     }
     return ordinary
+  }
+
+  /// The spellings of each entry that the whole vocabulary turns into its term. It leaves an ordinary
+  /// word alone, and of two terms with one spelling only one gets it.
+  @concurrent nonisolated func fixes(of vocabulary: Vocabulary) async -> [[String]] {
+    let index = VocabularyIndex(vocabulary)
+    var fixes: [[String]] = []
+    for entry in vocabulary.entries where !Task.isCancelled {
+      var fixed: [String] = []
+      for spelling in entry.soundsLike {
+        if Self.isTerm(entry.term, await written(spelling, with: index), for: spelling) {
+          fixed.append(spelling)
+        }
+      }
+      fixes.append(fixed)
+    }
+    return fixes
+  }
+
+  enum Effect: Equatable {
+    case written
+    /// Only `always` on the entry changes the text.
+    case ordinary
+    case none
+  }
+
+  /// What a dictation of `heard` would do, if `vocabulary` were in use, for the entry at `position`.
+  @concurrent nonisolated func effect(on heard: String, of vocabulary: Vocabulary, at position: Int) async
+    -> Effect
+  {
+    var entries = vocabulary.entries
+    let usual = await written(heard, with: VocabularyIndex(vocabulary))
+    entries[position].always = true
+    let always = await written(heard, with: VocabularyIndex(Vocabulary(entries: entries)))
+    if usual != always { return .ordinary }
+    return Self.isTerm(entries[position].term, usual, for: heard) ? .written : .none
+  }
+
+  /// A sentence start may capitalize a term such as `webhook`.
+  private static func isTerm(_ term: String, _ written: String, for heard: String) -> Bool {
+    written == term || written != heard && written.lowercased() == term.lowercased()
+  }
+
+  /// For the app's windows, which can wait longer than a paste.
+  private nonisolated func written(_ heard: String, with index: VocabularyIndex) async -> String {
+    await Self.correct(heard, with: index, asking: dictionary, patience: Self.pagePatience)
   }
 
   /// Off this actor, which must stay free to end the wait.

@@ -98,4 +98,19 @@ import VocabularyCore
     await bench.page.finish()
     #expect(await bench.relaunched().store.words.map(\.term) == ["FigJam", "Vercel AI"])
   }
+
+  @Test func saysOnlyWhatADictationFixes() async throws {
+    let bench = try await bench([
+      .init(term: "Cursor", soundsLike: ["kursor"]), .init(term: "Versal", soundsLike: ["wersel"]),
+      .init(term: "Vercel", soundsLike: ["reykast", "wersel"]),
+    ])
+    defer { bench.remove() }
+    func fixes() -> [[String]] { bench.page.words.map(bench.page.fixes) }
+    #expect(fixes() == [[], [], []])
+    await bench.page.checkFixes()
+    #expect(fixes() == [[], ["reykast", "wersel"], []])
+    bench.store.setAlways(true, for: try bench.id("Cursor"))
+    await bench.page.checkFixes()
+    #expect(fixes() == [["kursor"], ["reykast", "wersel"], []])
+  }
 }
