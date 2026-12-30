@@ -19,6 +19,8 @@ The code is split into a Swift package and a thin app target.
 | `AudioCapture` | Opens the selected microphone, records 16 kHz mono audio, follows device changes, and publishes levels for the overlay. |
 | `Models` | The model catalog, pinned manifests and the downloader. |
 | `Transcription` | Installs and loads models, and runs the Parakeet, Whisper, Cohere and Apple speech engines. |
+| `VocabularyCore` | Finds the user's terms in a transcript and writes them their way. It has no dependencies. |
+| `Vocabulary` | The text step around `VocabularyCore`: the vocabulary file and the macOS spelling dictionaries. |
 | `Paste` | Writes the transcript to the clipboard, posts Command-V, and restores the clipboard. |
 | `Dictation` | `DictationPipeline`, which connects the state machine to capture, transcription, paste and storage. |
 | `Overlay` | The dictation pill, one panel per display, and the Capture key's selection overlay. |
@@ -38,8 +40,9 @@ The code is split into a Swift package and a thin app target.
 2. **Record.** `AudioCapture` starts recording at the press and streams levels to the overlay.
 3. **Transcribe early.** While you speak, `TranscriptionRuntime` transcribes the audio so far at each pause. Parakeet transcribes the whole recording. Whisper and Cohere transcribe it in pieces of 10 to 15 seconds.
 4. **Release.** Capture stops and returns the samples. The runtime trims the trailing quiet and reuses each early result whose input has not changed, so it only decodes what is new.
-5. **Paste.** `Paster` saves the clipboard, writes the text, posts Command-V into the frontmost app and restores the clipboard. If no text field has focus, the text stays on the clipboard for 10 seconds so you can paste it yourself.
-6. **Save.** `Storage` saves the transcript and the session, and Home and Transcripts update.
+5. **Process.** The `TextProcessor` may change the text. Today it changes nothing, except in a Debug build (`FEATURE_VOCABULARY`), where it writes the terms of the user's vocabulary.
+6. **Paste.** `Paster` saves the clipboard, writes the text, posts Command-V into the frontmost app and restores the clipboard. If no text field has focus, the text stays on the clipboard for 10 seconds so you can paste it yourself.
+7. **Save.** `Storage` saves the transcript and the session, and Home and Transcripts update.
 
 ## The state machine decides, the pipeline acts
 
@@ -59,10 +62,13 @@ Dictation must feel instant, so nothing on the audio and transcription path wait
 | Pipeline loop and its job queues | A detached task (`DictationPipeline.run()` is `@concurrent`) |
 | Recording | `AudioCapture`, behind a watchdog that replaces a recorder whose call hangs |
 | Model loading and transcription | The `TranscriptionRuntime` actor |
+| Vocabulary | The `VocabularyStep` actor. Only spelling lookups of new words run on the main actor |
 | Clipboard and paste | The `Paster` actor |
 | Recording files | The `RecordingArchive` actor |
 | Sound cues | The `CueOutput` actor in `SoundCues`, on its own serial queue |
 | Database | A GRDB `DatabasePool` in WAL mode |
+
+The vocabulary is the one exception. Apple does not say that `NSSpellChecker` is safe off the main thread, so `SystemDictionary` looks each new word up on the main actor, one job per word, and keeps the answers. It waits at most 60 ms. A word without an answer by then counts as ordinary, and the text keeps it.
 
 The main actor runs SwiftUI, `AppModel`, the overlay and the settings. It reads pipeline state from the `updates` stream and never blocks the pipeline. The pill's panels never become the key window, so they cannot take focus from the app that receives the paste.
 
@@ -89,11 +95,26 @@ Core ML keeps the compiled copies in `~/Library/Caches/<bundle ID>/com.apple.e5r
 
 `TranscriptionRuntime` loads the active model at launch and after a model change. It unloads the model after 20 idle minutes and loads it again at the next dictation. While you speak it calls the model's `keepWarm()` once a second. Most engines run a short silent pass there. On an M1 Pro, Cohere Transcribe 2.0 runs on the CPU from a 4 GB file that Core ML maps into memory, so its ping reads that file back in when macOS dropped it (`MappedFiles`). The dictation harness loads a model through `Provisioner.prepare` and the runtime alone, so it never starts `ModelLibrary` or changes the stored active model.
 
+## Vocabulary
+
+A vocabulary entry is a term, the ways it sounds (`soundsLike`), and `always`, which replaces an ordinary word that sounds like the term too. `VocabularyIndex` prepares the entries once per change. A correction then takes three steps:
+
+1. `VocabularyIndex.correction(of:)` finds every place that may be a term: the same letters in another case or spacing, a spoken form, or a close sound, each with a Polish ending. An English `'s` at the end stays as it is, and so do the symbols of a term such as `.env` or `Kahoot!` that the text already has. An ending it does not know, as in `deploye`, leaves the word alone.
+2. The `WordDictionary` says which of the words heard there are ordinary.
+3. `Correction.text(ordinary:)` replaces the places that are not ordinary words, the closest match first.
+
+`use state` and `web socket` are ordinary English words as well as terms. A Polish sentence has no use for them, so there they are the term. In any other sentence they need a sign: a capital, an article before `use state`, or no subject or modal verb before `web socket`. A term that does not show it is two words, such as Tailscale, is never joined there from ordinary words.
+
+`VocabularyStep` gives a correction 150 ms. After that the text goes on as it was heard, so a long text never holds up the paste.
+
+`scripts/vocabulary` measures the corrector.
+
 ## Storage
 
 All data lives under `~/Library/Application Support/<bundle ID>`. Debug and Release builds have different bundle IDs, so they never share data.
 
 - `openvocally.sqlite` is the database. Migrations are named, ordered and append-only. A shipped migration is never edited. A new one comes with a committed snapshot (`scripts/storage/record-snapshot.sh`) that the tests check.
+- `vocabulary.json` holds the user's vocabulary, with a version number. Without the file the vocabulary is empty. The app does not write it yet.
 - `recordings/` holds the audio of a dictation while it transcribes. The audio of a failed dictation stays in `recordings/failed` for 7 days.
 - `local-models/` holds the downloaded models.
 - `Captures/` holds the screenshots and videos taken while dictating, named `<UTC time>-<random>.png|mp4` when taken and never renamed. The database stores each file name with its transcript. Deleting a transcript, by hand or through retention, queues its files in `capture_trash`, and `CaptureStore` deletes them.

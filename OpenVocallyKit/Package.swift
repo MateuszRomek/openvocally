@@ -24,6 +24,7 @@ let package = Package(
     .library(name: "Storage", targets: ["Storage"]),
     .library(name: "Reporting", targets: ["Reporting"]),
     .library(name: "Diagnostics", targets: ["Diagnostics"]),
+    .library(name: "Vocabulary", targets: ["Vocabulary", "VocabularyCore"]),
   ],
   dependencies: [
     // The app only transcribes, so no traits: they add FluidAudio's TTS, diarizer and NemoTextProcessing.
@@ -87,6 +88,12 @@ let package = Package(
     .testTarget(name: "ReportingTests", dependencies: ["Reporting"], swiftSettings: strict),
     .target(name: "Diagnostics", swiftSettings: strict),
     .testTarget(name: "DiagnosticsTests", dependencies: ["Diagnostics"], swiftSettings: strict),
+    .target(name: "VocabularyCore", swiftSettings: strict),
+    .testTarget(name: "VocabularyCoreTests", dependencies: ["VocabularyCore"], swiftSettings: strict),
+    .target(name: "Vocabulary", dependencies: ["DictationCore", "VocabularyCore"], swiftSettings: strict),
+    .testTarget(
+      name: "VocabularyTests", dependencies: ["DictationCore", "Vocabulary", "VocabularyCore"],
+      swiftSettings: strict),
     .target(name: "Models", swiftSettings: strict),
     // Fixture models and a fake fetcher, shared by the Models and Transcription tests.
     .target(

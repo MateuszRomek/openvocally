@@ -9,7 +9,7 @@ Local dictation must feel instant. These budgets set what "instant" means in mil
 | LB-01 | Push-to-talk press to visible recording feedback (overlay shows recording) | p95 under 100 ms, cold and warm mic | About 100 ms is where a response reads as instant. |
 | LB-02 | Push-to-talk release to pasted text, for the 5 s `en-short` fixture | p95 under 250 ms | In-process Parakeet transcribes `en-short` in about 157 ms median, which leaves about 90 ms for stop, paste and focus. |
 | LB-03 | Speech that starts at the press | The first word is in the transcript | A clipped first word is the failure users notice most. |
-| LB-11 | Transcript ready to processed text, the `TextProcessor` call | Not set yet | The app passes the text through unchanged today, so there is no real work to budget. LB-11 gets a number once a real text feature is measured. |
+| LB-11 | Transcript ready to processed text, the `TextProcessor` call | p95 under 20 ms for `en-short` and `pl-short` | The vocabulary takes about 4 ms in a Debug build. The slowest `pl-short` paste leaves about 40 ms of the 250 ms tier limit, and the text step gets at most half of it. |
 | CAP-01 | Capture key-down to the selection overlay drawn on every display | Under 100 ms | The same instant-response limit as LB-01. |
 | CAP-02 | Screenshot-mode pick to the screenshot saved under its final name and its source named | Under 250 ms | The paste waits for a pick still being saved, up to 1 s, so a pick just before the release adds up to its CAP-02 to the paste. |
 | CAP-03 | Video-mode pick to the first recorded frame | Under 250 ms | The pill's elapsed time starts at the first frame; motion in the gap is not recorded. |
@@ -17,6 +17,23 @@ Local dictation must feel instant. These budgets set what "instant" means in mil
 | CAP-05 | Release to the text's Cmd+V for a dictation with screenshots (LB-02 with captures) | LB-02 plus 150 ms per screenshot into targets that read the PNG; LB-02 plus 450 ms per capture into targets that read only the file URL (Safari) and for every video | Each capture is its own paste and stays on the clipboard until the target reads it, then 100 ms with no further read, or 400 ms when the target read only the file URL, because Safari reads the file after it reads the URL. A target that never reads costs 1.5 s per capture, and one that keeps reading is cut off 1.5 s after its first read. On the M1 Pro into the paste receiver: 198 ms median and 217 ms max with 1 screenshot, 451 ms median and 480 ms max with 3 (10 runs each, Apple dictation model, host load 13 to 21). |
 
 LB-11 is the `LB-02-process` signpost in category `latency`, and it is part of LB-02. `scripts/latency/dictation-harness.sh` prints its median and max per model beside LB-01 and LB-02. The baseline is under 0.01 ms, median and max, for `en-short` and for `pl-short`. It was measured on 2026-12-29 on an M1 Pro with macOS 27.2.1 and Parakeet v3, in a Debug build without `-O`, with 10 runs per fixture and a host load of 3 to 5. The signpost has two decimals, so the scripts print a value of 0.00 as `<0.01`.
+
+With the vocabulary (`FEATURE_VOCABULARY`), measured on 2026-12-30 on the same Mac with Parakeet v3, a Debug build without `-O`, 10 runs per fixture and a host load of 7 to 12. "Before" has no `vocabulary.json`; "after" has the 76 terms of `scripts/vocabulary/corpus` (`dictation-harness.sh --vocabulary`). Median and max in ms:
+
+| Fixture | LB-11 before | LB-11 after | LB-02 before | LB-02 after |
+| --- | --- | --- | --- | --- |
+| `en-short` | 0.06 / 0.07 | 4.01 / 6.15 | 146 / 190 | 153 / 207 |
+| `pl-short` | 0.06 / 0.07 | 3.72 / 3.97 | 179 / 205 | 185 / 200 |
+
+With `-O`, `correct-texts` takes this long for a text, median and max of 10 runs in ms at a host load of 5 to 7. The first run asks the spelling dictionaries about every word:
+
+| Words | 76 terms | 500 terms |
+| --- | --- | --- |
+| 15 | 0.2 / 0.4 | 0.4 / 0.6 |
+| 150 | 4.9 / 14.6 | 9.6 / 20.0 |
+| 2,000 | 34 / 75 | 78 / 140 |
+
+A word that the spelling dictionaries have not seen since launch adds up to 1 ms, and the wait for them ends after 60 ms. The whole step ends after 150 ms, and then the text is pasted as it was heard. A Debug build without `-O` takes 37 ms median for 150 words with 76 terms, but it reaches the limit, and leaves the text as it was, for 2,000 words with 76 terms and for 150 words with 500.
 
 CAP-01 is the `CAP-01` signpost in category `latency`, emitted after the panels are presented. It starts at the key-down timestamp that the `Hotkeys` event tap receives. The Debug capture probe stamps the press at the probe instead, so it leaves out the event tap; take the real number from a real key press. `scripts/latency/dictation-harness.sh --mode toggle --screenshots 2` reports it the same way, from the simulated press: on the M1 Pro, 12 ms median and 43 ms max over 6 opens (3 runs into the paste receiver).
 

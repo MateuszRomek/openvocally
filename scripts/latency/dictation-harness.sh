@@ -7,7 +7,7 @@ Usage: scripts/latency/dictation-harness.sh [--runs N] [--fixture ID] [--mode pt
                                            [--paste recorder|receiver] [--screenshots N]
                                            [--paste-last all|drop-one|drop-all]
                                            [--video CAP] [--videos N] [--whole-display]
-                                           [--cancel recording|transcribing]
+                                           [--cancel recording|transcribing] [--vocabulary FILE]
 
 Proves the real dictation pipeline, overlay and speech model without a human, a microphone,
 Accessibility or a real paste. Builds the Debug app and launches it with -dictationHarness:
@@ -58,6 +58,8 @@ the fixture's reference. The overlay shows briefly on screen; no key event is po
              sends, halfway through the fixture or once it transcribes. It must paste nothing, end
              as aborted, which shows no error, and go back to idle; the runs after it prove the
              next dictation works. It is not one of --runs and has no latency numbers.
+  --vocabulary  a vocabulary.json for the text step (default: none, so it changes nothing).
+             correct-texts --write-vocabulary makes one from a corpus (scripts/vocabulary/README.md).
   TIMEOUT    seconds to wait for the app to finish (default 300)
 
 The app writes history to a scratch data folder under TMPDIR, never the real one, and reads
@@ -88,6 +90,7 @@ videos=1
 paste_last=""
 whole_display=""
 cancel=""
+vocabulary=""
 while (($# > 0)); do
   case "$1" in
     --help | -h)
@@ -98,7 +101,7 @@ while (($# > 0)); do
       whole_display=1
       shift
       ;;
-    --runs | --fixture | --mode | --model | --paste | --screenshots | --video | --videos | --paste-last | --cancel)
+    --runs | --fixture | --mode | --model | --paste | --screenshots | --video | --videos | --paste-last | --cancel | --vocabulary)
       (($# >= 2)) || {
         echo "Missing value for $1" >&2
         exit 64
@@ -114,6 +117,7 @@ while (($# > 0)); do
         --video) video="$2" ;;
         --videos) videos="$2" ;;
         --cancel) cancel="$2" ;;
+        --vocabulary) vocabulary="$2" ;;
       esac
       shift 2
       ;;
@@ -177,6 +181,13 @@ if [[ -n "$cancel" ]]; then
     exit 64
   fi
 fi
+if [[ -n "$vocabulary" ]]; then
+  [[ -f "$vocabulary" ]] || {
+    echo "No such vocabulary: $vocabulary" >&2
+    exit 64
+  }
+  vocabulary="$(cd "$(dirname "$vocabulary")" && pwd)/$(basename "$vocabulary")"
+fi
 case "$paste" in
   recorder | receiver) ;;
   *)
@@ -215,7 +226,8 @@ esac
 if [[ "${DEBUG_APP_LOCK_HELD:-}" != 1 ]]; then
   exec scripts/with-debug-app.sh scripts/latency/dictation-harness.sh --runs "$runs" --fixture "$fixture_id" \
     --mode "$mode" --paste "$paste" --screenshots "$screenshots" ${video:+--video "$video" --videos "$videos"} ${model:+--model "$model"} \
-    ${paste_last:+--paste-last "$paste_last"} ${whole_display:+--whole-display} ${cancel:+--cancel "$cancel"}
+    ${paste_last:+--paste-last "$paste_last"} ${whole_display:+--whole-display} ${cancel:+--cancel "$cancel"} \
+    ${vocabulary:+--vocabulary "$vocabulary"}
 fi
 
 row="$(awk -F'\t' -v id="$fixture_id" 'NR > 1 && $1 == id' scripts/fixtures/fixtures.tsv)"
@@ -273,6 +285,7 @@ play() {
   evidence="$root${id:+/$id}"
   scratch="$scratch_root/${id:-active}"
   mkdir -p "$evidence" "$scratch/data"
+  [[ -z "$vocabulary" ]] || cp "$vocabulary" "$scratch/data/vocabulary.json"
   scenario="$scratch/scenario.json"
   results="$scratch/results.jsonl"
   latency="$evidence/latency.txt"

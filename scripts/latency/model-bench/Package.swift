@@ -8,7 +8,10 @@ let strict: [SwiftSetting] = [
 let package = Package(
   name: "model-bench",
   platforms: [.macOS(.v26)],
-  products: [.executable(name: "model-bench", targets: ["model-bench"])],
+  products: [
+    .executable(name: "model-bench", targets: ["model-bench"]),
+    .executable(name: "correct-texts", targets: ["correct-texts"]),
+  ],
   dependencies: [.package(path: "../../../OpenVocallyKit")],
   targets: [
     .executableTarget(
@@ -19,6 +22,10 @@ let package = Package(
       ],
       swiftSettings: strict
     ),
+    .executableTarget(
+      name: "correct-texts",
+      dependencies: [.product(name: "Vocabulary", package: "OpenVocallyKit")],
+      swiftSettings: strict),
     .testTarget(name: "model-benchTests", dependencies: ["model-bench"], swiftSettings: strict),
   ]
 )

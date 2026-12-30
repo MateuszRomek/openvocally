@@ -5,6 +5,7 @@ right, and whether a text corrector fixes the rest without touching ordinary wor
 
 - `corpus/` holds the shared corpus: `corpus.json` and one FLAC file per clip. All of the audio is
   synthetic, from macOS voices.
+- `corpus/sounds-like.json` holds how a Polish developer would say each term, for the app's corrector.
 - `corpus.py` checks a corpus and writes the audio it is missing.
 - `report.py` scores texts against a corpus.
 - `apple-texts.sh` gets texts from the Apple models. `model-bench` covers all the others.
@@ -43,10 +44,25 @@ scripts/vocabulary/apple-texts.sh apple-dictation-transcriber en >apple.jsonl
 
 ## Score a corrector
 
-Write the corrected texts as JSONL with the same `model` and `fixture` and the new `text`:
+Correct the texts with the app's own text step and the corpus's vocabulary, then score them:
 
 ```sh
+swift run -c release --package-path scripts/latency/model-bench correct-texts \
+  --corpus scripts/vocabulary/corpus --in scripts/vocabulary/baseline/texts.jsonl --out corrected.jsonl
 scripts/vocabulary/report.py --before scripts/vocabulary/baseline/texts.jsonl corrected.jsonl
+```
+
+`correct-texts` reads the spoken forms from `sounds-like.json` in the corpus folder, or from
+`--sounds-like FILE`. To score another corrector, write its texts as JSONL with the same `model` and
+`fixture` and the new `text`.
+
+To run the app with a corpus's vocabulary, write it as the app's `vocabulary.json` and give that to the
+harness:
+
+```sh
+swift run -c release --package-path scripts/latency/model-bench correct-texts \
+  --corpus scripts/vocabulary/corpus --write-vocabulary /tmp/vocabulary
+scripts/latency/dictation-harness.sh --vocabulary /tmp/vocabulary/vocabulary.json
 ```
 
 The corrected file must have the same models and clips as the texts before it. If those are in

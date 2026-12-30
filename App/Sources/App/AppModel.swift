@@ -156,6 +156,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     #endif
     let archive = RecordingArchive(root: AppData.directory.appending(path: "recordings"))
     async let archiveReady: Void = archive.prepare()
+    async let processor = TextStep.processor()
     await history.open()
     // Starts before the hotkeys, which wait for Accessibility, so a Screen Recording grant
     // made meanwhile still clears the Settings badge.
@@ -176,7 +177,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
       services: await withScreenCaptures(
         .live(
           commands: hotkeys.events, phaseDidChange: { hotkeys.phaseDidChange(to: $0) },
-          capture: capture, runtime: transcription, paster: paster,
+          capture: capture, runtime: transcription, paster: paster, processor: await processor,
           playCue: { cues.play($0) },
           save: { [history] in await history.save($0) },
           recordings: archive.sink)))
