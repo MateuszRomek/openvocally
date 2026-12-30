@@ -41,7 +41,7 @@ extension DictationFailureReason {
   static let shown: [DictationFailureReason] = [
     .microphonePermissionDenied, .captureError(.noInputDevice), .captureError(.startTimedOut),
     .captureError(.stopTimedOut), .captureError(.deviceLost), .captureError(.captureFailed),
-    .transcriptionError, .noSpeech, .modelNotInstalled, .pasteNotSupported, .pastePermissionDenied,
+    .transcriptionError, .noSpeech, .modelNotInstalled, .pastePermissionDenied,
     .pasteRuntimeError, .nothingToPaste, .manualPasteExpired,
   ]
 
@@ -58,7 +58,6 @@ extension DictationFailureReason {
     case .transcriptionError: "Couldn't transcribe"
     case .noSpeech: "No speech detected"
     case .modelNotInstalled: "Download a model in Models"
-    case .pasteNotSupported: "Can't paste here"
     case .pastePermissionDenied: "Accessibility access needed"
     case .pasteRuntimeError: "Couldn't paste"
     case .nothingToPaste: "Nothing to paste yet"

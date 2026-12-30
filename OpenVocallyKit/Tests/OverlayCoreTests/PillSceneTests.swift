@@ -363,7 +363,7 @@ struct PillSceneTests {
 
   @Test func `captures and video follow the pointer to another display, the hover does not`() {
     var rig = Self.filming(.captures(Self.shots(2)), .hover(.drop))
-    rig.send(.pointer(movedOnto: DisplayID(rawValue: 2)))
+    rig.send(.pointer(movedOnto: 2))
     let moved = rig.frames.suffix(2)
     #expect(moved.first { $0.display == 1 }?.scene == .hidden)
     let scene = moved.first { $0.display == 2 }?.scene
@@ -388,8 +388,8 @@ struct PillRig {
   var scene: PillScene { core.scene }
 
   init() {
-    send(.displays(withMenuBar: [DisplayID(rawValue: 1), DisplayID(rawValue: 2)]))
-    send(.pointer(movedOnto: DisplayID(rawValue: 1)))
+    send(.displays(withMenuBar: [1, 2]))
+    send(.pointer(movedOnto: 1))
   }
 
   mutating func send(_ event: PillEvent, after delay: Duration = .zero) {
@@ -407,8 +407,8 @@ struct PillRig {
   }
 
   private mutating func deliver(_ event: PillEvent) {
-    for (display, frame) in core.send(event, at: now).frames {
-      frames.append(Frame(display: display.rawValue, scene: frame.scene, isInstant: frame.isInstant))
+    for (display, frame) in core.send(event, at: now) {
+      frames.append(Frame(display: display, scene: frame.scene, isInstant: frame.isInstant))
     }
   }
 }

@@ -45,7 +45,7 @@ scenes=(hidden connecting starting recording stopping transcribing pasting compl
   one-capture six-captures one-listed six-listed manual-paste
   failed-microphonePermissionDenied failed-noInputDevice failed-startTimedOut failed-stopTimedOut
   failed-deviceLost failed-captureFailed failed-transcriptionError failed-noSpeech
-  failed-modelNotInstalled failed-pasteNotSupported failed-pastePermissionDenied
+  failed-modelNotInstalled failed-pastePermissionDenied
   failed-pasteRuntimeError failed-nothingToPaste failed-manualPasteExpired)
 [[ -z "${SCENES:-}" ]] || read -r -a scenes <<<"$SCENES"
 

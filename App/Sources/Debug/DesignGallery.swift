@@ -240,7 +240,6 @@
     private func sample(for style: TextStyle) -> String {
       switch style {
       case .numeral: "1,284"
-      case .code: "~/Library/Application Support"
       case .overlayGlyph: "Paste ⌘V"
       case .captureBadge: "▶ 0:42"
       case .dropCount: "3"

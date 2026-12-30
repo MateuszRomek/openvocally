@@ -128,7 +128,7 @@ struct VoiceLevelTests {
   /// What a running video shows after each reading.
   static func faces(_ readings: [Float]) throws -> [VideoScene.Face] {
     var core = PillCore()
-    let display = DisplayID(rawValue: 0)
+    let display: CGDirectDisplayID = 0
     var now = HostTime.now()
     let events: [PillEvent] = [
       .displays(withMenuBar: [display]), .pointer(movedOnto: display),

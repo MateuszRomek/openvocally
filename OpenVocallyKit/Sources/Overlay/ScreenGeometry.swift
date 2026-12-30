@@ -38,14 +38,6 @@ struct OverlayDisplay: Sendable {
   }
 }
 
-enum MenuBarPresence {
-  /// The displays that have a menu bar, from `ordered` with the primary display first. Without
-  /// separate Spaces only the primary display has one.
-  static func displays<ID>(_ ordered: [ID], separateSpaces: Bool) -> [ID] {
-    separateSpaces ? ordered : Array(ordered.prefix(1))
-  }
-}
-
 /// The hardware notch in global screen points.
 struct NotchGeometry: Equatable, Sendable {
   let size: CGSize

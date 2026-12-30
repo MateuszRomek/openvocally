@@ -1,12 +1,16 @@
 import SwiftUI
 
+/// Ten vivid system hues, so the burst reads as a party.
+private let festive: [Color] = [
+  .red, .orange, .yellow, .green, .mint, .cyan, .blue, .indigo, .purple, .pink,
+]
+
 /// A one-off celebration: a burst of confetti from the bottom center each time `trigger`
 /// changes. It draws nothing and its timeline stays paused between bursts, so an idle view
-/// costs nothing. Festive colors by default, a one-off exception to the monochrome brand.
+/// costs nothing. Its festive colors are a one-off exception to the monochrome brand.
 /// No particles under Reduce Motion.
 public struct ConfettiBurst<Trigger: Equatable>: View {
   let trigger: Trigger
-  let palette: [Color]
   @State private var burst: Burst?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -15,14 +19,8 @@ public struct ConfettiBurst<Trigger: Equatable>: View {
     let field: ConfettiField
   }
 
-  public init(trigger: Trigger, palette: [Color] = Self.festive) {
+  public init(trigger: Trigger) {
     self.trigger = trigger
-    self.palette = palette.isEmpty ? Self.festive : palette
-  }
-
-  /// Ten vivid system hues, so the burst reads as a party.
-  public static var festive: [Color] {
-    [.red, .orange, .yellow, .green, .mint, .cyan, .blue, .indigo, .purple, .pink]
   }
 
   public var body: some View {
@@ -64,7 +62,7 @@ public struct ConfettiBurst<Trigger: Equatable>: View {
       case .circle:
         Path(ellipseIn: CGRect(x: -size.width / 2, y: -size.width / 2, width: size.width, height: size.width))
       }
-    context.fill(path, with: .color(palette[piece.colorIndex % palette.count]))
+    context.fill(path, with: .color(festive[piece.colorIndex % festive.count]))
   }
 }
 
@@ -111,7 +109,7 @@ struct ConfettiField: Equatable, Sendable {
   static let maxLife = 2.2
   static let gravity = 1.9
   static let drag = 1.4
-  /// Color slots a piece picks from. 60 divides evenly by palettes of 2 to 6 and 10 colors.
+  /// Color slots a piece picks from. A multiple of the ten colors, so each is as likely.
   static let colorSlots = 60
 
   init(seed: UInt64, count: Int = 80) {

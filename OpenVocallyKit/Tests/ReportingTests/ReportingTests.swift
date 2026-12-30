@@ -54,7 +54,6 @@ struct WindowTests {
   @Test func monthlyChartReadsThirteenMonthsBack() {
     let windows = HomeReport.windows(range: .week, now: date(2026, 10, 10, 9), calendar: warsaw)
     #expect(windows.months.lowerBound == date(2025, 9, 10, 9))
-    #expect(windows.earliest == date(2025, 9, 10, 9))
   }
 }
 

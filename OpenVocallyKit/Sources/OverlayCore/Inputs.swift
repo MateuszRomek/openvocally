@@ -1,3 +1,4 @@
+import CoreGraphics
 import DictationCore
 import Foundation
 
@@ -34,6 +35,6 @@ struct PillInputs: Sendable, Equatable {
   var notice: Notice?
   var flash: Flash?
   var hover: HoverInput?
-  var pointerDisplay: DisplayID?
-  var menuBarDisplays: Set<DisplayID> = []
+  var pointerDisplay: CGDirectDisplayID?
+  var menuBarDisplays: Set<CGDirectDisplayID> = []
 }

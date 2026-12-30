@@ -25,8 +25,19 @@ final class ManualClock: Sendable {
   }
 }
 
-func eventually(isolation: isolated (any Actor)? = #isolation, _ condition: () async -> Bool) async {
-  for _ in 0..<10_000 where !(await condition()) { await Task.yield() }
+/// Waits for `condition`, however long a busy machine takes. The limit only ends a test that hangs.
+func eventually(
+  isolation: isolated (any Actor)? = #isolation, sourceLocation: SourceLocation = #_sourceLocation,
+  _ condition: () async -> Bool
+) async {
+  let start = ContinuousClock.now
+  while !(await condition()) {
+    guard .now - start < .seconds(60) else {
+      Issue.record("The condition never came true", sourceLocation: sourceLocation)
+      return
+    }
+    try? await Task.sleep(for: .milliseconds(1))
+  }
 }
 
 struct TranscriptionRuntimeTests {
