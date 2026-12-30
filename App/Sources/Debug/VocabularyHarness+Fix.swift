@@ -65,7 +65,8 @@
       await type("Vercel", window)
       check("a word that is not ordinary shows no line", !hasLine(in: window))
       await pressReturn(window)
-      check("Return closes it", popover(of: window) == nil)
+      check("Return adds the word", store.words.map(\.term) == ["Vercel"])
+      check("and closes it", popover(of: window) == nil)
       check("the transcript stays as it was", view.string == transcripts.last)
 
       var shownInDrag = true
@@ -300,6 +301,7 @@
       await mouse(in: popover, at: content.convert(content.bounds.center, to: nil))
       if let popover = self.popover(of: window) { looksActive(popover) }
       await settle()
+      _ = await wait(for: { field(in: window)?.currentEditor() != nil })
     }
 
     private static func type(_ text: String, _ window: NSWindow) async {

@@ -141,14 +141,16 @@
         check("a new word scrolls into view", abs(list.documentVisibleRect.minY - top) > 1000)
         check("and its field has the keyboard", newWordField(window)?.currentEditor() != nil)
         await shot("added", window, folder)
-        list.documentView?.scroll(.zero)
+        let place = list.documentVisibleRect.minY
+        page.query = "Term 495"
         await settle()
-        let topAgain = list.documentVisibleRect.minY
+        page.query = ""
+        await settle()
+        check("a search takes the list away from it", abs(list.documentVisibleRect.minY - place) > 1000)
         write("zed", in: window)
         key(.enter, in: window.firstResponder)
         await settle()
-        check(
-          "the same word again scrolls there again", abs(list.documentVisibleRect.minY - topAgain) > 1000)
+        check("the same word again scrolls there again", abs(list.documentVisibleRect.minY - place) < 100)
       } else {
         checks.append("FAIL no long list")
       }
