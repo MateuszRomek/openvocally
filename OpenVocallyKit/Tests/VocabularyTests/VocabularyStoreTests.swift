@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import Testing
 import VocabularyCore
 
@@ -165,17 +166,21 @@ import VocabularyCore
     #expect(bench.store.words.map(\.term) == ["Vercel"])
   }
 
-  /// The damaged file is large, so its read is still running when the next one is asked for and waits.
+  /// Both reads are asked for at once, and the file is repaired when the first one has failed.
   @Test func aSlowFailedReadDoesNotTakeAwayAReadyVocabulary() async throws {
     let bench = Bench()
     defer { bench.remove() }
-    try bench.write("[" + String(repeating: "0,", count: 10_000_000))
+    try bench.write("not json")
+    let file = VocabularyFile(folder: bench.folder)
+    withObservationTracking {
+      _ = bench.store.state
+    } onChange: {
+      try? file.save(Vocabulary(entries: [.init(term: "Vercel")]))
+    }
     let slow = Task { await bench.store.load() }
-    try await Task.sleep(for: .milliseconds(50))
-    try VocabularyFile(folder: bench.folder).save(Vocabulary(entries: [.init(term: "Vercel")]))
-    await bench.store.load()
-    #expect(bench.store.state == .ready)
+    let next = Task { await bench.store.load() }
     await slow.value
+    await next.value
     #expect(bench.store.state == .ready)
     #expect(bench.store.teach(as: "Figma") != nil)
     #expect(bench.store.words.map(\.term) == ["Figma", "Vercel"])

@@ -10,7 +10,7 @@ import VocabularyCore
   private let vocabulary = Vocabulary(entries: [.init(term: "Vercel", soundsLike: ["wersel"])])
 
   @Test func correctsATranscript() async throws {
-    let step = VocabularyStep(dictionary: FakeDictionary(misheard: ["wersel"]))
+    let step = VocabularyStep(dictionary: FakeDictionary(misheard: ["wersel"]), limit: .seconds(60))
     await step.use(vocabulary)
     let transcript = try #require(Transcript("Wrzuć to na wersel."))
     #expect(await step.processor.process(transcript).text == "Wrzuć to na Vercel.")
@@ -273,16 +273,20 @@ struct SystemDictionaryTests {
       ("Precisamos colocar isso no wersel ainda hoje.", "Precisamos colocar isso no Vercel ainda hoje."),
       ("O repositório já está no github desde ontem.", "O repositório já está no GitHub desde ontem."),
       ("Precisamos falar sobre isso ainda hoje.", "Precisamos falar sobre isso ainda hoje."),
+      // Only the Portuguese dictionary knows that "redes" is a word and not Redis.
+      ("As redes sociais mudaram tudo no trabalho.", "As redes sociais mudaram tudo no trabalho."),
     ])
   func correctsPortuguese(heard: String, written: String) async {
-    let vocabulary = Vocabulary(entries: [.init(term: "Vercel"), .init(term: "GitHub")])
+    let vocabulary = Vocabulary(entries: [
+      .init(term: "Vercel"), .init(term: "GitHub"), .init(term: "Redis"),
+    ])
     #expect(await dictate(heard, with: vocabulary) == written)
   }
 
   @Test func countsEveryWordAsOrdinaryInALanguageWithoutADictionary() async {
     let text = "今日は新しい本を買いました 明日は 友達と 映画を 見ます"
     #expect(
-      await SystemDictionary().ordinary(among: [WordQuestion("wersel")], in: text, patience: patience)
+      await PatientDictionary().ordinary(among: [WordQuestion("wersel")], in: text, patience: patience)
         == [WordQuestion("wersel")])
   }
 }
