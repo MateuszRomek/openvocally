@@ -1,0 +1,120 @@
+# Measure how models write terms
+
+This folder measures which terms (names, companies, code, acronyms) each speech model writes
+right, and whether a text corrector fixes the rest without touching ordinary words.
+
+- `corpus/` holds the shared corpus: `corpus.json` and one FLAC file per clip. All of the audio is
+  synthetic, from macOS voices.
+- `corpus.py` checks a corpus and writes the audio it is missing.
+- `report.py` scores texts against a corpus.
+- `apple-texts.sh` gets texts from the Apple models. `model-bench` covers all the others.
+- `baseline/` holds the texts of every model (`texts.jsonl`) and the report made from them
+  (`report.md`), so a corrector can be scored without running a model.
+
+## Score the models
+
+```sh
+swift run -c release --package-path scripts/latency/model-bench model-bench \
+  --corpus scripts/vocabulary/corpus --strategies shipping --pace settled --runs 1 --no-warmup \
+  --gap-ms 1
+scripts/vocabulary/report.py scripts/latency/model-bench/results/<timestamp>/results.jsonl
+```
+
+This gives text, not latency: the pace is not real time. `report.py` takes several files, so add the
+output of `apple-texts.sh` for the Apple models:
+
+```sh
+scripts/vocabulary/apple-texts.sh apple-dictation-transcriber en >apple.jsonl
+```
+
+## Update the baseline
+
+`make lint` fails when `baseline/report.md` no longer matches the texts, the corpus or the scorer.
+
+1. If you added, removed or reworded a clip, run it on every model and update its lines in
+   `baseline/texts.jsonl`. Keep only `model`, `fixture` and `text`.
+2. Rewrite the tables:
+
+   ```sh
+   scripts/vocabulary/report.py scripts/vocabulary/baseline/texts.jsonl \
+     --update scripts/vocabulary/baseline/report.md
+   ```
+3. If you measured again, correct the setup at the top of `baseline/report.md`.
+
+## Score a corrector
+
+Write the corrected texts as JSONL with the same `model` and `fixture` and the new `text`:
+
+```sh
+scripts/vocabulary/report.py --before scripts/vocabulary/baseline/texts.jsonl corrected.jsonl
+```
+
+The corrected file must have the same models and clips as the texts before it. If those are in
+several files, repeat `--before` for each.
+
+## Read the report
+
+| Column | Meaning |
+| --- | --- |
+| WER | Word error rate, without case and punctuation, as in the app. |
+| Terms right | Terms written exactly as expected, with case and inflection, in the right place. |
+| Only spelling wrong | The right letters with the wrong case, spaces or punctuation, such as `Open code`. |
+| Missed | Other letters, such as `Superbase`. The Terms table shows what was written. |
+| Distractors right | Ordinary words that sound like a term and came out right. |
+| False terms | A vocabulary term, in its own case, anywhere but in its place. |
+| False edits | With `--before`: changes that do not write a term exactly in its place. |
+| Words broken | With `--before`: words that were right before the corrector and wrong after it. |
+
+A term's place is the text between the nearest right words on each side of it. The term is right there
+only if it stands once, with no more other words before or after it than the expected text has there.
+So `in open OpenVocally` is a miss, and the edit that made it from `in open vocally` is false.
+
+Every false edit and every broken word is a false replacement. Two kinds are not counted, because the
+text alone does not show which words were the misheard term:
+
+- The term swallows a neighbor that the model already had wrong. The misheard term may span both words.
+- The term replaces only one of several wrong words, and the ones left may be misheard neighbors. For
+  `dyktuję w OpenVocally`, the edit from `dyktuję wołpen wokali` to `dyktuję wołpen OpenVocally`
+  counts as right.
+
+Zero in n clips shows only that the true rate is probably under 3/n, so the 84 clips with a distractor
+show under 4%.
+
+## The corpus
+
+The shared corpus has 204 clips. All sentences are written for it, as things a developer dictates to an
+agent, to a colleague or to a friend.
+
+| Language | Clips | Terms | Term places | Clips with a distractor |
+| --- | --- | --- | --- | --- |
+| en | 83 | 45 | 51 | 40 |
+| pl | 73 | 36 | 43 | 30 |
+| mixed | 48 | 40 | 90 | 14 |
+
+`corpus.json` has a `vocabulary` (term to kind) and `clips`:
+
+| Field | Meaning |
+| --- | --- |
+| `id`, `language` | The clip's name and the language of its sentence: `en`, `pl` or `mixed`, which is Polish IT dictation with English terms, and ordinary Polish sentences with only a distractor for those terms. |
+| `voice` | A macOS voice, or `recorded` for a person. |
+| `text` | The exact text expected. |
+| `spoken` | What the voice reads when `text` would be read wrong, such as `githabie` for `GitHubie`. |
+| `terms` | Term to the form the text has, so inflected forms count: `{"Vercel": "Vercelu"}`. |
+| `accept` | Other correct spellings of a term. |
+| `distractors` | Term to the ordinary word in the text that sounds like it. |
+
+After an edit, run `scripts/vocabulary/corpus.py`. It writes the audio of new and changed sentences and
+records in `audio.json` what each file was made from. Then update the baseline.
+
+Synthetic speech is clean and evenly paced, and there is one Polish voice. Compare models and
+correctors with it, and check conclusions on recordings of people.
+
+## Private recordings
+
+Keep your own terms and voice in a folder outside the repository, with the same `corpus.json` but
+`"synthetic": false`. Give each recorded clip `"voice": "recorded"`, put the audio in
+`recordings/<clip id>.m4a` (any type ffmpeg reads) and run
+`scripts/vocabulary/corpus.py --corpus <dir>`. Run it again after you replace a recording. Keep one
+file per clip there. A new `text` alone does not change the audio. Pass the folder to `model-bench --corpus`, with
+`--out` outside the repository too, and to `report.py --corpus`. The scripts refuse a private corpus inside a
+git checkout, and recordings in a corpus marked synthetic, which the shared one is.

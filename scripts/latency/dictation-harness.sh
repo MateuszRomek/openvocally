@@ -63,11 +63,13 @@ the fixture's reference. The overlay shows briefly on screen; no key event is po
 The app writes history to a scratch data folder under TMPDIR, never the real one, and reads
 the installed models. Evidence (scenario, results.jsonl, latency.txt) stays in
 .build/dictation-harness/<timestamp>/, in one folder per model with --model. The summary prints
-one row per model: the median and max of LB-01, LB-02 and the word error rate.
+one row per model: the median and max of LB-01, LB-02, LB-11 and the word error rate. LB-11 is the
+text step, the TextProcessor call between transcription and paste.
 
 LB-01 and LB-02 come from results.jsonl, where the app writes them for each run. The unified log
 adds only the stages and the CAP marks. It keeps signposts in memory for a few minutes, so a long
-launch loses the first ones; latency.txt then says how many runs its stages cover.
+launch loses the first ones; latency.txt then says how many runs its stages cover. LB-11 is the
+process stage, so the summary prints LB-11_runs, the runs it covers out of the runs played.
 
 Exits non-zero when a run is missing, has no text or no LB-01 or LB-02, pasted other than once, or
 its word error rate is over 0.1 (one wrong word in ten; the 17-word en-short sentence allows one
@@ -430,15 +432,16 @@ import json, statistics, sys
 marks = {}
 for line in open(sys.argv[2], encoding="utf-8"):
     cols = line.split()
-    if len(cols) == 5 and cols[0] in ("LB-01", "LB-02"):
-        marks.setdefault(cols[0], (cols[2], cols[4]))
+    if len(cols) == 5 and cols[0] in ("LB-01", "LB-02", "process"):
+        marks.setdefault(cols[0], (cols[2], cols[4], cols[1]))
 rates = [json.loads(line).get("wordErrorRate") for line in open(sys.argv[3], encoding="utf-8") if "\"run\"" in line]
 rates = [rate for rate in rates if rate is not None]
 wer = ("%.3f" % statistics.median(rates), "%.3f" % max(rates)) if rates else ("-", "-")
-lb01, lb02 = marks.get("LB-01", ("-", "-")), marks.get("LB-02", ("-", "-"))
-print("\t".join([sys.argv[1], "failed" if sys.argv[4] != "0" else "ok", *lb01, *lb02, *wer]))
+lb01, lb02, lb11 = (marks.get(mark, ("-", "-", "0")) for mark in ("LB-01", "LB-02", "process"))
+covered = "%s/%s" % (lb11[2], sys.argv[5])
+print("\t".join([sys.argv[1], "failed" if sys.argv[4] != "0" else "ok", *lb01[:2], *lb02[:2], *lb11[:2], covered, *wer]))
 ' "$(python3 -I -c 'import json, sys; print(json.loads(open(sys.argv[1]).read().splitlines()[-1]).get("model") or "active")' "$results")" \
-    "$latency" "$results" "$status" >>"$rows"
+    "$latency" "$results" "$status" "$runs" >>"$rows"
   return "$status"
 }
 
@@ -453,10 +456,13 @@ if ! grep -qv $'\tskipped$' "$rows"; then
 fi
 
 echo
-printf '%-28s %-8s %12s %10s %12s %10s %10s %8s\n' model result LB-01_median LB-01_max LB-02_median LB-02_max WER_median WER_max
-while IFS=$'\t' read -r id result lb01_median lb01_max lb02_median lb02_max wer_median wer_max; do
-  printf '%-28s %-8s %12s %10s %12s %10s %10s %8s\n' "$id" "$result" "${lb01_median:--}" "${lb01_max:--}" \
-    "${lb02_median:--}" "${lb02_max:--}" "${wer_median:--}" "${wer_max:--}"
+format='%-28s %-8s %12s %10s %12s %10s %12s %10s %10s %10s %8s\n'
+printf "$format" model result LB-01_median LB-01_max LB-02_median LB-02_max LB-11_median LB-11_max LB-11_runs \
+  WER_median WER_max
+while IFS=$'\t' read -r id result lb01_median lb01_max lb02_median lb02_max lb11_median lb11_max lb11_runs \
+  wer_median wer_max; do
+  printf "$format" "$id" "$result" "${lb01_median:--}" "${lb01_max:--}" "${lb02_median:--}" "${lb02_max:--}" \
+    "${lb11_median:--}" "${lb11_max:--}" "${lb11_runs:--}" "${wer_median:--}" "${wer_max:--}"
 done <"$rows"
 echo "Evidence: $root"
 exit "$status"

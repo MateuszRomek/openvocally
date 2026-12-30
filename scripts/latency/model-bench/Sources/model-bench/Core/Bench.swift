@@ -56,7 +56,7 @@ struct ModelBench {
   }
 }
 
-/// One discarded warmup run, then the timed runs, for every fixture.
+/// One discarded warmup run unless `--no-warmup`, then the timed runs, for every fixture.
 @MainActor
 private func time<Model>(
   _ strategy: any Strategy<Model>, named name: String, model: ModelID, session: Session
@@ -65,7 +65,7 @@ private func time<Model>(
   let options = session.options
   for fixture in session.fixtures {
     let runs = fixture.seconds >= options.longSeconds ? options.effectiveLongRuns : options.runs
-    for run in 0...runs {
+    for run in (options.warmup ? 0 : 1)...runs {
       try await Task.sleep(for: .milliseconds(options.gapMs))
       let samples = fixture.samples + repeatElement(0, count: options.releaseGapMs * 16)
       // The runtime pings the engine about once a second while recording, and every run

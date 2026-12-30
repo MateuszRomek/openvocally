@@ -93,3 +93,16 @@ import Testing
   #expect(references["en-1s"]?.isEmpty == false)
   for id in defaultFixtures { #expect(references[id] != nil, "\(id) missing") }
 }
+
+@Test func aCorpusPlaysEveryClipUnlessFixturesAreNamed() throws {
+  #expect(try Options(["--corpus", "/tmp/c"]).fixtures == .all)
+  #expect(try Options(["--corpus", "/tmp/c", "--fixtures", "a"]).fixtures == .named(["a"]))
+  #expect(try Options(["--fixtures", "a", "--corpus", "/tmp/c"]).fixtures == .named(["a"]))
+}
+
+@Test func theSharedVocabularyCorpusLoads() throws {
+  let clips = try corpusCatalog(repositoryRoot.appending(path: "scripts/vocabulary/corpus"))
+  let clip = try #require(clips.first)
+  let fixture = try loadFixture(id: clip.id, wav: clip.wav, reference: clip.reference)
+  #expect(fixture.seconds > 1)
+}

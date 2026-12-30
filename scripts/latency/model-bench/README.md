@@ -63,6 +63,8 @@ swift run -c release --package-path scripts/latency/model-bench model-bench --he
   runtime started while recording and the inputs the release decoded, in seconds, for example
   `en-15s  early: 0.00-10.89  release: 10.89-14.66`. It uses the engine's real lookahead and an
   engine that returns at once, and respects `--models` and `--fixtures`.
+- **Corpus:** `--corpus <dir>` plays the clips of a vocabulary corpus instead of the fixtures. Add
+  `--no-warmup` when only the text matters. `scripts/vocabulary/README.md` has the whole command.
 - **Quick check:** `make model-bench-quick` runs Whisper `shipping` on `en-short` and `en-long`,
   3 runs each, at the settled pace.
 - **Release gap:** `--release-gap-ms` appends that much digital silence before the release, for a

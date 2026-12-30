@@ -1,0 +1,1307 @@
+{"model": "parakeetV3", "fixture": "en-term-kubernetes-1", "text": "Can you move the import worker to Kubernetes today, it keeps dying on the old box?"}
+{"model": "parakeetV3", "fixture": "en-term-kubernetes-2", "text": "Why is the Kubernetes cluster out of memory again? Did somebody change the limits?"}
+{"model": "parakeetV3", "fixture": "en-term-supabase-1", "text": "Just put the avatars in superbass for now. We can move them later."}
+{"model": "parakeetV3", "fixture": "en-term-supabase-2", "text": "Superbase stopped sending the login emails, nobody knew can get in since this morning."}
+{"model": "parakeetV3", "fixture": "en-term-vercel-1", "text": "It's live on Versal, have a look on your phone before I merge it."}
+{"model": "parakeetV3", "fixture": "en-term-vercel-2", "text": "I can't reproduce it here, check the versal logs from last night."}
+{"model": "parakeetV3", "fixture": "en-term-postgres-1", "text": "Don't bother with a cache here. Postgres handles that query just fine."}
+{"model": "parakeetV3", "fixture": "en-term-typescript-1", "text": "Fix the TypeScript errors first, then we'll talk about the new layout."}
+{"model": "parakeetV3", "fixture": "en-term-swiftui-1", "text": "The settings window is still the old one, rewrite it in Swift UI and keep the shortcuts."}
+{"model": "parakeetV3", "fixture": "en-term-xcode-1", "text": "It builds from the terminal but not in Xcode. Any idea what I'm missing?"}
+{"model": "parakeetV3", "fixture": "en-term-github-1", "text": "I answered him on GitHub, basically it's the same crash we fixed on Monday."}
+{"model": "parakeetV3", "fixture": "en-term-claude-1", "text": "Ask Claude why this test only fails when you run the whole suite."}
+{"model": "parakeetV3", "fixture": "en-term-claude-2", "text": "I let Claude write the first version and then deleted half of it."}
+{"model": "parakeetV3", "fixture": "en-term-codex-1", "text": "Codex has been stuck on the same file for ages, should I just kill it?"}
+{"model": "parakeetV3", "fixture": "en-term-codex-2", "text": "Give the same prompt to codex and see if it finds the leak to."}
+{"model": "parakeetV3", "fixture": "en-term-cursor-1", "text": "Open it in cursor and look at the diff. Half of those changes aren't mine."}
+{"model": "parakeetV3", "fixture": "en-term-openvocally-1", "text": "Sorry for the typos, I'm dictating this in open vocally on my way to a meeting."}
+{"model": "parakeetV3", "fixture": "en-term-openvocally-2", "text": "Open vocally didn't paste the last sentence. I had to say it again."}
+{"model": "parakeetV3", "fixture": "en-term-figma-1", "text": "The spacing in Figma is different, check it before you touch the padding."}
+{"model": "parakeetV3", "fixture": "en-term-raycast-1", "text": "Is there a ray cast command for this, or do I have to click through the menu every time?"}
+{"model": "parakeetV3", "fixture": "en-term-tailscale-1", "text": "I can't reach the test machine, is tail scale down or is it just me?"}
+{"model": "parakeetV3", "fixture": "en-term-linear-1", "text": "Close the ticket in linear when you're done. I always forget about it."}
+{"model": "parakeetV3", "fixture": "en-term-slack-1", "text": "Drop the link on Slack, I'll look at it after lunch."}
+{"model": "parakeetV3", "fixture": "en-term-notion-1", "text": "That page in Notion is out of date, don't follow the install steps from there."}
+{"model": "parakeetV3", "fixture": "en-term-nginx-1", "text": "Uploads die at the same size every time, so it's probably the engine X limit."}
+{"model": "parakeetV3", "fixture": "en-term-pnpm-1", "text": "Use PNPM in this repo, please, you just created another lock file."}
+{"model": "parakeetV3", "fixture": "en-term-useeffect-1", "text": "You don't need a use effect here, just compute it while rendering."}
+{"model": "parakeetV3", "fixture": "en-term-websocket-1", "text": "The web socket drops every time my laptop goes to sleep, and it never reconnects."}
+{"model": "parakeetV3", "fixture": "en-term-oauth-1", "text": "Everyone got logged out last night, I think we broke the OAuth redirect."}
+{"model": "parakeetV3", "fixture": "en-term-json-1", "text": "Don't draw me a table, just return JSON so I can feed it to the script."}
+{"model": "parakeetV3", "fixture": "en-term-yaml-1", "text": "The workflow didn't even start, somebody messed up the indentation in the YAML file."}
+{"model": "parakeetV3", "fixture": "en-term-api-llm-1", "text": "The API times out because we wait for the LLM to finish, so stream the answer instead."}
+{"model": "parakeetV3", "fixture": "en-term-sql-ci-1", "text": "CI is red again, looks like the SQL migration, can you check what broke?"}
+{"model": "parakeetV3", "fixture": "en-term-siobhan-1", "text": "Chavan can't make it on Thursday. Can we do the demo on Friday morning?"}
+{"model": "parakeetV3", "fixture": "en-term-nguyen-1", "text": "Can you send the invoice to Linda Newen again? She says she never got it."}
+{"model": "parakeetV3", "fixture": "en-term-react-1", "text": "Is it React being weird, or did we really mount this component twice?"}
+{"model": "parakeetV3", "fixture": "en-term-docker-redis-1", "text": "I restarted Docker and now the app can't find Redis. Do I need to run something first?"}
+{"model": "parakeetV3", "fixture": "en-term-pull-request-1", "text": "This pull request is huge, can you split the refactor into its own branch?"}
+{"model": "parakeetV3", "fixture": "en-term-webhook-1", "text": "Our endpoint returns nothing when the webhook fires, that's why they keep retrying."}
+{"model": "parakeetV3", "fixture": "en-term-staging-1", "text": "Before you do a rollback, check if the feature flag is on, because it works on staging."}
+{"model": "parakeetV3", "fixture": "en-term-playwright-1", "text": "Half of the playwright tests fail on the cookie banner, just close it before each run."}
+{"model": "parakeetV3", "fixture": "en-term-tailwind-1", "text": "Don't add another style sheet, do it in Tailwind like everything else."}
+{"model": "parakeetV3", "fixture": "en-term-drizzle-1", "text": "Write the migration in Drizzle by hand, the generated one drops the whole table."}
+{"model": "parakeetV3", "fixture": "en-plain-claude-1", "text": "Not a cloud all week, and now it rains on the only day I took off."}
+{"model": "parakeetV3", "fixture": "en-plain-claude-2", "text": "I don't want my photos in the cloud, just copy them to the old drive."}
+{"model": "parakeetV3", "fixture": "en-plain-codex-1", "text": "The video won't play on his phone, probably one of those weird codecs."}
+{"model": "parakeetV3", "fixture": "en-plain-cursor-1", "text": "The cursor jumps to the end every time I paste something, it's driving me crazy."}
+{"model": "parakeetV3", "fixture": "en-plain-vercel-1", "text": "Get the black one, it's more versatile and you can wear it to work."}
+{"model": "parakeetV3", "fixture": "en-plain-vercel-2", "text": "He burst a blood vessel in his eye. It looks awful but it doesn't hurt."}
+{"model": "parakeetV3", "fixture": "en-plain-supabase-1", "text": "I'm getting soup from the place downstairs, do you want anything?"}
+{"model": "parakeetV3", "fixture": "en-plain-supabase-2", "text": "Keep the first version super basic, we'll see if anyone even uses it."}
+{"model": "parakeetV3", "fixture": "en-plain-postgres-1", "text": "Any progress on the invoice thing, or should I tell them next week?"}
+{"model": "parakeetV3", "fixture": "en-plain-figma-1", "text": "I swear the button was there yesterday, unless it's a figment of my imagination."}
+{"model": "parakeetV3", "fixture": "en-plain-raycast-1", "text": "They changed half the cast in the new season and it's just not the same."}
+{"model": "parakeetV3", "fixture": "en-plain-tailscale-1", "text": "Running a bit late, the dog got his tail stuck in the door."}
+{"model": "parakeetV3", "fixture": "en-plain-linear-1", "text": "It's not linear, twice the people won't get it done twice as fast."}
+{"model": "parakeetV3", "fixture": "en-plain-slack-1", "text": "Cut him some slack, it's his first week and nobody showed him anything."}
+{"model": "parakeetV3", "fixture": "en-plain-notion-1", "text": "Where did you get the notion that we're launching on Monday?"}
+{"model": "parakeetV3", "fixture": "en-plain-json-1", "text": "Jason is out today, so I'll take his review."}
+{"model": "parakeetV3", "fixture": "en-plain-yaml-1", "text": "That we can call was the straw that broke the camel's back, so she quit."}
+{"model": "parakeetV3", "fixture": "en-plain-useeffect-1", "text": "The new prices take effect on Monday, so the banner has to be ready before that."}
+{"model": "parakeetV3", "fixture": "en-plain-xcode-1", "text": "They changed the door code again. Call me when you're downstairs."}
+{"model": "parakeetV3", "fixture": "en-plain-nginx-1", "text": "The engine light came on again, can you pick me up from the garage?"}
+{"model": "parakeetV3", "fixture": "en-plain-nguyen-1", "text": "Getting it out before the holidays would already be a win for me."}
+{"model": "parakeetV3", "fixture": "en-plain-commit-1", "text": "Don't expect an answer this month, it has to go through some committee first."}
+{"model": "parakeetV3", "fixture": "en-plain-branch-1", "text": "We're doing brunch on Sunday. Come over if you're not working again."}
+{"model": "parakeetV3", "fixture": "en-plain-branch-2", "text": "The storm took down some huge branches, luckily nobody parked under the tree."}
+{"model": "parakeetV3", "fixture": "en-plain-kit-1", "text": "Do we have a first aid kit in the office? I just cut my finger."}
+{"model": "parakeetV3", "fixture": "en-plain-react-1", "text": "How did the client react when you told him about the delay?"}
+{"model": "parakeetV3", "fixture": "en-plain-tailwind-1", "text": "We had a tailwind the whole way, I'm already at the hotel."}
+{"model": "parakeetV3", "fixture": "en-plain-drizzle-1", "text": "It's only a drizzle, I'm still taking the bike to the office."}
+{"model": "parakeetV3", "fixture": "en-plain-playwright-1", "text": "Her dad is a playwright, she notices every typo in our copy."}
+{"model": "parakeetV3", "fixture": "en-plain-props-1", "text": "Can you prop the door open? The delivery guy is already on his way up."}
+{"model": "parakeetV3", "fixture": "en-plain-docker-1", "text": "My screen goes black whenever I plug the laptop into the dock."}
+{"model": "parakeetV3", "fixture": "en-plain-webhook-1", "text": "Fine, you're off the hook this time, but next week you're on support."}
+{"model": "parakeetV3", "fixture": "en-plain-endpoint-1", "text": "What's the point of testing it if nobody reads the results?"}
+{"model": "parakeetV3", "fixture": "en-plain-storybook-1", "text": "Long story short, they never paid, so we are closing the account."}
+{"model": "parakeetV3", "fixture": "en-plain-prisma-1", "text": "My daughter got a prism at the museum, now there are little rainbows all over my desk."}
+{"model": "parakeetV3", "fixture": "en-plain-staging-1", "text": "At this stage I'd rather ship it ugly than move the date again."}
+{"model": "parakeetV3", "fixture": "en-plain-feature-flag-1", "text": "No contract and they want it by Monday? That's a red flag."}
+{"model": "parakeetV3", "fixture": "en-plain-usememo-1", "text": "Did I miss a memo, or did we just decide to skip the tests?"}
+{"model": "parakeetV3", "fixture": "en-plain-middleware-1", "text": "I'm in the middle of something, can you ask him instead?"}
+{"model": "parakeetV3", "fixture": "en-plain-websocket-1", "text": "The socket by my desk is dead, can I plug my charger in over there?"}
+{"model": "parakeetV3", "fixture": "pl-term-vercel-1", "text": "Dobra, wrzuć to na wersela i daj znać, jak bild przejdzie."}
+{"model": "parakeetV3", "fixture": "pl-term-vercel-2", "text": "U mnie działa, a na werselu biała strona, pewnie brakuje jakiejś zmiennej."}
+{"model": "parakeetV3", "fixture": "pl-term-supabase-1", "text": "Po co nam osobna tabela? Przecież to już jest w supa BS."}
+{"model": "parakeetV3", "fixture": "pl-term-supabase-2", "text": "Wyciągnij z supa bejsa wszystkich, którzy nie potwierdzili adresu, i podeszli im listę."}
+{"model": "parakeetV3", "fixture": "pl-term-github-1", "text": "Odpisz mu na gitabie, że o tym wiemy i poprawka będzie w tym tygodniu."}
+{"model": "parakeetV3", "fixture": "pl-term-github-2", "text": "Nie mam dostępu do gitaba, możesz mnie dodać jeszcze przed spotkaniem?"}
+{"model": "parakeetV3", "fixture": "pl-term-figma-1", "text": "W figmie ten przycisk jest szary, a u nas niebieski, która wersja jest aktualna?"}
+{"model": "parakeetV3", "fixture": "pl-term-figma-2", "text": "Weź otwórz figmę i zobacz, te odstępy w ogóle się nie zgadzają."}
+{"model": "parakeetV3", "fixture": "pl-term-slack-1", "text": "Słuchaj, nie pisz mi tego w komentarzach, tylko odezwij się na slacku."}
+{"model": "parakeetV3", "fixture": "pl-term-jira-1", "text": "Zamknij to w końcu w girze, wisi od miesiąca i wszyscy o to pytają."}
+{"model": "parakeetV3", "fixture": "pl-term-notion-1", "text": "Gdzieś w Notion była lista kont do testów, podeślesz mi link?"}
+{"model": "parakeetV3", "fixture": "pl-term-claude-1", "text": "Zapytaj Cloda, czemu ten test przechodzi lokalnie, a na serwerze już nie."}
+{"model": "parakeetV3", "fixture": "pl-term-claude-2", "text": "Klot znowu dopisał testy, które niczego nie sprawdzają, wywal je, i napisz dwa porządne."}
+{"model": "parakeetV3", "fixture": "pl-term-codex-1", "text": "Sprawdź to jeszcze kodeksem, mam wrażenie, że ta poprawka tylko ukrywa problem."}
+{"model": "parakeetV3", "fixture": "pl-term-cursor-1", "text": "Mam to otwarte w kursorze i nic mi nie podpowiada, u ciebie działa?"}
+{"model": "parakeetV3", "fixture": "pl-term-openvocally-1", "text": "Jak coś tu brzmi dziwnie, to dlatego, że dyktuję wołpen wokali i nie czytam drugi raz."}
+{"model": "parakeetV3", "fixture": "pl-term-xcode-1", "text": "Zamknij X kołt i odpal bilt jeszcze raz, czasem samo przechodzi."}
+{"model": "parakeetV3", "fixture": "pl-term-typescript-1", "text": "Przepisz to na type skrypt, bo już któryś raz wywala się na głupiej literówce."}
+{"model": "parakeetV3", "fixture": "pl-term-kubernetes-1", "text": "Serio potrzebujemy kubernetesa do jednej aplikacji, z której korzysta garstka ludzi?"}
+{"model": "parakeetV3", "fixture": "pl-term-postgres-1", "text": "To zapytanie do postgresa trwa wieki, dorzuć jakiś indeks."}
+{"model": "parakeetV3", "fixture": "pl-term-pull-request-1", "text": "Zrób z tego pul i kulesta, a ja zerknę na to po obiedzie."}
+{"model": "parakeetV3", "fixture": "pl-term-commit-1", "text": "Cofnij ostatni komit, wrzuciłeś tam plik z kluczami."}
+{"model": "parakeetV3", "fixture": "pl-term-branch-1", "text": "Ten brand możesz już skasować, nic z niego nie weźmiemy."}
+{"model": "parakeetV3", "fixture": "pl-term-deploy-1", "text": "Żadnych zmian w piątek po południu, diplo i robimy w poniedziałek rano."}
+{"model": "parakeetV3", "fixture": "pl-term-api-1", "text": "To API zwraca pustą listę zamiast błędu i potem zgadujemy, co się stało."}
+{"model": "parakeetV3", "fixture": "pl-term-json-1", "text": "Nie chcę ładnej tabelki, oddaj mi to jako Jason i tyle."}
+{"model": "parakeetV3", "fixture": "pl-term-sql-1", "text": "Nie odpalaj tego na bazie, pokaż mi najpierw sam SQL."}
+{"model": "parakeetV3", "fixture": "pl-term-mvp-1", "text": "Na MVP wystarczy jeden ekran, resztę dorobimy, jak ktoś w ogóle zapłaci."}
+{"model": "parakeetV3", "fixture": "pl-term-blik-1", "text": "Zapłać za mnie, zaraz ci oddam, blikiem."}
+{"model": "parakeetV3", "fixture": "pl-term-inpost-1", "text": "Paczka z impostu miała być wczoraj, a dalej wisi w sortowni."}
+{"model": "parakeetV3", "fixture": "pl-term-zabka-1", "text": "Jestem w żabce, wziąć ciekawe, czy coś do jedzenia?"}
+{"model": "parakeetV3", "fixture": "pl-term-allegro-1", "text": "Zobacz na Allegro, ta sama ładowarka jest tam o połowę tańsza."}
+{"model": "parakeetV3", "fixture": "pl-term-zus-1", "text": "Przypomnij mi jutro o składce na ZUS, bo znowu zapomnę."}
+{"model": "parakeetV3", "fixture": "pl-term-zus-2", "text": "Przyszło pismo ZUSU i nie rozumiem z niego ani słowa."}
+{"model": "parakeetV3", "fixture": "pl-term-pesel-1", "text": "Po co im mój PESEL? Skoro to tylko konto testowe?"}
+{"model": "parakeetV3", "fixture": "pl-term-ksef-1", "text": "Znowu ksef odrzuca nam faktury, chyba wysyłamy złą datę."}
+{"model": "parakeetV3", "fixture": "pl-term-nip-1", "text": "Formularz przepuszcza błędny NIP, dodaj sprawdzanie sumy kontrolnej."}
+{"model": "parakeetV3", "fixture": "pl-term-rodo-1", "text": "Nie zapisuj adresów klientów logach, bo będzie problem z RODO."}
+{"model": "parakeetV3", "fixture": "pl-term-wojciech-1", "text": "Dogadaj to z Wojciechem, on pisał ten moduł i wie, czemu tak jest."}
+{"model": "parakeetV3", "fixture": "pl-term-wojciech-2", "text": "Wojciech pyta, czy możemy przełożyć kola na środę, bo dziś nie wyrobi."}
+{"model": "parakeetV3", "fixture": "pl-term-szczygiel-1", "text": "Pani Szczygił dzwoniła w sprawie umowy, odzwonisz do niej?"}
+{"model": "parakeetV3", "fixture": "pl-term-brzozowska-1", "text": "Wyślij to jeszcze Annie Brzozowskiej, ona akceptuje wszystkie faktury."}
+{"model": "parakeetV3", "fixture": "pl-term-dudziak-1", "text": "Masz numer do Dudziaka, tego od klimatyzacji, znowu nam cieknie."}
+{"model": "parakeetV3", "fixture": "pl-plain-vercel-1", "text": "Nie spodziewaj się Wersalu, to zwykłe mieszkanie na jedną noc."}
+{"model": "parakeetV3", "fixture": "pl-plain-vercel-2", "text": "Drugi wers tego hasła jest za długi i nie mieści się na telefonie."}
+{"model": "parakeetV3", "fixture": "pl-plain-supabase-1", "text": "Nasza baza klientów to dalej jeden wielki arkusz, trzeba to w końcu ogarnąć."}
+{"model": "parakeetV3", "fixture": "pl-plain-figma-1", "text": "Dzwonie do nich od rana i figa, nikt nie odbiera."}
+{"model": "parakeetV3", "fixture": "pl-plain-figma-2", "text": "Ta firma od internetu każe mi czekać cały dzień na Montera."}
+{"model": "parakeetV3", "fixture": "pl-plain-slack-1", "text": "W sobotę idziemy w góry, tylko wybierz jakiś łatwy szlak."}
+{"model": "parakeetV3", "fixture": "pl-plain-slack-2", "text": "Nie ma śladu po tym błędzie vlogach? Sprawdź jeszcze raz."}
+{"model": "parakeetV3", "fixture": "pl-plain-jira-1", "text": "Mała chce, żeby na torcie była żyrafa, dasz radę to załatwić?"}
+{"model": "parakeetV3", "fixture": "pl-plain-claude-1", "text": "Znowu ktoś rzuca nam kłody pod nogi z tym terminem."}
+{"model": "parakeetV3", "fixture": "pl-plain-claude-2", "text": "W biurze taki churt, że siedzę w kurtce, możesz włączyć ogrzewanie?"}
+{"model": "parakeetV3", "fixture": "pl-plain-codex-1", "text": "Według kodeksu pracy należy mi się za to dzień wolny, sprawdzisz to?"}
+{"model": "parakeetV3", "fixture": "pl-plain-cursor-1", "text": "Po wklejeniu kursor ucieka na początek pola, a powinien zostać na końcu."}
+{"model": "parakeetV3", "fixture": "pl-plain-openvocally-1", "text": "Koncert przełożyli, wokalistka straciła głos, więc w piątek mam wolne."}
+{"model": "parakeetV3", "fixture": "pl-plain-kubernetes-1", "text": "Kto zabrał mój kubek? Ten duży, stał ranokoło ekspresu."}
+{"model": "parakeetV3", "fixture": "pl-plain-postgres-1", "text": "Jest jakiś postęp z tą umową, czy dalej czekamy na prawnika?"}
+{"model": "parakeetV3", "fixture": "pl-plain-commit-1", "text": "Komitet rodzicielski znowu zbiera na prezenty. Przejesz im coś?"}
+{"model": "parakeetV3", "fixture": "pl-plain-commit-2", "text": "Młody chce na urodziny komiks, tylko nie wiem, której już ma."}
+{"model": "parakeetV3", "fixture": "pl-plain-branch-1", "text": "Cała branża teraz zwalnia, więc na twoim miejscu nie zmieniałabym pracy."}
+{"model": "parakeetV3", "fixture": "pl-plain-blik-1", "text": "Przy zmianie motywu widać przez chwilę biały błysk, da się to usunąć."}
+{"model": "parakeetV3", "fixture": "pl-plain-blik-2", "text": "Już jestem blisko, zamów mi cokolwiek i zaczynajcie beze mnie."}
+{"model": "parakeetV3", "fixture": "pl-plain-inpost-1", "text": "Przeczytaj ten post, zanim go wrzucę, chyba wyszedł za ostry."}
+{"model": "parakeetV3", "fixture": "pl-plain-zabka-1", "text": "Przyda się rzadka i taśma, trzeba dokręcić kran w kuchni."}
+{"model": "parakeetV3", "fixture": "pl-plain-zus-1", "text": "Sam to naprawiał je jeszcze dopisał test. ZUF chłopak!"}
+{"model": "parakeetV3", "fixture": "pl-plain-nip-1", "text": "Zrestartowałem wszystko po kolei i nic, dalej ten sam błąd."}
+{"model": "parakeetV3", "fixture": "pl-plain-rodo-1", "text": "Od soboty jestem narodos, więc pisz tylko, jak coś się pali."}
+{"model": "parakeetV3", "fixture": "pl-plain-szczygiel-1", "text": "Od świtu drzem się szczygił pod oknem, więc dziś pracuje w słuchawkach."}
+{"model": "parakeetV3", "fixture": "pl-plain-brzozowska-1", "text": "Blat miał być brzozowy, a przyszedł dębowy, sprawdź to zamówienie."}
+{"model": "parakeetV3", "fixture": "pl-plain-dudziak-1", "text": "Wystrychnęli nas na dudka, w umowie jest zupełnie inna kwota."}
+{"model": "parakeetV3", "fixture": "pl-plain-api-1", "text": "Apel do wszystkich, nie ruszajcie dziś serwera, bo trwa pokaz u klienta."}
+{"model": "parakeetV3", "fixture": "pl-plain-deploy-1", "text": "Kadry chcą mój dyplom, a ja nie mam pojęcia, gdzie on jest."}
+{"model": "parakeetV3", "fixture": "mixed-term-react-1", "text": "Zrób z tego osobne komponenty jak ta zamówienia niech idą przez proxy, a filtr zostawił z tejt."}
+{"model": "parakeetV3", "fixture": "mixed-term-react-2", "text": "Czemu ten komponent RIAK-ta tak mówi, wrzuć sortowanie do 8 i zobacz, które proxy się zmieniają."}
+{"model": "parakeetV3", "fixture": "mixed-term-props-1", "text": "Ten kolor idzie z proksów, czy ktoś go wpisał na sztywno w Tailuindzie?"}
+{"model": "parakeetV3", "fixture": "mixed-term-props-2", "text": "Nie przekazuj klasy Luinda przez proxy, zrób zwykły wariant i dorzuć przykład w Storybooku."}
+{"model": "parakeetV3", "fixture": "mixed-term-hook-1", "text": "Wywal ten use effect z pobieraniem, od tego mamy tan stack culery, a i jeszcze już stayek jest tu niepotrzebny."}
+{"model": "parakeetV3", "fixture": "mixed-term-hook-2", "text": "Ten use-effect kręci się w kółko. Zobacz, czy use stajec nie dostaje za każdym razem nowego obiektu."}
+{"model": "parakeetV3", "fixture": "mixed-term-hook-3", "text": "Albo daj tu Jus memo, albo wyciągnij te tablice wyżej, bo use effect odpala się przy każdym kliknięciu."}
+{"model": "parakeetV3", "fixture": "mixed-term-form-1", "text": "Zrób walidację w zodzie, tylko schemat ma być wspólny z NTPOIN-tem, nie pisz go drugi raz."}
+{"model": "parakeetV3", "fixture": "mixed-term-form-2", "text": "Dobra, schemat zoda jest, ale kto sprawdza te dane na serwerze, dorzuć to w middleware."}
+{"model": "parakeetV3", "fixture": "mixed-term-form-3", "text": "Tajskrypt krzyczy, że adres może być pusty, a zot to przepuszcza, kto tu ma rację?"}
+{"model": "parakeetV3", "fixture": "mixed-term-endpoint-1", "text": "Zrób mi endpoint, który oddaje faktury jako JSON i trzymaj wynik w Redisie, bo strasznie długo się liczy."}
+{"model": "parakeetV3", "fixture": "mixed-term-endpoint-2", "text": "Ten endpoint się wykłada, jak ktoś nie ma adresu, zobacz, co robi SQL i dopisz na to test."}
+{"model": "parakeetV3", "fixture": "mixed-term-service-1", "text": "Wyrzuć powiadomienia do osobnego serwisu. Niech czeka na łeb huki zapisuje w postgresie, co poszło."}
+{"model": "parakeetV3", "fixture": "mixed-term-service-2", "text": "Gdzie my w ogóle sprawdzamy token, powinno to robić middleware, zanim cokolwiek dojdzie do API."}
+{"model": "parakeetV3", "fixture": "mixed-term-webhook-1", "text": "Łep huk od płatności przychodzi podwójnie i klient dostaje dwa potwierdzenia. Zapisuj w reguisie, co już było."}
+{"model": "parakeetV3", "fixture": "mixed-term-webhook-2", "text": "Dopisz test do łebhuka, i to nie tylko z poprawnym podpisem. Co będzie, jak postgres padnie?"}
+{"model": "parakeetV3", "fixture": "mixed-term-migration-1", "text": "Zrób migrację w drizzel, która dodaje status zamówienia, tylko najpierw odpalię, na stagingu, nie na produkcji."}
+{"model": "parakeetV3", "fixture": "mixed-term-migration-2", "text": "Po co my właściwie uciekamy z PRISM? Podobno w Drezy lepiej widać, jaki SQL idzie do bazy."}
+{"model": "parakeetV3", "fixture": "mixed-term-migration-3", "text": "Migracja w prizmie zablokowała nam całą tabelę, zrób rollback, a potem rozbij to na mniejsze kroki."}
+{"model": "parakeetV3", "fixture": "mixed-term-cache-1", "text": "Na stronie dalej jest stara cena, pewnie z Readisa, czyść ten klucz po każdym zapisie do postgresa."}
+{"model": "parakeetV3", "fixture": "mixed-term-cache-2", "text": "Przy każdym wejściu na ekran pytamy API o to samo, ustaw coś sensownego w Tanstack QR."}
+{"model": "parakeetV3", "fixture": "mixed-term-test-1", "text": "Rabaty sprawdź w V test, to zwykła funkcja, a cały koszyk przeklikaj playwright'em."}
+{"model": "parakeetV3", "fixture": "mixed-term-test-2", "text": "Na stagingu ten przycisk jest, a playright go nie widzi, tylko na siej u mnie przechodzi."}
+{"model": "parakeetV3", "fixture": "mixed-term-test-3", "text": "Test nie widzi przycisku, bo schowaliśmy go za feature flagą i nikt jej nie włączył na si jaj."}
+{"model": "parakeetV3", "fixture": "mixed-term-ci-1", "text": "Da się jakoś przyspieszyć siaj, niech witest nie czeka na S-lint, a pakiety bez zmian nie w pominie Turboripo."}
+{"model": "parakeetV3", "fixture": "mixed-term-ci-2", "text": "Znowu S-Lint blokuje mi komit przez kolejność importów, popraw to, tylko nie wyłączaj całej reguły."}
+{"model": "parakeetV3", "fixture": "mixed-term-build-1", "text": "Ten projekt z jaktem startuje w nieskończoność, przenieś go na wid, tylko sprawdź czy storyb dalej wstaje."}
+{"model": "parakeetV3", "fixture": "mixed-term-package-1", "text": "Wydziel te przyciski do osobnego pakietu w TurboRepo, buduj go przez WIT, a warianty pokaż w storybooku."}
+{"model": "parakeetV3", "fixture": "mixed-term-docker-1", "text": "Czemu bez dockara startuje to od razu, a w kontenerze całe wieki, zrób instalację przez PNP w osobnym kroku, i skopiuj tylko to, co potrzebne."}
+{"model": "parakeetV3", "fixture": "mixed-term-docker-2", "text": "Nie chce stawiać postgresa ręcznie, a Redisa tym bardziej: zrób to w dockerze jedną komendo."}
+{"model": "parakeetV3", "fixture": "mixed-term-review-1", "text": "Zerknij na ten pull request, niby sam refaktor, a formularz działa inaczej, uwagi wpisz na gitie."}
+{"model": "parakeetV3", "fixture": "mixed-term-review-2", "text": "Na tym branchu masz refaktoryjnową funkcję naraz, rozbij to na osobne komity, nie da się tego czytać."}
+{"model": "parakeetV3", "fixture": "mixed-term-deploy-1", "text": "Puść Giploy na sam stajging i napisz na Slacku, czy Middleware dalej wylogowuje ludzi."}
+{"model": "parakeetV3", "fixture": "mixed-term-deploy-2", "text": "Po diploju jest pusta strona, a NexGJS milczy. Zrób rollback od razu na werselu, przyczyny poszukamy później."}
+{"model": "parakeetV3", "fixture": "mixed-term-bug-1", "text": "Słuchaj, odświeżam stronę i mnie wylogowuję. Albo NextJ zgubi sesję, albo endpoint od logowania dostaje pusty token."}
+{"model": "parakeetV3", "fixture": "mixed-term-flag-1", "text": "Schowaj ten panel za feature flagą i na stagingu włącz go wszystkim, ale klienci niech go jeszcze nie widzą."}
+{"model": "parakeetV3", "fixture": "mixed-plain-state-1", "text": "Sprawdź stan kąta, zanim to zamówisz, czynsz jeszcze nie zszedł."}
+{"model": "parakeetV3", "fixture": "mixed-plain-react-1", "text": "Ich reakcja była do przewidzenia, nikt nie lubi podwyżek w środku roku."}
+{"model": "parakeetV3", "fixture": "mixed-plain-webhook-1", "text": "Te haki w łazience znowu odpadły, kupił jakieś porządne, a nie naklej."}
+{"model": "parakeetV3", "fixture": "mixed-plain-endpoint-1", "text": "Serwis czeka na jakiś komponent z Niemiec, więc laptopa nie będzie do piątku."}
+{"model": "parakeetV3", "fixture": "mixed-plain-next-1", "text": "Bez kontekstu ta wiadomość brzmi strasznie, napisz mu najpierw, o co ci chodziło."}
+{"model": "parakeetV3", "fixture": "mixed-plain-props-1", "text": "Popsuły się proporcje zdjęcia w nagłówku, wszyscy wyglądają na rozciągniętych."}
+{"model": "parakeetV3", "fixture": "mixed-plain-docker-1", "text": "Doktor wypisał mi zwolnienie do środy, przejmiesz za mnie to spotkanie."}
+{"model": "parakeetV3", "fixture": "mixed-plain-vite-1", "text": "Weź mi ze pteki jakieś witaminy, bo całe biuro kicha."}
+{"model": "parakeetV3", "fixture": "mixed-plain-redis-1", "text": "Redakcja chce tekst na jutro, a ja mam dopiero pół stronę."}
+{"model": "parakeetV3", "fixture": "mixed-plain-zod-1", "text": "Jak będzie zgoda klienta na piśmie, to ruszamy, bez tego nic nie robię."}
+{"model": "parakeetV3", "fixture": "mixed-plain-prisma-1", "text": "Nie patrz na to przez pryzmat jednej skargi, reszta ludzi jest zadowolona."}
+{"model": "parakeetV3", "fixture": "mixed-plain-refactor-1", "text": "Ten reflektor świeci mi prosto w twarz, przesuń go, zanim włączymy kamerę."}
+{"model": "parakeetUltra", "fixture": "en-term-kubernetes-1", "text": "Can you move the import worker to Kubernetes today? It keeps dying on the old box."}
+{"model": "parakeetUltra", "fixture": "en-term-kubernetes-2", "text": "Why is the Kubernetes cluster out of memory again? Did somebody change the limits?"}
+{"model": "parakeetUltra", "fixture": "en-term-supabase-1", "text": "Just put the avatars in Superbase for now. We can move them later."}
+{"model": "parakeetUltra", "fixture": "en-term-supabase-2", "text": "Superbase stopped sending the login emails, nobody knew can get in since this morning."}
+{"model": "parakeetUltra", "fixture": "en-term-vercel-1", "text": "It's live on Versal. Have a look on your phone before I merge it."}
+{"model": "parakeetUltra", "fixture": "en-term-vercel-2", "text": "I can't reproduce it here. Check the versal logs from last night."}
+{"model": "parakeetUltra", "fixture": "en-term-postgres-1", "text": "Don't bother with a cache here. Postgaz handles that query just fine."}
+{"model": "parakeetUltra", "fixture": "en-term-typescript-1", "text": "Fix the TypeScript errors first, then we'll talk about the new layout."}
+{"model": "parakeetUltra", "fixture": "en-term-swiftui-1", "text": "The settings window is still the old one, rewrite it in Swift UI and keep the shortcuts."}
+{"model": "parakeetUltra", "fixture": "en-term-xcode-1", "text": "It builds from the terminal but not in Xcode. Any idea what I'm missing?"}
+{"model": "parakeetUltra", "fixture": "en-term-github-1", "text": "I answered him on GitHub, basically it's the same crash we fixed on Monday."}
+{"model": "parakeetUltra", "fixture": "en-term-claude-1", "text": "Ask Claude why this test only fails when you run the whole suite."}
+{"model": "parakeetUltra", "fixture": "en-term-claude-2", "text": "I let Claude write the first version and then deleted half of it."}
+{"model": "parakeetUltra", "fixture": "en-term-codex-1", "text": "Codex has been stuck on the same file for ages, should I just kill it?"}
+{"model": "parakeetUltra", "fixture": "en-term-codex-2", "text": "Give the same prompt to Codex and see if it finds the leak too."}
+{"model": "parakeetUltra", "fixture": "en-term-cursor-1", "text": "Open it in cursor and look at the diff. Half of those changes aren't mine."}
+{"model": "parakeetUltra", "fixture": "en-term-openvocally-1", "text": "Sorry for the typos, I'm dictating this in open vocally on my way to a meeting."}
+{"model": "parakeetUltra", "fixture": "en-term-openvocally-2", "text": "Open vocally didn't paste the last sentence. I had to say it again."}
+{"model": "parakeetUltra", "fixture": "en-term-figma-1", "text": "The spacing in Figma is different, check it before you touch the padding."}
+{"model": "parakeetUltra", "fixture": "en-term-raycast-1", "text": "Is there a recast command for this, or do I have to click through the menu every time?"}
+{"model": "parakeetUltra", "fixture": "en-term-tailscale-1", "text": "I can't reach the test machine. Is tail scale down or is it just me?"}
+{"model": "parakeetUltra", "fixture": "en-term-linear-1", "text": "Close the ticket in linear when you're done. I always forget about it."}
+{"model": "parakeetUltra", "fixture": "en-term-slack-1", "text": "Drop the link on Slack, I'll look at it after lunch."}
+{"model": "parakeetUltra", "fixture": "en-term-notion-1", "text": "That page in Notion is out of date, don't follow the install steps from there."}
+{"model": "parakeetUltra", "fixture": "en-term-nginx-1", "text": "Uploads die at the same size every time, so it's probably the engine X limit."}
+{"model": "parakeetUltra", "fixture": "en-term-pnpm-1", "text": "Use PNPM in this repo, please, you just created another lock file."}
+{"model": "parakeetUltra", "fixture": "en-term-useeffect-1", "text": "You don't need a use effect here, just compute it while rendering."}
+{"model": "parakeetUltra", "fixture": "en-term-websocket-1", "text": "The web socket drops every time my laptop goes to sleep, and it never reconnects."}
+{"model": "parakeetUltra", "fixture": "en-term-oauth-1", "text": "Everyone got logged out last night, I think we broke the OAuth redirect."}
+{"model": "parakeetUltra", "fixture": "en-term-json-1", "text": "Don't draw me a table, just return JSON so I can feed it to the script."}
+{"model": "parakeetUltra", "fixture": "en-term-yaml-1", "text": "The workflow didn't even start. Somebody messed up the indentation in the YAML file."}
+{"model": "parakeetUltra", "fixture": "en-term-api-llm-1", "text": "The API times out because we wait for the LLM to finish, so stream the answer instead."}
+{"model": "parakeetUltra", "fixture": "en-term-sql-ci-1", "text": "CI is red again, looks like the SQL migration. Can you check what broke?"}
+{"model": "parakeetUltra", "fixture": "en-term-siobhan-1", "text": "Chavon can't make it on Thursday. Can we do the demo on Friday morning?"}
+{"model": "parakeetUltra", "fixture": "en-term-nguyen-1", "text": "Can you send the invoice to Linda Newen again? She says she never got it."}
+{"model": "parakeetUltra", "fixture": "en-term-react-1", "text": "Is it React being weird, or did we really mount this component twice?"}
+{"model": "parakeetUltra", "fixture": "en-term-docker-redis-1", "text": "I restarted Docker and now the app can't find Redis. Do I need to run something first?"}
+{"model": "parakeetUltra", "fixture": "en-term-pull-request-1", "text": "This pull request is huge, can you split the refactor into its own branch?"}
+{"model": "parakeetUltra", "fixture": "en-term-webhook-1", "text": "Our endpoint returns nothing when the webhook fires, that's why they keep retrying."}
+{"model": "parakeetUltra", "fixture": "en-term-staging-1", "text": "Before you do a rollback, check if the feature flag is on, because it works on staging."}
+{"model": "parakeetUltra", "fixture": "en-term-playwright-1", "text": "Half of the playwright tests fail on the cookie banner, just close it before each run."}
+{"model": "parakeetUltra", "fixture": "en-term-tailwind-1", "text": "Don't add another style sheet, do it in tailwind like everything else."}
+{"model": "parakeetUltra", "fixture": "en-term-drizzle-1", "text": "Write the migration in Drizzle by hand, the generated one drops the whole table."}
+{"model": "parakeetUltra", "fixture": "en-plain-claude-1", "text": "Not a cloud all week, and now it rains on the only day I took off."}
+{"model": "parakeetUltra", "fixture": "en-plain-claude-2", "text": "I don't want my photos in the cloud, just copy them to the old drive."}
+{"model": "parakeetUltra", "fixture": "en-plain-codex-1", "text": "The video won't play on his phone, probably one of those weird codecs."}
+{"model": "parakeetUltra", "fixture": "en-plain-cursor-1", "text": "The cursor jumps to the end every time I paste something, it's driving me crazy."}
+{"model": "parakeetUltra", "fixture": "en-plain-vercel-1", "text": "Get the black one, it's more versatile and you can wear it to work."}
+{"model": "parakeetUltra", "fixture": "en-plain-vercel-2", "text": "He burst a blood vessel in his eye. It looks awful but it doesn't hurt."}
+{"model": "parakeetUltra", "fixture": "en-plain-supabase-1", "text": "I'm getting soup from the place downstairs. Do you want anything?"}
+{"model": "parakeetUltra", "fixture": "en-plain-supabase-2", "text": "Keep the first version super basic, we'll see if anyone even uses it."}
+{"model": "parakeetUltra", "fixture": "en-plain-postgres-1", "text": "Any progress on the invoice thing, or should I tell them next week?"}
+{"model": "parakeetUltra", "fixture": "en-plain-figma-1", "text": "I swear the button was there yesterday, unless it's a figment of my imagination."}
+{"model": "parakeetUltra", "fixture": "en-plain-raycast-1", "text": "They changed half the cast in the new season and it's just not the same."}
+{"model": "parakeetUltra", "fixture": "en-plain-tailscale-1", "text": "Running a bit late, the dog got his tail stuck in the door."}
+{"model": "parakeetUltra", "fixture": "en-plain-linear-1", "text": "It's not linear, twice the people won't get it done twice as fast."}
+{"model": "parakeetUltra", "fixture": "en-plain-slack-1", "text": "cut him some slack, it's his first week and nobody showed him anything."}
+{"model": "parakeetUltra", "fixture": "en-plain-notion-1", "text": "Where did you get the notion that we're launching on Monday?"}
+{"model": "parakeetUltra", "fixture": "en-plain-json-1", "text": "Jason is out today, so I'll take his review."}
+{"model": "parakeetUltra", "fixture": "en-plain-yaml-1", "text": "That weekend call was the straw that broke the camel's back, so she quit."}
+{"model": "parakeetUltra", "fixture": "en-plain-useeffect-1", "text": "The new prices take effect on Monday, so the banner has to be ready before that."}
+{"model": "parakeetUltra", "fixture": "en-plain-xcode-1", "text": "They changed the door code again. Call me when you're downstairs."}
+{"model": "parakeetUltra", "fixture": "en-plain-nginx-1", "text": "The engine light came on again, can you pick me up from the garage?"}
+{"model": "parakeetUltra", "fixture": "en-plain-nguyen-1", "text": "Getting it out before the holidays would already be a win for me."}
+{"model": "parakeetUltra", "fixture": "en-plain-commit-1", "text": "Don't expect an answer this month, it has to go through some committee first."}
+{"model": "parakeetUltra", "fixture": "en-plain-branch-1", "text": "We're doing brunch on Sunday. Come over if you're not working again."}
+{"model": "parakeetUltra", "fixture": "en-plain-branch-2", "text": "The storm took down some huge branches, luckily nobody parked under the tree."}
+{"model": "parakeetUltra", "fixture": "en-plain-kit-1", "text": "Do we have a first aid kit in the office? I just cut my finger."}
+{"model": "parakeetUltra", "fixture": "en-plain-react-1", "text": "How did the client react when you told him about the delay?"}
+{"model": "parakeetUltra", "fixture": "en-plain-tailwind-1", "text": "We had a tailwind the whole way, I'm already at the hotel."}
+{"model": "parakeetUltra", "fixture": "en-plain-drizzle-1", "text": "It's only a drizzle, I'm still taking the bike to the office."}
+{"model": "parakeetUltra", "fixture": "en-plain-playwright-1", "text": "Her dad is a playwright, she notices every typo in our copy."}
+{"model": "parakeetUltra", "fixture": "en-plain-props-1", "text": "Can you prop the door open? The delivery guy is already on his way up."}
+{"model": "parakeetUltra", "fixture": "en-plain-docker-1", "text": "My screen goes black whenever I plug the laptop into the dock."}
+{"model": "parakeetUltra", "fixture": "en-plain-webhook-1", "text": "Fine, you're off the hook this time, but next week you're on support."}
+{"model": "parakeetUltra", "fixture": "en-plain-endpoint-1", "text": "What's the point of testing it if nobody reads the results?"}
+{"model": "parakeetUltra", "fixture": "en-plain-storybook-1", "text": "Long story short, they never paid, so we are closing the account."}
+{"model": "parakeetUltra", "fixture": "en-plain-prisma-1", "text": "My daughter got a prism at the museum, now there are little rainbows all over my desk."}
+{"model": "parakeetUltra", "fixture": "en-plain-staging-1", "text": "At this stage I'd rather ship it ugly than move the date again."}
+{"model": "parakeetUltra", "fixture": "en-plain-feature-flag-1", "text": "No contract and they want it by Monday? That's a red flag."}
+{"model": "parakeetUltra", "fixture": "en-plain-usememo-1", "text": "Did I miss a memo, or did we just decide to skip the tests?"}
+{"model": "parakeetUltra", "fixture": "en-plain-middleware-1", "text": "I'm in the middle of something. Can you ask him instead?"}
+{"model": "parakeetUltra", "fixture": "en-plain-websocket-1", "text": "The socket by my desk is dead. Can I plug my charger in over there?"}
+{"model": "parakeetUltra", "fixture": "pl-term-vercel-1", "text": "Dobra, wrzuć to na wersela i daj znać, jak bild przejdzie."}
+{"model": "parakeetUltra", "fixture": "pl-term-vercel-2", "text": "U mnie działa, a na werselu biała strona, pewnie brakuje jakiejś zmiennej."}
+{"model": "parakeetUltra", "fixture": "pl-term-supabase-1", "text": "Po co nam osobna tabela? Przecież to już jest w Supa BS."}
+{"model": "parakeetUltra", "fixture": "pl-term-supabase-2", "text": "Wyciągnij z superbase wszystkich, którzy nie potwierdzili adresu i podeszli im listę."}
+{"model": "parakeetUltra", "fixture": "pl-term-github-1", "text": "Odpisz mu na gitabie, że o tym wiemy i poprawka będzie w tym tygodniu."}
+{"model": "parakeetUltra", "fixture": "pl-term-github-2", "text": "Nie mam dostępu do gitaba, możesz mnie dodać jeszcze przed spotkaniem?"}
+{"model": "parakeetUltra", "fixture": "pl-term-figma-1", "text": "W figmie ten przycisk jest szary, a u nas niebieski. Która wersja jest aktualna?"}
+{"model": "parakeetUltra", "fixture": "pl-term-figma-2", "text": "Weź otwórz figmę i zobacz, te odstępy w ogóle się nie zgadzają."}
+{"model": "parakeetUltra", "fixture": "pl-term-slack-1", "text": "Słuchaj, nie pisz mi tego w komentarzach, tylko odezwij się na slacku."}
+{"model": "parakeetUltra", "fixture": "pl-term-jira-1", "text": "Zamknij to w końcu w birze, wisi od miesiąca i wszyscy o to pytają."}
+{"model": "parakeetUltra", "fixture": "pl-term-notion-1", "text": "Gdzieś w Notion była lista kont do testów, podeślasz mi link."}
+{"model": "parakeetUltra", "fixture": "pl-term-claude-1", "text": "Zapytaj Clauda, czemu ten test przechodzi lokalnie, a na serwerze już nie."}
+{"model": "parakeetUltra", "fixture": "pl-term-claude-2", "text": "Klot znowu dopisał testy, które niczego nie sprawdzają, wywal je i napisz dwa porządne."}
+{"model": "parakeetUltra", "fixture": "pl-term-codex-1", "text": "Sprawdź to jeszcze kodeksem, mam wrażenie, że ta poprawka tylko ukrywa problem."}
+{"model": "parakeetUltra", "fixture": "pl-term-cursor-1", "text": "Mam to otwarte w kursorze i nic mi nie podpowiada. U ciebie działa?"}
+{"model": "parakeetUltra", "fixture": "pl-term-openvocally-1", "text": "Jak coś tu brzmi dziwnie, to dlatego, że dyktuję w open wokali i nie czytam drugi raz."}
+{"model": "parakeetUltra", "fixture": "pl-term-xcode-1", "text": "Zamknij X kołt i odpal bilt jeszcze raz, czasem samo przechodzi."}
+{"model": "parakeetUltra", "fixture": "pl-term-typescript-1", "text": "Przepisz to na type skrypt, bo już któryś raz wywala się na głupiej literówce."}
+{"model": "parakeetUltra", "fixture": "pl-term-kubernetes-1", "text": "Serio potrzebujemy Kubernetesa do jednej aplikacji, z której korzysta garstka ludzi?"}
+{"model": "parakeetUltra", "fixture": "pl-term-postgres-1", "text": "To zapytanie do postgresa trwa wieki, dorzuć jakiś indeks."}
+{"model": "parakeetUltra", "fixture": "pl-term-pull-request-1", "text": "Zrób z tego pól i kulesta, a ja zerknę na to po obiedzie."}
+{"model": "parakeetUltra", "fixture": "pl-term-commit-1", "text": "Cof niej ostatni komit, wrzuciłeś tam plik z kluczami."}
+{"model": "parakeetUltra", "fixture": "pl-term-branch-1", "text": "Ten brand możesz już skasować, nic z niego nie weźmiemy."}
+{"model": "parakeetUltra", "fixture": "pl-term-deploy-1", "text": "Żadnych zmian w piątek po południu, diplo i robimy w poniedziałek rano."}
+{"model": "parakeetUltra", "fixture": "pl-term-api-1", "text": "To API zwraca pustą listę zamiast błędu i potem zgadujemy, co się stało."}
+{"model": "parakeetUltra", "fixture": "pl-term-json-1", "text": "Nie chcę ładnej tabelki, oddaj mi to jako JSON i tyle."}
+{"model": "parakeetUltra", "fixture": "pl-term-sql-1", "text": "Nie odpalaj tego na bazie, pokaż mi najpierw Sang SQL."}
+{"model": "parakeetUltra", "fixture": "pl-term-mvp-1", "text": "Na MVP wystarczy jeden ekran, resztę dorobimy, jak ktoś w ogóle zapłaci."}
+{"model": "parakeetUltra", "fixture": "pl-term-blik-1", "text": "Zapłać za mnie, zaraz cię oddam blikiem."}
+{"model": "parakeetUltra", "fixture": "pl-term-inpost-1", "text": "Paczka z impostu miała być wczoraj, a dalej wisi w sortowni."}
+{"model": "parakeetUltra", "fixture": "pl-term-zabka-1", "text": "Jestem w żabce, wziąć ciekawe, czy coś do jedzenia?"}
+{"model": "parakeetUltra", "fixture": "pl-term-allegro-1", "text": "Zobacz na Allegro, ta sama ładowarka jest tam o połowę tańsza."}
+{"model": "parakeetUltra", "fixture": "pl-term-zus-1", "text": "Przypomnij mi jutro o składce na Zus, bo znowu zapomnę."}
+{"model": "parakeetUltra", "fixture": "pl-term-zus-2", "text": "Przyszło pismo ZUSu i nie rozumiem z niego ani słowa."}
+{"model": "parakeetUltra", "fixture": "pl-term-pesel-1", "text": "Po co im mój PESEL, skoro to tylko konto testowe?"}
+{"model": "parakeetUltra", "fixture": "pl-term-ksef-1", "text": "Znowu ksef odrzuca nam faktury, chyba wysyłamy złą datę."}
+{"model": "parakeetUltra", "fixture": "pl-term-nip-1", "text": "Formularz przepuszcza błędny NIP, dodaj sprawdzanie sumy kontrolnej."}
+{"model": "parakeetUltra", "fixture": "pl-term-rodo-1", "text": "Nie zapisuj adresów klientów w logach, bo będzie problem z rogo."}
+{"model": "parakeetUltra", "fixture": "pl-term-wojciech-1", "text": "Dogadaj to z Wojciechem, on pisał ten moduł i wie, czemu tak jest."}
+{"model": "parakeetUltra", "fixture": "pl-term-wojciech-2", "text": "Wojciech pyta, czy możemy przełożyć kola na środę, bo dziś nie wyrobi."}
+{"model": "parakeetUltra", "fixture": "pl-term-szczygiel-1", "text": "Pani Szczygel dzwoniła w sprawie umowy, odzwonisz do niej?"}
+{"model": "parakeetUltra", "fixture": "pl-term-brzozowska-1", "text": "Wyślij to jeszcze rannie brzozowskiej, ona akceptuje wszystkie faktury."}
+{"model": "parakeetUltra", "fixture": "pl-term-dudziak-1", "text": "Masz numer do Dudziaka, tego od klimatyzacji, znowu nam cieknie."}
+{"model": "parakeetUltra", "fixture": "pl-plain-vercel-1", "text": "Nie spodziewaj się Wersalu, to zwykłe mieszkanie na jedną noc."}
+{"model": "parakeetUltra", "fixture": "pl-plain-vercel-2", "text": "Drugi wers tego hasła jest za długi i nie mieści się na telefonie."}
+{"model": "parakeetUltra", "fixture": "pl-plain-supabase-1", "text": "Nasza baza klientów to dalej jeden wielki arkusz, trzeba to w końcu ogarnąć."}
+{"model": "parakeetUltra", "fixture": "pl-plain-figma-1", "text": "Dzwonię do nich od rana i figa, nikt nie odbiera."}
+{"model": "parakeetUltra", "fixture": "pl-plain-figma-2", "text": "Ta firma od internetu każe mi czekać cały dzień na Montera."}
+{"model": "parakeetUltra", "fixture": "pl-plain-slack-1", "text": "W sobotę idziemy w góry, tylko wybierz jakiś łatwy szlak."}
+{"model": "parakeetUltra", "fixture": "pl-plain-slack-2", "text": "Nie ma śladu po tym błędzie w vlogach? Sprawdź jeszcze raz."}
+{"model": "parakeetUltra", "fixture": "pl-plain-jira-1", "text": "Mała chce, żeby na torcie była żerafa, dasz radę to załatwić?"}
+{"model": "parakeetUltra", "fixture": "pl-plain-claude-1", "text": "Znowu ktoś rzuca nam kłody pod nogi z tym terminem."}
+{"model": "parakeetUltra", "fixture": "pl-plain-claude-2", "text": "W biurze taki chór, że siedzę w kurtce. Możesz włączyć ogrzewanie?"}
+{"model": "parakeetUltra", "fixture": "pl-plain-codex-1", "text": "Według kodeksu pracy należy mi się za to dzień wolny, sprawdzisz to?"}
+{"model": "parakeetUltra", "fixture": "pl-plain-cursor-1", "text": "Po wklejeniu kursor ucieka na początek pola, a powinien zostać na końcu."}
+{"model": "parakeetUltra", "fixture": "pl-plain-openvocally-1", "text": "Koncert przełożyli, wokalistka straciła głos, więc w piątek mam wolne."}
+{"model": "parakeetUltra", "fixture": "pl-plain-kubernetes-1", "text": "Kto zabrał mój kubek, ten duży, stał ranokoło ekspresu."}
+{"model": "parakeetUltra", "fixture": "pl-plain-postgres-1", "text": "Jest jakiś postęp z tą umową, czy dalej czekamy na prawnika?"}
+{"model": "parakeetUltra", "fixture": "pl-plain-commit-1", "text": "Komitet rodzicielski znowu zbiera na prezenty, przelejesz im coś?"}
+{"model": "parakeetUltra", "fixture": "pl-plain-commit-2", "text": "Młody chce na urodziny komiks, tylko nie wiem, które już ma."}
+{"model": "parakeetUltra", "fixture": "pl-plain-branch-1", "text": "Cała branża teraz zwalnia, więc na Twoim miejscu nie zmieniałabym pracy."}
+{"model": "parakeetUltra", "fixture": "pl-plain-blik-1", "text": "Przy zmianie motywu widać przez chwilę biały błysk, da się to usunąć?"}
+{"model": "parakeetUltra", "fixture": "pl-plain-blik-2", "text": "Już jestem blisko, zamów mi cokolwiek i zaczynajcie beze mnie."}
+{"model": "parakeetUltra", "fixture": "pl-plain-inpost-1", "text": "Przeczytaj ten post, zanim go wrzucę, chyba wyszedł za ostry."}
+{"model": "parakeetUltra", "fixture": "pl-plain-zabka-1", "text": "Przyda się rzadka i taśma, trzeba dokręcić kran w kuchni."}
+{"model": "parakeetUltra", "fixture": "pl-plain-zus-1", "text": "Sam to naprawił i jeszcze dopisał test, zów chłopak."}
+{"model": "parakeetUltra", "fixture": "pl-plain-nip-1", "text": "Zrestartowałem wszystko po kolei i nic, dalej ten sam błąd."}
+{"model": "parakeetUltra", "fixture": "pl-plain-rodo-1", "text": "Od soboty jestem Narodos, więc pisz tylko, jak coś się pali."}
+{"model": "parakeetUltra", "fixture": "pl-plain-szczygiel-1", "text": "Od świtu drzem się szczygią pod oknem, więc dziś pracuje w słuchawkach."}
+{"model": "parakeetUltra", "fixture": "pl-plain-brzozowska-1", "text": "Blatt miał być brzozowy, a przyszedł dębowy, sprawdź to zamówienie."}
+{"model": "parakeetUltra", "fixture": "pl-plain-dudziak-1", "text": "Wystrychnęli nas na dutka, w umowie jest zupełnie inna kwota."}
+{"model": "parakeetUltra", "fixture": "pl-plain-api-1", "text": "Apel do wszystkich, nie ruszajcie dziś serwera, bo trwa pokaz u klienta."}
+{"model": "parakeetUltra", "fixture": "pl-plain-deploy-1", "text": "Kadry chcą mój dyplom, a ja nie mam pojęcia, gdzie on jest."}
+{"model": "parakeetUltra", "fixture": "mixed-term-react-1", "text": "Zrób z tego osobny komponent jak ta zamówienia niech idą przez proxy, a filtr zostawił z tejet."}
+{"model": "parakeetUltra", "fixture": "mixed-term-react-2", "text": "Czemu ten komponent Ryak Tatakmuli, wrzuć sortowanie do USME i zobacz, które proxy się zmieniają."}
+{"model": "parakeetUltra", "fixture": "mixed-term-props-1", "text": "Ten kolor idzie z proksów, czy ktoś go wpisał na sztywno w Tejlindzie?"}
+{"model": "parakeetUltra", "fixture": "mixed-term-props-2", "text": "Nie przekazuj klasy Luinda przez proxy, zrób zwykły wariant i dorzuć przykład w storybooku."}
+{"model": "parakeetUltra", "fixture": "mixed-term-hook-1", "text": "Wywal ten use infekt z pobieraniem, od tego mamy tan stack cholery, a jeszcze use stait jest tu niepotrzebne."}
+{"model": "parakeetUltra", "fixture": "mixed-term-hook-2", "text": "Ten use effekt kręci się w kółko. Zobacz, czy use stajec nie dostaje za każdym razem nowego obiektu."}
+{"model": "parakeetUltra", "fixture": "mixed-term-hook-3", "text": "Albo daj tuce memo, albo wyciągnij tę tablicę wyżej, bo use effect odpala się przy każdym kliknięciu."}
+{"model": "parakeetUltra", "fixture": "mixed-term-form-1", "text": "Zrób walidację w zodzie, tylko schemat ma być wspólny z Ntpointem, nie pisz go drugi raz."}
+{"model": "parakeetUltra", "fixture": "mixed-term-form-2", "text": "Dobra, schemat z Zoda jest, ale kto sprawdza te dane na serwerze, dorzuć to w middleware."}
+{"model": "parakeetUltra", "fixture": "mixed-term-form-3", "text": "Type skrypt krzyczy, że adres może być pusty, a Zot to przepuszcza, kto tu ma rację?"}
+{"model": "parakeetUltra", "fixture": "mixed-term-endpoint-1", "text": "Zrób mi endpoint, który oddaje faktury jako JSON i trzymaj wynik w rebisie, bo strasznie długo się liczy."}
+{"model": "parakeetUltra", "fixture": "mixed-term-endpoint-2", "text": "Ten endpoint się wykłada, jak ktoś nie ma adresu, zobacz, co robi SQL i dopisz na to test."}
+{"model": "parakeetUltra", "fixture": "mixed-term-service-1", "text": "Wyrzuć powiadomienia do osobnego serwisu. Niech czeka na Ulephook i zapisuje w postgresie, co poszło."}
+{"model": "parakeetUltra", "fixture": "mixed-term-service-2", "text": "Gdzie my w ogóle sprawdzamy token, powinno to robić middlear, zanim cokolwiek dojdzie do API."}
+{"model": "parakeetUltra", "fixture": "mixed-term-webhook-1", "text": "Webhook od płatności przychodzi podwójnie i klient dostaje dwa potwierdzenia. Zapisuj w regiie, co już było."}
+{"model": "parakeetUltra", "fixture": "mixed-term-webhook-2", "text": "Dopisz test do Webhooka, i to nie tylko z poprawnym podpisem. Co będzie, jak postgres padnie?"}
+{"model": "parakeetUltra", "fixture": "mixed-term-migration-1", "text": "Zrób migrację w drizzle, która dodaje status zamówienia, tylko najpierw odpalię na stagingu, nie na produkcji."}
+{"model": "parakeetUltra", "fixture": "mixed-term-migration-2", "text": "Po co my właściwie uciekamy z Prism, podobno w Drizel lepiej widać, jaki SQL idzie do bazy."}
+{"model": "parakeetUltra", "fixture": "mixed-term-migration-3", "text": "Migracja w prismie zablokowała nam całą tabelę, zrób rollback, a potem rozbij to na mniejsze kroki."}
+{"model": "parakeetUltra", "fixture": "mixed-term-cache-1", "text": "Na stronie dalej jest stara cena, pewnie z Regisa, czyść ten klucz po każdym zapisie do postgresa."}
+{"model": "parakeetUltra", "fixture": "mixed-term-cache-2", "text": "Przy każdym wejściu na ekran pytamy API o to samo. Ustaw coś sensownego w Tanstack Qulery."}
+{"model": "parakeetUltra", "fixture": "mixed-term-test-1", "text": "Rabaty sprawdź w V-test to zwykła funkcja, a cały koszyk przeklikaj playwrightem."}
+{"model": "parakeetUltra", "fixture": "mixed-term-test-2", "text": "Na stagingu ten przycisk jest, a Playwright go nie widzi, tylko na CI u mnie przechodzi."}
+{"model": "parakeetUltra", "fixture": "mixed-term-test-3", "text": "Test nie widzi przycisku, bo schowaliśmy go za feature flagą i nikt jej nie włączył na SII."}
+{"model": "parakeetUltra", "fixture": "mixed-term-ci-1", "text": "Da się jakoś przyspieszyć CI, niech witest nie czeka na S-Lint, a pakiety bez zmian nie wpominie Turbo Repo."}
+{"model": "parakeetUltra", "fixture": "mixed-term-ci-2", "text": "Znowu S-Lint blokuje mi komit przez kolejność importów, popraw to, tylko nie wyłączaj całej reguły."}
+{"model": "parakeetUltra", "fixture": "mixed-term-build-1", "text": "Ten projekt z Reactem startuje w nieskończoność, przenieś go na wid, tylko sprawdź, czy storybook dalej wstaje."}
+{"model": "parakeetUltra", "fixture": "mixed-term-package-1", "text": "Wydziel te przyciski do osobnego pakietu w TurboRico, buduj go przez WIT, a warianty pokaż w storybooku."}
+{"model": "parakeetUltra", "fixture": "mixed-term-docker-1", "text": "Czemu bez Doccara startuje to od razu, a w kontenerze całe wieki, zrób instalację przez PNPM w osobnym kroku i skopiuj tylko to, co potrzebne."}
+{"model": "parakeetUltra", "fixture": "mixed-term-docker-2", "text": "Nie chcę stawiać postgresa ręcznie, a Regisa tym bardziej. Zrób to w Dotskerze jedną komendo."}
+{"model": "parakeetUltra", "fixture": "mixed-term-review-1", "text": "Zerknij na ten pull request, niby sam refaktor, a formularz działa inaczej. Uwagi wpisz na gitabie."}
+{"model": "parakeetUltra", "fixture": "mixed-term-review-2", "text": "Na tym branchu masz refaktoryjnową funkcję naraz, rozbij to na osobne komity, nie da się tego czytać."}
+{"model": "parakeetUltra", "fixture": "mixed-term-deploy-1", "text": "Puść Giploy na sam staging i napisz na Slacku, czy Middleware dalej wylogowuje ludzi."}
+{"model": "parakeetUltra", "fixture": "mixed-term-deploy-2", "text": "Po diploju jest pusta strona, aneks GJ jest milcze. Zrób rollback od razu na Werselu. Przyczyny poszukamy później."}
+{"model": "parakeetUltra", "fixture": "mixed-term-bug-1", "text": "Słuchaj, odświeżam stronę i mnie wylogowuję, albo Next.js gubi sesję, albo endpoint od logowania dostaję pusty token."}
+{"model": "parakeetUltra", "fixture": "mixed-term-flag-1", "text": "Schowaj ten panel za feature flagą i na stagingu włącz go wszystkim, ale klienci niech go jeszcze nie widzą."}
+{"model": "parakeetUltra", "fixture": "mixed-plain-state-1", "text": "Sprawdź stan konta, zanim to zamówisz, czynsz jeszcze nie zszedł."}
+{"model": "parakeetUltra", "fixture": "mixed-plain-react-1", "text": "Ich reakcja była do przewidzenia, nikt nie lubi podwyżek w środku roku."}
+{"model": "parakeetUltra", "fixture": "mixed-plain-webhook-1", "text": "Te haki w łazience znowu odpadły, kupi jakieś porządne, a nie naklej."}
+{"model": "parakeetUltra", "fixture": "mixed-plain-endpoint-1", "text": "Serwis czeka na jakiś komponent z Niemiec, więc laptopa nie będzie do piątku."}
+{"model": "parakeetUltra", "fixture": "mixed-plain-next-1", "text": "Bez kontekstu ta wiadomość brzmi strasznie, napisz mu najpierw, o co ci chodziło."}
+{"model": "parakeetUltra", "fixture": "mixed-plain-props-1", "text": "Popsuły się proporcje zdjęcia w nagłówku, wszyscy wyglądają na rozciągniętych."}
+{"model": "parakeetUltra", "fixture": "mixed-plain-docker-1", "text": "Doktor wypisał mi zwolnienie do środy, przejmiesz za mnie to spotkanie?"}
+{"model": "parakeetUltra", "fixture": "mixed-plain-vite-1", "text": "Weź mi z aptek jakieś witaminy, bo całe biurokicha."}
+{"model": "parakeetUltra", "fixture": "mixed-plain-redis-1", "text": "Redakcja chce tekst na jutro, a ja mam dopiero pół stronę."}
+{"model": "parakeetUltra", "fixture": "mixed-plain-zod-1", "text": "Jak będzie zgoda klienta na piśmie, to ruszamy, bez tego nic nie robię."}
+{"model": "parakeetUltra", "fixture": "mixed-plain-prisma-1", "text": "Nie patrz na to przez pryzmat jednej skargi, reszta ludzi jest zadowolona."}
+{"model": "parakeetUltra", "fixture": "mixed-plain-refactor-1", "text": "Ten reflektor świeci mi prosto w twarz, przesuń go, zanim włączymy kamerę."}
+{"model": "whisperTurbo", "fixture": "en-term-kubernetes-1", "text": "Can you move the import worker to Kubernetes today? It keeps dying on the old box."}
+{"model": "whisperTurbo", "fixture": "en-term-kubernetes-2", "text": "Why is the Kubernetes cluster out of memory again? Did somebody change the limits?"}
+{"model": "whisperTurbo", "fixture": "en-term-supabase-1", "text": "Just put the avatars in Superbase for now. We can move them later."}
+{"model": "whisperTurbo", "fixture": "en-term-supabase-2", "text": "Superbay stopped sending the login emails, nobody new can get in since this morning."}
+{"model": "whisperTurbo", "fixture": "en-term-vercel-1", "text": "It's live on versal. Have a look on your phone before I merge it."}
+{"model": "whisperTurbo", "fixture": "en-term-vercel-2", "text": "I can't reproduce it here. Check the Vercel logs from last night."}
+{"model": "whisperTurbo", "fixture": "en-term-postgres-1", "text": "Don't bother with the cache here. Postguz handles that query just fine."}
+{"model": "whisperTurbo", "fixture": "en-term-typescript-1", "text": "Fix the TypeScript errors first, then we'll talk about the new layout."}
+{"model": "whisperTurbo", "fixture": "en-term-swiftui-1", "text": "The settings window is still the old one. Rewrite it in SwiftUI and keep the shortcuts."}
+{"model": "whisperTurbo", "fixture": "en-term-xcode-1", "text": "It builds from the terminal but not in Xcode. Any idea what I'm missing?"}
+{"model": "whisperTurbo", "fixture": "en-term-github-1", "text": "I answered him on github. Basically it's the same crash we fixed on monday."}
+{"model": "whisperTurbo", "fixture": "en-term-claude-1", "text": "Ask Claude why this test only fails when you run the whole suite."}
+{"model": "whisperTurbo", "fixture": "en-term-claude-2", "text": "I let Claude write the first version and then deleted half of it."}
+{"model": "whisperTurbo", "fixture": "en-term-codex-1", "text": "Codex has been stuck on the same file for ages. Should I just kill it?"}
+{"model": "whisperTurbo", "fixture": "en-term-codex-2", "text": "Give the same prompt to codex and see if it finds the leak too."}
+{"model": "whisperTurbo", "fixture": "en-term-cursor-1", "text": "Open it in cursor and look at the diff. Half of those changes aren't mine."}
+{"model": "whisperTurbo", "fixture": "en-term-openvocally-1", "text": "Sorry for the typos. I'm dictating this in open vocally on my way to a meeting."}
+{"model": "whisperTurbo", "fixture": "en-term-openvocally-2", "text": "Open vocally didn't paste the last sentence. I had to say it again."}
+{"model": "whisperTurbo", "fixture": "en-term-figma-1", "text": "the spacing in figmar is different check it before you touch the padding"}
+{"model": "whisperTurbo", "fixture": "en-term-raycast-1", "text": "Is there a raycast command for this, or do I have to click through the menu every time?"}
+{"model": "whisperTurbo", "fixture": "en-term-tailscale-1", "text": "I can't reach the test machine. Is tail scale down or is it just me?"}
+{"model": "whisperTurbo", "fixture": "en-term-linear-1", "text": "Close the ticket in linear when you're done. I always forget about it."}
+{"model": "whisperTurbo", "fixture": "en-term-slack-1", "text": "Drop the link on Slack. I'll look at it after lunch."}
+{"model": "whisperTurbo", "fixture": "en-term-notion-1", "text": "That page in Notion is out of date. Don't follow the install steps from there."}
+{"model": "whisperTurbo", "fixture": "en-term-nginx-1", "text": "Uploads die at the same size every time, so it's probably the NGINX limit."}
+{"model": "whisperTurbo", "fixture": "en-term-pnpm-1", "text": "Use pnpm in this repo. Please. You just created another lock file."}
+{"model": "whisperTurbo", "fixture": "en-term-useeffect-1", "text": "You don't need a use effect here. Just compute it while rendering."}
+{"model": "whisperTurbo", "fixture": "en-term-websocket-1", "text": "The web socket drops every time my laptop goes to sleep, and it never reconnects."}
+{"model": "whisperTurbo", "fixture": "en-term-oauth-1", "text": "Everyone got logged out last night. I think we broke the OAuth redirect."}
+{"model": "whisperTurbo", "fixture": "en-term-json-1", "text": "Don't draw me a table, just return json so I can feed it to the script."}
+{"model": "whisperTurbo", "fixture": "en-term-yaml-1", "text": "The workflow didn't even start. Somebody messed up the indentation in the YAML file."}
+{"model": "whisperTurbo", "fixture": "en-term-api-llm-1", "text": "The API times out because we wait for the LLM to finish, so stream the answer instead."}
+{"model": "whisperTurbo", "fixture": "en-term-sql-ci-1", "text": "CI is red again. Looks like the SQL migration. Can you check what broke?"}
+{"model": "whisperTurbo", "fixture": "en-term-siobhan-1", "text": "Siobhan can't make it on Thursday. Can we do the demo on Friday morning?"}
+{"model": "whisperTurbo", "fixture": "en-term-nguyen-1", "text": "Can you send the invoice to Linda Nguyen again? She says she never got it."}
+{"model": "whisperTurbo", "fixture": "en-term-react-1", "text": "Is it react being weird? Or did we really mount this component twice?"}
+{"model": "whisperTurbo", "fixture": "en-term-docker-redis-1", "text": "I restarted Docker and now the app can't find Redis. Do I need to run something first?"}
+{"model": "whisperTurbo", "fixture": "en-term-pull-request-1", "text": "This pull request is huge. Can you split the refactor into its own branch?"}
+{"model": "whisperTurbo", "fixture": "en-term-webhook-1", "text": "Our endpoint returns nothing when the webhook fires, that's why they keep retrying."}
+{"model": "whisperTurbo", "fixture": "en-term-staging-1", "text": "Before you do a rollback, check if the feature flag is on, because it works on staging."}
+{"model": "whisperTurbo", "fixture": "en-term-playwright-1", "text": "Half of the playwright tests fail on the cookie banner, just close it before each run."}
+{"model": "whisperTurbo", "fixture": "en-term-tailwind-1", "text": "Don't add another style sheet, do it in tailwind like everything else."}
+{"model": "whisperTurbo", "fixture": "en-term-drizzle-1", "text": "Write the migration in drizzle by hand, the generated one drops the whole table."}
+{"model": "whisperTurbo", "fixture": "en-plain-claude-1", "text": "Not a cloud all week. And now it rains on the only day I took off."}
+{"model": "whisperTurbo", "fixture": "en-plain-claude-2", "text": "I don't want my photos in the cloud, just copy them to the old drive."}
+{"model": "whisperTurbo", "fixture": "en-plain-codex-1", "text": "The video won't play on his phone, probably one of those weird codecs."}
+{"model": "whisperTurbo", "fixture": "en-plain-cursor-1", "text": "The cursor jumps to the end every time I paste something. It's driving me crazy."}
+{"model": "whisperTurbo", "fixture": "en-plain-vercel-1", "text": "Get the black one, it's more versatile and you can wear it to work."}
+{"model": "whisperTurbo", "fixture": "en-plain-vercel-2", "text": "He burst a blood vessel in his eye, it looks awful but it doesn't hurt."}
+{"model": "whisperTurbo", "fixture": "en-plain-supabase-1", "text": "I'm getting soup from the place downstairs, do you want anything?"}
+{"model": "whisperTurbo", "fixture": "en-plain-supabase-2", "text": "Keep the first version super basic. We'll see if anyone even uses it."}
+{"model": "whisperTurbo", "fixture": "en-plain-postgres-1", "text": "Any progress on the invoice thing? Or should I tell them next week?"}
+{"model": "whisperTurbo", "fixture": "en-plain-figma-1", "text": "I swear the button was there yesterday, unless it's a figment of my imagination."}
+{"model": "whisperTurbo", "fixture": "en-plain-raycast-1", "text": "They changed half the cast in the new season and it's just not the same."}
+{"model": "whisperTurbo", "fixture": "en-plain-tailscale-1", "text": "Running a bit late, the dog got his tail stuck in the door."}
+{"model": "whisperTurbo", "fixture": "en-plain-linear-1", "text": "It's not linear. Twice the people won't get it done twice as fast."}
+{"model": "whisperTurbo", "fixture": "en-plain-slack-1", "text": "cut him some slack. It's his first week and nobody showed him anything."}
+{"model": "whisperTurbo", "fixture": "en-plain-notion-1", "text": "Where did you get the notion that we're launching on Monday?"}
+{"model": "whisperTurbo", "fixture": "en-plain-json-1", "text": "Jason is out today, so I'll take his review."}
+{"model": "whisperTurbo", "fixture": "en-plain-yaml-1", "text": "That weekend call was the straw that broke the camel's back. So she quit."}
+{"model": "whisperTurbo", "fixture": "en-plain-useeffect-1", "text": "The new prices take effect on Monday, so the banner has to be ready before that."}
+{"model": "whisperTurbo", "fixture": "en-plain-xcode-1", "text": "They changed the door code again. Call me when you're downstairs."}
+{"model": "whisperTurbo", "fixture": "en-plain-nginx-1", "text": "The engine light came on again, can you pick me up from the garage?"}
+{"model": "whisperTurbo", "fixture": "en-plain-nguyen-1", "text": "Getting it out before the holidays would already be a win for me."}
+{"model": "whisperTurbo", "fixture": "en-plain-commit-1", "text": "Don't expect an answer this month. It has to go through some committee first."}
+{"model": "whisperTurbo", "fixture": "en-plain-branch-1", "text": "We're doing brunch on Sunday. Come over if you're not working again."}
+{"model": "whisperTurbo", "fixture": "en-plain-branch-2", "text": "The storm took down some huge branches, luckily nobody parked under the tree."}
+{"model": "whisperTurbo", "fixture": "en-plain-kit-1", "text": "Do we have a first aid kit in the office? I just cut my finger."}
+{"model": "whisperTurbo", "fixture": "en-plain-react-1", "text": "How did the client react when you told him about the delay?"}
+{"model": "whisperTurbo", "fixture": "en-plain-tailwind-1", "text": "We had a tailwind the whole way, I'm already at the hotel."}
+{"model": "whisperTurbo", "fixture": "en-plain-drizzle-1", "text": "It's only a drizzle. I'm still taking the bike to the office."}
+{"model": "whisperTurbo", "fixture": "en-plain-playwright-1", "text": "Her dad is a playwright, she notices every typo in our copy."}
+{"model": "whisperTurbo", "fixture": "en-plain-props-1", "text": "Can you prop the door open? The delivery guy is already on his way up."}
+{"model": "whisperTurbo", "fixture": "en-plain-docker-1", "text": "My screen goes black whenever I plug the laptop into the dock."}
+{"model": "whisperTurbo", "fixture": "en-plain-webhook-1", "text": "Fine, you're off the hook this time, but next week you're on support."}
+{"model": "whisperTurbo", "fixture": "en-plain-endpoint-1", "text": "What's the point of testing it if nobody reads the results?"}
+{"model": "whisperTurbo", "fixture": "en-plain-storybook-1", "text": "Long story short, they never paid, so we are closing the account."}
+{"model": "whisperTurbo", "fixture": "en-plain-prisma-1", "text": "My daughter got a prism at the museum. Now there are little rainbows all over my desk."}
+{"model": "whisperTurbo", "fixture": "en-plain-staging-1", "text": "At this stage I'd rather ship it ugly than move the date again."}
+{"model": "whisperTurbo", "fixture": "en-plain-feature-flag-1", "text": "No contract and they want it by Monday? That's a red flag."}
+{"model": "whisperTurbo", "fixture": "en-plain-usememo-1", "text": "Did I miss a mammal, or did we just decide to skip the tests?"}
+{"model": "whisperTurbo", "fixture": "en-plain-middleware-1", "text": "I'm in the middle of something, can you ask him instead?"}
+{"model": "whisperTurbo", "fixture": "en-plain-websocket-1", "text": "The socket by my desk is dead. Can I plug my charger in over there?"}
+{"model": "whisperTurbo", "fixture": "pl-term-vercel-1", "text": "Dobra, wrzuć to na Wersela i daj znać, jak build przejdzie."}
+{"model": "whisperTurbo", "fixture": "pl-term-vercel-2", "text": "U mnie działa, a na wersę lubiiała strona. Pewnie brakuje jakiejś zmiennej."}
+{"model": "whisperTurbo", "fixture": "pl-term-supabase-1", "text": "Po co nam osobna tabela, przecież to już jest w Superberries."}
+{"model": "whisperTurbo", "fixture": "pl-term-supabase-2", "text": "Wyciągnij z sub-abase wszystkich, którzy nie potwierdzili adresu, i podeśli im listę."}
+{"model": "whisperTurbo", "fixture": "pl-term-github-1", "text": "Odpisz mu na gitabie, że o tym wiemy i poprawka będzie w tym tygodniu."}
+{"model": "whisperTurbo", "fixture": "pl-term-github-2", "text": "Nie mam dostępu do GitHub'a, możesz mnie dodać jeszcze przed spotkaniem?"}
+{"model": "whisperTurbo", "fixture": "pl-term-figma-1", "text": "W FIGmie ten przycisk jest szary, a u nas niebieski. Która wersja jest aktualna?"}
+{"model": "whisperTurbo", "fixture": "pl-term-figma-2", "text": "Weź ja otwórz figmę i zobacz, te odstępy w ogóle się nie zgadzają."}
+{"model": "whisperTurbo", "fixture": "pl-term-slack-1", "text": "Słuchaj, nie pisz mi tego w komentarzach, tylko odezwij się na slaku."}
+{"model": "whisperTurbo", "fixture": "pl-term-jira-1", "text": "Zamknij i to w końcu w dzirze, wisi od miesiąca i wszyscy o to pytają."}
+{"model": "whisperTurbo", "fixture": "pl-term-notion-1", "text": "Gdzieś w Notion była lista kont do testów, podeślesz mi link?"}
+{"model": "whisperTurbo", "fixture": "pl-term-claude-1", "text": "Zapytaj Cloda, czemu ten test przechodzi lokalnie, a na serwerze już nie."}
+{"model": "whisperTurbo", "fixture": "pl-term-claude-2", "text": "Claude znowu dopisał testy, które niczego nie sprawdzają. Wywal je i napisz dwa porządne."}
+{"model": "whisperTurbo", "fixture": "pl-term-codex-1", "text": "Sprawdź to jeszcze kodeksem, mam wrażenie, że ta poprawka tylko ukrywa problem."}
+{"model": "whisperTurbo", "fixture": "pl-term-cursor-1", "text": "Mam to otwarte w kursorze i nic mi nie podpowiada, u ciebie działa?"}
+{"model": "whisperTurbo", "fixture": "pl-term-openvocally-1", "text": "Jak coś tu brzmi dziwnie, to dlatego, że dyktuję w open vocal i nie czytam drugi raz."}
+{"model": "whisperTurbo", "fixture": "pl-term-xcode-1", "text": "Zamknij Xcode i odpal build jeszcze raz, czasem samo przechodzi."}
+{"model": "whisperTurbo", "fixture": "pl-term-typescript-1", "text": "Przepisz to na TypeScript, bo już któryś raz wywala się na głupiej literówce."}
+{"model": "whisperTurbo", "fixture": "pl-term-kubernetes-1", "text": "Serio potrzebujemy Kubernetesa do jednej aplikacji, z której korzysta garstka ludzi?"}
+{"model": "whisperTurbo", "fixture": "pl-term-postgres-1", "text": "To zapytanie do postgresa trwa wieki, dorzuć jakiś indeks."}
+{"model": "whisperTurbo", "fixture": "pl-term-pull-request-1", "text": "Zrób z tego pul rikulesta, a ja zerknę na to po obiedzie."}
+{"model": "whisperTurbo", "fixture": "pl-term-commit-1", "text": "Cofnij w ostatni komit, wrzuciłeś templik z kluczami."}
+{"model": "whisperTurbo", "fixture": "pl-term-branch-1", "text": "Ten brancz możesz już skasować, nic z niego nie weźmiemy."}
+{"model": "whisperTurbo", "fixture": "pl-term-deploy-1", "text": "Żadnych zmian z piątek po południu, deploy robimy w poniedziałek rano."}
+{"model": "whisperTurbo", "fixture": "pl-term-api-1", "text": "To API zwraca pustą listę zamiast blędu i potem zgadujemy, co się stało."}
+{"model": "whisperTurbo", "fixture": "pl-term-json-1", "text": "Nie chcę ładnej tabelki, oddaj mi to jako JSON i tyle."}
+{"model": "whisperTurbo", "fixture": "pl-term-sql-1", "text": "Nie odpalaj tego na bazie, pokaż mi najpierw sam SQL."}
+{"model": "whisperTurbo", "fixture": "pl-term-mvp-1", "text": "Na MVP wystarczy jeden ekran, resztę dorobimy, jak ktoś w ogóle zapłaci."}
+{"model": "whisperTurbo", "fixture": "pl-term-blik-1", "text": "Zapłać za mnie, zaraz ci oddam blikiem."}
+{"model": "whisperTurbo", "fixture": "pl-term-inpost-1", "text": "Paczka z in postu miała być wczoraj, a dalej wisi w sortowni."}
+{"model": "whisperTurbo", "fixture": "pl-term-zabka-1", "text": "Jestem w żabce, wziąć ci kawę, czy coś do jedzenia?"}
+{"model": "whisperTurbo", "fixture": "pl-term-allegro-1", "text": "Zobacz na Allegro, ta sama ładowarka jest tam o połowę tańsza."}
+{"model": "whisperTurbo", "fixture": "pl-term-zus-1", "text": "Przypomnij mi jutro o składce Nazus, bo znowu zapomnę."}
+{"model": "whisperTurbo", "fixture": "pl-term-zus-2", "text": "Przyszło pismo z ZUS-u i nie rozumiem z niego ani słowa."}
+{"model": "whisperTurbo", "fixture": "pl-term-pesel-1", "text": "Po co im mój PESEL, skoro to tylko konto testowe?"}
+{"model": "whisperTurbo", "fixture": "pl-term-ksef-1", "text": "Znowu Ksef odrzuca nam faktury, chyba wysyłamy złą datę."}
+{"model": "whisperTurbo", "fixture": "pl-term-nip-1", "text": "Formularz przepuszcza błędny NIP, dodaj sprawdzanie sumy kontrolnej."}
+{"model": "whisperTurbo", "fixture": "pl-term-rodo-1", "text": "Nie zapisuj adresów klientu w logach, bo będzie problem z RODO."}
+{"model": "whisperTurbo", "fixture": "pl-term-wojciech-1", "text": "Dogadaj to z Wojciechem, on pisał ten moduł i wie, czemu tak jest."}
+{"model": "whisperTurbo", "fixture": "pl-term-wojciech-2", "text": "Wojciech pyta, czy możemy przełożyć kola na środę, bo dziś nie wyrobi."}
+{"model": "whisperTurbo", "fixture": "pl-term-szczygiel-1", "text": "Pani Szczygieł dzwoniła w sprawie umowy, oddzwonisz do niej?"}
+{"model": "whisperTurbo", "fixture": "pl-term-brzozowska-1", "text": "Wyślij to jeszcze Annie Brzozowskiej, ona akceptuje wszystkie faktury."}
+{"model": "whisperTurbo", "fixture": "pl-term-dudziak-1", "text": "Masz numer do dudziaka, tego od klimatyzacji, znowu nam cieknie."}
+{"model": "whisperTurbo", "fixture": "pl-plain-vercel-1", "text": "Nie spodziewaj się Wersalu, to zwykle mieszkanie na jedną noc."}
+{"model": "whisperTurbo", "fixture": "pl-plain-vercel-2", "text": "Drugi wers tego hasła jest b za długi i nie mieści się na telefonie."}
+{"model": "whisperTurbo", "fixture": "pl-plain-supabase-1", "text": "Nasza baza klientów to dalej jeden wielki arkusz, trzeba to w końcu ogarnąć."}
+{"model": "whisperTurbo", "fixture": "pl-plain-figma-1", "text": "Dzwonię do nich od rana i figa, nikt nie odbiera."}
+{"model": "whisperTurbo", "fixture": "pl-plain-figma-2", "text": "Ta firma od internetu każe mi czekać cały dzień na montera."}
+{"model": "whisperTurbo", "fixture": "pl-plain-slack-1", "text": "W sobotę idziemy w góry, tylko wybierz jakiś łatwy szlak."}
+{"model": "whisperTurbo", "fixture": "pl-plain-slack-2", "text": "Nie ma śladu po tym błędzie vlogach, sprawdź jeszcze raz."}
+{"model": "whisperTurbo", "fixture": "pl-plain-jira-1", "text": "Małe chce, żeby na torcie była żyrafa, dasz radę to załatwić?"}
+{"model": "whisperTurbo", "fixture": "pl-plain-claude-1", "text": "Znowu ktoś rzuca nam kłody pod nogi z tym terminem."}
+{"model": "whisperTurbo", "fixture": "pl-plain-claude-2", "text": "Wbiórzę taki hut, że siedzę w kurtce. Możesz włączyć ogrzewanie?"}
+{"model": "whisperTurbo", "fixture": "pl-plain-codex-1", "text": "Według kodeksu pracy należy mi się za to dzień wolny, sprawdzisz to?"}
+{"model": "whisperTurbo", "fixture": "pl-plain-cursor-1", "text": "Po wklejeniu kursor ucieka na początek pola, a powinien zostać na końcu."}
+{"model": "whisperTurbo", "fixture": "pl-plain-openvocally-1", "text": "Koncert przełożyli, wokalistka straciła głos, więc w piątek mam wolny."}
+{"model": "whisperTurbo", "fixture": "pl-plain-kubernetes-1", "text": "Kto zabrał mój kubek, ten duży, stał rano koło ekspresu."}
+{"model": "whisperTurbo", "fixture": "pl-plain-postgres-1", "text": "Jest jakiś postęp z tą umowu, czy dalej czekamy na prawnika?"}
+{"model": "whisperTurbo", "fixture": "pl-plain-commit-1", "text": "Komitet rodzicielski znowu zbiera na prezenty, przelejesz im coś?"}
+{"model": "whisperTurbo", "fixture": "pl-plain-commit-2", "text": "Młody chce na urodzinę komiks, tylko nie wiem, które już ma."}
+{"model": "whisperTurbo", "fixture": "pl-plain-branch-1", "text": "Cała branża teraz zwalnia, więc na twoim miejscu nie zmieniałabym pracy."}
+{"model": "whisperTurbo", "fixture": "pl-plain-blik-1", "text": "Przy zmianie motywu widać przez chwilę biały błysk. Da się to usunąć?"}
+{"model": "whisperTurbo", "fixture": "pl-plain-blik-2", "text": "Już jestem blisko, zamów mi cokolwiek i zaczynajcie beze mnie."}
+{"model": "whisperTurbo", "fixture": "pl-plain-inpost-1", "text": "Przeczytaj ten post, zanim go wrzucę, chyba wyszedł za ostry."}
+{"model": "whisperTurbo", "fixture": "pl-plain-zabka-1", "text": "Przyda się żabka i taśma, trzeba dokręcić kran w kuchni."}
+{"model": "whisperTurbo", "fixture": "pl-plain-zus-1", "text": "Sam to naprawił i jeszcze dopisał test, zuchł opak."}
+{"model": "whisperTurbo", "fixture": "pl-plain-nip-1", "text": "Zrestartowałem wszystko po kolei, i nic, dalej ten sam błąd."}
+{"model": "whisperTurbo", "fixture": "pl-plain-rodo-1", "text": "Od soboty jestem na Rodos, więc pisz tylko, jak coś się pali."}
+{"model": "whisperTurbo", "fixture": "pl-plain-szczygiel-1", "text": "Od świtu drzęsie szczygieł pod oknem, więc dziś pracuję w słuchawkach."}
+{"model": "whisperTurbo", "fixture": "pl-plain-brzozowska-1", "text": "Blat miał być brzozowy, a przyszedł dębowy, sprawdź to zamówienie."}
+{"model": "whisperTurbo", "fixture": "pl-plain-dudziak-1", "text": "Wystrychnęli nas na dudka, w umowie jest zupełnie inna kwota."}
+{"model": "whisperTurbo", "fixture": "pl-plain-api-1", "text": "Apel do wszystkich, nie ruszajcie dziś serwera, bo trwa pokaz u klienta."}
+{"model": "whisperTurbo", "fixture": "pl-plain-deploy-1", "text": "Kadry chcą mój dyplom, a ja nie mam pojęcia, gdzie on mi jest."}
+{"model": "whisperTurbo", "fixture": "mixed-term-react-1", "text": "Zrób z tego osobny komponent Reacta. Zamówienia niech idą przez proxy, a filtr zostawię już w state."}
+{"model": "whisperTurbo", "fixture": "mixed-term-react-2", "text": "Czemu ten komponent reacta tak muli? Wrzuć sortowanie do just memo i zobacz, które proksy się zmieniają."}
+{"model": "whisperTurbo", "fixture": "mixed-term-props-1", "text": "Ten kolor idzie z proksów? Czy ktoś go wpisał na sztywno w tej luindzie?"}
+{"model": "whisperTurbo", "fixture": "mixed-term-props-2", "text": "Nie przekazuj klastej Luinda przez proxy, zrób zwykły wariant i dorzuć przykład w storybooku."}
+{"model": "whisperTurbo", "fixture": "mixed-term-hook-1", "text": "Wywal ten już efekt z pobieraniem, od tego mamy ten stack coolery. A, i jeszcze już state jest tu niepotrzebny."}
+{"model": "whisperTurbo", "fixture": "mixed-term-hook-2", "text": "Ten już efekt kręci się w kółko. Zobacz, czy już state nie dostaje za każdym razem nowego obiektu."}
+{"model": "whisperTurbo", "fixture": "mixed-term-hook-3", "text": "albo daj tu już memo, albo wyciągnij te tablice wyżej, bo już efekt odpala się przy każdym kliknięciu."}
+{"model": "whisperTurbo", "fixture": "mixed-term-form-1", "text": "Zrób walidację w zodzie, tylko schemat ma być wspólny z endpointem, nie pisz go drugi raz."}
+{"model": "whisperTurbo", "fixture": "mixed-term-form-2", "text": "Dobra, schemat z ZODA jest, ale kto sprawdza te dane na serwerze, dorzuć to w middleware."}
+{"model": "whisperTurbo", "fixture": "mixed-term-form-3", "text": "TypeScript krzyczy, że adres może być pusty, a ZOT to przepuszcza. Kto tu ma rację?"}
+{"model": "whisperTurbo", "fixture": "mixed-term-endpoint-1", "text": "Zrób mi endpoint, który oddaje faktury jako JSON, i trzymaj wynik w rebisie, bo strasznie długo się liczy."}
+{"model": "whisperTurbo", "fixture": "mixed-term-endpoint-2", "text": "Ten endpoint się wykłada, jak ktoś nie ma adresu. Zobacz, co robi SQL, i dopisz na to test."}
+{"model": "whisperTurbo", "fixture": "mixed-term-service-1", "text": "Wyrzuć powiadomienia do osobnego serwisu. Niech czeka na webhook i zapisuje w postgresie, co poszło."}
+{"model": "whisperTurbo", "fixture": "mixed-term-service-2", "text": "Gdzie my w ogóle sprawdzamy token, powinno to robić middleware, zanim cokolwiek dojdzie do API."}
+{"model": "whisperTurbo", "fixture": "mixed-term-webhook-1", "text": "Webhook od płatności przychodzi podwójnie i klient dostaje dwa potwierdzenia. Zapisuj w regisie, co już było."}
+{"model": "whisperTurbo", "fixture": "mixed-term-webhook-2", "text": "Dopisz test do Webhooka, i to nie tylko z poprawnym podpisem. Co będzie? Jak post grę spadnie?"}
+{"model": "whisperTurbo", "fixture": "mixed-term-migration-1", "text": "Zrób migrację w Drizzle, która dodaje status zamówienia, tylko najpierw odpalię, na stagingu, nie na produkcji."}
+{"model": "whisperTurbo", "fixture": "mixed-term-migration-2", "text": "Po co my właściwie uciekamy z prismy? Podobno w Drizzle lepiej widać, jaki SQL idzie do bazy."}
+{"model": "whisperTurbo", "fixture": "mixed-term-migration-3", "text": "Migracja w priźmie zablokowała nam całą tabelę. Zrób rollback, a potem rozbij to na mniejsze kroki."}
+{"model": "whisperTurbo", "fixture": "mixed-term-cache-1", "text": "Na stronie dalej jest stara cena, pewnie z Rebisa. Czyść ten klucz po każdym zapisie do Postgresa."}
+{"model": "whisperTurbo", "fixture": "mixed-term-cache-2", "text": "Przy każdym wejściu na ekran pytamy API o to samo. Ustaw coś sensownego w tan stack query."}
+{"model": "whisperTurbo", "fixture": "mixed-term-test-1", "text": "Rabaty sprawdź w V-test, to zwykła funkcja, a cały koszyk przeklikaj Playwrightem."}
+{"model": "whisperTurbo", "fixture": "mixed-term-test-2", "text": "Na stagingu ten przycisk jest, a playwright go nie widzi. Tylko na CI, u mnie przechodzi."}
+{"model": "whisperTurbo", "fixture": "mixed-term-test-3", "text": "Test nie widzi przycisku, bo schowaliśmy go za feature flagą i nikt jej nie włączył na CI."}
+{"model": "whisperTurbo", "fixture": "mixed-term-ci-1", "text": "Da się jakoś przyspieszyć CI, niech V-test nie czeka na S-Lint, a pakiety bez zmian niech pominie Turbo Repo."}
+{"model": "whisperTurbo", "fixture": "mixed-term-ci-2", "text": "Znowu S-Lint blokuje Mikomit przez kolejność importów. Popraw to, tylko nie wyłączaj całej reguły."}
+{"model": "whisperTurbo", "fixture": "mixed-term-build-1", "text": "Ten projekt z Reactem startuje w nieskończoność. Przenieś go na vid, tylko sprawdź, czy storybook dalej wstaje."}
+{"model": "whisperTurbo", "fixture": "mixed-term-package-1", "text": "Wydziel te przyciski do osobnego pakietu w Turbo Repo, buduj go przez VIT, a warianty pokaż w Storybooku."}
+{"model": "whisperTurbo", "fixture": "mixed-term-docker-1", "text": "Czemu bez Dockera startuje to od razu, a w kontenerze całe wieki, zrób instalację przez PNPM w osobnym kroku i skopiuj tylko to, co potrzebne."}
+{"model": "whisperTurbo", "fixture": "mixed-term-docker-2", "text": "Nie chce stawiać postgresa ręcznie, a reddisa tym bardziej. Zrób to w dotckerze, jedną komendą."}
+{"model": "whisperTurbo", "fixture": "mixed-term-review-1", "text": "Zerknij na ten pull request, niby sam refaktor, a formularz działa inaczej. Uwagi wpisz na GitHubie."}
+{"model": "whisperTurbo", "fixture": "mixed-term-review-2", "text": "Na tym branczu masz refaktor i nową funkcję naraz. Rozbij to na osobne komity, nie da się tego czytać."}
+{"model": "whisperTurbo", "fixture": "mixed-term-deploy-1", "text": "Puść deploy na sam staging i napisz na Slacku, czy Middleware dalej wylogowuje ludzi."}
+{"model": "whisperTurbo", "fixture": "mixed-term-deploy-2", "text": "Po deployu jest pusta strona, a Next.js milczy. Zrób rollback od razu na Werselu, przyczyny poszukamy później."}
+{"model": "whisperTurbo", "fixture": "mixed-term-bug-1", "text": "Słuchaj, odświeżam stronę i mnie wylogowuje. Albo Next.js gubi sesję, albo Endpoint od logowania dostaje pusty token."}
+{"model": "whisperTurbo", "fixture": "mixed-term-flag-1", "text": "Schowaj ten panel za feature flagą i na stagingu włącz go wszystkim, ale klienci niech go jeszcze nie widzą."}
+{"model": "whisperTurbo", "fixture": "mixed-plain-state-1", "text": "Sprawdź stan konta, zanim to zamówisz, czynsz jeszcze nie zszedł."}
+{"model": "whisperTurbo", "fixture": "mixed-plain-react-1", "text": "Ich reakcja była do przewidzenia, nikt nie lubi podwyżek w środku roku."}
+{"model": "whisperTurbo", "fixture": "mixed-plain-webhook-1", "text": "Te haki w łazience znowu odpadły, kup jakieś porządne, a nie naklej."}
+{"model": "whisperTurbo", "fixture": "mixed-plain-endpoint-1", "text": "Serwis czeka na jakiś komponent z Niemiec, więc laptopa nie będzie do piątku."}
+{"model": "whisperTurbo", "fixture": "mixed-plain-next-1", "text": "Bez kontekstu ta wiadomość brzmi strasznie, napisz mu najpierw, o co ci chodziło."}
+{"model": "whisperTurbo", "fixture": "mixed-plain-props-1", "text": "Popsuły się proporcje zgięcia w nagłówku, wszyscy wyglądają na rozciągniętych."}
+{"model": "whisperTurbo", "fixture": "mixed-plain-docker-1", "text": "Doktor wypisał mi zwolnienie do środy, przejmiesz za mnie to spotkanie?"}
+{"model": "whisperTurbo", "fixture": "mixed-plain-vite-1", "text": "Weź mi z apteki jakieś witaminy, bo całe bieł rok icha."}
+{"model": "whisperTurbo", "fixture": "mixed-plain-redis-1", "text": "Redakcja chce tekst na jutro, a ja mam dopiero pół strony."}
+{"model": "whisperTurbo", "fixture": "mixed-plain-zod-1", "text": "Jak będzie zgoda klienta na piśmie, to ruszamy, bez tego nic nie robię."}
+{"model": "whisperTurbo", "fixture": "mixed-plain-prisma-1", "text": "Nie patrz na to przez pryzmat jednej skargi, reszta ludzi jest zadowolona."}
+{"model": "whisperTurbo", "fixture": "mixed-plain-refactor-1", "text": "Ten reflektor świeci mi prosto w twarz, przesuń go, zanim włączymy kamerę."}
+{"model": "cohereNano", "fixture": "en-term-kubernetes-1", "text": "Can you move the import worker to Kubernetes today? It keeps dying on the old box."}
+{"model": "cohereNano", "fixture": "en-term-kubernetes-2", "text": "Why is the Kubernetes cluster out of memory again? Did somebody change the limits?"}
+{"model": "cohereNano", "fixture": "en-term-supabase-1", "text": "Just put the avatars in super base for now, we can move them later."}
+{"model": "cohereNano", "fixture": "en-term-supabase-2", "text": "Superbase stopped sending the login emails, nobody knew can get in since this morning."}
+{"model": "cohereNano", "fixture": "en-term-vercel-1", "text": "It's live on Versal. Have a look on your phone before I merge it."}
+{"model": "cohereNano", "fixture": "en-term-vercel-2", "text": "I can't reproduce it here. Check the Versal logs from last night."}
+{"model": "cohereNano", "fixture": "en-term-postgres-1", "text": "Don't bother with a cache here. PostGIS handles that query just fine."}
+{"model": "cohereNano", "fixture": "en-term-typescript-1", "text": "Fix the TypeScript errors first, then we'll talk about the new layout."}
+{"model": "cohereNano", "fixture": "en-term-swiftui-1", "text": "The settings window is still the old one, rewrite it in Swift UI and keep the shortcuts."}
+{"model": "cohereNano", "fixture": "en-term-xcode-1", "text": "It builds from the terminal but not in Xcode. Any idea what I'm missing?"}
+{"model": "cohereNano", "fixture": "en-term-github-1", "text": "I answered him on GitHub. Basically, it's the same crash we fixed on Monday."}
+{"model": "cohereNano", "fixture": "en-term-claude-1", "text": "Ask Claude why this test only fails when you run the whole suite."}
+{"model": "cohereNano", "fixture": "en-term-claude-2", "text": "I let Claude write the first version and then deleted half of it."}
+{"model": "cohereNano", "fixture": "en-term-codex-1", "text": "Codex has been stuck on the same file for ages. Should I just kill it?"}
+{"model": "cohereNano", "fixture": "en-term-codex-2", "text": "Give the same prompt to Codex and see if it finds the leak too."}
+{"model": "cohereNano", "fixture": "en-term-cursor-1", "text": "Open it in cursor and look at the diff. Half of those changes aren't mine."}
+{"model": "cohereNano", "fixture": "en-term-openvocally-1", "text": "Sorry for the typos, I'm dictating this in open vocally on my way to a meeting."}
+{"model": "cohereNano", "fixture": "en-term-openvocally-2", "text": "Open vocally didn't pace the last sentence. I had to say it again."}
+{"model": "cohereNano", "fixture": "en-term-figma-1", "text": "The spacing in Figma is different, check it before you touch the padding."}
+{"model": "cohereNano", "fixture": "en-term-raycast-1", "text": "Is there a raycast command for this, or do I have to click through the menu every time?"}
+{"model": "cohereNano", "fixture": "en-term-tailscale-1", "text": "I can't reach the test machine. Is tailscale down or is it just me?"}
+{"model": "cohereNano", "fixture": "en-term-linear-1", "text": "Close the ticket in linear when you're done. I always forget about it."}
+{"model": "cohereNano", "fixture": "en-term-slack-1", "text": "Drop the link on Slack. I'll look at it after lunch."}
+{"model": "cohereNano", "fixture": "en-term-notion-1", "text": "That page in Notion is out of date, don't follow the install steps from there."}
+{"model": "cohereNano", "fixture": "en-term-nginx-1", "text": "Uploads die at the same size every time, so it's probably the engine X limit."}
+{"model": "cohereNano", "fixture": "en-term-pnpm-1", "text": "Use PNPM in this repo, please. You just created another lock file."}
+{"model": "cohereNano", "fixture": "en-term-useeffect-1", "text": "You don't need a use effect here, just compute it while rendering."}
+{"model": "cohereNano", "fixture": "en-term-websocket-1", "text": "The web socket drops every time my laptop goes to sleep, and it never reconnects."}
+{"model": "cohereNano", "fixture": "en-term-oauth-1", "text": "Everyone got logged out last night. I think we broke the OAuth redirect."}
+{"model": "cohereNano", "fixture": "en-term-json-1", "text": "Don't draw me a table, just return JSON so I can feed it to the script."}
+{"model": "cohereNano", "fixture": "en-term-yaml-1", "text": "The workflow didn't even start. Somebody messed up the indentation in the YAML file."}
+{"model": "cohereNano", "fixture": "en-term-api-llm-1", "text": "The API times out because we wait for the LLM to finish, so stream the answer instead."}
+{"model": "cohereNano", "fixture": "en-term-sql-ci-1", "text": "CI is red again. Looks like the SQL migration. Can you check what broke?"}
+{"model": "cohereNano", "fixture": "en-term-siobhan-1", "text": "Siobhan can't make it on Thursday. Can we do the demo on Friday morning?"}
+{"model": "cohereNano", "fixture": "en-term-nguyen-1", "text": "Can you send the invoice to Linda Newen again? She says she never got it."}
+{"model": "cohereNano", "fixture": "en-term-react-1", "text": "Is it React being weird, or did we really mount this component twice?"}
+{"model": "cohereNano", "fixture": "en-term-docker-redis-1", "text": "I restarted Docker and now the app can't find Redis. Do I need to run something first?"}
+{"model": "cohereNano", "fixture": "en-term-pull-request-1", "text": "This pull request is huge. Can you split the refactor into its own branch?"}
+{"model": "cohereNano", "fixture": "en-term-webhook-1", "text": "Our endpoint returns nothing when the webhook fires, that's why they keep retrying."}
+{"model": "cohereNano", "fixture": "en-term-staging-1", "text": "Before you do a rollback, check if the feature flag is on, because it works on staging."}
+{"model": "cohereNano", "fixture": "en-term-playwright-1", "text": "Half of the playwright tests fail on the cookie banner, just close it before each run."}
+{"model": "cohereNano", "fixture": "en-term-tailwind-1", "text": "Don't add another style sheet, do it in Tailwind like everything else."}
+{"model": "cohereNano", "fixture": "en-term-drizzle-1", "text": "Write the migration in Drizzle by hand, the generated one drops the whole table."}
+{"model": "cohereNano", "fixture": "en-plain-claude-1", "text": "Not a cloud all week, and now it rains on the only day I took off."}
+{"model": "cohereNano", "fixture": "en-plain-claude-2", "text": "I don't want my photos in the cloud, just copy them to the old drive."}
+{"model": "cohereNano", "fixture": "en-plain-codex-1", "text": "The video won't play on his phone, probably one of those weird codecs."}
+{"model": "cohereNano", "fixture": "en-plain-cursor-1", "text": "The cursor jumps to the end every time I paste something, it's driving me crazy."}
+{"model": "cohereNano", "fixture": "en-plain-vercel-1", "text": "Get the black one, it's more versatile and you can wear it to work."}
+{"model": "cohereNano", "fixture": "en-plain-vercel-2", "text": "He burst a blood vessel in his eye. It looks awful, but it doesn't hurt."}
+{"model": "cohereNano", "fixture": "en-plain-supabase-1", "text": "I'm getting soup from the place downstairs, do you want anything?"}
+{"model": "cohereNano", "fixture": "en-plain-supabase-2", "text": "Keep the first version super basic, we'll see if anyone even uses it."}
+{"model": "cohereNano", "fixture": "en-plain-postgres-1", "text": "Any progress on the invoice thing, or should I tell them next week?"}
+{"model": "cohereNano", "fixture": "en-plain-figma-1", "text": "I swear the button was there yesterday, unless it's a figment of my imagination."}
+{"model": "cohereNano", "fixture": "en-plain-raycast-1", "text": "They changed half the cast in the new season and it's just not the same."}
+{"model": "cohereNano", "fixture": "en-plain-tailscale-1", "text": "Running a bit late, the dog got his tail stuck in the door."}
+{"model": "cohereNano", "fixture": "en-plain-linear-1", "text": "It's not linear, twice the people won't get it done twice as fast."}
+{"model": "cohereNano", "fixture": "en-plain-slack-1", "text": "Cut him some slack, it's his first week and nobody showed him anything."}
+{"model": "cohereNano", "fixture": "en-plain-notion-1", "text": "Where did you get the notion that we're launching on Monday?"}
+{"model": "cohereNano", "fixture": "en-plain-json-1", "text": "Jason is out today, so I'll take his review."}
+{"model": "cohereNano", "fixture": "en-plain-yaml-1", "text": "That weekend call was the straw that broke the camel's back, so she quit."}
+{"model": "cohereNano", "fixture": "en-plain-useeffect-1", "text": "The new prices take effect on Monday, so the banner has to be ready before that."}
+{"model": "cohereNano", "fixture": "en-plain-xcode-1", "text": "They changed the door code again. Call me when you're downstairs."}
+{"model": "cohereNano", "fixture": "en-plain-nginx-1", "text": "The engine light came on again, can you pick me up from the garage?"}
+{"model": "cohereNano", "fixture": "en-plain-nguyen-1", "text": "Getting it out before the holidays would already be a win for me."}
+{"model": "cohereNano", "fixture": "en-plain-commit-1", "text": "Don't expect an answer this month, it has to go through some committee first."}
+{"model": "cohereNano", "fixture": "en-plain-branch-1", "text": "We're doing brunch on Sunday. Come over if you're not working again."}
+{"model": "cohereNano", "fixture": "en-plain-branch-2", "text": "The storm took down some huge branches, luckily nobody parked under the tree."}
+{"model": "cohereNano", "fixture": "en-plain-kit-1", "text": "Do we have a first aid kit in the office? I just cut my finger."}
+{"model": "cohereNano", "fixture": "en-plain-react-1", "text": "How did the client react when you told him about the delay?"}
+{"model": "cohereNano", "fixture": "en-plain-tailwind-1", "text": "We had a tailwind the whole way, I'm already at the hotel."}
+{"model": "cohereNano", "fixture": "en-plain-drizzle-1", "text": "It's only a drizzle, I'm still taking the bike to the office."}
+{"model": "cohereNano", "fixture": "en-plain-playwright-1", "text": "Her dad is a playwright, she notices every typo in our copy."}
+{"model": "cohereNano", "fixture": "en-plain-props-1", "text": "Can you prop the door open? The delivery guy is already on his way up."}
+{"model": "cohereNano", "fixture": "en-plain-docker-1", "text": "My screen goes black whenever I plug the laptop into the dock."}
+{"model": "cohereNano", "fixture": "en-plain-webhook-1", "text": "Fine, you're off the hook this time, but next week you're on support."}
+{"model": "cohereNano", "fixture": "en-plain-endpoint-1", "text": "What's the point of testing it if nobody reads the results?"}
+{"model": "cohereNano", "fixture": "en-plain-storybook-1", "text": "Long story short, they never paid, so we are closing the account."}
+{"model": "cohereNano", "fixture": "en-plain-prisma-1", "text": "My daughter got a prism at the museum, now there are little rainbows all over my desk."}
+{"model": "cohereNano", "fixture": "en-plain-staging-1", "text": "At this stage I'd rather ship it ugly than move the date again."}
+{"model": "cohereNano", "fixture": "en-plain-feature-flag-1", "text": "No contract and they want it by Monday? That's a red flag."}
+{"model": "cohereNano", "fixture": "en-plain-usememo-1", "text": "Did I miss a memo, or did we just decide to skip the tests?"}
+{"model": "cohereNano", "fixture": "en-plain-middleware-1", "text": "I'm in the middle of something, can you ask him instead?"}
+{"model": "cohereNano", "fixture": "en-plain-websocket-1", "text": "The socket by my desk is dead. Can I plug my charger in over there?"}
+{"model": "cohereNano", "fixture": "pl-term-vercel-1", "text": "Dobra, wrzuć to na Wersela i daj znać, jak build przejdzie."}
+{"model": "cohereNano", "fixture": "pl-term-vercel-2", "text": "U mnie działa, a na werselu biała strona. Pewnie brakuje jakiejś zmiennej."}
+{"model": "cohereNano", "fixture": "pl-term-supabase-1", "text": "Po co nam osobna tabela? Przecież to już jest w Superbase."}
+{"model": "cohereNano", "fixture": "pl-term-supabase-2", "text": "Wyciągnij z Supabase'a wszystkich, którzy nie potwierdzili adresu, i podeślij mi listę."}
+{"model": "cohereNano", "fixture": "pl-term-github-1", "text": "Odpisz mu na Gitabie, że o tym wiemy i poprawka będzie w tym tygodniu."}
+{"model": "cohereNano", "fixture": "pl-term-github-2", "text": "Nie mam dostępu do Gitaba. Możesz mnie dodać jeszcze przed spotkaniem?"}
+{"model": "cohereNano", "fixture": "pl-term-figma-1", "text": "W firmie ten przycisk jest szary, a u nas niebieski. Która wersja jest aktualna?"}
+{"model": "cohereNano", "fixture": "pl-term-figma-2", "text": "Weź otwórz figmę i zobacz, te odstępy w ogóle się nie zgadzają."}
+{"model": "cohereNano", "fixture": "pl-term-slack-1", "text": "Słuchaj, nie pisz mi tego w komentarzach, tylko odezwij się na slaku."}
+{"model": "cohereNano", "fixture": "pl-term-jira-1", "text": "Zamknij to w końcu w dziże, wisi od miesiąca i wszyscy o to pytają."}
+{"model": "cohereNano", "fixture": "pl-term-notion-1", "text": "Gdzieś w Notion była lista kont do testów. Podeślesz mi link."}
+{"model": "cohereNano", "fixture": "pl-term-claude-1", "text": "Zapytaj Kloda, czemu ten test przechodzi lokalnie, a na serwerze już nie."}
+{"model": "cohereNano", "fixture": "pl-term-claude-2", "text": "Claude znowu dopisał testy, które niczego nie sprawdzają. Wywal je i napisz dwa porządne."}
+{"model": "cohereNano", "fixture": "pl-term-codex-1", "text": "Sprawdź to jeszcze kodeksem, mam wrażenie, że ta poprawka tylko ukrywa problem."}
+{"model": "cohereNano", "fixture": "pl-term-cursor-1", "text": "Mam to otwarte w kursorze i nic mi nie podpowiada. U ciebie działa?"}
+{"model": "cohereNano", "fixture": "pl-term-openvocally-1", "text": "Jak coś tu brzmi dziwnie, to dlatego, że dyktuję w Open wokalii i nie czytam drugi raz."}
+{"model": "cohereNano", "fixture": "pl-term-xcode-1", "text": "Zamknij X-Coat i odpal Bilt jeszcze raz, czasem samo przechodzi."}
+{"model": "cohereNano", "fixture": "pl-term-typescript-1", "text": "Przepisz to na TypeScript, bo już któryś raz wywala się na głupiej literówce."}
+{"model": "cohereNano", "fixture": "pl-term-kubernetes-1", "text": "Serio potrzebujemy Kubernetesa do jednej aplikacji, z której korzysta garstka ludzi?"}
+{"model": "cohereNano", "fixture": "pl-term-postgres-1", "text": "To zapytanie do Postgresa trwa wieki, dorzuci jakiś indeks."}
+{"model": "cohereNano", "fixture": "pl-term-pull-request-1", "text": "Zrób z tego pulrikłesta, a ja zerknę na to po obiedzie."}
+{"model": "cohereNano", "fixture": "pl-term-commit-1", "text": "Cofnij ostatni commit, wrzuciłeś ten plik z kluczami."}
+{"model": "cohereNano", "fixture": "pl-term-branch-1", "text": "Ten branch możesz już skasować, nic z niego nie weźmiemy."}
+{"model": "cohereNano", "fixture": "pl-term-deploy-1", "text": "Żadnych zmian w piątek po południu, deploy robimy w poniedziałek rano."}
+{"model": "cohereNano", "fixture": "pl-term-api-1", "text": "To EPI zwraca pustą listę zamiast błędu i potem zgadujemy, co się stało."}
+{"model": "cohereNano", "fixture": "pl-term-json-1", "text": "Nie chcę ładnej tabelki, oddaj mi to jako Jason i tyle."}
+{"model": "cohereNano", "fixture": "pl-term-sql-1", "text": "Nie odpalaj tego na bazie, pokaż mi najpierw sam SQL."}
+{"model": "cohereNano", "fixture": "pl-term-mvp-1", "text": "Na MVP wystarczy jeden ekran, resztę dorobimy, jak ktoś w ogóle zapłaci."}
+{"model": "cohereNano", "fixture": "pl-term-blik-1", "text": "Zapłać za mnie, zaraz ci oddam, blikiem."}
+{"model": "cohereNano", "fixture": "pl-term-inpost-1", "text": "Paczka z in postu miała być wczoraj, a dalej wisi w sortowni."}
+{"model": "cohereNano", "fixture": "pl-term-zabka-1", "text": "Jestem w żabce, wziąć ciekawe, czy coś do jedzenia?"}
+{"model": "cohereNano", "fixture": "pl-term-allegro-1", "text": "Zobacz na Allegro, ta sama ładowarka jest tam o połowę tańsza."}
+{"model": "cohereNano", "fixture": "pl-term-zus-1", "text": "Przypomnij mi jutro o składce na ZUS, bo znowu zapomnę."}
+{"model": "cohereNano", "fixture": "pl-term-zus-2", "text": "Przyszło pismo z ZUS-u i nie rozumiem z niego ani słowa."}
+{"model": "cohereNano", "fixture": "pl-term-pesel-1", "text": "Po co im mój PESEL, skoro to tylko konto testowe?"}
+{"model": "cohereNano", "fixture": "pl-term-ksef-1", "text": "Znowu Ksef odrzuca nam faktury, chyba wysyłamy złą datę."}
+{"model": "cohereNano", "fixture": "pl-term-nip-1", "text": "Formularz przepuszcza błędny nip, dodaj sprawdzanie sumy kontrolnej."}
+{"model": "cohereNano", "fixture": "pl-term-rodo-1", "text": "Nie zapisuj adresów klientu w logach, bo będzie problem z rodo."}
+{"model": "cohereNano", "fixture": "pl-term-wojciech-1", "text": "Dogadaj to z Wojciechem, on pisał ten moduł i wie, czemu tak jest."}
+{"model": "cohereNano", "fixture": "pl-term-wojciech-2", "text": "Wojciech pyta, czy możemy przełożyć kola na środę, bo dziś nie wyrobi."}
+{"model": "cohereNano", "fixture": "pl-term-szczygiel-1", "text": "Pani Szczygieł dzwoniła w sprawie umowy, oddzwonisz do niej?"}
+{"model": "cohereNano", "fixture": "pl-term-brzozowska-1", "text": "Wyślij to jeszcze Annie Brzozowskiej, ona akceptuje wszystkie faktury."}
+{"model": "cohereNano", "fixture": "pl-term-dudziak-1", "text": "Masz numer do dudziaka? Tego od klimatyzacji? Znowu nam cieknie."}
+{"model": "cohereNano", "fixture": "pl-plain-vercel-1", "text": "Nie spodziewaj się Wersalu, to zwykłe mieszkanie na jedną noc."}
+{"model": "cohereNano", "fixture": "pl-plain-vercel-2", "text": "Drugi wers tego hasła jest za długi i nie mieści się na telefonie."}
+{"model": "cohereNano", "fixture": "pl-plain-supabase-1", "text": "Nasza baza klientów to dalej jeden wielki arkusz, trzeba to w końcu ogarnąć."}
+{"model": "cohereNano", "fixture": "pl-plain-figma-1", "text": "Dzwonię do nich od rana i figa, nikt nie odbiera."}
+{"model": "cohereNano", "fixture": "pl-plain-figma-2", "text": "Ta firma od internetu każe mi czekać cały dzień na Montera."}
+{"model": "cohereNano", "fixture": "pl-plain-slack-1", "text": "W sobotę idziemy w góry, tylko wybierz jakiś łatwy szlak."}
+{"model": "cohereNano", "fixture": "pl-plain-slack-2", "text": "Nie ma śladu po tym błędzie w vlogach? Sprawdź jeszcze raz."}
+{"model": "cohereNano", "fixture": "pl-plain-jira-1", "text": "Mała chce, żeby na torcie była żarafa, dasz radę to załatwić."}
+{"model": "cohereNano", "fixture": "pl-plain-claude-1", "text": "Znowu ktoś rzuca nam kłody pod nogi z tym terminem."}
+{"model": "cohereNano", "fixture": "pl-plain-claude-2", "text": "Wbióżę taki chłód, że siedzę w kurtce. Możesz włączyć ogrzewanie?"}
+{"model": "cohereNano", "fixture": "pl-plain-codex-1", "text": "Według kodeksu pracy należy mi się za to dzień wolny. Sprawdzisz to?"}
+{"model": "cohereNano", "fixture": "pl-plain-cursor-1", "text": "Po wklejeniu kursor ucieka na początek pola, a powinien zostać na końcu."}
+{"model": "cohereNano", "fixture": "pl-plain-openvocally-1", "text": "Koncert przełożyli, wokalistka straciła głos, więc w piątek mam wolne."}
+{"model": "cohereNano", "fixture": "pl-plain-kubernetes-1", "text": "Kto zabrał mój kubek, ten duży, stał rano koło ekspresu."}
+{"model": "cohereNano", "fixture": "pl-plain-postgres-1", "text": "Jest jakiś postęp z tą umową? Czy dalej czekamy na prawnika?"}
+{"model": "cohereNano", "fixture": "pl-plain-commit-1", "text": "Komitet rodzicielski znowu zbiera na prezenty, przelejesz im coś?"}
+{"model": "cohereNano", "fixture": "pl-plain-commit-2", "text": "Młodych chce na urodziny komiks, tylko nie wiem, które już ma."}
+{"model": "cohereNano", "fixture": "pl-plain-branch-1", "text": "Cała branża teraz zwalnia, więc na twoim miejscu nie zmieniałabym pracę."}
+{"model": "cohereNano", "fixture": "pl-plain-blik-1", "text": "Przy zmianie motywu widać przez chwilę biały błysk, da się to usunąć."}
+{"model": "cohereNano", "fixture": "pl-plain-blik-2", "text": "Już jestem blisko, zamów mi cokolwiek i zaczynajcie beze mnie."}
+{"model": "cohereNano", "fixture": "pl-plain-inpost-1", "text": "Przeczytaj ten post, zanim go wrzucę, chyba wyszedł za ostre."}
+{"model": "cohereNano", "fixture": "pl-plain-zabka-1", "text": "Przyda się rzadka i taśma, trzeba dokręcić kran w kuchni."}
+{"model": "cohereNano", "fixture": "pl-plain-zus-1", "text": "Sam to naprawił i jeszcze dopisał test, zuchł chłopak."}
+{"model": "cohereNano", "fixture": "pl-plain-nip-1", "text": "Zrestartowałem wszystko po kolei, i nic, dalej ten sam błąd."}
+{"model": "cohereNano", "fixture": "pl-plain-rodo-1", "text": "Od soboty jestem na Rodos, więc pisz tylko, jak coś się pali."}
+{"model": "cohereNano", "fixture": "pl-plain-szczygiel-1", "text": "Od świtu drzęsie szczygieł pod oknem, więc dziś pracuje w słuchawkach."}
+{"model": "cohereNano", "fixture": "pl-plain-brzozowska-1", "text": "Blat miał być brzozowy, a przyszedł dębowy. Sprawdź to zamówienie."}
+{"model": "cohereNano", "fixture": "pl-plain-dudziak-1", "text": "Wystrychnęli nas na dudka, w umowie jest zupełnie inna kwota."}
+{"model": "cohereNano", "fixture": "pl-plain-api-1", "text": "Apel do wszystkich: nie ruszajcie dziś serwera, bo trwa pokaz u klienta."}
+{"model": "cohereNano", "fixture": "pl-plain-deploy-1", "text": "Kadry chcą mój dyplom, a ja nie mam pojęcia, gdzie on jest."}
+{"model": "cohereNano", "fixture": "mixed-term-react-1", "text": "Zrób z tego osobny komponent Reacta. Zamówienia niech idą przez propsy, a filtr zostawił z state."}
+{"model": "cohereNano", "fixture": "mixed-term-react-2", "text": "Czemu ten komponent reakta tak muli? Wrzuć sortowanie do ósmemo i zobacz, które propsy się zmieniają."}
+{"model": "cohereNano", "fixture": "mixed-term-props-1", "text": "Ten kolor idzie z propsów, czy ktoś go wpisał na sztywno w Tailwindzie?"}
+{"model": "cohereNano", "fixture": "mixed-term-props-2", "text": "Nie przekazuj klasy Luinde przez propsy, zrób zwykły wariant i dorzuć przykład w storybooku."}
+{"model": "cohereNano", "fixture": "mixed-term-hook-1", "text": "Wywal ten use effect z pobieraniem, od tego mamy tan stack QR, A, i jeszcze use state jest tu niepotrzebny."}
+{"model": "cohereNano", "fixture": "mixed-term-hook-2", "text": "Ten już efekt kręci się w kółko. Zobacz, czy już stajetnie dostaje za każdym razem nowego obiektu."}
+{"model": "cohereNano", "fixture": "mixed-term-hook-3", "text": "Albo daj tu już memo, albo wyciągnij tę tablicę wyżej, bo już efekt odpala się przy każdym kliknięciu."}
+{"model": "cohereNano", "fixture": "mixed-term-form-1", "text": "Zrób walidację w zodzie, tylko schemat ma być wspólny z endpointem, nie pisz go drugi raz."}
+{"model": "cohereNano", "fixture": "mixed-term-form-2", "text": "Dobra, schemat z Zoda jest, ale kto sprawdza te dane na serwerze? Dorzuć to w Midlr."}
+{"model": "cohereNano", "fixture": "mixed-term-form-3", "text": "TypeScript krzyczy, że adres może być pusty, a Zot to przepuszcza. Kto tu ma rację?"}
+{"model": "cohereNano", "fixture": "mixed-term-endpoint-1", "text": "Zrób mi endpoint, który oddaje faktury jako JSON, i trzymaj wynik w Redisie, bo strasznie długo się liczy."}
+{"model": "cohereNano", "fixture": "mixed-term-endpoint-2", "text": "Ten endpoint się wykłada, jak ktoś nie ma adresu. Zobacz, co robi SQL, i dopisz na to test."}
+{"model": "cohereNano", "fixture": "mixed-term-service-1", "text": "Wyrzuć powiadomienia do osobnego serwisu. Niech czeka na łeb huk i zapisuje w Postgresie, co poszło."}
+{"model": "cohereNano", "fixture": "mixed-term-service-2", "text": "Gdzie my w ogóle sprawdzamy token? Powinno to robić middleware, zanim cokolwiek dojdzie do API."}
+{"model": "cohereNano", "fixture": "mixed-term-webhook-1", "text": "Webhook od płatności przychodzi podwójnie i klient dostaje dwa potwierdzenia. Zapisuj w rekisie, co już było."}
+{"model": "cohereNano", "fixture": "mixed-term-webhook-2", "text": "Dopisz test do webhooka, i to nie tylko z poprawnym podpisem. Co będzie, jak postgrę spadnie?"}
+{"model": "cohereNano", "fixture": "mixed-term-migration-1", "text": "Zrób migrację w Drizzle, która dodaje status zamówienia, tylko najpierw odpalię, na stagingu, nie na produkcji."}
+{"model": "cohereNano", "fixture": "mixed-term-migration-2", "text": "Po co my właściwie uciekamy z Prismy? Podobno w Drizzle lepiej widać, jaki SQL idzie do bazy."}
+{"model": "cohereNano", "fixture": "mixed-term-migration-3", "text": "Migracja w piśmie zablokowała nam całą tabelę, zrób rollback, a potem rozbij to na mniejsze kroki."}
+{"model": "cohereNano", "fixture": "mixed-term-cache-1", "text": "Na stronie dalej jest stara cena, pewnie z Radisa. Czyść ten klucz po każdym zapisie do Postgresa."}
+{"model": "cohereNano", "fixture": "mixed-term-cache-2", "text": "Przy każdym wejściu na ekran pytamy API o to samo. Ustaw coś sensownego w Tanstack QR."}
+{"model": "cohereNano", "fixture": "mixed-term-test-1", "text": "Rabaty sprawdź w V-test, to zwykła funkcja, a cały koszyk przeklikaj playwrightem."}
+{"model": "cohereNano", "fixture": "mixed-term-test-2", "text": "Na stagingu ten przycisk jest, a Playwright go nie widzi, tylko nasi jaj, u mnie przechodzi."}
+{"model": "cohereNano", "fixture": "mixed-term-test-3", "text": "Test nie widzi przycisku, bo schowaliśmy go za feature flagą i nikt jej nie włączył na CI."}
+{"model": "cohereNano", "fixture": "mixed-term-ci-1", "text": "Da się jakoś przyspieszyć siaj, niech Vitest nie czeka na S-Lint, a pakiety bez zmian niech pominie TurboRipo."}
+{"model": "cohereNano", "fixture": "mixed-term-ci-2", "text": "Znowu S-Lint blokuje mi commit przez kolejność importów. Popraw to, tylko nie wyłączaj całej reguły."}
+{"model": "cohereNano", "fixture": "mixed-term-build-1", "text": "Ten projekt z Reactem startuje w nieskończoność. Przenieś go na wid, tylko sprawdź, czy Storybook dalej wstaje."}
+{"model": "cohereNano", "fixture": "mixed-term-package-1", "text": "Wydziel te przyciski do osobnego pakietu w TurboRipo, buduj go przez VIT, a warianty pokaż w Storybooku."}
+{"model": "cohereNano", "fixture": "mixed-term-docker-1", "text": "Czemu bez dockera startuje to od razu, a w kontenerze całe wieki? Zrób instalację przez PNPM w osobnym kroku i skopiuj tylko to, co potrzebne."}
+{"model": "cohereNano", "fixture": "mixed-term-docker-2", "text": "Nie chcę stawiać postgresa ręcznie, a Redisa tym bardziej. Zrób to w dockerze, jedną komendą."}
+{"model": "cohereNano", "fixture": "mixed-term-review-1", "text": "Zerknij na ten pull request, niby sam refaktor, a formularz działa inaczej. Uwagi wpisz na Gitabie."}
+{"model": "cohereNano", "fixture": "mixed-term-review-2", "text": "Na tym branczu masz refaktory i nową funkcję naraz. Rozbij to na osobne komity. Nie da się tego czytać."}
+{"model": "cohereNano", "fixture": "mixed-term-deploy-1", "text": "Puść deploy na sam staging i napisz na Slacku, czy Midlure dalej wylogowuje ludzi."}
+{"model": "cohereNano", "fixture": "mixed-term-deploy-2", "text": "Po deployu jest pusta strona, aneks.js milczy. Zrób rollback od razu na werselu, przyczyny poszukamy później."}
+{"model": "cohereNano", "fixture": "mixed-term-bug-1", "text": "Słuchaj, odświeżam stronę i mnie wylogowuje, albo Next.js gubi sesję, albo Endpoint od logowania dostaje pusty token."}
+{"model": "cohereNano", "fixture": "mixed-term-flag-1", "text": "Schowaj ten panel za feature flagą i na stagingu włącz go wszystkim, ale klienci niech go jeszcze nie widzą."}
+{"model": "cohereNano", "fixture": "mixed-plain-state-1", "text": "Sprawdź stan konta, zanim to zamówisz, czynsz jeszcze nie zszedł."}
+{"model": "cohereNano", "fixture": "mixed-plain-react-1", "text": "Ich reakcja była do przewidzenia: nikt nie lubi podwyżek w środku roku."}
+{"model": "cohereNano", "fixture": "mixed-plain-webhook-1", "text": "Te haki w łazience znowu odpadły, kupię jakieś porządne, a nie naklej."}
+{"model": "cohereNano", "fixture": "mixed-plain-endpoint-1", "text": "Serwis czeka na jakiś komponent z Niemiec, więc laptopa nie będzie do piątku."}
+{"model": "cohereNano", "fixture": "mixed-plain-next-1", "text": "Bez kontekstu ta wiadomość brzmi strasznie. Napisz mu najpierw, o co ci chodziło."}
+{"model": "cohereNano", "fixture": "mixed-plain-props-1", "text": "Popsuły się proporcje zdjęcia w nagłówku, wszyscy wyglądają na rozciągniętych."}
+{"model": "cohereNano", "fixture": "mixed-plain-docker-1", "text": "Doktor wypisał mi zwolnienie do środy. Przejmiesz za mnie to spotkanie?"}
+{"model": "cohereNano", "fixture": "mixed-plain-vite-1", "text": "Weź mi zeptek i jakieś witaminy, bo całe biuro klicha."}
+{"model": "cohereNano", "fixture": "mixed-plain-redis-1", "text": "Redakcja chce tekst na jutro, a ja mam dopiero pół stronę."}
+{"model": "cohereNano", "fixture": "mixed-plain-zod-1", "text": "Jak będzie zgoda klienta na piśmie, to ruszamy, bez tego nic nie robię."}
+{"model": "cohereNano", "fixture": "mixed-plain-prisma-1", "text": "Nie patrz na to przez pryzmat jednej skargi, reszta ludzi jest zadowolona."}
+{"model": "cohereNano", "fixture": "mixed-plain-refactor-1", "text": "Ten reflektor świeci mi prosto w twarz, przesuń go, zanim włączymy kamerę."}
+{"model": "cohereFull", "fixture": "en-term-kubernetes-1", "text": "Can you move the import worker to Kubernetes today? It keeps dying on the old box."}
+{"model": "cohereFull", "fixture": "en-term-kubernetes-2", "text": "Why is the Kubernetes cluster out of memory again? Did somebody change the limits?"}
+{"model": "cohereFull", "fixture": "en-term-supabase-1", "text": "Just put the avatars in Superbase for now. We can move them later."}
+{"model": "cohereFull", "fixture": "en-term-supabase-2", "text": "Superbase stopped sending the login emails, nobody new can get in since this morning."}
+{"model": "cohereFull", "fixture": "en-term-vercel-1", "text": "It's live on Versal. Have a look on your phone before I merge it."}
+{"model": "cohereFull", "fixture": "en-term-vercel-2", "text": "I can't reproduce it here. Check the versal logs from last night."}
+{"model": "cohereFull", "fixture": "en-term-postgres-1", "text": "Don't bother with a cache here. Postgres handles that query just fine."}
+{"model": "cohereFull", "fixture": "en-term-typescript-1", "text": "Fix the TypeScript errors first, then we'll talk about the new layout."}
+{"model": "cohereFull", "fixture": "en-term-swiftui-1", "text": "The settings window is still the old one, rewrite it in Swift UI and keep the shortcuts."}
+{"model": "cohereFull", "fixture": "en-term-xcode-1", "text": "It builds from the terminal but not in Xcode. Any idea what I'm missing?"}
+{"model": "cohereFull", "fixture": "en-term-github-1", "text": "I answered him on GitHub. Basically, it's the same crash we fixed on Monday."}
+{"model": "cohereFull", "fixture": "en-term-claude-1", "text": "Ask Claude why this test only fails when you run the whole suite."}
+{"model": "cohereFull", "fixture": "en-term-claude-2", "text": "I let Claude write the first version and then deleted half of it."}
+{"model": "cohereFull", "fixture": "en-term-codex-1", "text": "Codex has been stuck on the same file for ages. Should I just kill it?"}
+{"model": "cohereFull", "fixture": "en-term-codex-2", "text": "Give the same prompt to Codex and see if it finds the leak too."}
+{"model": "cohereFull", "fixture": "en-term-cursor-1", "text": "Open it in cursor and look at the diff. Half of those changes aren't mine."}
+{"model": "cohereFull", "fixture": "en-term-openvocally-1", "text": "Sorry for the typos, I'm dictating this in open vocally on my way to a meeting."}
+{"model": "cohereFull", "fixture": "en-term-openvocally-2", "text": "Open vocally didn't paste the last sentence. I had to say it again."}
+{"model": "cohereFull", "fixture": "en-term-figma-1", "text": "The spacing in Figma is different, check it before you touch the padding."}
+{"model": "cohereFull", "fixture": "en-term-raycast-1", "text": "Is there a raycast command for this, or do I have to click through the menu every time?"}
+{"model": "cohereFull", "fixture": "en-term-tailscale-1", "text": "I can't reach the test machine. Is tail scale down or is it just me?"}
+{"model": "cohereFull", "fixture": "en-term-linear-1", "text": "Close the ticket in linear when you're done. I always forget about it."}
+{"model": "cohereFull", "fixture": "en-term-slack-1", "text": "Drop the link on Slack. I'll look at it after lunch."}
+{"model": "cohereFull", "fixture": "en-term-notion-1", "text": "That page in Notion is out of date, don't follow the install steps from there."}
+{"model": "cohereFull", "fixture": "en-term-nginx-1", "text": "Uploads die at the same size every time, so it's probably the Nginx limit."}
+{"model": "cohereFull", "fixture": "en-term-pnpm-1", "text": "Use pnpm in this repo. Please, you just created another lock file."}
+{"model": "cohereFull", "fixture": "en-term-useeffect-1", "text": "You don't need a use effect here, just compute it while rendering."}
+{"model": "cohereFull", "fixture": "en-term-websocket-1", "text": "The web socket drops every time my laptop goes to sleep, and it never reconnects."}
+{"model": "cohereFull", "fixture": "en-term-oauth-1", "text": "Everyone got logged out last night, I think we broke the OAuth redirect."}
+{"model": "cohereFull", "fixture": "en-term-json-1", "text": "Don't draw me a table, just return JSON so I can feed it to the script."}
+{"model": "cohereFull", "fixture": "en-term-yaml-1", "text": "The workflow didn't even start. Somebody messed up the indentation in the YAML file."}
+{"model": "cohereFull", "fixture": "en-term-api-llm-1", "text": "The API times out because we wait for the LLM to finish, so, stream the answer instead."}
+{"model": "cohereFull", "fixture": "en-term-sql-ci-1", "text": "CI is red again. Looks like the SQL migration. Can you check what broke?"}
+{"model": "cohereFull", "fixture": "en-term-siobhan-1", "text": "Siobhan can't make it on Thursday. Can we do the demo on Friday morning?"}
+{"model": "cohereFull", "fixture": "en-term-nguyen-1", "text": "Can you send the invoice to Linda Nguyen again? She says she never got it."}
+{"model": "cohereFull", "fixture": "en-term-react-1", "text": "Is it React being weird? Or did we really mount this component twice?"}
+{"model": "cohereFull", "fixture": "en-term-docker-redis-1", "text": "I restarted Docker and now the app can't find Redis. Do I need to run something first?"}
+{"model": "cohereFull", "fixture": "en-term-pull-request-1", "text": "This pull request is huge. Can you split the refactor into its own branch?"}
+{"model": "cohereFull", "fixture": "en-term-webhook-1", "text": "Our endpoint returns nothing when the webhook fires, that's why they keep retrying."}
+{"model": "cohereFull", "fixture": "en-term-staging-1", "text": "Before you do a rollback, check if the feature flag is on, because it works on staging."}
+{"model": "cohereFull", "fixture": "en-term-playwright-1", "text": "Half of the playwright tests fail on the cookie banner, just close it before each run."}
+{"model": "cohereFull", "fixture": "en-term-tailwind-1", "text": "Don't add another style sheet, do it in Tailwind like everything else."}
+{"model": "cohereFull", "fixture": "en-term-drizzle-1", "text": "Write the migration in Drizzle by hand, the generated one drops the whole table."}
+{"model": "cohereFull", "fixture": "en-plain-claude-1", "text": "Not a cloud all week, and now it rains on the only day I took off."}
+{"model": "cohereFull", "fixture": "en-plain-claude-2", "text": "I don't want my photos in the cloud, just copy them to the old drive."}
+{"model": "cohereFull", "fixture": "en-plain-codex-1", "text": "The video won't play on his phone, probably one of those weird codecs."}
+{"model": "cohereFull", "fixture": "en-plain-cursor-1", "text": "The cursor jumps to the end every time I paste something. It's driving me crazy."}
+{"model": "cohereFull", "fixture": "en-plain-vercel-1", "text": "Get the black one, it's more versatile and you can wear it to work."}
+{"model": "cohereFull", "fixture": "en-plain-vercel-2", "text": "He burst a blood vessel in his eye. It looks awful, but it doesn't hurt."}
+{"model": "cohereFull", "fixture": "en-plain-supabase-1", "text": "I'm getting soup from the place downstairs. Do you want anything?"}
+{"model": "cohereFull", "fixture": "en-plain-supabase-2", "text": "Keep the first version super basic, we'll see if anyone even uses it."}
+{"model": "cohereFull", "fixture": "en-plain-postgres-1", "text": "Any progress on the invoice thing, or should I tell them next week?"}
+{"model": "cohereFull", "fixture": "en-plain-figma-1", "text": "I swear the button was there yesterday, unless it's a figment of my imagination."}
+{"model": "cohereFull", "fixture": "en-plain-raycast-1", "text": "They changed half the cast in the new season and it's just not the same."}
+{"model": "cohereFull", "fixture": "en-plain-tailscale-1", "text": "Running a bit late, the dog got his tail stuck in the door."}
+{"model": "cohereFull", "fixture": "en-plain-linear-1", "text": "It's not linear. Twice the people won't get it done twice as fast."}
+{"model": "cohereFull", "fixture": "en-plain-slack-1", "text": "Cut him some slack, it's his first week and nobody showed him anything."}
+{"model": "cohereFull", "fixture": "en-plain-notion-1", "text": "Where did you get the notion that we're launching on Monday?"}
+{"model": "cohereFull", "fixture": "en-plain-json-1", "text": "Jason is out today, so I'll take his review."}
+{"model": "cohereFull", "fixture": "en-plain-yaml-1", "text": "That weekend call was the straw that broke the camel's back, so she quit."}
+{"model": "cohereFull", "fixture": "en-plain-useeffect-1", "text": "The new prices take effect on Monday, so the banner has to be ready before that."}
+{"model": "cohereFull", "fixture": "en-plain-xcode-1", "text": "They changed the door code again. Call me when you're downstairs."}
+{"model": "cohereFull", "fixture": "en-plain-nginx-1", "text": "The engine light came on again, can you pick me up from the garage?"}
+{"model": "cohereFull", "fixture": "en-plain-nguyen-1", "text": "Getting it out before the holidays would already be a win for me."}
+{"model": "cohereFull", "fixture": "en-plain-commit-1", "text": "Don't expect an answer this month, it has to go through some committee first."}
+{"model": "cohereFull", "fixture": "en-plain-branch-1", "text": "We're doing brunch on Sunday. Come over if you're not working again."}
+{"model": "cohereFull", "fixture": "en-plain-branch-2", "text": "The storm took down some huge branches, luckily nobody parked under the tree."}
+{"model": "cohereFull", "fixture": "en-plain-kit-1", "text": "Do we have a first aid kit in the office? I just cut my finger."}
+{"model": "cohereFull", "fixture": "en-plain-react-1", "text": "How did the client react when you told him about the delay?"}
+{"model": "cohereFull", "fixture": "en-plain-tailwind-1", "text": "We had a tailwind the whole way, I'm already at the hotel."}
+{"model": "cohereFull", "fixture": "en-plain-drizzle-1", "text": "It's only a drizzle. I'm still taking the bike to the office."}
+{"model": "cohereFull", "fixture": "en-plain-playwright-1", "text": "Her dad is a playwright, she notices every typo in our copy."}
+{"model": "cohereFull", "fixture": "en-plain-props-1", "text": "Can you prop the door open? The delivery guy is already on his way up."}
+{"model": "cohereFull", "fixture": "en-plain-docker-1", "text": "My screen goes black whenever I plug the laptop into the dock."}
+{"model": "cohereFull", "fixture": "en-plain-webhook-1", "text": "Fine, you're off the hook this time, but next week you're on support."}
+{"model": "cohereFull", "fixture": "en-plain-endpoint-1", "text": "What's the point of testing it if nobody reads the results?"}
+{"model": "cohereFull", "fixture": "en-plain-storybook-1", "text": "Long story short, they never paid, so we are closing the account."}
+{"model": "cohereFull", "fixture": "en-plain-prisma-1", "text": "My daughter got a prism at the museum, now there are little rainbows all over my desk."}
+{"model": "cohereFull", "fixture": "en-plain-staging-1", "text": "At this stage I'd rather ship it ugly than move the date again."}
+{"model": "cohereFull", "fixture": "en-plain-feature-flag-1", "text": "No contract and they want it by Monday? That's a red flag."}
+{"model": "cohereFull", "fixture": "en-plain-usememo-1", "text": "Did I miss a memo, or did we just decide to skip the tests?"}
+{"model": "cohereFull", "fixture": "en-plain-middleware-1", "text": "I'm in the middle of something, can you ask him instead?"}
+{"model": "cohereFull", "fixture": "en-plain-websocket-1", "text": "The socket by my desk is dead. Can I plug my charger in over there?"}
+{"model": "cohereFull", "fixture": "pl-term-vercel-1", "text": "Dobra, wrzuć to na wersela i daj znać, jak Bild przejdzie."}
+{"model": "cohereFull", "fixture": "pl-term-vercel-2", "text": "U mnie działa, a na werselu biała strona. Pewnie brakuje jakiejś zmiennej."}
+{"model": "cohereFull", "fixture": "pl-term-supabase-1", "text": "Po co nam osobna tabela? Przecież to już jest w Supabase."}
+{"model": "cohereFull", "fixture": "pl-term-supabase-2", "text": "Wyciągnij z Supabeisa wszystkich, którzy nie potwierdzili adresu, i podeślij mi listę."}
+{"model": "cohereFull", "fixture": "pl-term-github-1", "text": "Odpisz mu na Gitabie, że o tym wiemy i poprawka będzie w tym tygodniu."}
+{"model": "cohereFull", "fixture": "pl-term-github-2", "text": "Nie mam dostępu do Gitaba. Możesz mnie dodać jeszcze przed spotkaniem?"}
+{"model": "cohereFull", "fixture": "pl-term-figma-1", "text": "W Figmie ten przycisk jest szary, a u nas niebieski. Która wersja jest aktualna?"}
+{"model": "cohereFull", "fixture": "pl-term-figma-2", "text": "Weź otwórz figmę i zobacz, te odstępy w ogóle się nie zgadzają."}
+{"model": "cohereFull", "fixture": "pl-term-slack-1", "text": "Słuchaj, nie pisz mi tego w komentarzach, tylko odezwij się na Slacku."}
+{"model": "cohereFull", "fixture": "pl-term-jira-1", "text": "Zamknij to w końcu w dziurze, wisi od miesiąca i wszyscy o to pytają."}
+{"model": "cohereFull", "fixture": "pl-term-notion-1", "text": "Gdzieś w Notion była lista kont do testów? Podeślesz mi link?"}
+{"model": "cohereFull", "fixture": "pl-term-claude-1", "text": "Zapytaj Kloda, czemu ten test przechodzi lokalnie, a na serwerze już nie."}
+{"model": "cohereFull", "fixture": "pl-term-claude-2", "text": "Claude znowu dopisał testy, które niczego nie sprawdzają. Wywal je i napisz dwa porządne."}
+{"model": "cohereFull", "fixture": "pl-term-codex-1", "text": "Sprawdź to jeszcze kodeksem, mam wrażenie, że ta poprawka tylko ukrywa problem."}
+{"model": "cohereFull", "fixture": "pl-term-cursor-1", "text": "Mam to otwarte w kursorze i nic mi nie podpowiada. U ciebie działa?"}
+{"model": "cohereFull", "fixture": "pl-term-openvocally-1", "text": "Jak coś tu brzmi dziwnie, to dlatego, że dyktuję w open wokali i nie czytam drugi raz."}
+{"model": "cohereFull", "fixture": "pl-term-xcode-1", "text": "Zamknij Xcode i odpal build jeszcze raz, czasem samo przechodzi."}
+{"model": "cohereFull", "fixture": "pl-term-typescript-1", "text": "Przepisz to na TypeScript, bo już któryś raz wywala się na głupiej literówce."}
+{"model": "cohereFull", "fixture": "pl-term-kubernetes-1", "text": "Serio potrzebujemy Kubernetesa do jednej aplikacji, z której korzysta garstka ludzi?"}
+{"model": "cohereFull", "fixture": "pl-term-postgres-1", "text": "To zapytanie do Postgresa trwa wieki, dorzuć jakiś indeks."}
+{"model": "cohereFull", "fixture": "pl-term-pull-request-1", "text": "Zrób z tego pull requesta, a ja zerknę na to po obiedzie."}
+{"model": "cohereFull", "fixture": "pl-term-commit-1", "text": "Cofnij ostatni komit, wrzuciłeś tam plik z kluczami."}
+{"model": "cohereFull", "fixture": "pl-term-branch-1", "text": "Ten branch możesz już skasować, nic z niego nie weźmiemy."}
+{"model": "cohereFull", "fixture": "pl-term-deploy-1", "text": "Żadnych zmian w piątek po południu, deploy robimy w poniedziałek rano."}
+{"model": "cohereFull", "fixture": "pl-term-api-1", "text": "To API zwraca pustą listę zamiast błędu i potem zgadujemy, co się stało."}
+{"model": "cohereFull", "fixture": "pl-term-json-1", "text": "Nie chcę ładnej tabelki, oddaj mi to jako Jason i tyle."}
+{"model": "cohereFull", "fixture": "pl-term-sql-1", "text": "Nie odpalaj tego na bazie, pokaż mi najpierw sam SQL."}
+{"model": "cohereFull", "fixture": "pl-term-mvp-1", "text": "Na MVP wystarczy jeden ekran, resztę dorobimy, jak ktoś w ogóle zapłaci."}
+{"model": "cohereFull", "fixture": "pl-term-blik-1", "text": "Zapłać za mnie, zaraz ci oddam, blikiem."}
+{"model": "cohereFull", "fixture": "pl-term-inpost-1", "text": "Paczka z impostu miała być wczoraj, a dalej wisi w sortowni."}
+{"model": "cohereFull", "fixture": "pl-term-zabka-1", "text": "Jestem w żabce, wziąć ci kawę, czy coś do jedzenia?"}
+{"model": "cohereFull", "fixture": "pl-term-allegro-1", "text": "Zobacz na Allegro, ta sama ładowarka jest tam o połowę tańsza."}
+{"model": "cohereFull", "fixture": "pl-term-zus-1", "text": "Przypomnij mi jutro o składce na ZUS, bo znowu zapomnę."}
+{"model": "cohereFull", "fixture": "pl-term-zus-2", "text": "Przyszło pismo z ZUS-u i nie rozumiem z niego ani słowa."}
+{"model": "cohereFull", "fixture": "pl-term-pesel-1", "text": "Po co im mój PESEL, skoro to tylko konto testowe?"}
+{"model": "cohereFull", "fixture": "pl-term-ksef-1", "text": "Znowu KSEF odrzuca nam faktury, chyba wysyłamy złą datę."}
+{"model": "cohereFull", "fixture": "pl-term-nip-1", "text": "Formularz przepuszcza błędny NIP. Dodaj sprawdzanie sumy kontrolnej."}
+{"model": "cohereFull", "fixture": "pl-term-rodo-1", "text": "Nie zapisuj adresów klientów w logach, bo będzie problem z RODO."}
+{"model": "cohereFull", "fixture": "pl-term-wojciech-1", "text": "Dogadaj to z Wojciechem, on pisał ten moduł i wie, czemu tak jest."}
+{"model": "cohereFull", "fixture": "pl-term-wojciech-2", "text": "Wojciech pyta, czy możemy przełożyć kola na środę, bo dziś nie wyrobi."}
+{"model": "cohereFull", "fixture": "pl-term-szczygiel-1", "text": "Pani Szczygieł dzwoniła w sprawie umowy, oddzwonisz do niej?"}
+{"model": "cohereFull", "fixture": "pl-term-brzozowska-1", "text": "Wyślij to jeszcze Annie Brzozowskiej, ona akceptuje wszystkie faktury."}
+{"model": "cohereFull", "fixture": "pl-term-dudziak-1", "text": "Masz numer do Dudziaka, tego od klimatyzacji, znowu nam cieknie."}
+{"model": "cohereFull", "fixture": "pl-plain-vercel-1", "text": "Nie spodziewaj się wersalu, to zwykłe mieszkanie na jedną noc."}
+{"model": "cohereFull", "fixture": "pl-plain-vercel-2", "text": "Drugi wers tego hasła jest za długi i nie mieści się na telefonie."}
+{"model": "cohereFull", "fixture": "pl-plain-supabase-1", "text": "Nasza baza klientów to dalej jeden wielki arkusz, trzeba to w końcu ogarnąć."}
+{"model": "cohereFull", "fixture": "pl-plain-figma-1", "text": "Dzwonię do nich od rana i figa, nikt nie odbiera."}
+{"model": "cohereFull", "fixture": "pl-plain-figma-2", "text": "Ta firma od internetu każe mi czekać cały dzień na Montera."}
+{"model": "cohereFull", "fixture": "pl-plain-slack-1", "text": "W sobotę idziemy w góry, tylko wybierz jakiś łatwy szlak."}
+{"model": "cohereFull", "fixture": "pl-plain-slack-2", "text": "Nie ma śladu po tym błędzie w logach? Sprawdź jeszcze raz."}
+{"model": "cohereFull", "fixture": "pl-plain-jira-1", "text": "Mała chce, żeby na torcie była żyrafa. Dasz radę to załatwić?"}
+{"model": "cohereFull", "fixture": "pl-plain-claude-1", "text": "Znowu ktoś rzuca nam kłody pod nogi z tym terminem."}
+{"model": "cohereFull", "fixture": "pl-plain-claude-2", "text": "W biurze taki chłód, że siedzę w kurtce. Możesz włączyć ogrzewanie?"}
+{"model": "cohereFull", "fixture": "pl-plain-codex-1", "text": "Według kodeksu pracy należy mi się za to dzień wolny. Sprawdzisz to?"}
+{"model": "cohereFull", "fixture": "pl-plain-cursor-1", "text": "Po wklejeniu kursor ucieka na początek pola, a powinien zostać na końcu."}
+{"model": "cohereFull", "fixture": "pl-plain-openvocally-1", "text": "Koncert przełożyli, wokalistka straciła głos, więc w piątek mam wolne."}
+{"model": "cohereFull", "fixture": "pl-plain-kubernetes-1", "text": "Kto zabrał mój kubek? Ten duży, stał rano koło ekspresu."}
+{"model": "cohereFull", "fixture": "pl-plain-postgres-1", "text": "Jest jakiś postęp z tą umową? Czy dalej czekamy na prawnika?"}
+{"model": "cohereFull", "fixture": "pl-plain-commit-1", "text": "Komitet Rodzicielski znowu zbiera na prezenty? Przelejesz im coś?"}
+{"model": "cohereFull", "fixture": "pl-plain-commit-2", "text": "Młody chce na urodziny komiks, tylko nie wiem, które już ma."}
+{"model": "cohereFull", "fixture": "pl-plain-branch-1", "text": "Cała branża teraz zwalnia, więc na twoim miejscu nie zmieniałabym pracy."}
+{"model": "cohereFull", "fixture": "pl-plain-blik-1", "text": "Przy zmianie motywu widać przez chwilę biały błysk. Da się to usunąć?"}
+{"model": "cohereFull", "fixture": "pl-plain-blik-2", "text": "Już jestem blisko, zamów mi cokolwiek i zaczynajcie beze mnie."}
+{"model": "cohereFull", "fixture": "pl-plain-inpost-1", "text": "Przeczytaj ten post, zanim go wrzucę, chyba wyszedł za ostry."}
+{"model": "cohereFull", "fixture": "pl-plain-zabka-1", "text": "Przyda się żabka i taśma, trzeba dokręcić kran w kuchni."}
+{"model": "cohereFull", "fixture": "pl-plain-zus-1", "text": "Sam to naprawił i jeszcze dopisał test, zuchwu opak."}
+{"model": "cohereFull", "fixture": "pl-plain-nip-1", "text": "Zrestartowałem wszystko po kolei i nic, dalej ten sam błąd."}
+{"model": "cohereFull", "fixture": "pl-plain-rodo-1", "text": "Od soboty jestem na RODOS, więc pisz tylko, jak coś się pali."}
+{"model": "cohereFull", "fixture": "pl-plain-szczygiel-1", "text": "Od świtu drzę się szczygieł pod oknem, więc dziś pracuję w słuchawkach."}
+{"model": "cohereFull", "fixture": "pl-plain-brzozowska-1", "text": "Blat miał być brzozowy, a przyszedł dębowy. Sprawdź to zamówienie."}
+{"model": "cohereFull", "fixture": "pl-plain-dudziak-1", "text": "Wystrychnęli nas na dudka, w umowie jest zupełnie inna kwota."}
+{"model": "cohereFull", "fixture": "pl-plain-api-1", "text": "Apel do wszystkich: nie ruszajcie dziś serwera, bo trwa pokaz u klienta."}
+{"model": "cohereFull", "fixture": "pl-plain-deploy-1", "text": "Kadry chcą mój dyplom, a ja nie mam pojęcia, gdzie on jest."}
+{"model": "cohereFull", "fixture": "mixed-term-react-1", "text": "Zrób z tego osobny komponent Reacta. Zamówienia niech idą przez propsy, a filtr zostaw use state."}
+{"model": "cohereFull", "fixture": "mixed-term-react-2", "text": "Czemu ten komponent Reacta tak muli? Wrzuć sortowanie do use memo i zobacz, które propsy się zmieniają."}
+{"model": "cohereFull", "fixture": "mixed-term-props-1", "text": "Ten kolor idzie z propsów? Czy ktoś go wpisał na sztywno w Tailwindzie?"}
+{"model": "cohereFull", "fixture": "mixed-term-props-2", "text": "Nie przekazuj klas Tailwind przez propsy, zrób zwykły wariant i dorzuć przykład w storybooku."}
+{"model": "cohereFull", "fixture": "mixed-term-hook-1", "text": "Wywal ten use effect z pobieraniem, od tego mamy ten stack QR. A, i jeszcze use state jest tu niepotrzebny."}
+{"model": "cohereFull", "fixture": "mixed-term-hook-2", "text": "Ten use effect kręci się w kółko. Zobacz, czy use state nie dostaje za każdym razem nowego obiektu."}
+{"model": "cohereFull", "fixture": "mixed-term-hook-3", "text": "Albo daj tu use memo, albo wyciągnij tę tablicę wyżej, bo use effect odpala się przy każdym kliknięciu."}
+{"model": "cohereFull", "fixture": "mixed-term-form-1", "text": "Zrób walidację w ZODzie, tylko schemat ma być wspólny z endpointem, nie pisz go drugi raz."}
+{"model": "cohereFull", "fixture": "mixed-term-form-2", "text": "Dobra, schemat z Zoda jest, ale kto sprawdza te dane na serwerze? Dorzuć to w middleware."}
+{"model": "cohereFull", "fixture": "mixed-term-form-3", "text": "TypeScript krzyczy, że adres może być pusty, a Zot to przepuszcza. Kto tu ma rację?"}
+{"model": "cohereFull", "fixture": "mixed-term-endpoint-1", "text": "Zrób mi endpoint, który oddaje faktury jako JSON i trzymaj wynik w Redisie, bo strasznie długo się liczy."}
+{"model": "cohereFull", "fixture": "mixed-term-endpoint-2", "text": "Ten endpoint się wykłada, jak ktoś nie ma adresu. Zobacz, co robi SQL, i dopisz na to test."}
+{"model": "cohereFull", "fixture": "mixed-term-service-1", "text": "Wyrzuć powiadomienia do osobnego serwisu. Niech czeka na webhook i zapisuje w postgresie, co poszło."}
+{"model": "cohereFull", "fixture": "mixed-term-service-2", "text": "Gdzie my w ogóle sprawdzamy token? Powinno to robić middleware, zanim cokolwiek dojdzie do API."}
+{"model": "cohereFull", "fixture": "mixed-term-webhook-1", "text": "Webhook od płatności przychodzi podwójnie i klient dostaje dwa potwierdzenia. Zapisuj w Redisie, co już było."}
+{"model": "cohereFull", "fixture": "mixed-term-webhook-2", "text": "Dopisz test do webhooka i to nie tylko z poprawnym podpisem. Co będzie, jak postgres padnie?"}
+{"model": "cohereFull", "fixture": "mixed-term-migration-1", "text": "Zrób migrację w Drizzle, która dodaje status zamówienia, tylko najpierw odpal ją, na stagingu, nie na produkcji."}
+{"model": "cohereFull", "fixture": "mixed-term-migration-2", "text": "Po co my właściwie uciekamy z Prismy? Podobno w Drizzle lepiej widać, jaki SQL idzie do bazy."}
+{"model": "cohereFull", "fixture": "mixed-term-migration-3", "text": "Migracja w pryzmie zablokowała nam całą tabelę. Zrób rollback, a potem rozbij to na mniejsze kroki."}
+{"model": "cohereFull", "fixture": "mixed-term-cache-1", "text": "Na stronie dalej jest stara cena, pewnie z Redisa. Czyść ten klucz po każdym zapisie do Postgresa."}
+{"model": "cohereFull", "fixture": "mixed-term-cache-2", "text": "Przy każdym wejściu na ekran pytamy API o to samo: ustaw coś sensownego w Tanstack QR."}
+{"model": "cohereFull", "fixture": "mixed-term-test-1", "text": "Rabaty sprawdź w Vitest, to zwykła funkcja, a cały koszyk przeklikaj Playwrightem."}
+{"model": "cohereFull", "fixture": "mixed-term-test-2", "text": "Na stagingu ten przycisk jest, a playwright go nie widzi, tylko nasi AI u mnie przechodzi."}
+{"model": "cohereFull", "fixture": "mixed-term-test-3", "text": "Test nie widzi przycisku, bo schowaliśmy go za feature flagą i nikt jej nie włączył na siaj."}
+{"model": "cohereFull", "fixture": "mixed-term-ci-1", "text": "Da się jakoś przyspieszyć siaj, niech Vitest nie czeka na S-Lint, a pakiety bez zmian niech pominie TurboRipo."}
+{"model": "cohereFull", "fixture": "mixed-term-ci-2", "text": "Znowu Slint blokuje mi commit przez kolejność importów. Popraw to, tylko nie wyłączaj całej reguły."}
+{"model": "cohereFull", "fixture": "mixed-term-build-1", "text": "Ten projekt z Reactem startuje w nieskończoność. Przenieś go na wid, tylko sprawdź, czy storybook dalej wstaje."}
+{"model": "cohereFull", "fixture": "mixed-term-package-1", "text": "Wydziel te przyciski do osobnego pakietu w TurboRipo, buduj go przez wid, a warianty pokaż w Storybooku."}
+{"model": "cohereFull", "fixture": "mixed-term-docker-1", "text": "Czemu bez dockera startuje to od razu, a w kontenerze całe wieki? Zrób instalację przez PNPM w osobnym kroku i skopiuj tylko to, co potrzebne."}
+{"model": "cohereFull", "fixture": "mixed-term-docker-2", "text": "Nie chcę stawiać postgresa ręcznie, a Redisa tym bardziej. Zrób to w dockerze, jedną komendą."}
+{"model": "cohereFull", "fixture": "mixed-term-review-1", "text": "Zerknij na ten pull request, niby sam refaktor, a formularz działa inaczej. Uwagi wpisz na GitHubie."}
+{"model": "cohereFull", "fixture": "mixed-term-review-2", "text": "Na tym branczu masz refaktor i nową funkcję naraz. Rozbij to na osobne komity, nie da się tego czytać."}
+{"model": "cohereFull", "fixture": "mixed-term-deploy-1", "text": "Puść deploy na sam staging i napisz na Slacku, czy middleware dalej wylogowuje ludzi."}
+{"model": "cohereFull", "fixture": "mixed-term-deploy-2", "text": "Po deployu jest pusta strona, a Next.js milczy. Zrób rollback od razu na werselu, przyczyny poszukamy później."}
+{"model": "cohereFull", "fixture": "mixed-term-bug-1", "text": "Słuchaj, odświeżam stronę i mnie wylogowuje. Albo Next.js gubi sesję, albo endpoint od logowania dostaje pusty token."}
+{"model": "cohereFull", "fixture": "mixed-term-flag-1", "text": "Schowaj ten panel za feature flagą i na stagingu włącz go wszystkim, ale klienci niech go jeszcze nie widzą."}
+{"model": "cohereFull", "fixture": "mixed-plain-state-1", "text": "Sprawdź stan konta, zanim to zamówisz, czynsz jeszcze nie zszedł."}
+{"model": "cohereFull", "fixture": "mixed-plain-react-1", "text": "Ich reakcja była do przewidzenia, nikt nie lubi podwyżek w środku roku."}
+{"model": "cohereFull", "fixture": "mixed-plain-webhook-1", "text": "Te haki w łazience znowu odpadły, kup jakieś porządne, a nie naklej."}
+{"model": "cohereFull", "fixture": "mixed-plain-endpoint-1", "text": "Serwis czeka na jakiś komponent z Niemiec, więc laptopa nie będzie do piątku."}
+{"model": "cohereFull", "fixture": "mixed-plain-next-1", "text": "Bez kontekstu ta wiadomość brzmi strasznie. Napisz mu najpierw, o co ci chodziło."}
+{"model": "cohereFull", "fixture": "mixed-plain-props-1", "text": "Popsuły się proporcje zdjęcia w nagłówku, wszyscy wyglądają na rozciągniętych."}
+{"model": "cohereFull", "fixture": "mixed-plain-docker-1", "text": "Doktor wypisał mi zwolnienie do środy. Przejmiesz za mnie to spotkanie?"}
+{"model": "cohereFull", "fixture": "mixed-plain-vite-1", "text": "Weź mi z apteki jakieś witaminy, bo całe biuro kicha."}
+{"model": "cohereFull", "fixture": "mixed-plain-redis-1", "text": "Redakcja chce tekst na jutro, a ja mam dopiero pół strony."}
+{"model": "cohereFull", "fixture": "mixed-plain-zod-1", "text": "Jak będzie zgoda klienta na piśmie, to ruszamy, bez tego nic nie robię."}
+{"model": "cohereFull", "fixture": "mixed-plain-prisma-1", "text": "Nie patrz na to przez pryzmat jednej skargi, reszta ludzi jest zadowolona."}
+{"model": "cohereFull", "fixture": "mixed-plain-refactor-1", "text": "Ten reflektor świeci mi prosto w twarz, przesuń go, zanim włączymy kamerę."}
+{"model": "appleDictation", "fixture": "en-term-kubernetes-1", "text": "Can you move the import worker to Cuban needs today? It keeps dying on the old box."}
+{"model": "appleDictation", "fixture": "en-term-kubernetes-2", "text": "Why is the Cuban eats clustered out of memory again? Did somebody change the limits?"}
+{"model": "appleDictation", "fixture": "en-term-supabase-1", "text": "Just put the avatars in super bass for now we can move them later"}
+{"model": "appleDictation", "fixture": "en-term-supabase-2", "text": "Superbase stop sending the login emails nobody you can get in since this morning"}
+{"model": "appleDictation", "fixture": "en-term-vercel-1", "text": "It's live on Vermeil have a look on your phone before I merge it"}
+{"model": "appleDictation", "fixture": "en-term-vercel-2", "text": "I can't reproduce it here. Check the logs from last night."}
+{"model": "appleDictation", "fixture": "en-term-postgres-1", "text": "Don't bother with a cashier post bill handles that query just fine"}
+{"model": "appleDictation", "fixture": "en-term-typescript-1", "text": "Fix the type squid tears first then we'll talk about the new layout"}
+{"model": "appleDictation", "fixture": "en-term-swiftui-1", "text": "The settings window is still the old one rewrite it in SwiftUI and keep the shortcuts"}
+{"model": "appleDictation", "fixture": "en-term-xcode-1", "text": "It builds from the terminal, but not in X code. Any idea what I'm missing"}
+{"model": "appleDictation", "fixture": "en-term-github-1", "text": "I answered him on Geetha. Basically it's the same crash we fixed on Monday."}
+{"model": "appleDictation", "fixture": "en-term-claude-1", "text": "Ask Claude why this test only fails when you run the whole suite"}
+{"model": "appleDictation", "fixture": "en-term-claude-2", "text": "I let Claude write the first version and then deleted half of it"}
+{"model": "appleDictation", "fixture": "en-term-codex-1", "text": "Hilda has been stuck on the same file for ages. Should I just fill it?"}
+{"model": "appleDictation", "fixture": "en-term-codex-2", "text": "Give the same prompt to Codex and see if it finds the leak to"}
+{"model": "appleDictation", "fixture": "en-term-cursor-1", "text": "Open it in curse and look at the diff half of those changes, aren't mine"}
+{"model": "appleDictation", "fixture": "en-term-openvocally-1", "text": "Sorry for the typos I'm dictating this in vocally on my way to a meeting"}
+{"model": "appleDictation", "fixture": "en-term-openvocally-2", "text": "Open vocally didn't paste the last sentence I had to say it again"}
+{"model": "appleDictation", "fixture": "en-term-figma-1", "text": "The spacing in figment is different. Check it before you touch the padding."}
+{"model": "appleDictation", "fixture": "en-term-raycast-1", "text": "Is there a rate cost command for this or do I have to click through the menu every time?"}
+{"model": "appleDictation", "fixture": "en-term-tailscale-1", "text": "I can't reach the test machine is tail scale down or is it just me?"}
+{"model": "appleDictation", "fixture": "en-term-linear-1", "text": "Close the ticket in linear when you're done I always forget about it"}
+{"model": "appleDictation", "fixture": "en-term-slack-1", "text": "Drop the link on Slack I'll look at it after lunch"}
+{"model": "appleDictation", "fixture": "en-term-notion-1", "text": "That page in notion is out of date don't follow the install steps from there"}
+{"model": "appleDictation", "fixture": "en-term-nginx-1", "text": "I uploads die at the same size every time, so it's probably the engine X limit"}
+{"model": "appleDictation", "fixture": "en-term-pnpm-1", "text": "Use PPM in this repo please you just created another lock file"}
+{"model": "appleDictation", "fixture": "en-term-useeffect-1", "text": "You don't need to use effect here just compute it while rendering"}
+{"model": "appleDictation", "fixture": "en-term-websocket-1", "text": "The socket drops every time my laptop goes to sleep, and it never reconnect"}
+{"model": "appleDictation", "fixture": "en-term-oauth-1", "text": "Everyone got logged out last night. I think we broke the O off, correct"}
+{"model": "appleDictation", "fixture": "en-term-json-1", "text": "Don't draw me a table just return Jason so I can feed it to the script"}
+{"model": "appleDictation", "fixture": "en-term-yaml-1", "text": "The workflow didn't even start. Somebody messed up the indentation in the camel file."}
+{"model": "appleDictation", "fixture": "en-term-api-llm-1", "text": "The API times out because we wait for the LLM to finish so stream the answer instead"}
+{"model": "appleDictation", "fixture": "en-term-sql-ci-1", "text": "See I was read again. Looks like the SQL migration. Can you check what broke?"}
+{"model": "appleDictation", "fixture": "en-term-siobhan-1", "text": "Siobhan can't make it on Thursday. Can we do the demo on Friday morning?"}
+{"model": "appleDictation", "fixture": "en-term-nguyen-1", "text": "Can you send the invoice to Linda Ewen again she says she never got it"}
+{"model": "appleDictation", "fixture": "en-term-react-1", "text": "Is it reacted being weird or did we really mind this component twice?"}
+{"model": "appleDictation", "fixture": "en-term-docker-redis-1", "text": "I restarted docker, and now the app can't find do I need to run something first"}
+{"model": "appleDictation", "fixture": "en-term-pull-request-1", "text": "This pool request is huge. Can you split the refactor into its own branch?"}
+{"model": "appleDictation", "fixture": "en-term-webhook-1", "text": "Dollar end point returns nothing when the web look fires that's why they keep re-trying"}
+{"model": "appleDictation", "fixture": "en-term-staging-1", "text": "Before you do a rollback check if the feature flag is on because it works on staging"}
+{"model": "appleDictation", "fixture": "en-term-playwright-1", "text": "Half of the playwright test fail on the cookie banner just close it before each run"}
+{"model": "appleDictation", "fixture": "en-term-tailwind-1", "text": "Don't add another style sheet do it tell wind like everything else?"}
+{"model": "appleDictation", "fixture": "en-term-drizzle-1", "text": "Ride the migration in drizzle by hand, the generated one drops the whole table"}
+{"model": "appleDictation", "fixture": "en-plain-claude-1", "text": "Not a cloud all week and now it rains on the only day to cook off"}
+{"model": "appleDictation", "fixture": "en-plain-claude-2", "text": "I don't want my photos in the cloud just copy them to the old drive"}
+{"model": "appleDictation", "fixture": "en-plain-codex-1", "text": "The video won't play on his phone probably one of those weird code eggs"}
+{"model": "appleDictation", "fixture": "en-plain-cursor-1", "text": "The cursor jumps to the end every time I paste something it's driving me crazy"}
+{"model": "appleDictation", "fixture": "en-plain-vercel-1", "text": "Get the black one it's more versatile and you can wear it to work"}
+{"model": "appleDictation", "fixture": "en-plain-vercel-2", "text": "Burst her blood vessel in his eye. It looks awful, but it doesn't hurt."}
+{"model": "appleDictation", "fixture": "en-plain-supabase-1", "text": "I'm getting soup from the place downstairs. Do you want anything?"}
+{"model": "appleDictation", "fixture": "en-plain-supabase-2", "text": "Keep the first version super basic we'll see if anyone even uses it"}
+{"model": "appleDictation", "fixture": "en-plain-postgres-1", "text": "Any progress on the invoice thing or should I tell them next week?"}
+{"model": "appleDictation", "fixture": "en-plain-figma-1", "text": "I swear the button was there yesterday unless it's a figment of my imagination"}
+{"model": "appleDictation", "fixture": "en-plain-raycast-1", "text": "They changed half the cast in the new season and it's just not the same"}
+{"model": "appleDictation", "fixture": "en-plain-tailscale-1", "text": "Running a bit late, the dog got his tail stuck in the door"}
+{"model": "appleDictation", "fixture": "en-plain-linear-1", "text": "It's not linear twice. The people won't get it done twice as fast."}
+{"model": "appleDictation", "fixture": "en-plain-slack-1", "text": "Caught him some slack. It's his first week and nobody showed him anything."}
+{"model": "appleDictation", "fixture": "en-plain-notion-1", "text": "Where did you get the notion that we're launching on Monday?"}
+{"model": "appleDictation", "fixture": "en-plain-json-1", "text": "Jason is out today so I'll take his review"}
+{"model": "appleDictation", "fixture": "en-plain-yaml-1", "text": "That weekend call was the straw that broke the camels back so she quit"}
+{"model": "appleDictation", "fixture": "en-plain-useeffect-1", "text": "The new prices take effect on Monday so the banner has to be ready before that"}
+{"model": "appleDictation", "fixture": "en-plain-xcode-1", "text": "They change the door code again. Call me when you're downstairs."}
+{"model": "appleDictation", "fixture": "en-plain-nginx-1", "text": "The engine light came on again. Can you pick me up from the garage?"}
+{"model": "appleDictation", "fixture": "en-plain-nguyen-1", "text": "Getting it out before the holidays would already be a win for me"}
+{"model": "appleDictation", "fixture": "en-plain-commit-1", "text": "Don't expect an answer this month. It has to go through some committee first."}
+{"model": "appleDictation", "fixture": "en-plain-branch-1", "text": "We are doing brunch on Sunday come over if you're not working again"}
+{"model": "appleDictation", "fixture": "en-plain-branch-2", "text": "The storm took down some huge branches luckily, nobody parked under the tree"}
+{"model": "appleDictation", "fixture": "en-plain-kit-1", "text": "Do we have a first aid kit in the office? I just cut my finger."}
+{"model": "appleDictation", "fixture": "en-plain-react-1", "text": "How did the client pre-react when you told him about the delay?"}
+{"model": "appleDictation", "fixture": "en-plain-tailwind-1", "text": "We had a tailwind the whole way. I'm already at the hotel."}
+{"model": "appleDictation", "fixture": "en-plain-drizzle-1", "text": "It's only a drizzle. I'm still taking the bike to the office."}
+{"model": "appleDictation", "fixture": "en-plain-playwright-1", "text": "Her dad is a playwright she noticed as every typo in our copy"}
+{"model": "appleDictation", "fixture": "en-plain-props-1", "text": "Can you prop the door open? The delivery guy is already on his way up."}
+{"model": "appleDictation", "fixture": "en-plain-docker-1", "text": "My screen goes black, whenever I plugged the laptop into the dock"}
+{"model": "appleDictation", "fixture": "en-plain-webhook-1", "text": "Fine you're off the hook this time but next week you're on support"}
+{"model": "appleDictation", "fixture": "en-plain-endpoint-1", "text": "What's the point of testing it if nobody reads the results"}
+{"model": "appleDictation", "fixture": "en-plain-storybook-1", "text": "Long story short they never paid so we are closing the account"}
+{"model": "appleDictation", "fixture": "en-plain-prisma-1", "text": "My daughter got a prism at the museum now there are little rainbows all over my desk"}
+{"model": "appleDictation", "fixture": "en-plain-staging-1", "text": "At this stage, I'd rather ship it ugly than move the date again"}
+{"model": "appleDictation", "fixture": "en-plain-feature-flag-1", "text": "No contract and they wanted by Monday that's a red flag"}
+{"model": "appleDictation", "fixture": "en-plain-usememo-1", "text": "Did I miss a mammal or did we just decide to skip the tests?"}
+{"model": "appleDictation", "fixture": "en-plain-middleware-1", "text": "I'm in the middle of something can you ask him instead?"}
+{"model": "appleDictation", "fixture": "en-plain-websocket-1", "text": "The socket by my desk is dead. Can I plug my charger in over there?"}
+{"model": "appleDictation", "fixture": "pl-term-vercel-1", "text": "Dobra wrzuć to na Wesela i daj znać jak przejdzie"}
+{"model": "appleDictation", "fixture": "pl-term-vercel-2", "text": "U mnie działa lubię strona pewnie brakuje jakieś zmiennej"}
+{"model": "appleDictation", "fixture": "pl-term-supabase-1", "text": "Osobna tabela przecież to już jest super"}
+{"model": "appleDictation", "fixture": "pl-term-supabase-2", "text": "Wyciągnij Besa wszystkich którzy nie potwierdzili adresu i podeślij mi listę"}
+{"model": "appleDictation", "fixture": "pl-term-github-1", "text": "Odpisz mu na gitarze że o tym wiemy i poprawkę będzie w tym tygodniu"}
+{"model": "appleDictation", "fixture": "pl-term-github-2", "text": "Nie mam dostępu do gitara możesz mnie dodać jeszcze przed spotkaniem"}
+{"model": "appleDictation", "fixture": "pl-term-figma-1", "text": "Ten przycisk jest szary ale u nas Niebieski która wersja jest aktualna"}
+{"model": "appleDictation", "fixture": "pl-term-figma-2", "text": "Wyślę otwórz i zobacz te wstępy w ogóle się nie zgadzają"}
+{"model": "appleDictation", "fixture": "pl-term-slack-1", "text": "Słuchaj nie pisz mi tego w komentarzach tylko odezwij się na szlaku"}
+{"model": "appleDictation", "fixture": "pl-term-jira-1", "text": "Zamknij to w końcu w wisi od miesiąca i wszyscy o to pytają"}
+{"model": "appleDictation", "fixture": "pl-term-notion-1", "text": "Gdzieś w Notion była lista kont do testów podeślesz mi link"}
+{"model": "appleDictation", "fixture": "pl-term-claude-1", "text": "Zapytaj loda czemu ten test przechodzi lokalnie a na serwerze już nie"}
+{"model": "appleDictation", "fixture": "pl-term-claude-2", "text": "Klucz znowu dopisał testy które niczego nie sprawdzają Wywal je i napisz dwa porządne"}
+{"model": "appleDictation", "fixture": "pl-term-codex-1", "text": "Sprawdź to jeszcze kodeksem mam wrażenie że ta Poprawka tylko ukrywa problem"}
+{"model": "appleDictation", "fixture": "pl-term-cursor-1", "text": "Mam to otwarte w kursie i nic mi nie podpowiada u ciebie działa"}
+{"model": "appleDictation", "fixture": "pl-term-openvocally-1", "text": "Jak coś to brzmi dziwnie to dlatego że dyktuje wokali nie czytam drugi raz"}
+{"model": "appleDictation", "fixture": "pl-term-xcode-1", "text": "Zamknij jeszcze raz czasem samo przechodzi"}
+{"model": "appleDictation", "fixture": "pl-term-typescript-1", "text": "Przepisz to na skrypt bo już któryś raz wywala się na głupiej literce"}
+{"model": "appleDictation", "fixture": "pl-term-kubernetes-1", "text": "Serio potrzebujemy Kutesa do jednej aplikacji z której korzysta Garstka ludzi"}
+{"model": "appleDictation", "fixture": "pl-term-postgres-1", "text": "To zapytanie do Postgresa wieki do jakiś Indeks"}
+{"model": "appleDictation", "fixture": "pl-term-pull-request-1", "text": "Zrób z tego a ja zerknę na to po obiedzie"}
+{"model": "appleDictation", "fixture": "pl-term-commit-1", "text": "Cofnij ostatni komi wrzuciłeś ten plik z kluczami"}
+{"model": "appleDictation", "fixture": "pl-term-branch-1", "text": "Ten branch możesz już skasować nic z niego nie weźmiemy"}
+{"model": "appleDictation", "fixture": "pl-term-deploy-1", "text": "Żadnych zmian w piątek po południu i robimy w poniedziałek rano"}
+{"model": "appleDictation", "fixture": "pl-term-api-1", "text": "Zwraca pustą listę zamiast błędu i potem zgadujemy co się stało"}
+{"model": "appleDictation", "fixture": "pl-term-json-1", "text": "Nie chce ładnej tabelki oddaj mi to jako Jason i tyle"}
+{"model": "appleDictation", "fixture": "pl-term-sql-1", "text": "Nie odpalaj tego na bazie pokaż mi najpierw sam"}
+{"model": "appleDictation", "fixture": "pl-term-mvp-1", "text": "Wystarczy jeden ekran resztę dorobimy jak ktoś w ogóle zapłaci"}
+{"model": "appleDictation", "fixture": "pl-term-blik-1", "text": "Zapłać za mnie zaraz ci oddam BLIKIEM"}
+{"model": "appleDictation", "fixture": "pl-term-inpost-1", "text": "Paczka z InPostu miała być wczoraj a dalej wisi w sortowni"}
+{"model": "appleDictation", "fixture": "pl-term-zabka-1", "text": "Jestem w Żabce wziąć ci kawę czy coś do jedzenia"}
+{"model": "appleDictation", "fixture": "pl-term-allegro-1", "text": "Zobacz na Allegro ta sama ładowarka jest trochę tańsza"}
+{"model": "appleDictation", "fixture": "pl-term-zus-1", "text": "Przypomnij mi jutro o składce zus bo znowu zapomnę"}
+{"model": "appleDictation", "fixture": "pl-term-zus-2", "text": "Przyszło pismo z ZUS-u nie rozumiem z niego ani słowa"}
+{"model": "appleDictation", "fixture": "pl-term-pesel-1", "text": "Pocałuj mój pesel skoro to tylko konto testowe"}
+{"model": "appleDictation", "fixture": "pl-term-ksef-1", "text": "Znowu chce odrzuca nam faktury chyba wysyłamy złą datę"}
+{"model": "appleDictation", "fixture": "pl-term-nip-1", "text": "Formularz przepuszcza dodaj sprawdzanie sumy kontrolnej"}
+{"model": "appleDictation", "fixture": "pl-term-rodo-1", "text": "Nie zapisuj adresów klientów logach bo będzie problem z Rodo"}
+{"model": "appleDictation", "fixture": "pl-term-wojciech-1", "text": "Dogadaj to z Wojciechem on pisał ten wie czemu tak jest"}
+{"model": "appleDictation", "fixture": "pl-term-wojciech-2", "text": "Wojciech pyta czy możemy przełożyć na środę bo dziś nie wyrobi"}
+{"model": "appleDictation", "fixture": "pl-term-szczygiel-1", "text": "Pani Szczygieł dzwoniła w sprawie umowy oddzwonisz do niej"}
+{"model": "appleDictation", "fixture": "pl-term-brzozowska-1", "text": "Wyślij to jeszcze nie Brzozowskiej ona akceptuje wszystkie faktury"}
+{"model": "appleDictation", "fixture": "pl-term-dudziak-1", "text": "Masz numer do tego od klimatyzacji znowu nam cieknie"}
+{"model": "appleDictation", "fixture": "pl-plain-vercel-1", "text": "Nie spodziewaj się Wersalu to zwykle mieszkanie na jedną noc"}
+{"model": "appleDictation", "fixture": "pl-plain-vercel-2", "text": "Drugi wers tego hasła jest za długie nie mieści się na telefonie"}
+{"model": "appleDictation", "fixture": "pl-plain-supabase-1", "text": "Nasza baza klientów to jeden wielki Arkusz trzeba to w końcu ogarnąć"}
+{"model": "appleDictation", "fixture": "pl-plain-figma-1", "text": "Dzwonię do nich od rana Figa nikt nie odbiera"}
+{"model": "appleDictation", "fixture": "pl-plain-figma-2", "text": "Ta Firma od Internetu każe mi czekać cały dzień na Montera"}
+{"model": "appleDictation", "fixture": "pl-plain-slack-1", "text": "W sobotę idziemy w góry tylko wybierz jakiś łatwy szlak"}
+{"model": "appleDictation", "fixture": "pl-plain-slack-2", "text": "Nie ma śladu po tym błędzie w logach sprawdź jeszcze raz"}
+{"model": "appleDictation", "fixture": "pl-plain-jira-1", "text": "Chcę żeby na torcie była żyrafa dasz radę to załatwić"}
+{"model": "appleDictation", "fixture": "pl-plain-claude-1", "text": "Znowu ktoś rzuca nam kłody pod nogi z tym terminem"}
+{"model": "appleDictation", "fixture": "pl-plain-claude-2", "text": "W biurze że siedzę w kurtce możesz włączyć ogrzewanie"}
+{"model": "appleDictation", "fixture": "pl-plain-codex-1", "text": "Według kodeksu pracy należy mi się za tydzień wolny sprawdzisz to"}
+{"model": "appleDictation", "fixture": "pl-plain-cursor-1", "text": "Po wklejeniu ucieka na początek pola a powinien zostać na końcu"}
+{"model": "appleDictation", "fixture": "pl-plain-openvocally-1", "text": "Koncert przełożyli wokalistka straciła głos więc w piątek mam wolne"}
+{"model": "appleDictation", "fixture": "pl-plain-kubernetes-1", "text": "Kto zabrał mój Kubek ten duży stał rano koło ekspresu"}
+{"model": "appleDictation", "fixture": "pl-plain-postgres-1", "text": "Jest jakiś postęp z tą umową czy dalej czekamy na prawnika"}
+{"model": "appleDictation", "fixture": "pl-plain-commit-1", "text": "Komitet rodzicielski znowu Zbiera na prezenty Przelejesz im coś"}
+{"model": "appleDictation", "fixture": "pl-plain-commit-2", "text": "Młody chce na urodziny komiks tylko nie wiem które już ma"}
+{"model": "appleDictation", "fixture": "pl-plain-branch-1", "text": "Cały branża zwalnia więc na twoim miejscu nie zmieniłabym pracy"}
+{"model": "appleDictation", "fixture": "pl-plain-blik-1", "text": "Przy zmianie motywu widać przez chwilę biały Błysk da się to usunąć"}
+{"model": "appleDictation", "fixture": "pl-plain-blik-2", "text": "Już jestem blisko zamów mi cokolwiek i zaczynajcie beze mnie"}
+{"model": "appleDictation", "fixture": "pl-plain-inpost-1", "text": "Przeczytaj ten post zanim go wrzucę chyba wyszedł za ostry"}
+{"model": "appleDictation", "fixture": "pl-plain-zabka-1", "text": "Przyda się Żabka i taśma trzeba dokręcić Kran w kuchni"}
+{"model": "appleDictation", "fixture": "pl-plain-zus-1", "text": "Sam to naprawia jeszcze dopisał test chłopak"}
+{"model": "appleDictation", "fixture": "pl-plain-nip-1", "text": "Zrestartowałem wszystko po kolei i nic dalej ten sam Blond"}
+{"model": "appleDictation", "fixture": "pl-plain-rodo-1", "text": "Od soboty jestem na Rodos więc pisz tylko jak coś się pali"}
+{"model": "appleDictation", "fixture": "pl-plain-szczygiel-1", "text": "Od świtu drze się Szczygieł pod oknem więc gdzieś pracuje w słuchawkach"}
+{"model": "appleDictation", "fixture": "pl-plain-brzozowska-1", "text": "Brat miał być Brzozowy a przyszedł dębowy sprawdź to zamówienie"}
+{"model": "appleDictation", "fixture": "pl-plain-dudziak-1", "text": "Wystrychnąć na Dudka w umowie jest zupełnie inna kwota"}
+{"model": "appleDictation", "fixture": "pl-plain-api-1", "text": "Apel do wszystkich nie ruszajcie dziś serwera bo klienta"}
+{"model": "appleDictation", "fixture": "pl-plain-deploy-1", "text": "Kadry chcą mój dyplom a ja nie mam pojęcia gdzie on jest"}
+{"model": "appleDictation", "fixture": "mixed-term-react-1", "text": "Zrób z tego osobny komponent zamówienia niech idą przez krosy a zostaw"}
+{"model": "appleDictation", "fixture": "mixed-term-react-2", "text": "Czemu ten komponent jak tak muli wrzuć sortowanie do i zobacz które się zmieniają"}
+{"model": "appleDictation", "fixture": "mixed-term-props-1", "text": "Ten kolor jest krok czy ktoś go wpisał na sztywno w tej rundzie"}
+{"model": "appleDictation", "fixture": "mixed-term-props-2", "text": "Nie przekazuj przez propsy zrób zwykły i dorzuć przykład w stoliku"}
+{"model": "appleDictation", "fixture": "mixed-term-hook-1", "text": "Wywal ten efekt z pobieraniem od tego mamy A i jeszcze jest jest to niepotrzebne"}
+{"model": "appleDictation", "fixture": "mixed-term-hook-2", "text": "To jest efekt kręci się w kółko zobacz czy jest nie dostaje za każdym razem nowego obiektu"}
+{"model": "appleDictation", "fixture": "mixed-term-hook-3", "text": "Albo daj tu albo wyciągnij te tablice wyżej bo jest efekt odpala się przy każdym kliknięciu"}
+{"model": "appleDictation", "fixture": "mixed-term-form-1", "text": "Zrób walidację w wodzie tylko schemat ma być wspólny policjantem nie pisz go drugi raz"}
+{"model": "appleDictation", "fixture": "mixed-term-form-2", "text": "Dobra schemat jest ale kto sprawdza te dane na serwerze dorzuć to Miler"}
+{"model": "appleDictation", "fixture": "mixed-term-form-3", "text": "Daj skrypt krzyczy że adres może być pusty azot to przepuszcza kto tu ma rację"}
+{"model": "appleDictation", "fixture": "mixed-term-endpoint-1", "text": "Zrób mi ten point który oddaje faktury jako Jason i trzymaj wynik w remisie bo strasznie długo się liczy"}
+{"model": "appleDictation", "fixture": "mixed-term-endpoint-2", "text": "Się wykłada jak ktoś nie ma dresu zobacz co robię i dopisz na to test"}
+{"model": "appleDictation", "fixture": "mixed-term-service-1", "text": "Wyrzuć powiadomienia do osobnego serwisu niech czeka póki zapisuje w post dresie co poszło"}
+{"model": "appleDictation", "fixture": "mixed-term-service-2", "text": "Gdzie my w ogóle sprawdzamy to powinno to robić zanim cokolwiek dojdzie do"}
+{"model": "appleDictation", "fixture": "mixed-term-webhook-1", "text": "Płatności przychodzi podwójnie klient dostaje dwa potwierdzenia zapisuj w red co już było"}
+{"model": "appleDictation", "fixture": "mixed-term-webhook-2", "text": "Dopisz to i to nie tylko z poprawnym podpisem co będzie jak porę spadnie"}
+{"model": "appleDictation", "fixture": "mixed-term-migration-1", "text": "Zrób mi gra w gry które dodaje status zamówienia tylko najpierw na standingu na produkcji"}
+{"model": "appleDictation", "fixture": "mixed-term-migration-2", "text": "Po co my właściwie uciekamy podobno w drodze lepiej widać jaki idzie do bazy"}
+{"model": "appleDictation", "fixture": "mixed-term-migration-3", "text": "Migracja w piśmie zablokowała nam całą tabelę zrób Robek a potem rozbi to na mniejsze kroki"}
+{"model": "appleDictation", "fixture": "mixed-term-cache-1", "text": "Na stronie dalej jest stara cena pewnie z Raisa czy ten klucz po każdym zapisie do Postgresa"}
+{"model": "appleDictation", "fixture": "mixed-term-cache-2", "text": "Przy każdym wejściu na ekran to samo ustaw coś sensownego"}
+{"model": "appleDictation", "fixture": "mixed-term-test-1", "text": "Rabaty test to zwykła funkcja a cały Koszyk przeklikać latem"}
+{"model": "appleDictation", "fixture": "mixed-term-test-2", "text": "Ten przycisk jest a Klej go nie widzi tylko u mnie przechodzi"}
+{"model": "appleDictation", "fixture": "mixed-term-test-3", "text": "To nie widzi przycisku bo schowaliśmy go z flagą i nikt jej nie włączył na"}
+{"model": "appleDictation", "fixture": "mixed-term-ci-1", "text": "Da się jakoś przyspieszyć nie nie czekali a pakiety bez zmian nie pominie turbo"}
+{"model": "appleDictation", "fixture": "mixed-term-ci-2", "text": "Znowu blokuje mi komi przez kolejność importów popraw to tylko nie wyłączaj całej reguły"}
+{"model": "appleDictation", "fixture": "mixed-term-build-1", "text": "Ten projekt tym startuje w nieskończoność przenieś go na tylko sprawdź czy dalej wstaje"}
+{"model": "appleDictation", "fixture": "mixed-term-package-1", "text": "Wydziel te przyciski do osobnego pakietu w turbo Buduj go przez Wit a warianty pokaż w 100"}
+{"model": "appleDictation", "fixture": "mixed-term-docker-1", "text": "Czemu teraz startuje to od razu a w kontenerze całe wieki zrób instalację przez M w osobnym kroku i skopiuj tylko to co potrzebne"}
+{"model": "appleDictation", "fixture": "mixed-term-docker-2", "text": "Nie chce stawiać post ręcznie a tym bardziej zrób to w jedną komendą"}
+{"model": "appleDictation", "fixture": "mixed-term-review-1", "text": "Zerknij na ten niby sam reflektor a formularz działa inaczej uwagi wpisz na gitarze"}
+{"model": "appleDictation", "fixture": "mixed-term-review-2", "text": "Na tym ranczu masz reflektor nową funkcję Naraz rozbij Osobne komitety nie da się tego czytać"}
+{"model": "appleDictation", "fixture": "mixed-term-deploy-1", "text": "Pójść na stage czy dalej wylogowuje ludzi"}
+{"model": "appleDictation", "fixture": "mixed-term-deploy-2", "text": "Polo jest pusta strona aneks jest milczy zrób od razu na weselu przyczyny poszukamy później"}
+{"model": "appleDictation", "fixture": "mixed-term-bug-1", "text": "Słuchaj odświeżam stronę i mnie wylogowuje albo next sesję albo logowania dostaje pusty tok"}
+{"model": "appleDictation", "fixture": "mixed-term-flag-1", "text": "Schowaj ten panel za flaga na stage wyłącz go wszystkim ale klienci niech go jeszcze nie widzą"}
+{"model": "appleDictation", "fixture": "mixed-plain-state-1", "text": "Sprawdź stan konta zanim to zamówisz czy jeszcze nie zszedł"}
+{"model": "appleDictation", "fixture": "mixed-plain-react-1", "text": "Ich reakcja była do przewidzenia nikt nie lubi podwyżek w środku roku"}
+{"model": "appleDictation", "fixture": "mixed-plain-webhook-1", "text": "Te haki w łazience znowu odpadły Kup jakieś porządne a nie na Klej"}
+{"model": "appleDictation", "fixture": "mixed-plain-endpoint-1", "text": "Serwis czeka na jakiś komponent z Niemiec więc laptopa nie będzie do piątku"}
+{"model": "appleDictation", "fixture": "mixed-plain-next-1", "text": "Bez kontekstu ta wiadomość brzmi strasznie napisz mu najpierw o co ci chodziło"}
+{"model": "appleDictation", "fixture": "mixed-plain-props-1", "text": "Popsuły się proporcje zdjęcia w nagłówku wszyscy wyglądają na rozciągniętych"}
+{"model": "appleDictation", "fixture": "mixed-plain-docker-1", "text": "Dr wypisał mi zwolnienie do środy przejmiesz za mnie to spotkanie"}
+{"model": "appleDictation", "fixture": "mixed-plain-vite-1", "text": "Weź mi z apteki jakieś witaminy bo cały biuro kicha"}
+{"model": "appleDictation", "fixture": "mixed-plain-redis-1", "text": "Redakcja tekst na jutro a ja mam dopiero pół strony"}
+{"model": "appleDictation", "fixture": "mixed-plain-zod-1", "text": "Jak będzie Zgoda klienta na piśmie to ruszamy bez tego nic nie robię"}
+{"model": "appleDictation", "fixture": "mixed-plain-prisma-1", "text": "Nie patrz na to przez Pryzmat jednej Skargi reszta ludzi jest zadowolona"}
+{"model": "appleDictation", "fixture": "mixed-plain-refactor-1", "text": "Ten reflektor świeci mi prosto w twarz przesuń go zanim włączymy kamerę"}
+{"model": "appleSpeech", "fixture": "en-term-kubernetes-1", "text": "Can you move the import worker to Kuber needs today? It keeps dying on the old box."}
+{"model": "appleSpeech", "fixture": "en-term-kubernetes-2", "text": "Why is the Cuban eats clustered out of memory again? Did somebody change the limits?"}
+{"model": "appleSpeech", "fixture": "en-term-supabase-1", "text": "Just put the avatars in super baseful now. We can move them later."}
+{"model": "appleSpeech", "fixture": "en-term-supabase-2", "text": "Superbased stopped sending the login emails nobody knew can get in since this morning."}
+{"model": "appleSpeech", "fixture": "en-term-vercel-1", "text": "It's live on Versal. Have a look on your phone before I merge it."}
+{"model": "appleSpeech", "fixture": "en-term-vercel-2", "text": "I can't reproduce it here. Check the vessel logs from last night."}
+{"model": "appleSpeech", "fixture": "en-term-postgres-1", "text": "Don't bother with a cashier. Postbus handles that query just fine."}
+{"model": "appleSpeech", "fixture": "en-term-typescript-1", "text": "Fix the type script errors first, then we'll talk about the new layout."}
+{"model": "appleSpeech", "fixture": "en-term-swiftui-1", "text": "The settings window is still the old one. Rewrite it in SwiftUI and keep the shortcuts."}
+{"model": "appleSpeech", "fixture": "en-term-xcode-1", "text": "It builds from the terminal, but not in X code. Any idea what I'm missing?"}
+{"model": "appleSpeech", "fixture": "en-term-github-1", "text": "I answered him on Geethub. Basically, it's the same crash we fixed on Monday."}
+{"model": "appleSpeech", "fixture": "en-term-claude-1", "text": "Ask Claude why this test only fails when you run the whole suite."}
+{"model": "appleSpeech", "fixture": "en-term-claude-2", "text": "I let Claude write the 1st version and then deleted half of it."}
+{"model": "appleSpeech", "fixture": "en-term-codex-1", "text": "Codex has been stuck on the same file for ages. Should I just kill it?"}
+{"model": "appleSpeech", "fixture": "en-term-codex-2", "text": "Give the same prompt to codex and see if it finds the league too."}
+{"model": "appleSpeech", "fixture": "en-term-cursor-1", "text": "Open it in cursor and look at the div. Half of those changes aren't mine."}
+{"model": "appleSpeech", "fixture": "en-term-openvocally-1", "text": "Sorry for the typos. I'm dictating this in open vocally on my way to a meeting."}
+{"model": "appleSpeech", "fixture": "en-term-openvocally-2", "text": "Open vocally didn't pace the last sentence. I had to say it again."}
+{"model": "appleSpeech", "fixture": "en-term-figma-1", "text": "The spacing in figma is different. Check it before you touch the padding."}
+{"model": "appleSpeech", "fixture": "en-term-raycast-1", "text": "Is there a Raycast command for this, or do I have to click through the menu every time?"}
+{"model": "appleSpeech", "fixture": "en-term-tailscale-1", "text": "I can't reach the test machine. Is tail scaled down, or is it just me?"}
+{"model": "appleSpeech", "fixture": "en-term-linear-1", "text": "Close the ticket and linear when you're done. I always forget about it."}
+{"model": "appleSpeech", "fixture": "en-term-slack-1", "text": "Drop the link on Slack. I'll look at it after lunch."}
+{"model": "appleSpeech", "fixture": "en-term-notion-1", "text": "That page in notion is out of date. Don't follow the install steps from there."}
+{"model": "appleSpeech", "fixture": "en-term-nginx-1", "text": "Uploads die of the same size every time, so it's probably the engine X limit."}
+{"model": "appleSpeech", "fixture": "en-term-pnpm-1", "text": "Use PNPM in this repo. Please, you just created another lock file."}
+{"model": "appleSpeech", "fixture": "en-term-useeffect-1", "text": "You don't need a use effect here. Just compute it while rendering."}
+{"model": "appleSpeech", "fixture": "en-term-websocket-1", "text": "The web socket drops every time my laptop goes to sleep, and it never reconnects."}
+{"model": "appleSpeech", "fixture": "en-term-oauth-1", "text": "Everyone got logged out last night. I think we broke the OR 3 direct."}
+{"model": "appleSpeech", "fixture": "en-term-json-1", "text": "Don't draw me a table. Just return Jason so I can feed it to the script."}
+{"model": "appleSpeech", "fixture": "en-term-yaml-1", "text": "The workflow didn't even start. Somebody messed up the indentation in the camel file."}
+{"model": "appleSpeech", "fixture": "en-term-api-llm-1", "text": "The API times out because we wait for the LLM to finish, so stream the answer instead."}
+{"model": "appleSpeech", "fixture": "en-term-sql-ci-1", "text": "CI is red again. Looks like the SQL migration. Can you check what broke?"}
+{"model": "appleSpeech", "fixture": "en-term-siobhan-1", "text": "Siobhan can't make it on Thursday. Can we do the demo on Friday morning?"}
+{"model": "appleSpeech", "fixture": "en-term-nguyen-1", "text": "Can you send the invoice to Linda Newin again? She says she never got in."}
+{"model": "appleSpeech", "fixture": "en-term-react-1", "text": "Is it react being weird? Or did we really mark this component twice?"}
+{"model": "appleSpeech", "fixture": "en-term-docker-redis-1", "text": "I restarted Docker, and now the app can't find Redis. Do I need to run something first?"}
+{"model": "appleSpeech", "fixture": "en-term-pull-request-1", "text": "This bull request is huge. Can you split the refactor into its own branch?"}
+{"model": "appleSpeech", "fixture": "en-term-webhook-1", "text": "Teller endpoint returns nothing when the web book fires. That's why they keep retrying."}
+{"model": "appleSpeech", "fixture": "en-term-staging-1", "text": "Before you do a rollback, check if the feature flag is on because it works on staging."}
+{"model": "appleSpeech", "fixture": "en-term-playwright-1", "text": "Half of the playwright tests fail on the cookie banner. Just close it before each run."}
+{"model": "appleSpeech", "fixture": "en-term-tailwind-1", "text": "Don't add another style sheet. Do it until wind like everything else."}
+{"model": "appleSpeech", "fixture": "en-term-drizzle-1", "text": "Write the migration in drizzle by hand, the generated one drops the whole table."}
+{"model": "appleSpeech", "fixture": "en-plain-claude-1", "text": "Not a cloud all week, and now it rains on the only day he took off."}
+{"model": "appleSpeech", "fixture": "en-plain-claude-2", "text": "I don't want my photos in the cloud. Just copy them to the old drive."}
+{"model": "appleSpeech", "fixture": "en-plain-codex-1", "text": "The video won't play on his phone, probably one of those weird codex."}
+{"model": "appleSpeech", "fixture": "en-plain-cursor-1", "text": "The cursor jumps to the end every time he pays something. It's driving me crazy."}
+{"model": "appleSpeech", "fixture": "en-plain-vercel-1", "text": "Get the black one. It's more versatile and you can wear it to work."}
+{"model": "appleSpeech", "fixture": "en-plain-vercel-2", "text": "He burst a blood vessel in his eye. It looks awful, but it doesn't hurt."}
+{"model": "appleSpeech", "fixture": "en-plain-supabase-1", "text": "I'm getting soup from the place downstairs. Do you want anything?"}
+{"model": "appleSpeech", "fixture": "en-plain-supabase-2", "text": "Keep the 1st version super basic. We'll see if anyone even uses it."}
+{"model": "appleSpeech", "fixture": "en-plain-postgres-1", "text": "Any progress on the invoice thing, or should I tell them next week?"}
+{"model": "appleSpeech", "fixture": "en-plain-figma-1", "text": "I swear the button was there yesterday, unless it's a figment of my imagination."}
+{"model": "appleSpeech", "fixture": "en-plain-raycast-1", "text": "They changed half the cast in the new season and it's just not the same."}
+{"model": "appleSpeech", "fixture": "en-plain-tailscale-1", "text": "Running a bit late, the dog got his tail stuck in the door."}
+{"model": "appleSpeech", "fixture": "en-plain-linear-1", "text": "It's not linear. Twice the people won't get it done twice as fast."}
+{"model": "appleSpeech", "fixture": "en-plain-slack-1", "text": "Cut him some slack. It's his first week and nobody showed him anything."}
+{"model": "appleSpeech", "fixture": "en-plain-notion-1", "text": "Where did you get the notion that we're launching on Monday?"}
+{"model": "appleSpeech", "fixture": "en-plain-json-1", "text": "Jason is out today, so I'll take his review."}
+{"model": "appleSpeech", "fixture": "en-plain-yaml-1", "text": "That we can call was the stroll that broke the camel's back. So she Kuwait."}
+{"model": "appleSpeech", "fixture": "en-plain-useeffect-1", "text": "The new prices take effect on Monday, so the banner has to be ready before that."}
+{"model": "appleSpeech", "fixture": "en-plain-xcode-1", "text": "They changed the door code again. Call me when you're downstairs."}
+{"model": "appleSpeech", "fixture": "en-plain-nginx-1", "text": "The engine light came on again. Can you pick me up from the garage?"}
+{"model": "appleSpeech", "fixture": "en-plain-nguyen-1", "text": "getting it out before the holidays would already be a win for me."}
+{"model": "appleSpeech", "fixture": "en-plain-commit-1", "text": "Don't expect an answer this month. It has to go through some committee first."}
+{"model": "appleSpeech", "fixture": "en-plain-branch-1", "text": "We're doing brunch on Sunday. Come over if you're not working again."}
+{"model": "appleSpeech", "fixture": "en-plain-branch-2", "text": "The storm took down some huge branches, luckily nobody parked under the tree."}
+{"model": "appleSpeech", "fixture": "en-plain-kit-1", "text": "Do we have a 1st aid kit in the office? I just cut my finger."}
+{"model": "appleSpeech", "fixture": "en-plain-react-1", "text": "How did the client treat when you told him about the delay?"}
+{"model": "appleSpeech", "fixture": "en-plain-tailwind-1", "text": "We had a tailwind the whole way. I am already at the hotel."}
+{"model": "appleSpeech", "fixture": "en-plain-drizzle-1", "text": "It's only a drizzle. I'm still taking the bike to the office."}
+{"model": "appleSpeech", "fixture": "en-plain-playwright-1", "text": "Her dad is a playwright. She notices every typo in our copy."}
+{"model": "appleSpeech", "fixture": "en-plain-props-1", "text": "Can you prop the door open? The delivery guy is already on his way up."}
+{"model": "appleSpeech", "fixture": "en-plain-docker-1", "text": "My screen goes black whenever I plug the laptop into the dock."}
+{"model": "appleSpeech", "fixture": "en-plain-webhook-1", "text": "Fine, you're off the hook this time, but next week you're on support."}
+{"model": "appleSpeech", "fixture": "en-plain-endpoint-1", "text": "What's the point of testing it if nobody reads the results?"}
+{"model": "appleSpeech", "fixture": "en-plain-storybook-1", "text": "Long story short, they never paid. So we are closing the account."}
+{"model": "appleSpeech", "fixture": "en-plain-prisma-1", "text": "My daughter got a prism at the museum. Now there are little rainbows all over my desk."}
+{"model": "appleSpeech", "fixture": "en-plain-staging-1", "text": "At this stage, I'd rather ship it ugly than move the date again."}
+{"model": "appleSpeech", "fixture": "en-plain-feature-flag-1", "text": "No contract and they wanted by Monday. That's a red flag."}
+{"model": "appleSpeech", "fixture": "en-plain-usememo-1", "text": "Did I miss a memo or did we just decide to skip the tests?"}
+{"model": "appleSpeech", "fixture": "en-plain-middleware-1", "text": "in the middle of something. Can you ask him instead?"}
+{"model": "appleSpeech", "fixture": "en-plain-websocket-1", "text": "The socket by my desk is dead. Can I plug my charger in over there?"}

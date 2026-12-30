@@ -5,7 +5,9 @@ import Transcription
 /// Runs the bench. Returns false when a run or a model load failed.
 @MainActor
 func bench(_ options: Options, arguments: [String]) async throws -> Bool {
-  let catalog = try fixtureCatalog()
+  let catalog =
+    try options.corpus.map { try corpusCatalog(URL(filePath: $0, directoryHint: .isDirectory)) }
+    ?? fixtureCatalog()
   let fixtureIDs: [String] =
     switch options.fixtures {
     case .standard: defaultFixtures
