@@ -39,11 +39,14 @@ extension Paster {
       return await paste(transcript, kind: kind)
     }
     flushPendingRestore()
+    // Before the clipboard snapshot, which can take a while, and the process first, so the check
+    // after the snapshot notices any app change since this point.
+    let process = environment.frontmostProcess()
     let target = frontmostApp()
     let run = CaptureRun(
       plan: PastePlan(
         attachments, then: transcript.text, for: PasteTarget(bundleIdentifier: target?.bundleIdentifier)),
-      saved: pasteboard.readItems(), target: target, process: environment.frontmostProcess())
+      saved: pasteboard.readItems(), target: target, process: process)
     guard environment.frontmostProcess() == run.process else {
       logger.notice("Frontmost app changed before the first paste; the rest is dropped")
       flushPendingRestore()

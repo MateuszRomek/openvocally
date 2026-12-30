@@ -198,11 +198,11 @@ import VocabularyCore
     try bench.write("not json")
     await bench.store.load()
     try bench.write(#"{"version": 1, "vocabulary": {"entries": [{"term": "Vercel"}]}}"#)
+    // The main actor runs these in order, so starting over is asked for before the read ends.
     let read = Task { await bench.store.load() }
-    await Task.yield()
-    #expect(bench.store.state != .ready)
-    await bench.store.startOver()
+    let startOver = Task { await bench.store.startOver() }
     await read.value
+    await startOver.value
     #expect(bench.store.words.map(\.term) == ["Vercel"])
     #expect(try bench.keptFiles().isEmpty)
     #expect(await bench.relaunched().store.words.map(\.term) == ["Vercel"])

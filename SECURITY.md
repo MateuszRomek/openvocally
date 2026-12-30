@@ -20,7 +20,7 @@ Only the latest release gets security fixes. Release builds update themselves, s
 
 The app records only during a dictation: from the shortcut press until the release, or between two presses in toggle mode. Release builds hold one entitlement, `com.apple.security.device.audio-input` (`App/Resources/OpenVocally.entitlements`). Builds from source signed with the local identity (`scripts/install.sh`, `scripts/run-debug.sh`) also hold `com.apple.security.cs.disable-library-validation`. A self-signed identity has no Team ID, so without it macOS would refuse to load `Sparkle.framework`. Developer ID release builds never hold it, and `scripts/release.sh` checks that.
 
-While the app transcribes, it keeps the audio in a file under its data folder. It deletes the file when the transcript arrives. If a dictation fails, the app keeps that audio for 7 days and then deletes it (`OpenVocallyKit/Sources/Storage/RecordingArchive.swift`).
+While the app transcribes, it keeps the audio in a file under its data folder. It deletes the file when the transcript arrives. If a dictation fails, the app keeps that audio for 7 days and then deletes it. It looks for expired audio at launch and every 24 hours while it runs (`OpenVocallyKit/Sources/Storage/RecordingArchive.swift`).
 
 ### Accessibility
 

@@ -14,15 +14,7 @@ public actor RecordingArchive {
   struct FailureMetadata: Codable, Equatable {
     var failedAt: Int64
     var reason: String
-    var startedAt: Int64?
     var sampleRate: Int
-
-    init(failedAt: Int64, reason: String, startedAt: Int64? = nil, sampleRate: Int) {
-      self.failedAt = failedAt
-      self.reason = reason
-      self.startedAt = startedAt
-      self.sampleRate = sampleRate
-    }
   }
 
   private let active: URL
@@ -65,6 +57,12 @@ public actor RecordingArchive {
     pruneFailed()
   }
 
+  /// Deletes expired failed audio every 24 h until cancelled, for an app that stays open longer
+  /// than the retention. `prepare` covers the launch.
+  public func pruneDaily() async {
+    while (try? await Task.sleep(for: .seconds(86_400))) != nil { pruneFailed() }
+  }
+
   public func keep(_ session: SessionID, _ samples: [Float]) {
     let id = UUID()
     do {
@@ -105,11 +103,11 @@ public actor RecordingArchive {
   private func moveToFailed(_ audio: URL, id: String, reason: String) throws {
     try fileManager.moveItem(at: audio, to: failed.appending(path: "\(id).wav"))
     let metadata = FailureMetadata(
-      failedAt: unixMilliseconds(now()), reason: reason, startedAt: nil, sampleRate: Self.sampleRate)
+      failedAt: unixMilliseconds(now()), reason: reason, sampleRate: Self.sampleRate)
     try JSONEncoder().encode(metadata).write(to: failed.appending(path: "\(id).json"), options: .atomic)
   }
 
-  private func pruneFailed() {
+  func pruneFailed() {
     let entries = Dictionary(grouping: contents(of: failed)) { $0.deletingPathExtension().lastPathComponent }
     let cutoff = now().addingTimeInterval(-Self.retention)
     for (_, urls) in entries {
