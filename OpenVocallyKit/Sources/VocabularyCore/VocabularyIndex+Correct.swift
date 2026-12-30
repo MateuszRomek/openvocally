@@ -153,12 +153,6 @@ extension VocabularyIndex {
       let end = words[range.upperBound...].firstIndex(where: \.startsSentence) ?? words.count
       return words[start..<end]
     }
-
-    /// The rest of the sentence.
-    var around: [Word] {
-      let sentence = sentence
-      return Array(sentence[..<range.lowerBound] + sentence[range.upperBound...])
-    }
   }
 
   /// Matches over case, spacing and joined or split words. Stops at the first without objections.
@@ -195,12 +189,8 @@ extension VocabularyIndex {
       return ending.isEmpty && form.taughtGaps == nil
         ? [Correction.Objection(span.first.lower)] : [Correction.Objection([span.first])]
     }
-    if form.taughtGaps != nil {
-      // "to nie" for Tony. English words in a Polish sentence are the term. The words themselves, such
-      // as "to nie", do not say what language is around them.
-      let isPolish = FunctionWords.language(of: span.around) == .polish
-      return (isPolish ? [.polish] : [.polish, .notPolish]).map { Correction.Objection(span.heard, in: $0) }
-    }
+    // "kod eks" for a listed "kodeks"
+    if form.taughtGaps != nil { return [Correction.Objection(span.heard)] }
     let term = terms[form.term]
     guard term.wordCount == 1 else { return [] }
     // "roll back the change", "in post"
@@ -208,7 +198,7 @@ extension VocabularyIndex {
       return [Correction.Objection(span.heard)]
     }
     // "super sprawa" for SuperSprawa. The Polish dictionary has "change" and "set" too.
-    if FunctionWords.language(of: span.sentence) == .polish {
+    if FunctionWords.isPolish(span.sentence) {
       return Correction.Objection.onlyPolish(span.heard)
     }
     return lacksSign(span, form) ? [Correction.Objection(span.heard)] : []

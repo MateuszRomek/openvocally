@@ -60,7 +60,7 @@ actor SystemDictionary: WordDictionary {
     // A dictation mixes the two.
     case .any: polish + english
     case .polish: polish
-    case .notPolish, .notEnglish: english
+    case .notEnglish: english
     }
   }
 

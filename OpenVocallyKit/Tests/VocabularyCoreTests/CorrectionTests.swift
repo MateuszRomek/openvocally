@@ -378,6 +378,12 @@ private func corrected(
     #expect(corrected(text, with: Self.taught) == text)
   }
 
+  @Test func leavesOrdinaryEnglishWordsWithOtherSpacesAloneInPolishToo() {
+    let vocabulary = Vocabulary(entries: [.init(term: "Claude Code", soundsLike: ["cloudcode"])])
+    let text = "Otwórz to w cloud code dzisiaj."
+    #expect(corrected(text, with: vocabulary) == text)
+  }
+
   @Test(arguments: [
     ("To jest super baza dla nas.", "To jest super baza dla nas."),
     ("Otwórz visual studio.", "Otwórz Visual Studio."),

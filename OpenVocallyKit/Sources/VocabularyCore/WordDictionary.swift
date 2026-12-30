@@ -21,8 +21,6 @@ public struct WordQuestion: Sendable, Hashable {
     /// Any language of a dictation.
     case any
     case polish
-    /// English, or the language of a text that is neither English nor Polish.
-    case notPolish
     /// Any but English: the word is not an English one.
     case notEnglish
   }
