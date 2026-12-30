@@ -21,6 +21,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
       id = UUID()
       self.entry = entry
     }
+
+    fileprivate func isNamed(_ term: String) -> Bool { self.term.lowercased() == term.lowercased() }
   }
 
   public enum State: Equatable {
@@ -40,7 +42,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   public private(set) var state = State.loading
   /// Sorted by term.
   public private(set) var words: [Word] = []
-  /// The last change is on disk.
+  /// The last change is on disk, or the unreadable file could be set aside.
   public private(set) var isSaved = true
 
   public var fileURL: URL { file.url }
@@ -73,6 +75,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
       words = onDisk.entries.map(Word.init)
       sort()
       state = .ready
+      isSaved = true
     } catch {
       logger.error("Reading the vocabulary failed: \(String(describing: error), privacy: .public)")
       state = .unreadable(error)
@@ -131,9 +134,16 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
     return words.remove(at: index)
   }
 
+  /// Brings a deleted word back. A word added since under the same term gets its spellings instead.
   public func restore(_ word: Word) {
-    guard state == .ready, self.word(named: word.term) == nil else { return }
-    insert(word)
+    guard state == .ready else { return }
+    guard let index = words.firstIndex(where: { $0.isNamed(word.term) }) else {
+      insert(word)
+      return
+    }
+    words[index].entry = word.soundsLike.reduce(words[index].entry) { $0.adding($1) }
+    words[index].entry.always = words[index].always || word.always
+    apply()
   }
 
   /// Keeps the unreadable file under another name and starts an empty vocabulary.
@@ -166,7 +176,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   }
 
   func word(named term: String) -> Word? {
-    words.first { $0.term.lowercased() == term.lowercased() }
+    words.first { $0.isNamed(term) }
   }
 
   // MARK: Applying changes
@@ -208,6 +218,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   @concurrent private nonisolated static func write(_ vocabulary: Vocabulary, to file: VocabularyFile)
     async throws
   {
+    // Damaged since the app read it, such as by an edit by hand.
+    do { _ = try file.load() } catch { try file.setAside() }
     try file.save(vocabulary)
   }
 

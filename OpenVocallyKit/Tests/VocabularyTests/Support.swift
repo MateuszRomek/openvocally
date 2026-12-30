@@ -55,6 +55,17 @@ func temporaryFolder() -> URL {
     try Data(contents.utf8).write(to: fileURL)
   }
 
+  func lockFile(_ isLocked: Bool) {
+    try? FileManager.default.setAttributes([.immutable: isLocked], ofItemAtPath: fileURL.path)
+  }
+
+  /// What the files that were set aside hold.
+  func keptFiles() throws -> [String] {
+    try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+      .filter { $0.lastPathComponent != fileURL.lastPathComponent }
+      .map { try String(contentsOf: $0, encoding: .utf8) }
+  }
+
   /// What the next dictation of `text` pastes.
   func dictate(_ text: String) async throws -> String {
     await store.finish()

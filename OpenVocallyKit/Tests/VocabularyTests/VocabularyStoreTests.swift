@@ -129,9 +129,7 @@ import VocabularyCore
     await bench.store.startOver()
     bench.store.add("Vercel")
     #expect(await bench.relaunched().store.words.map(\.term) == ["Vercel"])
-    let kept = try FileManager.default.contentsOfDirectory(at: bench.folder, includingPropertiesForKeys: nil)
-      .filter { $0.lastPathComponent != "vocabulary.json" }
-    #expect(try kept.map { try String(contentsOf: $0, encoding: .utf8) } == [contents])
+    #expect(try bench.keptFiles() == [contents])
   }
 
   @Test func readsAFileThatWasRepaired() async throws {
@@ -158,5 +156,64 @@ import VocabularyCore
     bench.store.save()
     #expect(await bench.relaunched().store.words.map(\.term) == ["Vercel"])
     #expect(bench.store.isSaved)
+  }
+
+  @Test func undoOfADeleteMergesIntoAWordThatWasAddedAgain() async throws {
+    let bench = Bench()
+    defer { bench.remove() }
+    await bench.store.load()
+    let id = try #require(bench.store.teach("kursor", as: "Cursor"))
+    bench.store.addSpelling("kerser", to: id)
+    bench.store.setAlways(true, for: id)
+    let deleted = try #require(bench.store.delete(id))
+    bench.store.teach("Kerser", as: "cursor")
+    bench.store.restore(deleted)
+    #expect(
+      await bench.relaunched().store.words.map(\.entry)
+        == [.init(term: "cursor", soundsLike: ["Kerser", "kursor"], always: true)])
+  }
+
+  @Test func startsOverWhenTheUnreadableFileIsGone() async throws {
+    let bench = Bench()
+    defer { bench.remove() }
+    try bench.write("not json")
+    await bench.store.load()
+    try FileManager.default.removeItem(at: bench.fileURL)
+    await bench.store.startOver()
+    #expect(bench.store.state == .ready)
+    #expect(bench.store.isSaved)
+  }
+
+  @Test func saysWhenTheUnreadableFileCannotBeSetAside() async throws {
+    let bench = Bench()
+    defer {
+      bench.lockFile(false)
+      bench.remove()
+    }
+    try bench.write("not json")
+    await bench.store.load()
+    bench.lockFile(true)
+    await bench.store.startOver()
+    #expect(bench.store.state == .unreadable(.damaged))
+    #expect(!bench.store.isSaved)
+
+    bench.lockFile(false)
+    try bench.write(#"{"version": 1, "vocabulary": {"entries": []}}"#)
+    await bench.store.load()
+    #expect(bench.store.state == .ready)
+    #expect(bench.store.isSaved)
+  }
+
+  @Test(arguments: ["not json", #"{"version": 2, "terms": ["Vercel"]}"#])
+  func keepsAFileThatWasDamagedWhileItRuns(contents: String) async throws {
+    let bench = Bench()
+    defer { bench.remove() }
+    await bench.store.load()
+    bench.store.add("Vercel")
+    await bench.store.finish()
+    try bench.write(contents)
+    bench.store.add("Figma")
+    #expect(await bench.relaunched().store.words.map(\.term) == ["Figma", "Vercel"])
+    #expect(try bench.keptFiles() == [contents])
   }
 }

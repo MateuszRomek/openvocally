@@ -46,12 +46,14 @@ public struct VocabularyFile: Sendable {
     }
   }
 
-  /// Renames the file, so a new one can take its place and this one is kept.
+  /// Renames the file, if there is one, so a new one can take its place and this one is kept.
   func setAside(at date: Date = .now) throws {
     let time = date.formatted(.iso8601.timeSeparator(.omitted).dateTimeSeparator(.standard))
     let name = "vocabulary-\(time)-\(UUID().uuidString.prefix(4)).json"
-    try FileManager.default.moveItem(
-      at: url, to: url.deletingLastPathComponent().appending(path: name, directoryHint: .notDirectory))
+    do {
+      try FileManager.default.moveItem(
+        at: url, to: url.deletingLastPathComponent().appending(path: name, directoryHint: .notDirectory))
+    } catch CocoaError.fileNoSuchFile {}
   }
 
   public func save(_ vocabulary: Vocabulary) throws {

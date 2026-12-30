@@ -107,7 +107,7 @@ A vocabulary entry is a term, the ways it sounds (`soundsLike`), and `always`, w
 
 `VocabularyStep` gives a correction 150 ms. After that the text goes on as it was heard, so a long text never holds up the paste.
 
-`VocabularyStore` owns the words and is the only writer of `vocabulary.json`. After a change it first gives the words to `VocabularyStep`, so the next dictation uses them, and then writes the file. One task does both, in order, and changes made while it works go into its next round. When the file can't be read, the store refuses changes until the user starts a new list, and that renames the old file instead of replacing it. A person who edits the file by hand must quit the app first, because the app reads it once.
+`VocabularyStore` owns the words and is the only writer of `vocabulary.json`. After a change it first gives the words to `VocabularyStep`, so the next dictation uses them, and then writes the file. One task does both, in order, and changes made while it works go into its next round. When the file can't be read, the store refuses changes until the user starts a new list, and that renames the old file instead of replacing it. A file that no longer decodes at a save is renamed too. A person who edits the file by hand must quit the app first, because the app reads it once.
 
 `VocabularyPage` holds what the page shows: the search and the open word.
 
