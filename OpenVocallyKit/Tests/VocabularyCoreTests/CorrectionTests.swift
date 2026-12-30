@@ -50,8 +50,21 @@ private func corrected(
     #expect(corrected("Restart engine x tonight.", misheard: ["x"]) == "Restart nginx tonight.")
   }
 
-  @Test func ignoresASpokenFormUnderFourLetters() {
-    #expect(corrected("Buduj to przez wit.", misheard: ["wit"]) == "Buduj to przez wit.")
+  @Test(arguments: [
+    ("Buduj to przez wit.", "Buduj to przez Vite."), ("Buduj to przez wi t.", "Buduj to przez wi t."),
+    ("Buduj to witem.", "Buduj to witem."), ("Buduj to wid.", "Buduj to wid."),
+  ])
+  func usesASpokenFormOfThreeLettersOnlyAsAWholeWord(heard: String, written: String) {
+    #expect(corrected(heard, misheard: ["wit", "wi", "t", "witem", "wid"]) == written)
+  }
+
+  @Test func leavesAnOrdinaryWordOfThreeLettersAlone() {
+    #expect(corrected("Her wit saved the evening.") == "Her wit saved the evening.")
+  }
+
+  @Test func ignoresASpokenFormUnderThreeLetters() {
+    let vocabulary = Vocabulary(entries: [.init(term: "Zod", soundsLike: ["zo"])])
+    #expect(corrected("Sprawdź zo teraz.", misheard: ["zo"], with: vocabulary) == "Sprawdź zo teraz.")
   }
 
   @Test(arguments: [
@@ -76,8 +89,114 @@ private func corrected(
     #expect(corrected("Pogadamy o \(heard) jutro.", misheard: [heard]) == "Pogadamy o \(written) jutro.")
   }
 
+  @Test func takesNoEndingFromAFunctionWord() {
+    let vocabulary = Vocabulary(entries: [.init(term: "API", soundsLike: ["a pe i"])])
+    #expect(corrected("Ape is a kind of animal.", with: vocabulary) == "Ape is a kind of animal.")
+    #expect(corrected("Ape is a kind.", misheard: ["ape"], with: vocabulary) == "Ape is a kind.")
+  }
+
+  @Test(arguments: ["Deploye robimy w piątek.", "Mamy dwa wercele.", "Both superbases are down."])
+  func leavesAnUnknownEndingAlone(_ text: String) {
+    let vocabulary = Vocabulary(entries: [
+      .init(term: "deploy", soundsLike: ["deploj"]), .init(term: "Vercel", soundsLike: ["wersel"]),
+      .init(term: "Supabase"),
+    ])
+    #expect(corrected(text, misheard: ["deploye", "wercele", "superbases"], with: vocabulary) == text)
+  }
+
   @Test func keepsTheEnglishPlural() {
     #expect(corrected("Both websockets dropped.", misheard: ["websockets"]) == "Both WebSockets dropped.")
+  }
+}
+
+@Suite struct ApostropheTests {
+  private static let vocabulary = Vocabulary(entries: [
+    .init(term: "Supabase", soundsLike: ["superbase"]), .init(term: "Vercel"),
+    .init(term: "Claude", soundsLike: ["klod"]), .init(term: "GitHub"), .init(term: "Kubernetes"),
+    .init(term: "Tailscale"), .init(term: "API"), .init(term: "Figma"),
+    .init(term: "Zod", soundsLike: ["zot"]),
+    .init(term: "McDonald's"),
+  ])
+
+  @Test(arguments: [
+    ("Superbase's free tier", "Supabase's free tier"), ("Read vercel's docs", "Read Vercel's docs"),
+    ("It was klod's idea", "It was Claude's idea"), ("Githab’s status page", "GitHub’s status page"),
+    ("Kubernetis's scheduler", "Kubernetes's scheduler"),
+    ("Use Tailskale's network", "Use Tailscale's network"),
+    ("Use Tail Skale's network", "Use Tailscale's network"), ("The api's limits", "The API's limits"),
+    ("Open figma's canvas", "Open Figma's canvas"), ("It is zot's error", "It is Zod's error"),
+    ("Superbase'll be down", "Supabase'll be down"),
+    ("Supabase's and Claude's", "Supabase's and Claude's"),
+    ("Weź klod'a", "Weź Claude'a"), ("Pogadaj z klod'em", "Pogadaj z Claude'em"),
+    ("Weź Claude'a", "Weź Claude'a"),
+  ])
+  func keepsThePossessive(heard: String, written: String) {
+    let ordinary: Set<String> = ["read", "it", "the", "use", "open", "is", "be", "down", "free", "error"]
+    let correction = VocabularyIndex(Self.vocabulary).correction(of: heard)
+    #expect(correction.text(ordinary: ordinary) == written)
+  }
+
+  @Test(arguments: ["mcdonald's", "mcdonalds", "Macdonald's", "McDonald's"])
+  func writesATermThatIsAPossessiveItself(_ heard: String) {
+    let correction = VocabularyIndex(Self.vocabulary).correction(of: "Lunch at \(heard) today")
+    #expect(correction.text(ordinary: ["lunch", "at", "today"]) == "Lunch at McDonald's today")
+  }
+
+  @Test func leavesThePossessiveOfAnOrdinaryWordAlone() {
+    #expect(corrected("Follow the cursor's tail.") == "Follow the cursor's tail.")
+  }
+
+  @Test func alwaysKeepsThePossessive() {
+    let vocabulary = Vocabulary(entries: [.init(term: "Cursor", always: true)])
+    #expect(corrected("Follow the cursor's tail.", with: vocabulary) == "Follow the Cursor's tail.")
+  }
+}
+
+@Suite struct SymbolTests {
+  private static func vocabulary(always: Bool) -> Vocabulary {
+    let terms = [".npmrc", ".zshrc", "Kahoot!", "C++", "C#", ".NET", ".env", "--force"]
+    return Vocabulary(entries: terms.map { .init(term: $0, always: always) })
+  }
+
+  @Test(
+    arguments: [
+      "Edit .npmrc and .zshrc now.", ".npmrc", "Play Kahoot! today", "Kahoot!", "Learn C++ and C# first.",
+      "C++, C#, .NET", "Copy .env here", "Open ~/.npmrc now", "Open app/.env now", "Ship .NET.",
+      "Push with --force now",
+    ], [false, true])
+  func leavesASymbolThatIsAlreadyThere(_ text: String, always: Bool) {
+    let correction = VocabularyIndex(Self.vocabulary(always: always)).correction(of: text)
+    #expect(correction.text(ordinary: []) == text)
+  }
+
+  @Test(arguments: [
+    ("Edit npmrc now", "Edit .npmrc now"), ("Edit NPMRC now", "Edit .npmrc now"),
+    ("Edit .Npmrc now", "Edit .npmrc now"), ("Play kahoot today", "Play Kahoot! today"),
+    ("Play kahoot! today", "Play Kahoot! today"), ("Play kahut! today", "Play Kahoot! today"),
+    ("Learn c++ first", "Learn C++ first"), ("Learn c# first", "Learn C# first"),
+    ("Learn C+ first", "Learn C++ first"), ("Use .net here", "Use .NET here"),
+    ("Push with -force now", "Push with --force now"),
+  ])
+  func writesOnlyTheMissingSymbols(heard: String, written: String) {
+    let correction = VocabularyIndex(Self.vocabulary(always: false)).correction(of: heard)
+    #expect(correction.text(ordinary: ["edit", "play", "use"]) == written)
+  }
+
+  @Test func doesNotTakeAnotherTermsSymbol() {
+    let vocabulary = Vocabulary(entries: [.init(term: "C++", always: true)])
+    #expect(corrected("Learn C# first", with: vocabulary) == "Learn C# first")
+  }
+
+  @Test func twoTermsDoNotShareOneSymbol() {
+    let vocabulary = Vocabulary(entries: [.init(term: "Kahoot!"), .init(term: "!important")])
+    let correction = VocabularyIndex(vocabulary).correction(of: "kahoot!Important")
+    #expect(correction.text(ordinary: []) == "Kahoot!Important")
+  }
+
+  @Test(arguments: ["Serwer CS padł", "Mam com", "Ta kahoota"])
+  func addsNoEndingAfterASymbol(_ text: String) {
+    let correction = VocabularyIndex(Self.vocabulary(always: false)).correction(of: text)
+    #expect(correction.text(ordinary: []) == text)
   }
 }
 
@@ -183,6 +302,15 @@ private func corrected(
     let correction = VocabularyIndex(Vocabulary()).correction(of: "wersel i githab")
     #expect(correction.questions.isEmpty)
     #expect(correction.text(ordinary: []) == "wersel i githab")
+  }
+
+  @Test func aCancelledTaskFindsNothing() async {
+    let index = VocabularyIndex(vocabulary)
+    let questions = await Task {
+      withUnsafeCurrentTask { $0?.cancel() }
+      return index.correction(of: "wersel i githab").questions
+    }.value
+    #expect(questions.isEmpty)
   }
 
   @Test func aTermWithoutLettersIsIgnored() {

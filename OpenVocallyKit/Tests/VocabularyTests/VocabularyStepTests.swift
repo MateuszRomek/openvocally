@@ -46,6 +46,40 @@ private func temporaryFolder() -> URL {
   }
 }
 
+/// Answers long after a dictation should be pasted.
+private struct SlowDictionary: WordDictionary {
+  func ordinaryWords(among words: Set<String>, in text: String) async -> Set<String> {
+    if words.contains("wersel") { try? await Task.sleep(for: .seconds(5)) }
+    return []
+  }
+}
+
+@Suite struct VocabularyStepLimitTests {
+  private func correct(
+    _ text: String, asking dictionary: any WordDictionary, terms: Int = 1
+  ) async -> (String, Duration) {
+    let step = VocabularyStep(dictionary: dictionary)
+    await step.use(
+      Vocabulary(entries: (0..<terms).map { .init(term: "Vercel\($0)", soundsLike: ["wersel"]) }))
+    var corrected = ""
+    let time = await ContinuousClock().measure { corrected = await step.corrected(text) }
+    return (corrected, time)
+  }
+
+  @Test func returnsTheTextWhenTheDictionaryIsSlow() async {
+    let (text, time) = await correct("na wersel", asking: SlowDictionary())
+    #expect(text == "na wersel")
+    #expect(time < .seconds(2))
+  }
+
+  @Test func returnsTheTextWhenMatchingIsSlow() async {
+    let long = (0..<2000).map { "wersel\($0)" }.joined(separator: " ")
+    let (text, time) = await correct(long, asking: FakeDictionary(), terms: 2000)
+    #expect(text == long)
+    #expect(time < .seconds(2))
+  }
+}
+
 @Suite struct VocabularyFileTests {
   private let folder = temporaryFolder()
 

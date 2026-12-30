@@ -42,6 +42,22 @@ struct Word {
     }
   }
 
+  /// `Vercel` for `Vercel's`, or nil when the word is no English contraction. Polish `Claude'a` is not one.
+  func withoutContraction(in text: String) -> Word? {
+    guard let apostrophe = Self.contraction(in: text[range]) else { return nil }
+    let original = String(text[range.lowerBound..<apostrophe])
+    return Word(
+      range: range.lowerBound..<apostrophe, original: original, lower: original.lowercased(),
+      startsSentence: startsSentence, isGluedBefore: isGluedBefore, isGluedAfter: isGluedAfter, gap: gap)
+  }
+
+  /// Where the `'s` of `Vercel's` starts, or the end of another English contraction.
+  static func contraction(in word: Substring) -> String.Index? {
+    guard let apostrophe = word.lastIndex(where: apostrophes.contains) else { return nil }
+    let letters = word[word.index(after: apostrophe)...].lowercased()
+    return ["s", "d", "ll", "re", "ve"].contains(letters) ? apostrophe : nil
+  }
+
   private static let apostrophes: Set<Character> = ["'", "\u{2019}"]
   private static let sigils: Set<Character> = ["/", "@", "\\", "#", "_", "$", "~", "`", "<"]
   private static let trailingSigils: Set<Character> = ["/", "\\", "_", "`", "=", "@"]

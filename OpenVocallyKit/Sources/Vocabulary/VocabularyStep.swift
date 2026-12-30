@@ -6,6 +6,9 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
 
 /// The text step that writes the user's terms their way. Runs off the main actor.
 public actor VocabularyStep {
+  /// A text that takes longer is pasted as it was heard, so the vocabulary never holds up a paste.
+  private static let limit = Duration.milliseconds(150)
+
   private let dictionary: any WordDictionary
   private var index = VocabularyIndex(Vocabulary())
 
@@ -34,6 +37,18 @@ public actor VocabularyStep {
 
   public func corrected(_ text: String) async -> String {
     guard !index.isEmpty else { return text }
+    let corrected = await withDeadline(Self.limit) { [index, dictionary] in
+      await Self.correct(text, with: index, asking: dictionary)
+    }
+    if let corrected { return corrected }
+    logger.notice("The vocabulary took too long for a text of \(text.utf8.count) bytes")
+    return text
+  }
+
+  /// Off this actor, which must stay free to end the wait.
+  @concurrent private static func correct(
+    _ text: String, with index: VocabularyIndex, asking dictionary: any WordDictionary
+  ) async -> String {
     let correction = index.correction(of: text)
     let ordinary = await dictionary.ordinaryWords(among: correction.questions, in: text)
     return correction.text(ordinary: ordinary)

@@ -62,7 +62,8 @@ public struct Correction: Sendable {
     var text = ""
     var end = original.startIndex
     for candidate in chosen.sorted(by: { $0.range.lowerBound < $1.range.lowerBound }) {
-      guard let replacement = candidate.replacement else { continue }
+      // Two terms can claim one symbol: `Kahoot!` and `!important` in "kahoot!important".
+      guard let replacement = candidate.replacement, candidate.range.lowerBound >= end else { continue }
       text += original[end..<candidate.range.lowerBound]
       text += replacement
       end = candidate.range.upperBound

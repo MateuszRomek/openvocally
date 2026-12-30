@@ -7,6 +7,11 @@ enum FunctionWords {
     "and", "for", "be", "as", "us", "you", "if", "so", "no",
   ]
 
+  static func contains(_ word: String) -> Bool {
+    edges.contains(word) || polish.contains(word) || english.contains(word) || pronouns.contains(word)
+      || helpers.contains(word) || beforeName.contains(word)
+  }
+
   /// Whether an English word after `word` is a verb: `we type script lines`, `they will open vocally`.
   static func precedesVerb(_ word: Word) -> Bool {
     // "Can web socket messages wait?" asks about a name.

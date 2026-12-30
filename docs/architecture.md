@@ -99,11 +99,13 @@ Core ML keeps the compiled copies in `~/Library/Caches/<bundle ID>/com.apple.e5r
 
 A vocabulary entry is a term, the ways it sounds (`soundsLike`), and `always`, which replaces an ordinary word that sounds like the term too. `VocabularyIndex` prepares the entries once per change. A correction then takes three steps:
 
-1. `VocabularyIndex.correction(of:)` finds every place that may be a term: the same letters in another case or spacing, a spoken form, or a close sound, each with a Polish ending.
+1. `VocabularyIndex.correction(of:)` finds every place that may be a term: the same letters in another case or spacing, a spoken form, or a close sound, each with a Polish ending. An English `'s` at the end stays as it is, and so do the symbols of a term such as `.env` or `Kahoot!` that the text already has. An ending it does not know, as in `deploye`, leaves the word alone.
 2. The `WordDictionary` says which of the words heard there are ordinary.
 3. `Correction.text(ordinary:)` replaces the places that are not ordinary words, the closest match first.
 
 `use state` and `web socket` are ordinary English words as well as terms. A Polish sentence has no use for them, so there they are the term. In any other sentence they need a sign: a capital, an article before `use state`, or no subject or modal verb before `web socket`. A term that does not show it is two words, such as Tailscale, is never joined there from ordinary words.
+
+`VocabularyStep` gives a correction 150 ms. After that the text goes on as it was heard, so a long text never holds up the paste.
 
 `scripts/vocabulary` measures the corrector.
 

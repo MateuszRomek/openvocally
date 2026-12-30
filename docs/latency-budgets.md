@@ -25,7 +25,15 @@ With the vocabulary (`FEATURE_VOCABULARY`), measured on 2026-12-30 on the same M
 | `en-short` | 0.06 / 0.07 | 4.01 / 6.15 | 146 / 190 | 153 / 207 |
 | `pl-short` | 0.06 / 0.07 | 3.72 / 3.97 | 179 / 205 | 185 / 200 |
 
-With `-O`, `correct-texts` takes 0.2 ms median for 15 words and 7 ms for 150 words with those terms, and 0.6 and 11 ms with 500 terms. A word that the spelling dictionaries have not seen since launch adds up to 1 ms, and the wait for them ends after 60 ms.
+With `-O`, `correct-texts` takes this long for a text, median and max of 10 runs in ms at a host load of 5 to 7. The first run asks the spelling dictionaries about every word:
+
+| Words | 76 terms | 500 terms |
+| --- | --- | --- |
+| 15 | 0.2 / 0.4 | 0.4 / 0.6 |
+| 150 | 4.9 / 14.6 | 9.6 / 20.0 |
+| 2,000 | 34 / 75 | 78 / 140 |
+
+A word that the spelling dictionaries have not seen since launch adds up to 1 ms, and the wait for them ends after 60 ms. The whole step ends after 150 ms, and then the text is pasted as it was heard. A Debug build without `-O` takes 37 ms median for 150 words with 76 terms, but it reaches the limit, and leaves the text as it was, for 2,000 words with 76 terms and for 150 words with 500.
 
 CAP-01 is the `CAP-01` signpost in category `latency`, emitted after the panels are presented. It starts at the key-down timestamp that the `Hotkeys` event tap receives. The Debug capture probe stamps the press at the probe instead, so it leaves out the event tap; take the real number from a real key press. `scripts/latency/dictation-harness.sh --mode toggle --screenshots 2` reports it the same way, from the simulated press: on the M1 Pro, 12 ms median and 43 ms max over 6 opens (3 runs into the paste receiver).
 

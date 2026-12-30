@@ -9,13 +9,23 @@ public struct VocabularyIndex: Sendable {
     let isPlain: Bool
     /// Starts lowercase with a capital inside, such as `useState`: its first word is often a verb.
     let isCamelCase: Bool
+    /// The symbols around `.env`, `C++` and `Kahoot!`, which the text may have already.
+    let leadingSymbols: Substring
+    let trailingSymbols: Substring
+    /// Ends as an English possessive does, such as `McDonald's`.
+    let isContraction: Bool
 
     init(_ entry: Vocabulary.Entry) {
-      text = entry.term
+      let text = entry.term
+      self.text = text
       always = entry.always
       wordCount = entry.term.split { !$0.isLetter && !$0.isNumber }.count
       isPlain = entry.term.allSatisfy { $0 == " " || $0.isLetter && !$0.isUppercase }
       isCamelCase = !isPlain && entry.term.first?.isLowercase == true
+      leadingSymbols = text.prefix { !$0.isLetter && !$0.isNumber }
+      let end = text.lastIndex { $0.isLetter || $0.isNumber }
+      trailingSymbols = end.map { text[text.index(after: $0)...] } ?? ""
+      isContraction = Word.contraction(in: text[...]) != nil
     }
   }
 
@@ -38,20 +48,27 @@ public struct VocabularyIndex: Sendable {
   /// The most words one term can be heard as.
   static let longestSpan = 4
   /// A shorter spoken form is an ordinary syllable too often.
-  private static let shortestSpokenForm = 4
+  private static let shortestSpokenForm = 3
+  /// A shorter spoken form counts only as a whole word, because with an ending it is often another word.
+  private static let shortestInflectedSpokenForm = 4
 
   private(set) var terms: [Term] = []
   private(set) var forms: [Form] = []
   private(set) var formsByLetters: [String: [Int]] = [:]
-  /// Indexed by the number of sounds.
-  private(set) var formsBySoundCount: [[Sounding]] = Array(repeating: [], count: SoundKey.longest)
+  /// The forms that a span may sound close to, by the span's word count and by the form's number of
+  /// sounds. A span has at most one word more than the form.
+  private(set) var soundings: [[[Sounding]]] = Array(
+    repeating: Array(repeating: [], count: SoundKey.longest), count: longestSpan + 1)
   private(set) var longestSpan = 2
+  private(set) var hasContractions = false
 
   public init(_ vocabulary: Vocabulary) {
     for entry in vocabulary.entries {
       let letters = Self.letters(of: entry.term)
       guard !letters.isEmpty else { continue }
-      terms.append(Term(entry))
+      let term = Term(entry)
+      terms.append(term)
+      hasContractions = hasContractions || term.isContraction
       add(entry.term, isSpokenForm: false)
       for spoken in entry.soundsLike {
         let spokenLetters = Self.letters(of: spoken)
@@ -75,9 +92,10 @@ public struct VocabularyIndex: Sendable {
 
   /// Adds a way to say the last term.
   private mutating func add(_ spoken: String, isSpokenForm: Bool) {
-    let term = terms[terms.count - 1].text
+    let term = terms[terms.count - 1]
     let letters = Self.letters(of: spoken)
     let breaks = Self.breaks(in: spoken)
+    let wordCount = max(term.wordCount, breaks.count)
     longestSpan = max(longestSpan, min(Self.longestSpan, breaks.count + 2))
 
     func put(_ stem: Substring, cut: Int, endings: Set<String>) {
@@ -89,19 +107,23 @@ public struct VocabularyIndex: Sendable {
       formsByLetters[stem, default: []].append(form)
       let key = SoundKey(stem)
       if Closeness.isLongEnough(key), key.count < SoundKey.longest {
-        formsBySoundCount[key.count].append(Sounding(form: form, key: key))
+        for count in 1...min(wordCount + 1, Self.longestSpan) {
+          soundings[count][key.count].append(Sounding(form: form, key: key))
+        }
       }
     }
 
-    if term.count > 3, term.hasSuffix("a"), letters.hasSuffix("a") {
+    if !term.trailingSymbols.isEmpty || isSpokenForm && letters.count < Self.shortestInflectedSpokenForm {
+      put(letters[...], cut: 0, endings: [""])
+    } else if term.text.count > 3, term.text.hasSuffix("a"), letters.hasSuffix("a") {
       put(letters[...], cut: 0, endings: [""])
       put(letters.dropLast(), cut: 1, endings: Ending.feminine)
-      if term.hasSuffix("ka"), letters.hasSuffix("ka") {
+      if term.text.hasSuffix("ka"), letters.hasSuffix("ka") {
         put(letters.dropLast(2), cut: 2, endings: Ending.afterK)
       }
     } else {
       put(letters[...], cut: 0, endings: Ending.masculine)
-      if term.hasSuffix("e"), letters.hasSuffix("e") {
+      if term.text.hasSuffix("e"), letters.hasSuffix("e") {
         put(letters.dropLast(), cut: 0, endings: Ending.afterSilentE)
       }
     }
