@@ -317,13 +317,17 @@
     ) async {
       guard let place = await place(of: term, .term, page, window) else { return }
       looksActive(window)
-      window.acceptsMouseMovedEvents = true
-      if let event = NSEvent.mouseEvent(
-        with: .mouseMoved, location: place, modifierFlags: [],
-        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
-        eventNumber: 0, clickCount: 0, pressure: 0)
-      {
-        NSApplication.shared.postEvent(event, atStart: false)
+      // SwiftUI looks up the row under the pointer when the pointer enters one of its views.
+      _ = find(NSView.self, in: window) { view in
+        for area in view.trackingAreas where area.owner === view && area.options.contains(.mouseMoved) {
+          let event = NSEvent.enterExitEvent(
+            with: .mouseEntered, location: place, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+            eventNumber: 0, trackingNumber: Int(bitPattern: Unmanaged.passUnretained(area).toOpaque()),
+            userData: nil)
+          if let event { view.mouseEntered(with: event) }
+        }
+        return false
       }
       await settle()
       await shot("hover", window, folder)
