@@ -12,6 +12,8 @@ import VocabularyCore
   /// Counts only while `isOrdinary`. On at first, because the person has just asked for the change.
   public var always = true
   private var lesson: VocabularyStore.Lesson?
+  private let words: Range<String.Index>
+  private let transcript: String
   private let store: VocabularyStore
 
   /// Nil when the vocabulary can't use the selection, or can't change.
@@ -22,6 +24,8 @@ import VocabularyCore
     heard = String(transcript[words])
     right = heard
     range = NSRange(words, in: transcript)
+    self.words = words
+    self.transcript = transcript
     self.store = store
   }
 
@@ -31,14 +35,14 @@ import VocabularyCore
     return right.isEmpty || right == heard
   }
 
-  /// `heard` is ordinary words, so only `always` changes them.
+  /// `heard` is ordinary words in its sentence, so only `always` changes them there.
   public var isOrdinary: Bool { lesson.map { $0.owner == nil && $0.effect.isOrdinary } ?? false }
 
   /// The other word that `heard` is itself.
   public var owner: String? { lesson?.owner }
 
   public func check() async {
-    let lesson = isUnchanged ? nil : await store.lesson(heard, as: right)
+    let lesson = isUnchanged ? nil : await store.lesson(words, in: transcript, as: right)
     if !Task.isCancelled { self.lesson = lesson }
   }
 

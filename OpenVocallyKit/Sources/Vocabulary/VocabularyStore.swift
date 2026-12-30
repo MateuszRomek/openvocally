@@ -188,17 +188,19 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
     apply()
   }
 
-  /// What `heard` would do as a wrong spelling of `term`.
+  /// What the words heard would do as a wrong spelling of `term`.
   struct Lesson {
     let term: String
-    /// Another word that `heard` is itself, so it can't be a wrong spelling.
+    /// Another word that the words heard are themselves, so they can't be a wrong spelling.
     let owner: String?
     let effect: VocabularyStep.Effect
   }
 
-  /// Changes nothing. Nil when `right` has nothing to find a term by.
-  func lesson(_ heard: String, as right: String) async -> Lesson? {
+  /// Judges the words at `range` where they stand in `transcript`. Changes nothing. Nil when `right` has
+  /// nothing to find a term by.
+  func lesson(_ range: Range<String.Index>, in transcript: String, as right: String) async -> Lesson? {
     guard let right = Self.term(right) else { return nil }
+    let heard = String(transcript[range])
     // The latest correction wins, so `heard` leaves the word that has it.
     var entries = words.map { $0.entry.removing(heard) }
     let position = words.firstIndex { $0.isNamed(right) } ?? entries.endIndex
@@ -206,7 +208,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
     let owner = entries.indices.first {
       $0 != position && VocabularyIndex.isSame(entries[$0].term, as: heard)
     }
-    let effect = await step.effect(of: heard, on: Vocabulary(entries: entries), at: position)
+    let effect = await step.effect(
+      of: range, in: transcript, on: Vocabulary(entries: entries), at: position)
     return Lesson(term: entries[position].term, owner: owner.map { entries[$0].term }, effect: effect)
   }
 

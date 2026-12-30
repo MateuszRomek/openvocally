@@ -112,6 +112,28 @@ import VocabularyCore
       try await bench.dictate(transcript) == transcript.replacingOccurrences(of: heard, with: right))
   }
 
+  /// English words in a Polish sentence are the term, and an English sentence keeps them.
+  @Test(arguments: [
+    ("Przenieś ten filtr do use state i sprawdź.", false), ("We use state funds.", true),
+    ("Przenieś to do use state. We use state funds.", false),
+    ("We use state funds. Przenieś to do use state.", true),
+  ])
+  func judgesTheWordsInTheirSentence(transcript: String, isOrdinary: Bool) async throws {
+    let bench = try await bench()
+    defer { bench.remove() }
+    let fix = try #require(fix("use state", in: transcript, bench))
+    fix.right = "useState"
+    await fix.check()
+    #expect(fix.isOrdinary == isOrdinary)
+    #expect(await fix.save() == "useState")
+    #expect(
+      bench.store.words.map(\.entry)
+        == [.init(term: "useState", soundsLike: ["use state"], always: isOrdinary)])
+    #expect(try await bench.dictate("Przenieś to do use state.") == "Przenieś to do useState.")
+    let english = try await bench.dictate("We use state funds.")
+    #expect(english == (isOrdinary ? "We useState funds." : "We use state funds."))
+  }
+
   @Test(arguments: [("wersela", "Vercela"), ("werselu", "Vercelu")])
   func addsTheWordAloneWhenThatAlreadyKeepsTheEnding(heard: String, written: String) async throws {
     let bench = try await bench([.init(term: "Mm", soundsLike: [heard])])

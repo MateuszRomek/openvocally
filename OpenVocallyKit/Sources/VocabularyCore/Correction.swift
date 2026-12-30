@@ -67,6 +67,12 @@ public struct Correction: Sendable {
 
   /// The corrected text, given which of the `questions` are ordinary words.
   public func text(ordinary: Set<WordQuestion>) -> String {
+    text(of: original.startIndex..<original.endIndex, ordinary: ordinary)
+  }
+
+  /// What the corrected text has for `range` of the original. A term that starts or ends outside it is
+  /// there as a whole.
+  public func text(of range: Range<String.Index>, ordinary: Set<WordQuestion>) -> String {
     var taken: Set<Int> = []
     var chosen: [Candidate] = []
     for candidate in candidates
@@ -77,14 +83,17 @@ public struct Correction: Sendable {
       chosen.append(candidate)
     }
     var text = ""
+    var start = range.lowerBound
     var end = original.startIndex
     for candidate in chosen.sorted(by: { $0.range.lowerBound < $1.range.lowerBound }) {
       // Two terms can claim one symbol: `Kahoot!` and `!important` in "kahoot!important".
       guard let replacement = candidate.replacement, candidate.range.lowerBound >= end else { continue }
-      text += original[end..<candidate.range.lowerBound]
-      text += replacement
       end = candidate.range.upperBound
+      guard candidate.range.overlaps(range) else { continue }
+      if start < candidate.range.lowerBound { text += original[start..<candidate.range.lowerBound] }
+      text += replacement
+      start = end
     }
-    return text + original[end...]
+    return start < range.upperBound ? text + original[start..<range.upperBound] : text
   }
 }

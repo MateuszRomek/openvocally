@@ -59,6 +59,16 @@ private func corrected(
     )
   }
 
+  @Test(arguments: [
+    ("wersel", "Vercel"), ("na wersel i", "na Vercel i"), ("netes", "Kubernetes"),
+    ("i kuber", "i Kubernetes"), ("Wrzuć", "Wrzuć"), ("teraz.", "teraz."),
+  ])
+  func givesThePartForARange(heard: String, written: String) throws {
+    let text = "Wrzuć na wersel i kuber netes teraz."
+    let correction = VocabularyIndex(vocabulary).correction(of: text)
+    #expect(correction.text(of: try #require(text.range(of: heard)), ordinary: []) == written)
+  }
+
   @Test func usesASpokenForm() {
     #expect(corrected("Restart engine x tonight.", misheard: ["x"]) == "Restart nginx tonight.")
   }

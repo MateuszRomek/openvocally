@@ -5,6 +5,7 @@
 
   extension VocabularyHarness {
     private static let transcripts = [
+      "Przenieś ten filtr do use state i sprawdź.",
       "To nie jest dobry pomysł. Zostaw to na Vercel jeszcze dzisiaj.",
       plain(8) + " Nobody asked for the figment then. " + plain(52),
       "Open the project in kursor and look at the second tab.",
@@ -94,6 +95,9 @@
 
       guard let view = await open(3, window) else { return }
       await fixSeveralOrdinaryWords(view, window, folder, model)
+
+      guard let view = await open(4, window) else { return }
+      await fixEnglishWordsInPolish(view, window, folder, model)
 
       guard let view = await open(2, window) else { return }
       await select("list", in: view)
@@ -195,6 +199,24 @@
       let word = store.words.first { $0.term == "Cursor" }
       check("Return saves it, on", word?.always == true && word?.soundsLike == ["kursor"])
       check("the next dictation has it", await dictate("Open kursor.", model) == "Open Cursor.")
+    }
+
+    private static func fixEnglishWordsInPolish(
+      _ view: NSTextView, _ window: NSWindow, _ folder: URL, _ model: AppModel
+    ) async {
+      await select("use state", in: view, drag: true)
+      await clickFix(window)
+      await type("useState", window)
+      check("English words in a Polish sentence show no checkbox", checkbox(in: window) == nil)
+      await shot("english-in-polish", window, folder)
+      await pressReturn(window)
+      let word = model.vocabulary.store.words.first { $0.term == "useState" }
+      check("Return saves them, not always", word?.always == false && word?.soundsLike == ["use state"])
+      check(
+        "the next dictation has the term",
+        await dictate("Przenieś to do use state.", model) == "Przenieś to do useState.")
+      let english = "We use state funds."
+      check("and English keeps the words", await dictate(english, model) == english)
     }
 
     private static func fixFromTheMenu(_ view: NSTextView, _ window: NSWindow, _ store: VocabularyStore) async
