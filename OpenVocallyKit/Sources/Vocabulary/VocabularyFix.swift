@@ -36,7 +36,7 @@ import VocabularyCore
   /// The word that ordinary words turn into from now on. Nil when the words heard are not ordinary,
   /// don't become a wrong spelling, or stay as they are where they stand.
   public var changesOrdinaryWords: String? {
-    guard let lesson, lesson.owner == nil, lesson.effect.changesOrdinary, lesson.term != heard, !isUnchanged
+    guard let lesson, lesson.owner == nil, lesson.effect == .changesOrdinaryWords, lesson.term != heard, !isUnchanged
     else { return nil }
     return lesson.term
   }
@@ -55,7 +55,7 @@ import VocabularyCore
     await check()
     guard let lesson, lesson.owner == nil else { return nil }
     store.forget(heard, exceptIn: lesson.term)
-    store.teach(lesson.effect.isWritten ? [] : [heard], as: lesson.term)
+    store.teach(lesson.effect == .isWritten ? [] : [heard], as: lesson.term)
     return lesson.term
   }
 }
