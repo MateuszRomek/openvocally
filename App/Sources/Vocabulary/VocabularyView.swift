@@ -26,6 +26,8 @@ enum VocabularyFocus: Hashable {
 struct VocabularyView: View {
   @Bindable var page: VocabularyPage
   @State private var added: VocabularyStore.Word.ID?
+  /// Changes when the same word is added again too.
+  @State private var additions = 0
   @FocusState private var focus: VocabularyFocus?
   @Environment(\.undoManager) private var undoManager
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -64,12 +66,7 @@ struct VocabularyView: View {
           if case .field(let place) = old, page.edit == place { withAnimation(unfold) { _ = page.endEdit() } }
           if let word = focus?.word { proxy.scrollTo(word) }
         }
-        .onChange(of: added) { _, id in
-          guard let id else { return }
-          withAnimation(unfold) { proxy.scrollTo(id) }
-          // The same word again is a change too.
-          added = nil
-        }
+        .onChange(of: additions) { withAnimation(unfold) { proxy.scrollTo(added) } }
       }
       .toolbar { search }
     }
@@ -203,7 +200,10 @@ struct VocabularyView: View {
   private func add() {
     focus = .new
     guard page.newTerm.contains(where: { !$0.isWhitespace }) else { return }
-    withAnimation(unfold) { added = page.add() }
+    withAnimation(unfold) {
+      added = page.add()
+      additions += 1
+    }
     if let note = page.note { AccessibilityNotification.Announcement(note.text).post() }
   }
 
