@@ -7,7 +7,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
 /// The text step that writes the user's terms their way. Runs off the main actor.
 public actor VocabularyStep {
   /// A text that takes longer is pasted as it was heard, so the vocabulary never holds up a paste.
-  private static let limit = Duration.milliseconds(150)
+  private let limit: Duration
   /// How long a dictation waits for the spelling dictionaries.
   private static let patience = Duration.milliseconds(60)
   /// How long the Vocabulary page waits for them. No paste depends on it.
@@ -23,8 +23,9 @@ public actor VocabularyStep {
     self.init(dictionary: SystemDictionary())
   }
 
-  init(dictionary: any WordDictionary) {
+  init(dictionary: any WordDictionary, limit: Duration = .milliseconds(150)) {
     self.dictionary = dictionary
+    self.limit = limit
     (dictations, dictated) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
   }
 
@@ -38,7 +39,7 @@ public actor VocabularyStep {
 
   public func corrected(_ text: String) async -> CorrectedText {
     guard !index.isEmpty else { return CorrectedText(unchanged: text) }
-    let corrected = await withDeadline(Self.limit) { [index, dictionary] in
+    let corrected = await withDeadline(limit) { [index, dictionary] in
       await Self.correct(text, with: index, asking: dictionary, patience: Self.patience)
     }
     if let corrected { return corrected }

@@ -114,6 +114,10 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
   /// wait, and only for Accessibility.
   private func launch() async {
     #if DEBUG
+      if VocabularyHarness.isRequested {
+        await VocabularyHarness.run(self)
+        return
+      }
       if TranscriptsHarness.isRequested {
         await TranscriptsHarness.run(self, database: await history.open())
         return

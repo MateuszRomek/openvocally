@@ -53,6 +53,8 @@ import VocabularyCore
     self.store = store
   }
 
+  public func clearNote() { note = nil }
+
   /// Leaving the page.
   public func close() {
     query = ""

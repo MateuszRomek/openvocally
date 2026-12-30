@@ -13,7 +13,10 @@
       VStack(alignment: .leading, spacing: Space.m.points) {
         DictationTextView(
           dictation: dictation.text, pick: page.pick, onPick: page.pick(_:),
-          onFinish: { if page.pick != nil, page.changedTerm == nil { focus = .rightForm } })
+          onFinish: { if page.pick != nil, page.changedTerm == nil { focus = .rightForm } }
+        )
+        // Lines the first letter up with the text below.
+        .padding(.horizontal, -PickLayoutManager.outset)
         if page.pick == nil {
           Text(hint)
             .textStyle(.callout)
@@ -84,17 +87,13 @@
     }
 
     private var ordinaryWord: some View {
-      HStack(spacing: Space.s.points) {
-        Text(
-          page.always
-            ? "Replaces “\(page.heard ?? "")” even when you mean the ordinary word."
-            : Self.staysOrdinary(page.heard ?? "")
-        )
-        .textStyle(.callout)
-        .foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
-        Spacer(minLength: Space.s.points)
-        Toggle("Always replace", isOn: $page.always).switchStyle()
+      SettingRow(
+        "Always replace",
+        subtitle: page.always
+          ? "Replaces “\(page.heard ?? "")” even when you mean the ordinary word."
+          : Self.staysOrdinary(page.heard ?? "")
+      ) {
+        Toggle("Always replace", isOn: $page.always).labelsHidden().switchStyle()
       }
     }
 

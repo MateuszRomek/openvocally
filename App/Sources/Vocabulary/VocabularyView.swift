@@ -20,13 +20,15 @@
     @Environment(\.undoManager) private var undoManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private static let noteTime = Duration.seconds(5)
+
     private var store: VocabularyStore { page.store }
 
     var body: some View {
       ScrollViewReader { proxy in
         Form {
           if case .unreadable(let error) = store.state {
-            Section { UnreadableFile(store: store, error: error) }
+            Section { UnreadableFile(store: store, error: error).plainRow() }
           } else {
             if !page.isSearching { top }
             wordsSection
@@ -35,7 +37,8 @@
         .formStyle(.grouped)
         .onChange(of: page.openWord) { _, id in
           guard let id else { return }
-          withAnimation(unfold) { proxy.scrollTo(id) }
+          // After the details have their place, so all of them come into view.
+          Task { withAnimation(unfold) { proxy.scrollTo(WordDetail.ID(word: id)) } }
         }
       }
       .navigationTitle("Vocabulary")
@@ -60,20 +63,32 @@
           ) {
             Button("Try Again", action: store.save).appButton(size: .small)
           }
+          .plainRow()
         }
       }
       Section {
-        TextField("Add a word", text: $page.newWord, prompt: Text("Add a word, then press Return"))
-          .labelsHidden()
-          .focused($focus, equals: .newWord)
-          .onSubmit(add)
-          .disabled(store.state != .ready)
-      } footer: {
-        if let note = page.note {
-          Text(note.text).frame(maxWidth: .infinity, alignment: .leading).transition(.opacity)
+        HStack(spacing: Space.s.points) {
+          TextField("Add a word", text: $page.newWord, prompt: Text("Add a word, then press Return"))
+            .labelsHidden()
+            .focused($focus, equals: .newWord)
+            .onSubmit(add)
+            .onKeyPress(.downArrow) {
+              guard let first = page.word(after: nil) else { return .ignored }
+              focus = .word(first)
+              return .handled
+            }
+            .disabled(store.state != .ready)
+          // Beside the field, so nothing below moves.
+          if let note = page.note {
+            Text(note.text).textStyle(.callout).foregroundStyle(.secondary).lineLimit(1).transition(.opacity)
+          }
         }
+        .motion(.windowReveal, value: page.note)
       }
-      .motion(.windowReveal, value: page.note)
+      .task(id: page.note) {
+        guard page.note != nil, (try? await Task.sleep(for: Self.noteTime)) != nil else { return }
+        page.clearNote()
+      }
       if store.isOn, let dictation = page.dictation {
         Section("Your last dictation") {
           LastDictationRow(page: page, dictation: dictation, focus: $focus)
@@ -147,6 +162,13 @@
       case .added(let term): "Added “\(term)”."
       case .exists(let term): "“\(term)” is already in your words."
       }
+    }
+  }
+
+  extension View {
+    /// A form row without the form's own card, for a view that brings one.
+    fileprivate func plainRow() -> some View {
+      listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
     }
   }
 

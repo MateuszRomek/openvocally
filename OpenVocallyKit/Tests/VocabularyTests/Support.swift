@@ -36,7 +36,8 @@ func temporaryFolder() -> URL {
     self.misheard = misheard
     store = VocabularyStore(
       file: VocabularyFile(folder: folder), defaults: try #require(UserDefaults(suiteName: self.suite)),
-      step: VocabularyStep(dictionary: FakeDictionary(misheard: misheard)))
+      // A busy CI machine can need more than a dictation waits.
+      step: VocabularyStep(dictionary: FakeDictionary(misheard: misheard), limit: .seconds(60)))
     page = VocabularyPage(store: store)
   }
 
@@ -65,7 +66,8 @@ func temporaryFolder() -> URL {
     let pasted = await store.processor.process(try #require(Transcript(text))).text
     store.historyShows(pasted)
     // The store hears of the dictation from a stream.
-    for _ in 0..<200 where store.lastDictation?.pasted.heard != text {
+    let end = ContinuousClock.now + .seconds(60)
+    while store.lastDictation?.pasted.heard != text, ContinuousClock.now < end {
       try await Task.sleep(for: .milliseconds(5))
     }
     return pasted

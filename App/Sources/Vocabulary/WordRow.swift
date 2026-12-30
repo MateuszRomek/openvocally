@@ -15,7 +15,10 @@
 
     var body: some View {
       header
-      if isOpen { WordDetail(store: page.store, word: word, focus: $focus, delete: delete) }
+      if isOpen {
+        WordDetail(store: page.store, word: word, focus: $focus, delete: delete)
+          .id(WordDetail.ID(word: word.id))
+      }
     }
 
     private var header: some View {
@@ -75,7 +78,9 @@
     }
   }
 
-  private struct WordDetail: View {
+  struct WordDetail: View {
+    struct ID: Hashable { let word: VocabularyStore.Word.ID }
+
     let store: VocabularyStore
     let word: VocabularyStore.Word
     @FocusState.Binding var focus: VocabularyFocus?

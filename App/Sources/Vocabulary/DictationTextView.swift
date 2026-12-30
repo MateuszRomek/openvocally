@@ -201,11 +201,10 @@
       case .upArrow: move(extends: extends) { [self] in word(onLine: -1, from: $0) }
       case .downArrow: move(extends: extends) { [self] in word(onLine: 1, from: $0) }
       case .carriageReturn, .enter: onFinish()
+      case _ where event.charactersIgnoringModifiers == "\u{1B}": report(nil)
       default: super.keyDown(with: event)
       }
     }
-
-    override func cancelOperation(_ sender: Any?) { report(nil) }
 
     private func move(extends: Bool, to next: (Int) -> Int) {
       guard let words = dictation?.words, !words.isEmpty else { return }
@@ -236,7 +235,7 @@
   }
 
   /// Draws a pick with rounded corners, a little wider than its letters.
-  private final class PickLayoutManager: NSLayoutManager {
+  final class PickLayoutManager: NSLayoutManager {
     static let outset: CGFloat = 3
 
     override func fillBackgroundRectArray(
@@ -244,9 +243,15 @@
     ) {
       let height = textStorage?.attribute(.font, at: range.location, effectiveRange: nil)
         .flatMap { $0 as? NSFont }.map(defaultLineHeight(for:))
+      // The fill would hide a full stop right after the word.
+      let next = range.location + range.length
+      let isSpaceAfter =
+        textStorage.map { next >= $0.length || $0.mutableString.character(at: next) == 32 }
+        ?? true
       color.setFill()
       for rect in UnsafeBufferPointer(start: rects, count: count) {
         var rect = rect.insetBy(dx: -Self.outset, dy: 0)
+        if !isSpaceAfter { rect.size.width -= Self.outset }
         // Without the space between lines.
         rect.size.height = min(rect.height, height ?? rect.height)
         NSBezierPath(roundedRect: rect, xRadius: Space.xs.points, yRadius: Space.xs.points).fill()
