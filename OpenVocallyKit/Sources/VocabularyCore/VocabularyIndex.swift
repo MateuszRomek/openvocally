@@ -3,7 +3,6 @@
 public struct VocabularyIndex: Sendable {
   struct Term: Sendable {
     let text: String
-    let always: Bool
     let wordCount: Int
     /// Only lowercase letters and spaces, such as `webhook`: a sentence start may capitalize it.
     let isPlain: Bool
@@ -18,7 +17,6 @@ public struct VocabularyIndex: Sendable {
     init(_ entry: Vocabulary.Entry) {
       let text = entry.term
       self.text = text
-      always = entry.always
       wordCount = entry.term.split { !$0.isLetter && !$0.isNumber }.count
       isPlain = entry.term.allSatisfy { $0 == " " || $0.isLetter && !$0.isUppercase }
       isCamelCase = !isPlain && entry.term.first?.isLowercase == true
@@ -38,6 +36,8 @@ public struct VocabularyIndex: Sendable {
     /// Letter counts after which the form may be split: at its own spaces and inner capitals.
     let breaks: Set<Int>
     let isSpokenForm: Bool
+    /// Replaces ordinary words too.
+    let always: Bool
   }
 
   struct Sounding: Sendable {
@@ -69,17 +69,19 @@ public struct VocabularyIndex: Sendable {
       let term = Term(entry)
       terms.append(term)
       hasContractions = hasContractions || term.isContraction
-      add(entry.term, isSpokenForm: false)
+      add(entry.term, isSpokenForm: false, always: entry.isAlways(entry.term))
       for spoken in entry.soundsLike {
         let spokenLetters = Self.letters(of: spoken)
         guard Self.canUse(spokenForm: spoken) else { continue }
         // "propsy" for props is the term with an ending. As a spoken form it would lose the ending.
+        // "w get" for wget has the term's letters, but only the spoken form says where they split.
         if spokenLetters.hasPrefix(letters),
+          spokenLetters != letters || Self.breaks(in: spoken).isSubset(of: Self.breaks(in: entry.term)),
           Ending.masculine.contains(String(spokenLetters.dropFirst(letters.count)))
         {
           continue
         }
-        add(spoken, isSpokenForm: true)
+        add(spoken, isSpokenForm: true, always: entry.isAlways(spoken))
       }
     }
   }
@@ -104,7 +106,7 @@ public struct VocabularyIndex: Sendable {
   }
 
   /// Adds a way to say the last term.
-  private mutating func add(_ spoken: String, isSpokenForm: Bool) {
+  private mutating func add(_ spoken: String, isSpokenForm: Bool, always: Bool) {
     let term = terms[terms.count - 1]
     let letters = Self.letters(of: spoken)
     let breaks = Self.breaks(in: spoken)
@@ -116,7 +118,9 @@ public struct VocabularyIndex: Sendable {
       let form = forms.count
       let stem = String(stem)
       forms.append(
-        Form(term: terms.count - 1, cut: cut, endings: endings, breaks: breaks, isSpokenForm: isSpokenForm))
+        Form(
+          term: terms.count - 1, cut: cut, endings: endings, breaks: breaks, isSpokenForm: isSpokenForm,
+          always: always))
       formsByLetters[stem, default: []].append(form)
       let key = SoundKey(stem)
       if Closeness.isLongEnough(key), key.count < SoundKey.longest {

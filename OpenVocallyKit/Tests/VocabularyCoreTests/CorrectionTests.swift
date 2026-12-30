@@ -170,7 +170,7 @@ private func corrected(
   }
 
   @Test func alwaysKeepsThePossessive() {
-    let vocabulary = Vocabulary(entries: [.init(term: "Cursor", always: true)])
+    let vocabulary = Vocabulary(entries: [.init(term: "Cursor", always: ["cursor"])])
     #expect(corrected("Follow the cursor's tail.", with: vocabulary) == "Follow the Cursor's tail.")
   }
 }
@@ -178,7 +178,7 @@ private func corrected(
 @Suite struct SymbolTests {
   private static func vocabulary(always: Bool) -> Vocabulary {
     let terms = [".npmrc", ".zshrc", "Kahoot!", "C++", "C#", ".NET", ".env", "--force"]
-    return Vocabulary(entries: terms.map { .init(term: $0, always: always) })
+    return Vocabulary(entries: terms.map { .init(term: $0, always: always ? [$0] : []) })
   }
 
   @Test(
@@ -206,7 +206,7 @@ private func corrected(
   }
 
   @Test func doesNotTakeAnotherTermsSymbol() {
-    let vocabulary = Vocabulary(entries: [.init(term: "C++", always: true)])
+    let vocabulary = Vocabulary(entries: [.init(term: "C++", always: ["c"])])
     #expect(corrected("Learn C# first", with: vocabulary) == "Learn C# first")
   }
 
@@ -292,20 +292,20 @@ private func corrected(
   func leavesATaughtSpellingAloneWhereItsWordsAreOrdinary(heard: String, written: String) {
     #expect(corrected(heard, with: Vocabulary(entries: Self.taught)) == written)
     let always = Self.taught.map {
-      Vocabulary.Entry(term: $0.term, soundsLike: $0.soundsLike, always: true)
+      Vocabulary.Entry(term: $0.term, soundsLike: $0.soundsLike, always: $0.soundsLike + [$0.term])
     }
     #expect(corrected(heard, with: Vocabulary(entries: always)) != heard)
   }
 
-  @Test func alwaysReplacesTheOrdinaryWordToo() {
-    let vocabulary = Vocabulary(entries: [.init(term: "Cursor", soundsLike: ["kursor"], always: true)])
+  @Test func alwaysReplacesOnlyItsOwnForm() {
+    let vocabulary = Vocabulary(entries: [.init(term: "Cursor", soundsLike: ["kursor"], always: ["kursor"])])
     #expect(
       corrected("Otwórz to w kursorze, w kursor wklej resztę, cursor poczeka.", with: vocabulary)
-        == "Otwórz to w Cursorze, w Cursor wklej resztę, Cursor poczeka.")
+        == "Otwórz to w Cursorze, w Cursor wklej resztę, cursor poczeka.")
   }
 
   @Test func alwaysDoesNotReplaceAnOrdinaryWordThatOnlySoundsClose() {
-    let vocabulary = Vocabulary(entries: [.init(term: "Codex", soundsLike: ["kodeks"], always: true)])
+    let vocabulary = Vocabulary(entries: [.init(term: "Codex", soundsLike: ["kodeks"], always: ["kodeks"])])
     #expect(corrected("Zmienili kodeksy i kodery.", with: vocabulary) == "Zmienili Codexy i kodery.")
   }
 

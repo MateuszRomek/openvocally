@@ -5,13 +5,18 @@ public struct Vocabulary: Sendable, Equatable {
     public var term: String
     /// How the term sounds, spelled as a model may write it, such as `githab`.
     public var soundsLike: [String]
-    /// Replaces an ordinary word that sounds like the term too, such as `kursor` for Cursor.
-    public var always: Bool
+    /// The forms that replace an ordinary word too, such as `kursor` for Cursor: spellings of
+    /// `soundsLike`, or the term itself as a word, such as `cursor`.
+    public var always: [String]
 
-    public init(term: String, soundsLike: [String] = [], always: Bool = false) {
+    public init(term: String, soundsLike: [String] = [], always: [String] = []) {
       self.term = term
       self.soundsLike = soundsLike
       self.always = always
+    }
+
+    public func isAlways(_ form: String) -> Bool {
+      always.contains { VocabularyIndex.isSame($0, as: form) }
     }
   }
 
@@ -30,6 +35,6 @@ extension Vocabulary.Entry: Codable {
     self.init(
       term: try values.decode(String.self, forKey: .term),
       soundsLike: try values.decodeIfPresent([String].self, forKey: .soundsLike) ?? [],
-      always: try values.decodeIfPresent(Bool.self, forKey: .always) ?? false)
+      always: try values.decodeIfPresent([String].self, forKey: .always) ?? [])
   }
 }

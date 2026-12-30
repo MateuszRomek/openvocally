@@ -43,18 +43,19 @@ public actor VocabularyStep {
     return text
   }
 
-  /// The spellings and the term of `entry` that are ordinary words, so only `always` replaces them.
+  /// The forms of `entry` that are ordinary words, so only `always` replaces them, and those that have it.
   func ordinaryForms(of entry: Vocabulary.Entry) async -> [String] {
-    var entry = entry
-    entry.always = false
-    let index = VocabularyIndex(Vocabulary(entries: [entry]))
-    entry.always = true
-    let always = VocabularyIndex(Vocabulary(entries: [entry]))
-    // A term is heard without its capitals, and `.env` without its dot.
-    let term = entry.term.lowercased().trimmingCharacters(in: .alphanumerics.inverted)
+    var plain = entry
+    plain.always = []
+    let index = VocabularyIndex(Vocabulary(entries: [plain]))
     var ordinary: [String] = []
-    for form in entry.soundsLike + [term] where !ordinary.contains(form) {
-      if await written(in: form, with: index) != written(in: form, with: always) { ordinary.append(form) }
+    for form in entry.forms where !ordinary.contains(where: { VocabularyIndex.isSame($0, as: form) }) {
+      let always = VocabularyIndex(Vocabulary(entries: [plain.changingAlways(form)]))
+      if entry.isAlways(form) {
+        ordinary.append(form)
+      } else if await written(in: form, with: index) != written(in: form, with: always) {
+        ordinary.append(form)
+      }
     }
     return ordinary
   }
@@ -77,8 +78,9 @@ public actor VocabularyStep {
   }
 
   struct Effect {
-    /// `heard` is ordinary in its sentence, so only `always` on the entry changes it there.
-    let isOrdinary: Bool
+    /// Set when `heard` is ordinary in its sentence: the form that must always change for `heard` to
+    /// change there. With `hasEnding` it is `heard` without its ending, such as `kodeks` for "kodeksie".
+    let ordinaryForm: String?
     /// The term alone writes `heard` with its ending, and as a spelling `heard` would lose it.
     let hasEnding: Bool
   }
@@ -103,13 +105,23 @@ public actor VocabularyStep {
       entries[position] = entry
       return Vocabulary(entries: entries)
     }
-    let usual = vocabulary.entries[position]
-    var always = usual
-    always.always = true
-    let isOrdinary =
-      await written(with: using(usual.adding(heard))) != written(with: using(always.adding(heard)))
-    let entry = isOrdinary ? always : usual
-    return Effect(isOrdinary: isOrdinary, hasEnding: await isInflected(entry, in: using(entry)))
+    let known = vocabulary.entries[position]
+    let taught = known.adding(heard)
+    let usual = await written(with: using(taught))
+    var ordinaryForm: String?
+    // An index ignores the spelling "cursora", because it is the term with an ending.
+    for form in [heard, known.word] where ordinaryForm == nil {
+      if await written(with: using(taught.changingAlways(form))) != usual { ordinaryForm = form }
+    }
+    let plain = known.removing(heard)
+    guard ordinaryForm != nil else {
+      return Effect(ordinaryForm: nil, hasEnding: await isInflected(plain, in: using(plain)))
+    }
+    for form in plain.forms {
+      let entry = plain.changingAlways(form)
+      if await isInflected(entry, in: using(entry)) { return Effect(ordinaryForm: form, hasEnding: true) }
+    }
+    return Effect(ordinaryForm: ordinaryForm, hasEnding: false)
   }
 
   /// A sentence start may capitalize a term such as `webhook`.

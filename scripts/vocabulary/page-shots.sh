@@ -36,7 +36,7 @@ trap 'rm -rf "$scratch"' EXIT
 mkdir -p "$scratch/broken" "$scratch/crowd"
 python3 -I -c '
 import json
-entries = [{"term": "Term %d" % n, "soundsLike": ["trenn %d" % n], "always": False} for n in range(500)]
+entries = [{"term": "Term %d" % n, "soundsLike": ["trenn %d" % n], "always": []} for n in range(500)]
 entries[495]["soundsLike"] = ["wrong spelling %d" % n for n in range(12)]
 print(json.dumps({"version": 1, "vocabulary": {"entries": entries}}))
 ' >"$scratch/crowd/vocabulary.json"

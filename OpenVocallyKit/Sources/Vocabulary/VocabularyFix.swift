@@ -36,7 +36,7 @@ import VocabularyCore
   }
 
   /// `heard` is ordinary words in its sentence, so only `always` changes them there.
-  public var isOrdinary: Bool { lesson.map { $0.owner == nil && $0.effect.isOrdinary } ?? false }
+  public var isOrdinary: Bool { lesson.map { $0.owner == nil && $0.effect.ordinaryForm != nil } ?? false }
 
   /// The other word that `heard` is itself.
   public var owner: String? { lesson?.owner }
@@ -52,12 +52,14 @@ import VocabularyCore
     let wasOffered = isOrdinary
     await check()
     guard let lesson, lesson.owner == nil, !isOrdinary || wasOffered else { return nil }
+    store.forget(heard, exceptIn: lesson.term)
     guard !isOrdinary || always else {
       store.add(lesson.term)
       return lesson.term
     }
-    store.forget(heard)
-    store.teach(lesson.effect.hasEnding ? nil : heard, as: lesson.term, always: isOrdinary)
+    if lesson.effect.hasEnding { store.forget(heard) }
+    store.teach(
+      lesson.effect.hasEnding ? nil : heard, as: lesson.term, always: lesson.effect.ordinaryForm)
     return lesson.term
   }
 }

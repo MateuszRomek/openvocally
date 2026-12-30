@@ -15,7 +15,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
 
     public var term: String { entry.term }
     public var soundsLike: [String] { entry.soundsLike }
-    public var always: Bool { entry.always }
+    /// Whether `form`, a spelling or the term itself, replaces an ordinary word too.
+    public func isAlways(_ form: String) -> Bool { entry.isAlways(form) }
 
     fileprivate init(_ entry: Vocabulary.Entry) {
       id = UUID()
@@ -52,6 +53,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   @ObservationIgnored private var onDisk = Vocabulary()
   @ObservationIgnored private var needsApplying = false
   @ObservationIgnored private var applying: Task<Void, Never>?
+  @ObservationIgnored private var opening: Task<Void, Never>?
 
   public convenience init(file: VocabularyFile) {
     self.init(file: file, step: VocabularyStep())
@@ -65,23 +67,32 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   public nonisolated var processor: TextProcessor { step.processor }
 
   /// Launch, before the first dictation. Later calls read a file that could not be read again.
-  public func load() async {
+  public func load() async { await afterOpening { await $0.readFile() } }
+
+  private func readFile() async {
     guard state != .ready else { return }
     do throws(VocabularyFile.ReadError) {
-      let read = try await Self.read(file)
-      // Another call may have been faster, and the words may have changed since.
-      guard state != .ready else { return }
-      onDisk = read
+      onDisk = try await Self.read(file)
       words = onDisk.entries.map(Word.init)
       sort()
       state = .ready
       isSaved = true
     } catch {
-      guard state != .ready else { return }
       logger.error("Reading the vocabulary failed: \(String(describing: error), privacy: .public)")
       state = .unreadable(error)
     }
     await step.use(vocabulary)
+  }
+
+  /// One at a time, so that starting over never sets aside a file that `load` is reading.
+  private func afterOpening(_ open: @escaping @MainActor (VocabularyStore) async -> Void) async {
+    let previous = opening
+    let task = Task {
+      await previous?.value
+      await open(self)
+    }
+    opening = task
+    await task.value
   }
 
   /// Waits until every change made so far is on disk.
@@ -102,7 +113,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
     guard let index = index(of: id), let term = Self.term(text) else { return nil }
     if let word = word(named: term), word.id != id { return .taken(word.id) }
     guard words[index].entry.term != term else { return .done(id) }
-    words[index].entry.term = term
+    words[index].entry = words[index].entry.renamed(to: term)
     sort()
     apply()
     return .done(id)
@@ -118,17 +129,19 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
 
   public func removeSpelling(_ spelling: String, from id: Word.ID) {
     guard let index = index(of: id) else { return }
-    words[index].entry.soundsLike.removeAll { $0 == spelling }
+    words[index].entry = words[index].entry.removing(where: { $0 == spelling })
     apply()
   }
 
-  public func setAlways(_ always: Bool, for id: Word.ID) {
-    guard let index = index(of: id), words[index].always != always else { return }
-    words[index].entry.always = always
+  /// `form` is one of `ordinaryForms(of:)`.
+  public func setAlways(_ always: Bool, _ form: String, for id: Word.ID) {
+    guard let index = index(of: id), words[index].isAlways(form) != always else { return }
+    words[index].entry = words[index].entry.changingAlways(form, to: always)
     apply()
   }
 
-  /// What the user says for `word` that is also an ordinary word. A dictation keeps it unless `always` is on.
+  /// What the user says for `word` that is also an ordinary word. A dictation keeps it unless it always
+  /// changes.
   public func ordinaryForms(of word: Word) async -> [String] {
     await step.ordinaryForms(of: word.entry)
   }
@@ -147,13 +160,15 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
       insert(word)
       return
     }
-    words[index].entry = word.soundsLike.reduce(words[index].entry) { $0.adding($1) }
-    words[index].entry.always = words[index].always || word.always
+    let entry = word.soundsLike.reduce(words[index].entry) { $0.adding($1) }
+    words[index].entry = word.entry.always.reduce(entry) { $0.changingAlways($1) }
     apply()
   }
 
   /// Keeps the unreadable file under another name and starts an empty vocabulary.
-  public func startOver() async {
+  public func startOver() async { await afterOpening { await $0.setFileAside() } }
+
+  private func setFileAside() async {
     guard case .unreadable = state else { return }
     do {
       try await Self.setAside(file)
@@ -170,21 +185,24 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   public func save() { apply() }
 
   /// Adds the word `right`, which may exist already, with `heard` as a wrong spelling. A `heard` that is
-  /// nil or too short to have an effect adds the word alone. Nil when `right` has nothing to find a term by.
-  @discardableResult func teach(_ heard: String?, as right: String, always: Bool = false) -> Word.ID? {
+  /// nil or too short to have an effect adds the word alone. The form `always` replaces an ordinary word
+  /// from now on. Nil when `right` has nothing to find a term by.
+  @discardableResult func teach(_ heard: String?, as right: String, always: String? = nil) -> Word.ID? {
     guard let naming = add(right) else { return nil }
     let id =
       switch naming {
       case .done(let id), .taken(let id): id
       }
     if let heard { addSpelling(heard, to: id) }
-    if always { setAlways(true, for: id) }
+    if let always { setAlways(true, always, for: id) }
     return id
   }
 
-  /// Takes the wrong spelling `heard` from every word that has it.
-  func forget(_ heard: String) {
-    for index in words.indices { words[index].entry = words[index].entry.removing(heard) }
+  /// Takes the wrong spelling `heard` from every word that has it, except the word `term`.
+  func forget(_ heard: String, exceptIn term: String? = nil) {
+    for index in words.indices where words[index].term != term {
+      words[index].entry = words[index].entry.removing(heard)
+    }
     apply()
   }
 
@@ -201,8 +219,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   func lesson(_ range: Range<String.Index>, in transcript: String, as right: String) async -> Lesson? {
     guard let right = Self.term(right) else { return nil }
     let heard = String(transcript[range])
-    // The latest correction wins, so `heard` leaves the word that has it.
-    var entries = words.map { $0.entry.removing(heard) }
+    // The latest correction wins, so `heard` leaves another word that has it.
+    var entries = words.map { $0.isNamed(right) ? $0.entry : $0.entry.removing(heard) }
     let position = words.firstIndex { $0.isNamed(right) } ?? entries.endIndex
     if position == entries.endIndex { entries.append(Vocabulary.Entry(term: right)) }
     let owner = entries.indices.first {
@@ -308,9 +326,41 @@ extension Vocabulary.Entry {
     return entry
   }
 
-  fileprivate func removing(_ spelling: String) -> Vocabulary.Entry {
+  func removing(_ spelling: String) -> Vocabulary.Entry {
+    removing(where: { VocabularyIndex.isSame($0, as: spelling) })
+  }
+
+  /// A form that no spelling is left for does not always change any more.
+  fileprivate func removing(where isRemoved: (String) -> Bool) -> Vocabulary.Entry {
     var entry = self
-    entry.soundsLike.removeAll { VocabularyIndex.isSame($0, as: spelling) }
+    entry.soundsLike.removeAll(where: isRemoved)
+    let removed = soundsLike.filter(isRemoved)
+    entry.always.removeAll { form in
+      removed.contains { VocabularyIndex.isSame($0, as: form) }
+        && !entry.soundsLike.contains { VocabularyIndex.isSame($0, as: form) }
+    }
+    return entry
+  }
+
+  /// The old term as a word is no form of the new one.
+  fileprivate func renamed(to term: String) -> Vocabulary.Entry {
+    var entry = self
+    entry.term = term
+    let forms = entry.forms
+    entry.always.removeAll { form in !forms.contains { VocabularyIndex.isSame($0, as: form) } }
+    return entry
+  }
+
+  /// What the user says for the term: the spellings and the term itself.
+  var forms: [String] { soundsLike + [word] }
+
+  /// The term as it is heard: without its capitals, and `.env` without its dot.
+  var word: String { term.lowercased().trimmingCharacters(in: .alphanumerics.inverted) }
+
+  func changingAlways(_ form: String, to always: Bool = true) -> Vocabulary.Entry {
+    var entry = self
+    entry.always.removeAll { VocabularyIndex.isSame($0, as: form) }
+    if always { entry.always.append(forms.first { VocabularyIndex.isSame($0, as: form) } ?? form) }
     return entry
   }
 

@@ -109,7 +109,7 @@ import VocabularyCore
     #expect(fixes() == [[], [], []])
     await bench.page.checkFixes()
     #expect(fixes() == [[], ["reykast", "wersel"], []])
-    bench.store.setAlways(true, for: try bench.id("Cursor"))
+    bench.store.setAlways(true, "kursor", for: try bench.id("Cursor"))
     await bench.page.checkFixes()
     #expect(fixes() == [["kursor"], ["reykast", "wersel"], []])
   }

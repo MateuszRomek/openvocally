@@ -14,11 +14,11 @@
   @MainActor enum VocabularyHarness {
     static var isRequested: Bool { UserDefaults.standard.string(forKey: "vocabularyHarness") != nil }
 
-    private static let words: [(term: String, soundsLike: [String], always: Bool)] = [
-      ("Claude", ["klod"], false), ("Cursor", ["kursor"], true), ("Figma", [], false),
-      ("GitHub", ["githab"], false), ("Kubernetes", [], false), ("Notion", [], false),
-      ("PostgreSQL", ["post gres"], false), ("Supabase", ["super base"], false), ("Tailwind", [], false),
-      ("TypeScript", [], false), ("useState", [], false), ("Vercel", ["wersel", "versel"], false),
+    private static let words: [(term: String, soundsLike: [String], always: [String])] = [
+      ("Claude", ["klod"], []), ("Cursor", ["kursor"], ["kursor"]), ("Figma", [], []),
+      ("GitHub", ["githab"], []), ("Kubernetes", [], []), ("Notion", [], []),
+      ("PostgreSQL", ["post gres"], []), ("Supabase", ["super base"], []), ("Tailwind", [], []),
+      ("TypeScript", [], []), ("useState", [], []), ("Vercel", ["wersel", "versel"], []),
     ]
     private static let heard = "Deploy it to wersel and fix the use state bug."
 
@@ -198,6 +198,17 @@
       await press(.enter)
       check("Down and Return open the next word", open() == "Cursor")
       await shot("always", window, folder)
+      let cursor = { page.store.words.first { $0.term == "Cursor" } }
+      check("it has a switch for each ordinary form", switches(in: window).map(\.state) == [.on, .off])
+      if let own = switches(in: window).last { await click(own, at: own.bounds.center) }
+      await settle()
+      check("a click on the second one turns on that form", cursor()?.isAlways("cursor") == true)
+      if let first = switches(in: window).first { await click(first, at: first.bounds.center) }
+      await settle()
+      check(
+        "a click on the first one turns off only that form",
+        cursor()?.isAlways("kursor") == false && cursor()?.isAlways("cursor") == true)
+      await shot("always-own", window, folder)
       if let field = termField(page, in: window) {
         await click(field, at: NSPoint(x: field.bounds.maxX + 100, y: field.bounds.midY))
         await settle()
@@ -224,6 +235,18 @@
         "a row does not claim several ordinary words",
         page.store.words.first { $0.term == "Supabase" }.map(page.fixes) == [])
       page.openWord = nil
+    }
+
+    /// From the top down.
+    private static func switches(in window: NSWindow) -> [NSSwitch] {
+      var found: [NSSwitch] = []
+      _ = find(NSSwitch.self, in: window) {
+        found.append($0)
+        return false
+      }
+      return found.sorted {
+        $0.convert($0.bounds, to: nil).maxY > $1.convert($1.bounds, to: nil).maxY
+      }
     }
 
     private static func field(_ placeholder: String, in window: NSWindow) -> NSTextField? {
@@ -266,7 +289,7 @@
         page.store.add(word.term)
         guard let id = page.store.words.first(where: { $0.term == word.term })?.id else { continue }
         for spelling in word.soundsLike { page.store.addSpelling(spelling, to: id) }
-        page.store.setAlways(word.always, for: id)
+        for form in word.always { page.store.setAlways(true, form, for: id) }
       }
       await page.store.finish()
       await shot("words", window, folder)

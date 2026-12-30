@@ -35,17 +35,43 @@ import VocabularyCore
     let id = try bench.id("Vercel")
     bench.store.addSpelling("kursor", to: id)
     #expect(try await bench.dictate("otwórz kursor") == "otwórz kursor")
-    bench.store.setAlways(true, for: id)
+    bench.store.setAlways(true, "kursor", for: id)
     #expect(try await bench.dictate("otwórz kursor") == "otwórz Vercel")
     bench.store.rename(id, to: "Cursor")
     #expect(try await bench.dictate("otwórz kursor") == "otwórz Cursor")
     bench.store.removeSpelling("kursor", from: id)
-    bench.store.setAlways(false, for: id)
     #expect(try await bench.dictate("otwórz kursor") == "otwórz kursor")
     let deleted = try #require(bench.store.delete(id))
     #expect(await bench.relaunched().store.words.isEmpty)
     bench.store.restore(deleted)
     #expect(await bench.relaunched().store.words.map(\.term) == ["Cursor"])
+  }
+
+  @Test func alwaysBelongsToOneForm() async throws {
+    let bench = Bench()
+    defer { bench.remove() }
+    await bench.store.load()
+    bench.store.add("Cursor")
+    let id = try bench.id("Cursor")
+    bench.store.addSpelling("kursor", to: id)
+    bench.store.addSpelling("korsarz", to: id)
+    func always() -> [String]? { bench.store.word(named: bench.store.words[0].term)?.entry.always }
+    bench.store.setAlways(true, "kursor", for: id)
+    #expect(try await bench.dictate("kursor, korsarz, cursor") == "Cursor, korsarz, cursor")
+    bench.store.setAlways(true, "cursor", for: id)
+    #expect(try await bench.dictate("kursor, korsarz, cursor") == "Cursor, korsarz, Cursor")
+    #expect(await bench.relaunched().store.words.map(\.entry.always) == [["kursor", "cursor"]])
+    bench.store.rename(id, to: "CURSOR")
+    #expect(always() == ["kursor", "cursor"])
+    bench.store.rename(id, to: "Cursor AI")
+    #expect(always() == ["kursor"])
+    let deleted = try #require(bench.store.delete(id))
+    bench.store.restore(deleted)
+    #expect(always() == ["kursor"])
+    bench.store.removeSpelling("kursor", from: id)
+    #expect(always() == [])
+    bench.store.addSpelling("kursor", to: id)
+    #expect(try await bench.dictate("kursor") == "kursor")
   }
 
   @Test func teachesANewWordFromWhatWasHeard() async throws {
@@ -159,6 +185,24 @@ import VocabularyCore
     #expect(bench.store.words.map(\.term) == ["Figma", "Vercel"])
   }
 
+  /// The repaired file is large, so its read is still running when the user starts over.
+  @Test func startingOverDoesNotLoseAFileThatIsBeingRead() async throws {
+    let bench = Bench()
+    defer { bench.remove() }
+    try bench.write("not json")
+    await bench.store.load()
+    try bench.write(
+      #"{"version": 1, "vocabulary": {"entries": [{"term": "Vercel"}]}}"#
+        + String(repeating: " ", count: 20_000_000))
+    let read = Task { await bench.store.load() }
+    try await Task.sleep(for: .milliseconds(20))
+    await bench.store.startOver()
+    await read.value
+    #expect(bench.store.words.map(\.term) == ["Vercel"])
+    #expect(try bench.keptFiles().isEmpty)
+    #expect(await bench.relaunched().store.words.map(\.term) == ["Vercel"])
+  }
+
   @Test func saysWhenAChangeIsNotSavedAndSavesItLater() async throws {
     let bench = Bench()
     defer { bench.remove() }
@@ -180,13 +224,14 @@ import VocabularyCore
     await bench.store.load()
     let id = try #require(bench.store.teach("kursor", as: "Cursor"))
     bench.store.addSpelling("kerser", to: id)
-    bench.store.setAlways(true, for: id)
+    bench.store.setAlways(true, "kursor", for: id)
+    bench.store.setAlways(true, "cursor", for: id)
     let deleted = try #require(bench.store.delete(id))
     bench.store.teach("Kerser", as: "cursor")
     bench.store.restore(deleted)
     #expect(
       await bench.relaunched().store.words.map(\.entry)
-        == [.init(term: "cursor", soundsLike: ["Kerser", "kursor"], always: true)])
+        == [.init(term: "cursor", soundsLike: ["Kerser", "kursor"], always: ["kursor", "cursor"])])
   }
 
   @Test func startsOverWhenTheUnreadableFileIsGone() async throws {

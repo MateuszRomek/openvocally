@@ -84,7 +84,7 @@ import VocabularyCore
     #expect(bench.store.words.isEmpty)
     #expect(await fix.save() == "Cursor")
     #expect(
-      bench.store.words.map(\.entry) == [.init(term: "Cursor", soundsLike: ["kursor"], always: true)])
+      bench.store.words.map(\.entry) == [.init(term: "Cursor", soundsLike: ["kursor"], always: ["kursor"])])
     #expect(try await bench.dictate("otwórz kursor") == "otwórz Cursor")
   }
 
@@ -107,7 +107,7 @@ import VocabularyCore
     bench.store.addSpelling(heard, to: id)
     #expect(await bench.store.ordinaryForms(of: try #require(bench.store.words.first)).contains(heard))
     #expect(try await bench.dictate(transcript) == transcript)
-    bench.store.setAlways(true, for: id)
+    bench.store.setAlways(true, heard, for: id)
     #expect(
       try await bench.dictate(transcript) == transcript.replacingOccurrences(of: heard, with: right))
   }
@@ -128,7 +128,7 @@ import VocabularyCore
     #expect(await fix.save() == "useState")
     #expect(
       bench.store.words.map(\.entry)
-        == [.init(term: "useState", soundsLike: ["use state"], always: isOrdinary)])
+        == [.init(term: "useState", soundsLike: ["use state"], always: isOrdinary ? ["use state"] : [])])
     #expect(try await bench.dictate("Przenieś to do use state.") == "Przenieś to do useState.")
     let english = try await bench.dictate("We use state funds.")
     #expect(english == (isOrdinary ? "We useState funds." : "We use state funds."))
@@ -146,6 +146,51 @@ import VocabularyCore
     #expect(try await bench.dictate(transcript) == "Nie ma \(written) dzisiaj.")
   }
 
+  @Test func changesOnlyTheWordsThatWereHeard() async throws {
+    let bench = try await bench()
+    defer { bench.remove() }
+    for (heard, right) in [("kursor", "Cursor"), ("line ear", "Linear")] {
+      let fix = try #require(fix(heard, in: "Open \(heard) now.", bench))
+      fix.right = right
+      await fix.check()
+      #expect(fix.isOrdinary)
+      #expect(await fix.save() == right)
+      #expect(try await bench.dictate("Open \(heard) now.") == "Open \(right) now.")
+    }
+    for text in ["Please move the cursor to the left.", "It has a linear scale."] {
+      #expect(try await bench.dictate(text) == text)
+    }
+  }
+
+  @Test func takesTheSpellingFromAnotherWordWhenTheChoiceIsOff() async throws {
+    let bench = try await bench([
+      .init(term: "Kurs", soundsLike: ["kursor"]), .init(term: "Cursor", soundsLike: ["kerser"]),
+    ])
+    defer { bench.remove() }
+    let fix = try #require(fix("kursor", bench))
+    fix.right = "Cursor"
+    await fix.check()
+    #expect(fix.isOrdinary)
+    fix.always = false
+    #expect(await fix.save() == "Cursor")
+    #expect(
+      bench.store.words.map(\.entry) == [.init(term: "Cursor", soundsLike: ["kerser"]), .init(term: "Kurs")])
+  }
+
+  /// `use state` works in a Polish sentence, so turning it down in an English one must not take it away.
+  @Test func keepsTheWordsOwnSpellingWhenTheChoiceIsOff() async throws {
+    let entry = Vocabulary.Entry(term: "useState", soundsLike: ["use state"])
+    let bench = try await bench([entry])
+    defer { bench.remove() }
+    let fix = try #require(fix("use state", in: "We use state funds.", bench))
+    fix.right = "useState"
+    await fix.check()
+    #expect(fix.isOrdinary)
+    fix.always = false
+    #expect(await fix.save() == "useState")
+    #expect(bench.store.words.map(\.entry) == [entry])
+  }
+
   @Test func keepsTheEndingOfAnOrdinaryWordThatAlwaysChanges() async throws {
     let bench = try await bench([.init(term: "Codex", soundsLike: ["kodeks"])])
     defer { bench.remove() }
@@ -155,18 +200,20 @@ import VocabularyCore
     await fix.check()
     #expect(await fix.save() == "Codex")
     #expect(
-      bench.store.words.map(\.entry) == [.init(term: "Codex", soundsLike: ["kodeks"], always: true)])
+      bench.store.words.map(\.entry) == [.init(term: "Codex", soundsLike: ["kodeks"], always: ["kodeks"])])
     #expect(try await bench.dictate(transcript) == "Napisz to w Codexie.")
   }
 
   @Test func offersNothingForAWordThatAlwaysChanges() async throws {
-    let bench = try await bench([.init(term: "Cursor", always: true)])
+    let bench = try await bench([.init(term: "Cursor", soundsLike: ["kursor"], always: ["kursor"])])
     defer { bench.remove() }
     let fix = try #require(fix("kursor", bench))
     fix.right = "cursor"
+    await fix.check()
+    #expect(!fix.isOrdinary)
     #expect(await fix.save() == "Cursor")
     #expect(
-      bench.store.words.map(\.entry) == [.init(term: "Cursor", soundsLike: ["kursor"], always: true)])
+      bench.store.words.map(\.entry) == [.init(term: "Cursor", soundsLike: ["kursor"], always: ["kursor"])])
   }
 
   /// In every alphabetical order of the two words.

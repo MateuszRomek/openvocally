@@ -31,7 +31,7 @@ enum FunctionWords {
   ]
 
   /// The language of a sentence, judged by its small words. Nil when they do not say.
-  static func language(of sentence: ArraySlice<Word>) -> WordQuestion.Language? {
+  static func language(of sentence: some Sequence<Word>) -> WordQuestion.Language? {
     var polishWords = 0
     var englishWords = 0
     for word in sentence {

@@ -168,11 +168,12 @@
           }
           .transition(.opacity)
         }
-        if word.always || !ordinary.isEmpty {
-          SettingRow(alwaysTitle) {
-            Toggle(alwaysTitle, isOn: always).labelsHidden().switchStyle()
+        ForEach(ordinary, id: \.self) { form in
+          let title = "Always change “\(form)”"
+          SettingRow(title) {
+            Toggle(title, isOn: always(form)).labelsHidden().switchStyle().controlSize(.mini)
           }
-          .padding(.top, .xs)
+          .padding(form == ordinary.first ? .top : [], .xs)
           .transition(.opacity)
         }
       }
@@ -205,14 +206,8 @@
       }
     }
 
-    private var alwaysTitle: String {
-      guard !ordinary.isEmpty else { return "Always change to “\(word.term)”" }
-      let words = ordinary.map { "“\($0)”" }
-      return "Always change " + words.formatted(.list(type: .and).locale(Locale(identifier: "en")))
-    }
-
-    private var always: Binding<Bool> {
-      Binding(get: { word.always }, set: { store.setAlways($0, for: word.id) })
+    private func always(_ form: String) -> Binding<Bool> {
+      Binding(get: { word.isAlways(form) }, set: { store.setAlways($0, form, for: word.id) })
     }
 
     private func addSpelling() {

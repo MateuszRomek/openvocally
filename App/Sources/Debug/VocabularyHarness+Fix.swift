@@ -170,7 +170,8 @@
       await shot("ordinary-words-off", window, folder)
       await pressReturn(window)
       let tony = store.words.first { $0.term == "Tony" }
-      check("Return with it off adds the word alone", tony?.soundsLike == [] && tony?.always == false)
+      check(
+        "Return with it off adds the word alone", tony?.soundsLike == [] && tony?.isAlways("to nie") == false)
       let sentence = "To nie jest dobry pomysł."
       check("the next dictation keeps the ordinary words", await dictate(sentence, model) == sentence)
 
@@ -197,7 +198,10 @@
       check("and the vocabulary has not changed", !store.words.contains { $0.term == "Cursor" })
       await pressReturn(window)
       let word = store.words.first { $0.term == "Cursor" }
-      check("Return saves it, on", word?.always == true && word?.soundsLike == ["kursor"])
+      check(
+        "Return saves it, on",
+        word?.isAlways("kursor") == true && word?.isAlways("cursor") == false
+          && word?.soundsLike == ["kursor"])
       check("the next dictation has it", await dictate("Open kursor.", model) == "Open Cursor.")
     }
 
@@ -211,7 +215,9 @@
       await shot("english-in-polish", window, folder)
       await pressReturn(window)
       let word = model.vocabulary.store.words.first { $0.term == "useState" }
-      check("Return saves them, not always", word?.always == false && word?.soundsLike == ["use state"])
+      check(
+        "Return saves them, not always",
+        word?.isAlways("use state") == false && word?.soundsLike == ["use state"])
       check(
         "the next dictation has the term",
         await dictate("Przenieś to do use state.", model) == "Przenieś to do useState.")
@@ -346,6 +352,6 @@
   }
 
   extension NSRect {
-    fileprivate var center: NSPoint { NSPoint(x: midX, y: midY) }
+    var center: NSPoint { NSPoint(x: midX, y: midY) }
   }
 #endif
