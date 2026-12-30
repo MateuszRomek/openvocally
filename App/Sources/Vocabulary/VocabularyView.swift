@@ -64,7 +64,12 @@ struct VocabularyView: View {
           if case .field(let place) = old, page.edit == place { withAnimation(unfold) { _ = page.endEdit() } }
           if let word = focus?.word { proxy.scrollTo(word) }
         }
-        .onChange(of: added) { _, id in withAnimation(unfold) { proxy.scrollTo(id) } }
+        .onChange(of: added) { _, id in
+          guard let id else { return }
+          withAnimation(unfold) { proxy.scrollTo(id) }
+          // The same word again is a change too.
+          added = nil
+        }
       }
       .toolbar { search }
     }
