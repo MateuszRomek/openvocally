@@ -5,8 +5,8 @@ The Vocabulary page holds the words that dictation must write the user's way. **
 ## Sub-features
 
 - `vocabulary-words` add, rename, find, delete and undo with the mouse and the keyboard. A word that exists opens instead of a second one.
-- `vocabulary-spellings` an open word takes wrong spellings. **Always replace** shows only when the word or a wrong spelling is an ordinary word, or when it is on. A closed row names only the wrong spellings that a dictation really fixes.
-- `vocabulary-fix` one to four selected words in a transcript's detail show **Fix**. A click opens a field, Return adds the word, Escape closes it. A long selection shows nothing, and the text's menu has **Fix…** too.
+- `vocabulary-spellings` an open word takes wrong spellings. **Always change** shows only when the word or a wrong spelling is ordinary words, or when it is on. A closed row names only the wrong spellings that a dictation really fixes.
+- `vocabulary-fix` one to four selected words in a transcript's detail show **Fix**. A click opens a field with the words in it, Return adds the word, Escape closes it. Ordinary words also show a checkbox, on. A second Escape closes the transcript. A long selection shows nothing, and the text's menu has **Fix…** too.
 - `vocabulary-file` words survive a relaunch. A file that can't be read is kept, and a failed save shows with a retry.
 - `vocabulary-dictation` a word added through the store corrects the next dictation.
 

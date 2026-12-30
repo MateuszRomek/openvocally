@@ -76,23 +76,39 @@ public actor VocabularyStep {
     return fixes
   }
 
-  enum Effect: Equatable {
-    case written
-    /// Only `always` on the entry changes the text.
-    case ordinary
-    case none
+  struct Effect {
+    /// `heard` is ordinary, so only `always` on the entry changes it.
+    let isOrdinary: Bool
+    /// The term alone writes `heard` with its ending, and as a spelling `heard` would lose it.
+    let hasEnding: Bool
   }
 
-  /// What a dictation of `heard` would do, if `vocabulary` were in use, for the entry at `position`.
-  @concurrent nonisolated func effect(on heard: String, of vocabulary: Vocabulary, at position: Int) async
+  /// What a dictation would do if the entry at `position` had `heard` as a spelling too.
+  @concurrent nonisolated func effect(of heard: String, on vocabulary: Vocabulary, at position: Int) async
     -> Effect
   {
-    var entries = vocabulary.entries
-    let usual = await written(heard, with: VocabularyIndex(vocabulary))
-    entries[position].always = true
-    let always = await written(heard, with: VocabularyIndex(Vocabulary(entries: entries)))
-    if usual != always { return .ordinary }
-    return Self.isTerm(entries[position].term, usual, for: heard) ? .written : .none
+    func using(_ entry: Vocabulary.Entry) -> Vocabulary {
+      var entries = vocabulary.entries
+      entries[position] = entry
+      return Vocabulary(entries: entries)
+    }
+    let usual = vocabulary.entries[position]
+    var always = usual
+    always.always = true
+    let isOrdinary =
+      await written(heard, with: VocabularyIndex(using(usual.adding(heard))))
+      != written(heard, with: VocabularyIndex(using(always.adding(heard))))
+    let entry = isOrdinary ? always : usual
+    return Effect(isOrdinary: isOrdinary, hasEnding: await isInflected(heard, of: entry, in: using(entry)))
+  }
+
+  /// Whether `vocabulary` turns `heard` into the term of `entry` with an ending, such as "Vercela".
+  private nonisolated func isInflected(
+    _ heard: String, of entry: Vocabulary.Entry, in vocabulary: Vocabulary
+  ) async -> Bool {
+    let result = await written(heard, with: VocabularyIndex(vocabulary))
+    guard result != heard, !VocabularyIndex.isSame(result, as: entry.term) else { return false }
+    return await result == written(heard, with: VocabularyIndex(Vocabulary(entries: [entry])))
   }
 
   /// A sentence start may capitalize a term such as `webhook`.

@@ -152,9 +152,8 @@
 
     var body: some View {
       VStack(alignment: .leading, spacing: Space.s.points) {
-        Text("If it still comes out wrong, add what you got").textStyle(.callout).foregroundStyle(.secondary)
         if !word.soundsLike.isEmpty { spellings }
-        TextField("Wrong spelling", text: $spelling, prompt: Text("Wrong spelling"))
+        TextField("Add a wrong spelling", text: $spelling, prompt: Text("Add a wrong spelling"))
           .labelsHidden()
           .textFieldStyle(.roundedBorder)
           .focused($spellingFocused)
@@ -170,7 +169,11 @@
           .transition(.opacity)
         }
         if word.always || !ordinary.isEmpty {
-          AlwaysReplace(term: word.term, ordinary: ordinary, isOn: always).padding(.top, .xs)
+          SettingRow(alwaysTitle) {
+            Toggle(alwaysTitle, isOn: always).labelsHidden().switchStyle()
+          }
+          .padding(.top, .xs)
+          .transition(.opacity)
         }
       }
       .padding(.vertical, .m)
@@ -202,6 +205,12 @@
       }
     }
 
+    private var alwaysTitle: String {
+      guard !ordinary.isEmpty else { return "Always change to “\(word.term)”" }
+      let words = ordinary.map { "“\($0)”" }
+      return "Always change " + words.formatted(.list(type: .and).locale(Locale(identifier: "en")))
+    }
+
     private var always: Binding<Bool> {
       Binding(get: { word.always }, set: { store.setAlways($0, for: word.id) })
     }
@@ -213,31 +222,6 @@
         isTooShort = !spelling.isEmpty
       }
       spellingFocused = true
-    }
-  }
-
-  struct AlwaysReplace: View {
-    let term: String
-    let ordinary: [String]
-    @Binding var isOn: Bool
-
-    var body: some View {
-      SettingRow("Always replace", subtitle: explained) {
-        Toggle("Always replace", isOn: $isOn).labelsHidden().switchStyle()
-      }
-      .transition(.opacity)
-    }
-
-    private var explained: String {
-      let named = ordinary.prefix(2).map { "“\($0)”" }.joined(separator: " and ")
-      guard isOn else {
-        return ordinary.count == 1
-          ? "\(named) is also an ordinary word, so OpenVocally leaves it alone."
-          : "\(named) are also ordinary words, so OpenVocally leaves them alone."
-      }
-      return ordinary.isEmpty
-        ? "Writes “\(term)” even when you mean an ordinary word."
-        : "Turns \(named) into “\(term)” even when you mean the ordinary word."
     }
   }
 

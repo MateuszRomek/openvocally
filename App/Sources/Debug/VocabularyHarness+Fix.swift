@@ -5,12 +5,17 @@
 
   extension VocabularyHarness {
     private static let transcripts = [
-      Array(repeating: "The list was longer than anyone had planned for this week.", count: 60)
-        .joined(separator: " ") + " Then we moved it to wersel.",
+      "To nie jest dobry pomysł. Zostaw to na Vercel jeszcze dzisiaj.",
+      plain(8) + " Nobody asked for the figment then. " + plain(52),
       "Open the project in kursor and look at the second tab.",
       "Deploy the new page to wersel and ask the team for a review. If the build is slow, open a pull "
         + "request with the smaller images first, and tell me when it is live.",
     ]
+
+    private static func plain(_ count: Int) -> String {
+      Array(repeating: "The list was longer than anyone had planned for this week.", count: count)
+        .joined(separator: " ")
+    }
 
     /// Fixes misheard words in the detail of a transcript, with the clicks and keys of a person.
     static func walkFix(_ model: AppModel, _ window: NSWindow, _ folder: URL) async {
@@ -40,18 +45,30 @@
       await press(.escape, in: window)
       check("Escape closes it", popover(of: window) == nil)
       check("and keeps the transcript open", view.window != nil)
+      await press(.escape, in: window)
+      check("a second Escape closes the transcript", view.window == nil)
 
+      guard let view = await open(0, window) else { return }
       await select("wersel", in: view)
       await clickFix(window)
       check("a click on Fix opens a field with the keyboard", field(in: window)?.currentEditor() != nil)
-      await type("Vercel", window)
+      let typing = field(in: window)?.currentEditor()
+      check(
+        "the field starts with the word, selected",
+        typing?.string == "wersel" && typing?.selectedRange == NSRange(location: 0, length: 6))
       await shot("field", window, folder)
+      await pressReturn(window)
+      check("Return without a change closes it", popover(of: window) == nil && store.words.isEmpty)
+      await select("wersel", in: view)
+      await clickFix(window)
+      await type("Vercel", window)
+      check("a word that is not ordinary shows no checkbox", checkbox(in: window) == nil)
       check("the vocabulary is the same until Return", store.words.isEmpty)
       await pressReturn(window)
       check("Return closes it", popover(of: window) == nil)
       check("the vocabulary has the word", store.words.map(\.term) == ["Vercel"])
       check("with the wrong spelling", store.words.first?.soundsLike == ["wersel"])
-      check("the transcript stays as it was", view.string == transcripts[2])
+      check("the transcript stays as it was", view.string == transcripts.last)
       let next = await dictate("Move it to wersel today.", model)
       check("the next dictation has the word", next == "Move it to Vercel today.")
 
@@ -75,12 +92,93 @@
       check("another transcript closes it", popover(of: window) == nil)
       await fixAnOrdinaryWord(view, window, folder, model)
 
+      guard let view = await open(3, window) else { return }
+      await fixSeveralOrdinaryWords(view, window, folder, model)
+
       guard let view = await open(2, window) else { return }
       await select("list", in: view)
       check("a word in a long transcript offers Fix", popover(of: window) != nil)
-      scroll(view)
-      await settle()
+      await scroll(view)
       check("scrolling closes it", popover(of: window) == nil)
+      await moveTheText(view, window, folder)
+    }
+
+    /// The text moves under the open field, and the pane gets another width.
+    private static func moveTheText(_ view: NSTextView, _ window: NSWindow, _ folder: URL) async {
+      let word = "figment"
+      await scroll(view, by: -1000)
+      await select(word, in: view)
+      await clickFix(window)
+      check("the field opens", field(in: window) != nil)
+      await scroll(view)
+      check("scrolling closes an empty field", popover(of: window) == nil)
+      looksActive(window)
+
+      await scroll(view, by: -1000)
+      await select(word, in: view)
+      await clickFix(window)
+      await type("Figma", window)
+      func distance() -> CGFloat? {
+        guard let popover = popover(of: window) else { return nil }
+        let range = (view.string as NSString).range(of: word)
+        return popover.frame.maxY - view.firstRect(forCharacterRange: range, actualRange: nil).minY
+      }
+      let before = distance()
+      await scroll(view, by: 20)
+      let after = distance()
+      check("a field with text stays", field(in: window)?.stringValue == "Figma")
+      check("and at its word", before.flatMap { before in after.map { abs(before - $0) < 2 } } == true)
+      await shot("moved", window, folder)
+      await scroll(view, by: 400)
+      check("until the word is out of sight", popover(of: window) == nil)
+      looksActive(window)
+
+      await scroll(view, by: -1000)
+      await select(word, in: view)
+      check("Fix shows before the pane changes its width", popover(of: window) != nil)
+      let width = view.frame.width
+      await widenPane(of: view, by: 40)
+      check("a drag of the divider widens the pane", view.frame.width > width)
+      check("which closes Fix", popover(of: window) == nil)
+      check(
+        "and the lines fit it", view.textContainer.map { abs($0.size.width - view.bounds.width) < 1 } == true)
+    }
+
+    /// Drags the divider before the pane to the left.
+    private static func widenPane(of view: NSView, by points: CGFloat) async {
+      guard let window = view.window, let scroll = view.enclosingScrollView else { return }
+      let edge = scroll.convert(NSPoint(x: scroll.bounds.minX, y: scroll.bounds.midY), to: nil)
+      await mouse(in: window, at: edge, to: NSPoint(x: edge.x - points, y: edge.y))
+    }
+
+    private static func fixSeveralOrdinaryWords(
+      _ view: NSTextView, _ window: NSWindow, _ folder: URL, _ model: AppModel
+    ) async {
+      let store = model.vocabulary.store
+      await select("To nie", in: view, drag: true)
+      await clickFix(window)
+      await type("Tony", window)
+      check("several ordinary words show the checkbox", checkbox(in: window) != nil)
+      await shot("ordinary-words", window, folder)
+      if let popover = popover(of: window), let checkbox = checkbox(in: window) {
+        await mouse(in: popover, at: checkbox)
+      }
+      await shot("ordinary-words-off", window, folder)
+      await pressReturn(window)
+      let tony = store.words.first { $0.term == "Tony" }
+      check("Return with it off adds the word alone", tony?.soundsLike == [] && tony?.always == false)
+      let sentence = "To nie jest dobry pomysł."
+      check("the next dictation keeps the ordinary words", await dictate(sentence, model) == sentence)
+
+      await select("Vercel", in: view)
+      await clickFix(window)
+      await type("Versel", window)
+      await shot("in-vocabulary", window, folder)
+      await pressReturn(window)
+      check("a word of the vocabulary can't be a wrong spelling", popover(of: window) != nil)
+      check("and nothing is added", !store.words.contains { $0.term == "Versel" })
+      if let popover = popover(of: window) { await press(.escape, in: popover) }
+      looksActive(window)
     }
 
     private static func fixAnOrdinaryWord(
@@ -91,13 +189,11 @@
       await clickFix(window)
       await type("Cursor", window)
       await shot("ordinary", window, folder)
-      check("an ordinary word shows Always replace, off", toggle(in: window)?.state == .off)
+      check("an ordinary word shows the checkbox", checkbox(in: window) != nil)
       check("and the vocabulary has not changed", !store.words.contains { $0.term == "Cursor" })
-      if let toggle = toggle(in: window) { await click(toggle, at: toggle.bounds.center) }
-      await shot("always", window, folder)
       await pressReturn(window)
       let word = store.words.first { $0.term == "Cursor" }
-      check("Return saves the choice", word?.always == true && word?.soundsLike == ["kursor"])
+      check("Return saves it, on", word?.always == true && word?.soundsLike == ["kursor"])
       check("the next dictation has it", await dictate("Open kursor.", model) == "Open Cursor.")
     }
 
@@ -130,6 +226,9 @@
     // MARK: The transcript
 
     private static func open(_ row: Int, _ window: NSWindow) async -> NSTextView? {
+      // The same row again after the detail closed would be no change.
+      TranscriptsHarness.driver.selectRow = nil
+      await settle()
       TranscriptsHarness.driver.selectRow = row
       try? await Task.sleep(for: .seconds(1))
       let view = find(FixableTextView.self, in: window) { _ in true }
@@ -172,13 +271,14 @@
       return pasteboard.string(forType: .string)
     }
 
-    private static func scroll(_ view: NSTextView) {
+    private static func scroll(_ view: NSTextView, by points: Int32 = 60) async {
       guard
         let wheel = CGEvent(
-          scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: -60, wheel2: 0, wheel3: 0),
+          scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: -points, wheel2: 0, wheel3: 0),
         let event = NSEvent(cgEvent: wheel)
       else { return }
       view.enclosingScrollView?.scrollWheel(with: event)
+      await settle()
     }
 
     // MARK: The popover
@@ -191,8 +291,12 @@
       popover(of: window).flatMap { find(NSTextField.self, in: $0) { $0.isEditable } }
     }
 
-    private static func toggle(in window: NSWindow) -> NSSwitch? {
-      popover(of: window).flatMap { find(NSSwitch.self, in: $0) { _ in true } }
+    /// SwiftUI draws the checkbox without a view of its own, so this is the place below the field.
+    private static func checkbox(in window: NSWindow) -> NSPoint? {
+      guard let field = field(in: window), let popover = popover(of: window) else { return nil }
+      let place = field.convert(field.bounds, to: nil)
+      let hasRoom = place.minY > popover.frame.height - place.maxY + 10
+      return hasRoom ? NSPoint(x: place.minX + 8, y: place.minY - 16) : nil
     }
 
     private static func clickFix(_ window: NSWindow) async {

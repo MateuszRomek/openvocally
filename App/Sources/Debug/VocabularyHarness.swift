@@ -171,7 +171,7 @@
         await settle()
       }
       check("a click opens a word", open() == "Claude")
-      if let field = field("Wrong spelling", in: window) {
+      if let field = field("Add a wrong spelling", in: window) {
         await click(field, at: NSPoint(x: 20, y: field.bounds.midY))
         write("cloud", in: window)
         key(.enter, in: window.firstResponder)
@@ -218,6 +218,11 @@
       check("Down from the new word goes to the first word", open() == "Claude")
       page.openWord = page.store.words.first { $0.term == "GitHub" }?.id
       await shot("open", window, folder)
+      page.openWord = page.store.words.first { $0.term == "Supabase" }?.id
+      await shot("ordinary-words-page", window, folder)
+      check(
+        "a row does not claim several ordinary words",
+        page.store.words.first { $0.term == "Supabase" }.map(page.fixes) == [])
       page.openWord = nil
     }
 
@@ -297,7 +302,10 @@
       let isKey: @convention(block) (NSWindow) -> Bool = { window in
         MainActor.assumeIsolated { window === keyWindow }
       }
+      // A closed popover's window goes away with this, and asks `isKeyWindow` while it does.
+      let last = keyWindow
       keyWindow = window
+      withExtendedLifetime(last) {}
       class_replaceMethod(
         type(of: window), #selector(getter: NSWindow.isKeyWindow), imp_implementationWithBlock(isKey), "B@:")
       for name in [

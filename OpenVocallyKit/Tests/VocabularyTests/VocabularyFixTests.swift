@@ -9,7 +9,9 @@ import VocabularyCore
     "Wrzuć to na wersel, otwórz kursor i Klod's plan.\nPotem use state jest do poprawy."
 
   private func bench(_ entries: [Vocabulary.Entry] = []) async throws -> Bench {
-    let bench = Bench(misheard: ["wersel", "klod", "Klod", "vercel", "Versel", "versel"])
+    let bench = Bench(misheard: [
+      "wersel", "klod", "Klod", "vercel", "Versel", "versel", "wersela", "werselu",
+    ])
     try VocabularyFile(folder: bench.folder).save(Vocabulary(entries: entries))
     await bench.store.load()
     return bench
@@ -33,18 +35,33 @@ import VocabularyCore
     #expect(fix.map { (transcript as NSString).substring(with: $0.range) } == heard)
   }
 
+  private func fix(_ selected: String, in transcript: String, _ bench: Bench) -> VocabularyFix? {
+    VocabularyFix((transcript as NSString).range(of: selected), in: transcript, for: bench.store)
+  }
+
   @Test func teachesTheNextDictation() async throws {
     let bench = try await bench()
     defer { bench.remove() }
     let fix = try #require(fix("wersel", bench))
-    #expect(await fix.save() == nil)
     fix.right = " Vercel "
     await fix.check()
-    #expect(fix.ordinaryFor == nil)
+    #expect(!fix.isOrdinary)
     #expect(bench.store.words.isEmpty)
     #expect(await fix.save() == "Vercel")
     #expect(bench.store.words.map(\.entry) == [.init(term: "Vercel", soundsLike: ["wersel"])])
     #expect(try await bench.dictate("na wersel") == "na Vercel")
+  }
+
+  @Test(arguments: ["wersel", " wersel ", "", " ", "!"])
+  func savesNothingForAnUnchangedOrUnusableField(right: String) async throws {
+    let bench = try await bench()
+    defer { bench.remove() }
+    let fix = try #require(fix("wersel", bench))
+    #expect(fix.right == "wersel")
+    fix.right = right
+    #expect(fix.isUnchanged == (right != "!"))
+    #expect(await fix.save() == nil)
+    #expect(bench.store.words.isEmpty)
   }
 
   @Test func joinsAWordThatExists() async throws {
@@ -56,42 +73,71 @@ import VocabularyCore
     #expect(bench.store.words.map(\.entry) == [.init(term: "Vercel", soundsLike: ["versel", "wersel"])])
   }
 
-  @Test func addsTheWordAloneWhenItIsRightAlready() async throws {
-    let bench = try await bench()
-    defer { bench.remove() }
-    let fix = try #require(fix("kursor", bench))
-    fix.right = "kursor"
-    #expect(await fix.save() == "kursor")
-    #expect(bench.store.words.map(\.entry) == [.init(term: "kursor")])
-  }
-
-  @Test func offersToAlwaysReplaceAnOrdinaryWord() async throws {
+  @Test func showsTheChoiceForAnOrdinaryWordBeforeItSaves() async throws {
     let bench = try await bench()
     defer { bench.remove() }
     let fix = try #require(fix("kursor", bench))
     fix.right = "Cursor"
     #expect(await fix.save() == nil)
-    #expect(fix.ordinaryFor == "Cursor")
+    #expect(fix.isOrdinary)
+    #expect(fix.always)
     #expect(bench.store.words.isEmpty)
-    fix.always = true
     #expect(await fix.save() == "Cursor")
     #expect(
       bench.store.words.map(\.entry) == [.init(term: "Cursor", soundsLike: ["kursor"], always: true)])
     #expect(try await bench.dictate("otwórz kursor") == "otwórz Cursor")
   }
 
-  @Test func savesAnOrdinaryWordWithoutTheChoiceOnceItWasShown() async throws {
+  /// The page, Fix and a dictation agree on which words are ordinary.
+  @Test(arguments: [
+    ("kursor", "Cursor", "Otwórz kursor."), ("To nie", "Tony", "Mamy plan. To nie jest dobry pomysł."),
+  ])
+  func addsTheWordAloneWhenTheChoiceIsOff(heard: String, right: String, transcript: String) async throws {
     let bench = try await bench()
     defer { bench.remove() }
-    let fix = try #require(fix("kursor", bench))
-    fix.right = "Cur"
+    let fix = try #require(fix(heard, in: transcript, bench))
+    fix.right = right
     await fix.check()
-    fix.right = "Cursor"
-    #expect(await fix.save() == "Cursor")
-    #expect(bench.store.words.map(\.entry) == [.init(term: "Cursor", soundsLike: ["kursor"])])
+    #expect(fix.isOrdinary)
+    fix.always = false
+    #expect(await fix.save() == right)
+    #expect(bench.store.words.map(\.entry) == [.init(term: right)])
+
+    let id = try bench.id(right)
+    bench.store.addSpelling(heard, to: id)
+    #expect(await bench.store.ordinaryForms(of: try #require(bench.store.words.first)).contains(heard))
+    #expect(try await bench.dictate(transcript) == transcript)
+    bench.store.setAlways(true, for: id)
+    #expect(
+      try await bench.dictate(transcript) == transcript.replacingOccurrences(of: heard, with: right))
   }
 
-  @Test func offersNothingForAWordThatAlwaysReplaces() async throws {
+  @Test(arguments: [("wersela", "Vercela"), ("werselu", "Vercelu")])
+  func addsTheWordAloneWhenThatAlreadyKeepsTheEnding(heard: String, written: String) async throws {
+    let bench = try await bench([.init(term: "Mm", soundsLike: [heard])])
+    defer { bench.remove() }
+    let transcript = "Nie ma \(heard) dzisiaj."
+    let fix = try #require(fix(heard, in: transcript, bench))
+    fix.right = "Vercel"
+    #expect(await fix.save() == "Vercel")
+    #expect(bench.store.words.map(\.entry) == [.init(term: "Mm"), .init(term: "Vercel")])
+    #expect(try await bench.dictate(transcript) == "Nie ma \(written) dzisiaj.")
+  }
+
+  @Test func keepsTheEndingOfAnOrdinaryWordThatAlwaysChanges() async throws {
+    let bench = try await bench([.init(term: "Codex", soundsLike: ["kodeks"])])
+    defer { bench.remove() }
+    let transcript = "Napisz to w kodeksie."
+    let fix = try #require(fix("kodeksie", in: transcript, bench))
+    fix.right = "Codex"
+    await fix.check()
+    #expect(await fix.save() == "Codex")
+    #expect(
+      bench.store.words.map(\.entry) == [.init(term: "Codex", soundsLike: ["kodeks"], always: true)])
+    #expect(try await bench.dictate(transcript) == "Napisz to w Codexie.")
+  }
+
+  @Test func offersNothingForAWordThatAlwaysChanges() async throws {
     let bench = try await bench([.init(term: "Cursor", always: true)])
     defer { bench.remove() }
     let fix = try #require(fix("kursor", bench))
@@ -101,17 +147,34 @@ import VocabularyCore
       bench.store.words.map(\.entry) == [.init(term: "Cursor", soundsLike: ["kursor"], always: true)])
   }
 
-  @Test(arguments: [
-    Vocabulary.Entry(term: "Aa", soundsLike: ["Wersel"]), Vocabulary.Entry(term: "wersel"),
-  ])
-  func saysWhichWordHasTheSpellingAlready(other: Vocabulary.Entry) async throws {
-    let bench = try await bench([other])
+  /// In every alphabetical order of the two words.
+  @Test(arguments: [["Wersel", "x y z"], ["wer sel", "x y z"]], ["Aa", "Bb", "Yy", "Zz"])
+  func movesASpellingToTheLatestWord(spellings: [String], right: String) async throws {
+    let bench = try await bench([
+      .init(term: "Bb"), .init(term: "Mm", soundsLike: spellings), .init(term: "Yy"),
+    ])
     defer { bench.remove() }
     let fix = try #require(fix("wersel", bench))
-    fix.right = "Zz"
+    fix.right = right
+    #expect(await fix.save() == right)
+    #expect(fix.owner == nil)
+    #expect(bench.store.word(named: "Mm")?.soundsLike == ["x y z"])
+    #expect(bench.store.word(named: right)?.soundsLike == ["wersel"])
+    #expect(try await bench.dictate("na wersel") == "na \(right)")
+  }
+
+  @Test(arguments: ["Aa", "Bb", "Yy", "Zz"])
+  func saysWhenWhatWasHeardIsAnotherWord(right: String) async throws {
+    let entries = [Vocabulary.Entry(term: "Bb"), .init(term: "Wersel"), .init(term: "Yy")]
+    let bench = try await bench(entries)
+    defer { bench.remove() }
+    let fix = try #require(fix("wersel", bench))
+    #expect(fix.owner == nil)
+    fix.right = right
     #expect(await fix.save() == nil)
-    #expect(fix.owner == other.term)
-    #expect(bench.store.words.map(\.entry) == [other])
+    #expect(fix.owner == "Wersel")
+    #expect(!fix.isOrdinary)
+    #expect(bench.store.words.map(\.entry) == entries)
   }
 
   @Test func isNotThereWithoutAVocabularyThatCanChange() async throws {

@@ -169,42 +169,45 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   /// Tries again after a save failed.
   public func save() { apply() }
 
-  /// Adds `heard` as a wrong spelling of the word `right`, which may be new. A `heard` that is too short
-  /// to have an effect adds the word alone. Nil when `right` has nothing to find a term by.
-  @discardableResult func teach(_ heard: String, as right: String, always: Bool = false) -> Word.ID? {
+  /// Adds the word `right`, which may exist already, with `heard` as a wrong spelling. A `heard` that is
+  /// nil or too short to have an effect adds the word alone. Nil when `right` has nothing to find a term by.
+  @discardableResult func teach(_ heard: String?, as right: String, always: Bool = false) -> Word.ID? {
     guard let naming = add(right) else { return nil }
     let id =
       switch naming {
       case .done(let id), .taken(let id): id
       }
-    addSpelling(heard, to: id)
+    if let heard { addSpelling(heard, to: id) }
     if always { setAlways(true, for: id) }
     return id
   }
 
-  enum Lesson: Equatable {
-    /// Nothing stands in the way of `term`.
-    case works(term: String)
-    /// `heard` is an ordinary word, so only `always` replaces it.
-    case ordinary(term: String)
-    /// `heard` belongs to another word, so nothing would change.
-    case taken(by: String)
+  /// Takes the wrong spelling `heard` from every word that has it.
+  func forget(_ heard: String) {
+    for index in words.indices { words[index].entry = words[index].entry.removing(heard) }
+    apply()
   }
 
-  /// What `teach` would do. Changes nothing. Nil when `right` has nothing to find a term by.
+  /// What `heard` would do as a wrong spelling of `term`.
+  struct Lesson {
+    let term: String
+    /// Another word that `heard` is itself, so it can't be a wrong spelling.
+    let owner: String?
+    let effect: VocabularyStep.Effect
+  }
+
+  /// Changes nothing. Nil when `right` has nothing to find a term by.
   func lesson(_ heard: String, as right: String) async -> Lesson? {
     guard let right = Self.term(right) else { return nil }
-    var entries = words.map(\.entry)
+    // The latest correction wins, so `heard` leaves the word that has it.
+    var entries = words.map { $0.entry.removing(heard) }
     let position = words.firstIndex { $0.isNamed(right) } ?? entries.endIndex
     if position == entries.endIndex { entries.append(Vocabulary.Entry(term: right)) }
-    entries[position] = entries[position].adding(heard)
-    let owner = words.indices.first { $0 != position && words[$0].entry.isWritten(heard) }
-    let term = entries[position].term
-    switch await step.effect(on: heard, of: Vocabulary(entries: entries), at: position) {
-    case .written: return .works(term: term)
-    case .ordinary: return .ordinary(term: term)
-    case .none: return owner.map { .taken(by: words[$0].term) } ?? .works(term: term)
+    let owner = entries.indices.first {
+      $0 != position && VocabularyIndex.isSame(entries[$0].term, as: heard)
     }
+    let effect = await step.effect(of: heard, on: Vocabulary(entries: entries), at: position)
+    return Lesson(term: entries[position].term, owner: owner.map { entries[$0].term }, effect: effect)
   }
 
   func fixes() async -> [Word.ID: [String]] {
@@ -295,14 +298,20 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
 
 extension Vocabulary.Entry {
   /// Adds a spelling that is neither the term nor known yet.
-  fileprivate func adding(_ spelling: String) -> Vocabulary.Entry {
+  func adding(_ spelling: String) -> Vocabulary.Entry {
     guard !isWritten(spelling) else { return self }
     var entry = self
     entry.soundsLike.append(spelling)
     return entry
   }
 
-  fileprivate func isWritten(_ spelling: String) -> Bool {
+  fileprivate func removing(_ spelling: String) -> Vocabulary.Entry {
+    var entry = self
+    entry.soundsLike.removeAll { VocabularyIndex.isSame($0, as: spelling) }
+    return entry
+  }
+
+  private func isWritten(_ spelling: String) -> Bool {
     ([term] + soundsLike).contains { $0.lowercased() == spelling.lowercased() }
   }
 }

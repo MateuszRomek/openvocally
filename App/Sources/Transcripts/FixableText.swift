@@ -64,17 +64,24 @@
           ]))
     }
 
-    /// SwiftUI also asks about widths that the view never gets, so this leaves its own width alone.
+    /// Keeps the lines for the view, which mostly gets this width next.
     func height(in width: CGFloat) -> CGFloat {
       if let height = heights[width] { return height }
       guard let textContainer, let layoutManager else { return 0 }
-      let size = textContainer.size
-      defer { textContainer.size = size }
-      textContainer.size = NSSize(width: width, height: CGFloat.greatestFiniteMagnitude)
+      textContainer.size.width = width
       layoutManager.ensureLayout(for: textContainer)
       let height = ceil(layoutManager.usedRect(for: textContainer).height)
       heights[width] = height
+      needsLayout = true
       return height
+    }
+
+    /// SwiftUI also asks about widths that the view never gets.
+    override func layout() {
+      super.layout()
+      if let textContainer, textContainer.size.width != bounds.width {
+        textContainer.size.width = bounds.width
+      }
     }
 
     /// As VoiceOver reads a `Text`, not "text entry area".
@@ -133,12 +140,29 @@
       fixing.edit(fix, at: place(of: fix), in: self)
     }
 
-    override func cancelOperation(_ sender: Any?) {
-      if fixing.isShown {
+    /// Not `cancelOperation`, which no superclass has: Escape without a popover must go on to the window.
+    override func doCommand(by selector: Selector) {
+      if selector == #selector(NSResponder.cancelOperation(_:)), fixing.isShown {
         fixing.close()
       } else {
-        super.cancelOperation(sender)
+        super.doCommand(by: selector)
       }
+    }
+
+    /// The words are now in another place, or out of sight.
+    private func textMoved() {
+      guard let fix = fixing.typedFix else {
+        fixing.close()
+        return
+      }
+      let place = place(of: fix)
+      if visibleRect.contains(place) { fixing.move(to: place) } else { fixing.close() }
+    }
+
+    override func setFrameSize(_ size: NSSize) {
+      let width = frame.width
+      super.setFrameSize(size)
+      if frame.width != width { textMoved() }
     }
 
     override func resignFirstResponder() -> Bool {
@@ -156,7 +180,7 @@
       scrolling = NotificationCenter.default.addObserver(
         forName: NSView.boundsDidChangeNotification, object: clip, queue: .main
       ) { [weak self] _ in
-        MainActor.assumeIsolated { self?.fixing.closeOffer() }
+        MainActor.assumeIsolated { self?.textMoved() }
       }
     }
   }

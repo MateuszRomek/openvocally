@@ -7,9 +7,10 @@ import VocabularyCore
   public let heard: String
   /// Where the whole words stand in the transcript. The selection may be a part of them.
   public let range: NSRange
-  public var right = ""
-  /// Counts only while `ordinaryFor` is set.
-  public var always = false
+  /// What the words should be. Starts as `heard`.
+  public var right: String
+  /// Counts only while `isOrdinary`. On at first, because the person has just asked for the change.
+  public var always = true
   private var lesson: VocabularyStore.Lesson?
   private let store: VocabularyStore
 
@@ -19,38 +20,40 @@ import VocabularyCore
       let words = VocabularyIndex.spokenForm(in: transcript, touching: selection)
     else { return nil }
     heard = String(transcript[words])
+    right = heard
     range = NSRange(words, in: transcript)
     self.store = store
   }
 
-  /// The word that an ordinary `heard` becomes only with `always`.
-  public var ordinaryFor: String? {
-    if case .ordinary(let term) = lesson { term } else { nil }
+  /// There is nothing to save.
+  public var isUnchanged: Bool {
+    let right = right.trimmingCharacters(in: .whitespacesAndNewlines)
+    return right.isEmpty || right == heard
   }
 
-  /// The other word that `heard` belongs to already.
-  public var owner: String? {
-    if case .taken(let term) = lesson { term } else { nil }
-  }
+  /// `heard` is ordinary words, so only `always` changes them.
+  public var isOrdinary: Bool { lesson.map { $0.owner == nil && $0.effect.isOrdinary } ?? false }
+
+  /// The other word that `heard` is itself.
+  public var owner: String? { lesson?.owner }
 
   public func check() async {
-    let lesson = await store.lesson(heard, as: right)
+    let lesson = isUnchanged ? nil : await store.lesson(heard, as: right)
     if !Task.isCancelled { self.lesson = lesson }
   }
 
-  /// Returns the word. Nil when nothing was saved: nothing usable is typed, `heard` belongs to another
-  /// word, or it turned out to be ordinary only now, so the person has not seen the choice yet.
+  /// Returns the word. Nil when nothing was saved: nothing usable is typed, `heard` is another word, or it
+  /// turned out to be ordinary only now, so the person has not seen the choice yet.
   public func save() async -> String? {
-    let wasOffered = ordinaryFor != nil
+    let wasOffered = isOrdinary
     await check()
-    switch lesson {
-    case .works(let term): return teach(term)
-    case .ordinary(let term) where wasOffered: return teach(term, always: always)
-    case .ordinary, .taken, nil: return nil
+    guard let lesson, lesson.owner == nil, !isOrdinary || wasOffered else { return nil }
+    guard !isOrdinary || always else {
+      store.add(lesson.term)
+      return lesson.term
     }
-  }
-
-  private func teach(_ term: String, always: Bool = false) -> String? {
-    store.teach(heard, as: term, always: always) == nil ? nil : term
+    store.forget(heard)
+    store.teach(lesson.effect.hasEnding ? nil : heard, as: lesson.term, always: isOrdinary)
+    return lesson.term
   }
 }

@@ -9,12 +9,16 @@
   @MainActor final class FixPopover: NSObject, NSPopoverDelegate {
     /// A new one each time, because one that is closing can't show again.
     private var popover: NSPopover?
-    private var isEditing = false
+    /// Set while the field shows.
+    private var editedFix: VocabularyFix?
 
     var isShown: Bool { popover != nil }
 
+    /// What the field is for, once something is typed in it.
+    var typedFix: VocabularyFix? { isShown && editedFix?.isUnchanged == false ? editedFix : nil }
+
     func offer(_ fix: VocabularyFix, at place: NSRect, in view: NSView) {
-      isEditing = false
+      editedFix = nil
       show(
         Button("Fix") { [weak self, weak view] in
           if let view { self?.edit(fix, at: place, in: view) }
@@ -28,19 +32,22 @@
     }
 
     func edit(_ fix: VocabularyFix, at place: NSRect, in view: NSView) {
-      isEditing = true
+      editedFix = fix
       show(FixForm(fix: fix, close: { [weak self] in self?.close() }), at: place, in: view)
       popover?.contentViewController?.view.window?.makeKey()
     }
 
     func close() {
+      popover?.animates = false
       popover?.close()
       popover = nil
     }
 
     func closeOffer() {
-      if !isEditing { close() }
+      if editedFix == nil { close() }
     }
+
+    func move(to place: NSRect) { popover?.positioningRect = place }
 
     func popoverWillClose(_ notification: Notification) {
       if notification.object as? NSPopover === popover { popover = nil }
@@ -54,7 +61,7 @@
       self.popover = popover
       popover.delegate = self
       // The text closes the button itself. A click elsewhere closes the field.
-      popover.behavior = isEditing ? .transient : .applicationDefined
+      popover.behavior = editedFix == nil ? .applicationDefined : .transient
       popover.contentViewController = host
       if shown == nil {
         // Below, so it leaves the header above the text free. It goes above when there is no room.
@@ -74,25 +81,28 @@
 
     var body: some View {
       VStack(alignment: .leading, spacing: Space.s.points) {
-        Text("“\(fix.heard)” should be").foregroundStyle(.secondary).lineLimit(1)
-        TextField("Right spelling", text: $fix.right, prompt: Text("Right spelling"))
+        TextField("Right spelling of \(fix.heard)", text: $fix.right)
           .labelsHidden()
           .textFieldStyle(.roundedBorder)
           .focused($isFocused)
           .addsOnReturn(action: save)
         if let owner = fix.owner {
-          Label {
-            Text("“\(fix.heard)” already belongs to “\(owner)” in Vocabulary.")
-              .textStyle(.callout)
-              .foregroundStyle(.secondary)
-          } icon: {
-            StatusIcon(.attention)
-          }
+          Text("“\(owner)” is already in Vocabulary.")
+            .textStyle(.callout)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .truncationMode(.middle)
         }
-        if let term = fix.ordinaryFor {
-          AlwaysReplace(term: term, ordinary: [fix.heard], isOn: $fix.always).padding(.top, .xs)
+        if fix.isOrdinary {
+          // Not a switch: nothing happens until Return.
+          Toggle(isOn: $fix.always) {
+            Text("Always change “\(fix.heard)”").lineLimit(1).truncationMode(.middle)
+          }
+          .toggleStyle(.checkbox)
+          .transition(.opacity)
         }
       }
+      .motion(.windowReveal, value: fix.isOrdinary)
       .padding(.m)
       .frame(width: Self.width)
       .onAppear { isFocused = true }
@@ -101,6 +111,10 @@
     }
 
     private func save() {
+      guard !fix.isUnchanged else {
+        close()
+        return
+      }
       Task {
         guard let term = await fix.save() else { return }
         close()

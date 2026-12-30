@@ -6,7 +6,7 @@ if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
 Usage: scripts/vocabulary/page-shots.sh [--fix] [output folder]
 
 Holds the Debug app lock, builds the Debug app and walks the Vocabulary page through its states:
-empty, twelve words, an ordinary wrong spelling, a word that always replaces, a word open, search,
+empty, twelve words, an ordinary wrong spelling, a word that always changes, a word open, search,
 after a relaunch, with a file that cannot be read or renamed, with 500 words, and with a file that
 cannot be written. Then it fixes misheard words in the detail of a transcript: Fix at a selected
 word, the field, an ordinary word, a long selection, the menu, and what closes the popover.
