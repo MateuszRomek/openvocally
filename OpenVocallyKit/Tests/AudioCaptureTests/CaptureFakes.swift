@@ -64,11 +64,13 @@ actor FakeRecorder: CaptureRecorder {
   private var watchers: [(call: String, waiter: CheckedContinuation<Void, Never>)] = []
   private let startGate: Gate?
   private let finishGate: Gate?
+  private let closeGate: Gate?
   private let restartFails: Bool
 
-  init(start: Gate? = nil, finish: Gate? = nil, restartFails: Bool = false) {
+  init(start: Gate? = nil, finish: Gate? = nil, close: Gate? = nil, restartFails: Bool = false) {
     startGate = start
     finishGate = finish
+    closeGate = close
     self.restartFails = restartFails
   }
 
@@ -119,6 +121,7 @@ actor FakeRecorder: CaptureRecorder {
   func stopMic(discardingRecording: Bool) async {
     await enter("stopMic")
     defer { leave() }
+    await closeGate?.pass()
     if discardingRecording { isRecording = false }
     guard !isRecording else { return }
     isRunning = false
