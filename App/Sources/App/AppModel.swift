@@ -60,6 +60,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
   @ObservationIgnored private var pipelineRun: Task<Void, Never>?
   @ObservationIgnored private var systemWatch: Task<Void, Never>?
   @ObservationIgnored private var grantWatch: Task<Void, Never>?
+  @ObservationIgnored private var recordingRetention: Task<Void, Never>?
   @ObservationIgnored private var shutdown: Task<Void, Never>?
 
   @ObservationIgnored private let transcription: TranscriptionRuntime
@@ -164,6 +165,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     #endif
     let archive = RecordingArchive(root: AppData.directory.appending(path: "recordings"))
     async let archiveReady: Void = archive.prepare()
+    recordingRetention = Task { await archive.pruneDaily() }
     async let processor = textProcessor()
     await history.open()
     // Starts before the hotkeys, which wait for Accessibility, so a Screen Recording grant
@@ -295,6 +297,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     systemWatch?.cancel()
     pipelineRun?.cancel()
     grantWatch?.cancel()
+    recordingRetention?.cancel()
     captureFeature.stop()
     if let pipelineRun { _ = await withDeadline(.seconds(1.5)) { await pipelineRun.value } }
     await input.capture.cancel()
