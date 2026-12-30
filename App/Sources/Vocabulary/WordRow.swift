@@ -41,7 +41,10 @@ struct WordRow: View {
 
   private var isActive: Bool { isHovered || focus?.word == word.id }
 
-  private var hasArrow: Bool { isActive || !word.soundsLike.isEmpty }
+  /// Shows where a wrong spelling goes, also in the row of a new word.
+  private var showsAdd: Bool { isActive || page.lastAdded == word.id }
+
+  private var hasArrow: Bool { showsAdd || !word.soundsLike.isEmpty }
 
   private var refusal: VocabularyStore.Refusal? {
     page.refused.flatMap { $0.word == word.id ? $0.refusal : nil }
@@ -56,7 +59,7 @@ struct WordRow: View {
     let place = VocabularyPage.Edit(word: word.id, side: side)
     let isEditing = page.edit == place
     return SideText(
-      text: side == .term ? word.term : spellings, isTerm: side == .term, showsAdd: isActive,
+      text: side == .term ? word.term : spellings, isTerm: side == .term, showsAdd: showsAdd,
       isFocused: focus == .side(place)
     )
     .contentShape(.rect)
@@ -100,7 +103,7 @@ struct WordRow: View {
       if let previous = page.word(after: word.id, by: -1) {
         go(to: previous, side)
       } else {
-        focus = .new(side)
+        focus = .new
       }
     case .down: if let next = page.word(after: word.id) { go(to: next, side) }
     case .left: go(to: word.id, .spellings)
@@ -193,7 +196,7 @@ private struct SideField: View {
 }
 
 /// Says beside a field why a wrong spelling was not taken.
-struct RefusalNote: View {
+private struct RefusalNote: View {
   let refusal: VocabularyStore.Refusal
 
   var body: some View {
@@ -214,13 +217,14 @@ extension VocabularyStore.Refusal {
     switch self {
     case .tooShort(let spelling): "“\(spelling)” needs 3 letters."
     case .tooLong: "Use up to 4 words."
+    case .hasSymbols: "Use words without symbols."
     case .isWord(let term): "“\(term)” is already in Vocabulary."
     }
   }
 }
 
 /// The wrong spellings, an arrow and the word, at the same places in every row.
-struct ArrowColumns: Layout {
+private struct ArrowColumns: Layout {
   private static let share = 0.4
 
   static var arrow: some View {

@@ -4,8 +4,8 @@ import SwiftUI
 import Vocabulary
 
 enum VocabularyFocus: Hashable {
-  /// A field for a new word.
-  case new(VocabularyPage.Side)
+  /// The field for a new word.
+  case new
   /// One side of a row.
   case side(VocabularyPage.Edit)
   /// The field of the side that is being edited.
@@ -22,7 +22,7 @@ enum VocabularyFocus: Hashable {
   }
 }
 
-/// Fields for a new word, and the words: what is heard on the left, what it becomes on the right.
+/// A field for a new word, and the words: what is heard on the left, what it becomes on the right.
 struct VocabularyView: View {
   @Bindable var page: VocabularyPage
   @State private var added: VocabularyStore.Word.ID?
@@ -66,10 +66,27 @@ struct VocabularyView: View {
         }
         .onChange(of: added) { _, id in withAnimation(unfold) { proxy.scrollTo(id) } }
       }
-      .toolbar {
-        ToolbarItem(placement: .primaryAction) { SearchField(text: $page.query, prompt: "Find a word") }
-      }
+      .toolbar { search }
     }
+  }
+
+  /// The toolbar's own glass is as high as the sidebar button, too high beside the title, so the field
+  /// brings glass of its own height.
+  @ToolbarContentBuilder private var search: some ToolbarContent {
+    if #available(macOS 26, *) {
+      ToolbarItem(placement: .primaryAction) {
+        searchField
+          .surface(.control, in: .capsule)
+          .padding(.trailing, .xs)
+      }
+      .sharedBackgroundVisibility(.hidden)
+    } else {
+      ToolbarItem(placement: .primaryAction) { searchField }
+    }
+  }
+
+  private var searchField: some View {
+    SearchField(text: $page.query, prompt: "Find a word").controlSize(.large)
   }
 
   /// Below the list, so it is in view wherever the change was made.
@@ -92,16 +109,12 @@ struct VocabularyView: View {
       Text("Names and terms OpenVocally should spell your way.")
         .foregroundStyle(.secondary)
         .padding(.horizontal, Self.rowInset)
-      ArrowColumns {
-        newField(.spellings, "Wrong spelling", $page.newSpellings)
-        ArrowColumns.arrow
-        HStack(spacing: Space.s.points) {
-          newField(.term, "Your word", $page.newTerm)
-          note
-          ReturnButton(action: add)
-        }
-        .motion(.windowReveal, value: page.note)
+      HStack(spacing: Space.s.points) {
+        newWord
+        if case .exists = page.note { existsNote }
+        ReturnButton(action: add)
       }
+      .motion(.windowReveal, value: page.note)
       .disabled(store.state != .ready)
       .padding(.horizontal, Self.rowInset)
       .background {
@@ -110,7 +123,7 @@ struct VocabularyView: View {
           .strokeBorder(.token(.separator))
       }
       .overlay {
-        if case .new = focus {
+        if focus == .new {
           Radius.small.shape
             .stroke(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3)  // allowed: focus ring
             .allowsHitTesting(false)
@@ -126,41 +139,35 @@ struct VocabularyView: View {
     }
   }
 
-  private func newField(
-    _ side: VocabularyPage.Side, _ title: String, _ text: Binding<String>
-  ) -> some View {
-    TextField(title, text: text, prompt: Text(title))
+  private var newWord: some View {
+    TextField("Your word", text: $page.newTerm, prompt: Text("Add a word, such as Supabase"))
       .labelsHidden()
       .textFieldStyle(.plain)
-      .focused($focus, equals: .new(side))
+      // A note beside it can leave the prompt too little room.
+      .truncationMode(.tail)
+      .focused($focus, equals: .new)
       .onSubmit(add)
       .onKeyPress(.downArrow) {
         guard let first = page.word(after: nil) else { return .ignored }
-        focus = .side(.init(word: first, side: side))
+        focus = .side(.init(word: first, side: .term))
         return .handled
       }
-      .onChange(of: text.wrappedValue) { _, typed in if !typed.isEmpty { page.clearNotes() } }
       // Taller than a system text field, because adding a word is what the page is for.
       .padding(.vertical, Self.rowInset)
       .contentShape(.rect)
-      .onTapGesture { focus = .new(side) }
+      .onTapGesture { focus = .new }
   }
 
   /// A new word needs no note, because its row shows.
-  @ViewBuilder private var note: some View {
-    switch page.note {
-    case .refused(let refusal): RefusalNote(refusal: refusal)
-    case .exists:
-      Text(page.note?.text ?? "")
-        .textStyle(.callout)
-        .foregroundStyle(.secondary)
-        .lineLimit(1)
-        .truncationMode(.middle)
-        .layoutPriority(1)
-        .allowsHitTesting(false)
-        .transition(.opacity)
-    case .added, nil: EmptyView()
-    }
+  private var existsNote: some View {
+    Text(page.note?.text ?? "")
+      .textStyle(.callout)
+      .foregroundStyle(.secondary)
+      .lineLimit(1)
+      .truncationMode(.middle)
+      .layoutPriority(1)
+      .allowsHitTesting(false)
+      .transition(.opacity)
   }
 
   @ViewBuilder private var words: some View {
@@ -182,14 +189,11 @@ struct VocabularyView: View {
     }
   }
 
-  /// Adds the word when one is typed. The keyboard is then where the next one starts.
+  /// Adds the word when one is typed. The keyboard stays for the next one.
   private func add() {
-    guard page.newTerm.contains(where: { !$0.isWhitespace }) else {
-      focus = .new(.term)
-      return
-    }
+    focus = .new
+    guard page.newTerm.contains(where: { !$0.isWhitespace }) else { return }
     withAnimation(unfold) { added = page.add() }
-    focus = .new(.spellings)
     if let note = page.note { AccessibilityNotification.Announcement(note.text).post() }
   }
 
@@ -198,7 +202,10 @@ struct VocabularyView: View {
     let next = page.word(after: id) ?? page.word(after: id, by: -1)
     let hadFocus = focus?.word == id
     guard let word = withAnimation(unfold, { page.delete(id) }) else { return }
-    if hadFocus { focus = next.map { .side(.init(word: $0, side: .term)) } ?? .new(.spellings) }
+    // A rename in progress can have merged it into the next word, which is then the deleted one.
+    if hadFocus {
+      focus = (next == word.id ? nil : next).map { .side(.init(word: $0, side: .term)) } ?? .new
+    }
     undoManager?.registerUndo(withTarget: store) { $0.restore(word) }
     undoManager?.setActionName("Delete “\(word.term)”")
   }

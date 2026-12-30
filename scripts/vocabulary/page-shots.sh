@@ -3,14 +3,15 @@ set -euo pipefail
 
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
   cat <<'HELP'
-Usage: scripts/vocabulary/page-shots.sh [--fix] [output folder]
+Usage: scripts/vocabulary/page-shots.sh [--fix] [--appearance light|dark] [output folder]
 
 Holds the Debug app lock, builds the Debug app and walks the Vocabulary page through its states:
 empty, a word being added, twelve words, each side of a row being edited, a wrong spelling that is
 too short, the pointer on a row, search, after a relaunch, with a file that cannot be read or renamed,
 with 500 words, with a file that cannot be written, and in the narrowest window. Then it fixes misheard words in the detail of a transcript: Fix at a selected
 word, the field, an ordinary word, a long selection, the menu, and what closes the popover.
---fix does only that. Captures only its windows, in light and dark, to .build/vocabulary-page,
+--fix does only that. Captures only its windows, in light and dark or in the one of --appearance, to
+.build/vocabulary-page,
 copies the fixed words there as fixed-vocabulary.json, and prints what each click and key did. The
 app makes those events for its own windows, never takes focus, and keeps its words and transcripts
 in a scratch folder.
@@ -24,10 +25,26 @@ if [[ "${DEBUG_APP_LOCK_HELD:-}" != 1 ]]; then
   exec scripts/with-debug-app.sh scripts/vocabulary/page-shots.sh "$@"
 fi
 only=
-if [[ "${1:-}" == "--fix" ]]; then
-  only=fix
+appearance=()
+while [[ "${1:-}" == --* ]]; do
+  case "$1" in
+    --fix) only=fix ;;
+    --appearance)
+      [[ "${2:-}" == light || "${2:-}" == dark ]] || {
+        echo "page-shots: --appearance takes light or dark." >&2
+        exit 2
+      }
+      # The theme too, so the window opens in it.
+      appearance=(-vocabularyAppearance "$2" -appTheme "$2")
+      shift
+      ;;
+    *)
+      echo "page-shots: unknown option $1" >&2
+      exit 2
+      ;;
+  esac
   shift
-fi
+done
 out="${1:-$PWD/.build/vocabulary-page}"
 mkdir -p "$out"
 executable="$PWD/.build/DerivedData/Build/Products/Debug/OpenVocally Dev.app/Contents/MacOS/OpenVocally"
@@ -56,7 +73,7 @@ walk() {
   rm -rf "$run"
   mkdir -p "$run"
   RUN_DEBUG_BACKGROUND=1 scripts/run-debug.sh -vocabularyHarness "$run" -dataFolder "$data" \
-    -windowBackground solid -ApplePersistenceIgnoreState YES "$@"
+    -windowBackground solid -ApplePersistenceIgnoreState YES ${appearance[@]+"${appearance[@]}"} "$@"
   for _ in $(seq 1 1200); do
     if [[ -f "$run/state.txt" ]]; then
       read -r name windows <"$run/state.txt"

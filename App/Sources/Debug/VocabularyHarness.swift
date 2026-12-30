@@ -104,6 +104,7 @@
           view as? NSSearchField ?? view.subviews.lazy.compactMap { field(below: $0) }.first
         }
       }
+      _ = await wait(for: { field(below: window.contentView?.superview) != nil })
       guard let search = field(below: window.contentView?.superview) else {
         checks.append("FAIL no search field")
         return
@@ -114,6 +115,7 @@
       await settle()
       check("typing in the search finds a word", page.words.map(\.term) == ["Vercel"])
       check("the search is 180 to 200 points wide", (180...200).contains(place.width))
+      check("and lower than the toolbar's own glass", place.height <= 30)
       check("and does not move with the keyboard in it", search.convert(search.bounds, to: nil) == place)
       await shot("search", window, folder)
       (window.firstResponder as? NSTextView)?.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
@@ -136,7 +138,7 @@
         checks.append("\(page.store.words.count) words open in \(Int(time)) ms")
         await settle()
       }
-      if let field = field("Your word", in: window),
+      if let field = newWordField(window),
         let list = find(
           NSScrollView.self, in: window, where: { $0.documentView.map { $0.bounds.height > 1000 } ?? false })
       {
@@ -146,7 +148,7 @@
         key(.enter, in: window.firstResponder)
         await settle()
         check("a new word scrolls into view", abs(list.documentVisibleRect.minY - top) > 1000)
-        check("and the first field has the keyboard", isTyping(in: "Wrong spelling", window))
+        check("and its field has the keyboard", newWordField(window)?.currentEditor() != nil)
         await shot("added", window, folder)
       } else {
         checks.append("FAIL no long list")
@@ -259,7 +261,7 @@
       await settle()
       check("Undo brings it back with its wrong spelling", word("Cursor")?.soundsLike == ["cursor"])
 
-      if let field = field("Your word", in: window) {
+      if let field = newWordField(window) {
         await click(field, at: NSPoint(x: 20, y: field.bounds.midY))
       }
       await press(.down)
@@ -267,6 +269,18 @@
       check("Down from the new word goes to the first word", typing(in: window)?.string == "Claude")
       await press(.escape)
       await hover("Kubernetes", page, window, folder)
+
+      guard await click("Kubernetes", .term, page, window), let content = window.contentView,
+        let editor = typing(in: window)
+      else { return }
+      editor.selectAll(nil)
+      write("K8s", in: window)
+      let row = editor.convert(NSPoint(x: 0, y: editor.bounds.midY), to: nil)
+      await mouse(in: window, at: NSPoint(x: content.bounds.maxX - 40, y: row.y))
+      check("Delete during an edit deletes the word", word("K8s") == nil && word("Kubernetes") == nil)
+      window.undoManager?.undo()
+      await settle()
+      check("and Undo brings back what was typed", word("K8s") != nil)
     }
 
     // MARK: Rows
@@ -335,46 +349,31 @@
 
     private static func typing(in window: NSWindow) -> NSTextView? { window.firstResponder as? NSTextView }
 
-    private static func isTyping(in placeholder: String, _ window: NSWindow) -> Bool {
-      field(placeholder, in: window)?.currentEditor() != nil
-    }
-
-    private static func field(_ placeholder: String, in window: NSWindow) -> NSTextField? {
-      find(NSTextField.self, in: window) { $0.placeholderString == placeholder }
+    private static func newWordField(_ window: NSWindow) -> NSTextField? {
+      find(NSTextField.self, in: window) { $0.placeholderString == "Add a word, such as Supabase" }
     }
 
     private static func addAsAPerson(_ page: VocabularyPage, _ window: NSWindow, _ folder: URL) async {
-      guard let field = field("Wrong spelling", in: window) else {
+      guard let field = newWordField(window) else {
         checks.append("FAIL no field for a new word")
         return
       }
       await click(field, at: NSPoint(x: 20, y: field.bounds.midY))
       await settle()
-      write("wersel", in: window)
-      await press(.enter, in: window)
-      check("Return without a word goes to its field", isTyping(in: "Your word", window))
       write("Vercel", in: window)
       await shot("adding", window, folder)
       await press(.enter, in: window)
+      check("Return adds the word", page.store.words.map(\.term) == ["Vercel"])
       check(
-        "Return adds the word with its wrong spelling",
-        page.store.words.map(\.term) == ["Vercel"] && page.store.words.first?.soundsLike == ["wersel"])
-      check("and the first field has the keyboard again", isTyping(in: "Wrong spelling", window))
-      write("ej", in: window)
-      await press(.enter, in: window)
-      write("AI", in: window)
-      await settle()
-      await press(.enter, in: window)
-      check("a wrong spelling that is too short adds nothing", page.store.words.count == 1)
-      await shot("adding-too-short", window, folder)
-      page.newSpellings = ""
-      page.newTerm = "vercel"
-      await settle()
+        "and the field is empty and has the keyboard", await wait(for: { typing(in: window)?.string == "" }))
+      await shot("added-first", window, folder)
+      write("vercel", in: window)
       await press(.enter, in: window)
       check("a word that exists is not added again", page.store.words.count == 1)
       await shot("adding-exists", window, folder)
       for word in words { page.store.teach(word.soundsLike, as: word.term) }
       await page.store.finish()
+      page.clearNotes()
       await shot("words", window, folder)
     }
 
@@ -386,9 +385,11 @@
 
     // MARK: Captures
 
-    /// Names the state in `state.txt` and waits until the script has captured it in light and dark.
+    /// Names the state in `state.txt` and waits until the script has captured it in light and dark, or in
+    /// the one appearance of `-vocabularyAppearance`.
     static func shot(_ name: String, _ window: NSWindow, _ folder: URL) async {
-      for appearance in ["light", "dark"] {
+      let only = UserDefaults.standard.string(forKey: "vocabularyAppearance")
+      for appearance in only.map({ [$0] }) ?? ["light", "dark"] {
         NSApplication.shared.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
         await settle()
         let request = folder.appending(path: "state.txt")
@@ -423,6 +424,12 @@
         type(of: NSApplication.shared), #selector(getter: NSApplication.isActive),
         imp_implementationWithBlock(yes), "B@:")
       if window.canBecomeMain { window.becomeKey() }
+    }
+
+    /// A busy Mac can need longer than `settle()`.
+    static func wait(for condition: () -> Bool) async -> Bool {
+      for _ in 0..<10 where !condition() { await settle() }
+      return condition()
     }
 
     static func settle() async { try? await Task.sleep(for: .milliseconds(500)) }
