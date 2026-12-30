@@ -91,14 +91,13 @@ actor FakeRecorder: CaptureRecorder {
     guard device != nil else { throw .noInputDevice }
   }
 
-  func start(pressedAt press: HostTime, device: InputDevice?) async throws(CaptureError) -> MicStart {
+  func start(pressedAt press: HostTime, device: InputDevice?) async throws(CaptureError) -> HostTime {
     await enter("start")
     defer { leave() }
     await startGate?.pass()
-    let cold = !isRunning
     isRunning = true
     isRecording = true
-    return MicStart(runningAt: press, cold: cold)
+    return press
   }
 
   func restart() async throws(CaptureError) {

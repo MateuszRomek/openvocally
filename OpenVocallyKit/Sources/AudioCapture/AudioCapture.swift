@@ -16,7 +16,6 @@ public enum CaptureError: Error, Equatable, Sendable {
 }
 
 public struct CaptureStart: Sendable {
-  public let wasWarm: Bool
   public let micRunningAt: HostTime
 }
 
@@ -30,9 +29,9 @@ public final class AudioCapture: Sendable {
   /// newest list is buffered.
   public let microphones: AsyncStream<MicrophoneList>
 
-  /// The mic closes at stop by default, so the privacy indicator goes off with the recording;
-  /// a cold start costs about 45 ms to the first sample on the built-in mic.
-  public init(warmDuration: Duration = .zero, watchdog: Duration = .seconds(5)) {
+  /// The mic closes at stop, so the privacy indicator goes off with the recording; opening it
+  /// again costs about 45 ms to the first sample on the built-in mic.
+  public init(watchdog: Duration = .seconds(5)) {
     // Handlers recompute from the current device list, so a burst collapses to one event.
     let (devices, devicesContinuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
     let (configurations, configurationsContinuation) = AsyncStream<ObjectIdentifier>.makeStream()
@@ -43,7 +42,7 @@ public final class AudioCapture: Sendable {
       bufferingPolicy: .bufferingNewest(1))
     self.microphones = microphones
     let controller = CaptureController(
-      warmDuration: warmDuration, watchdog: watchdog, levels: levelsContinuation,
+      watchdog: watchdog, levels: levelsContinuation,
       onSourceStopped: { configurationsContinuation.yield($0) })
     self.controller = controller
     DeviceMonitor.start(devicesContinuation)

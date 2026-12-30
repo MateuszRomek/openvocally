@@ -10,7 +10,7 @@ struct CaptureControllerTests {
 
   func controller(_ fake: FakeHardware, watchdog: Duration = .seconds(30)) -> CaptureController {
     CaptureController(
-      warmDuration: .zero, watchdog: watchdog, hardware: fake.hardware,
+      watchdog: watchdog, hardware: fake.hardware,
       levels: AsyncStream<AudioLevels>.makeStream().continuation, onSourceStopped: { _ in })
   }
 

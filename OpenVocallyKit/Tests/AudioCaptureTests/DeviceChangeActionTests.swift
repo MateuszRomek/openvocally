@@ -64,7 +64,7 @@ struct DeviceChangeActionTests {
     #expect(action == .reselect)
   }
 
-  @Test func `an unrelated change while idle keeps the warm mic`() {
+  @Test func `an unrelated change while idle does nothing`() {
     let action = DeviceChangeAction.decide(
       recording: false, active: builtIn, selected: builtIn, devices: [builtIn, usb])
     #expect(action == .none)

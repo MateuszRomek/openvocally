@@ -88,11 +88,6 @@ final class FrameSink: Sendable {
   }
 }
 
-struct MicStart: Sendable {
-  let runningAt: HostTime
-  let cold: Bool
-}
-
 /// Owns one recording at a time and the capture session that fills it. Runs on its own
 /// serial queue because session calls block; they must not hold a cooperative-pool thread or the
 /// main actor.
@@ -136,16 +131,16 @@ actor Recorder {
     spare = RawFrames(press: HostTime(ticks: 0), sampleRate: source.sampleRate)
   }
 
-  func start(pressedAt press: HostTime, device: InputDevice?) throws(CaptureError) -> MicStart {
+  func start(pressedAt press: HostTime, device: InputDevice?) throws(CaptureError) -> HostTime {
     try prepare(device: device)
     guard let source else { throw .captureFailed }
-    let cold = !source.isRunning
     var frames =
       spare.take().flatMap { $0.sampleRate == source.sampleRate ? $0 : nil }
       ?? RawFrames(press: press, sampleRate: source.sampleRate)
     frames.reset(press: press)
     sink.begin(consume frames)
-    if cold {
+    // A press right after a release can find the mic still open.
+    if !source.isRunning {
       do {
         try source.start()
       } catch {
@@ -153,7 +148,7 @@ actor Recorder {
         throw error
       }
     }
-    return MicStart(runningAt: HostTime.now(), cold: cold)
+    return HostTime.now()
   }
 
   /// Restarts a recording source that the system stopped, keeping the same sink. Fails when the
