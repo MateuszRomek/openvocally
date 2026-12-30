@@ -106,6 +106,8 @@ public actor VocabularyStep {
       return Vocabulary(entries: entries)
     }
     let known = vocabulary.entries[position]
+    let plain = known.removing(heard)
+    if await isInflected(plain, in: using(plain)) { return Effect(ordinaryForm: nil, hasEnding: true) }
     let taught = known.adding(heard)
     let usual = await written(with: using(taught))
     var ordinaryForm: String?
@@ -113,10 +115,7 @@ public actor VocabularyStep {
     for form in [heard, known.word] where ordinaryForm == nil {
       if await written(with: using(taught.changingAlways(form))) != usual { ordinaryForm = form }
     }
-    let plain = known.removing(heard)
-    guard ordinaryForm != nil else {
-      return Effect(ordinaryForm: nil, hasEnding: await isInflected(plain, in: using(plain)))
-    }
+    guard ordinaryForm != nil else { return Effect(ordinaryForm: nil, hasEnding: false) }
     for form in plain.forms {
       let entry = plain.changingAlways(form)
       if await isInflected(entry, in: using(entry)) { return Effect(ordinaryForm: form, hasEnding: true) }

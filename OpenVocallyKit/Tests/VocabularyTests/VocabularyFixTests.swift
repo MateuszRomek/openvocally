@@ -216,6 +216,30 @@ import VocabularyCore
       bench.store.words.map(\.entry) == [.init(term: "Cursor", soundsLike: ["kursor"], always: ["kursor"])])
   }
 
+  @Test func offersNothingForAnEndingOfAWordThatAlwaysChanges() async throws {
+    let entry = Vocabulary.Entry(term: "Cursor", soundsLike: ["kursor"], always: ["kursor"])
+    let bench = try await bench([entry])
+    defer { bench.remove() }
+    let transcript = "Nie ma kursora dzisiaj."
+    #expect(try await bench.dictate(transcript) == "Nie ma Cursora dzisiaj.")
+    let fix = try #require(fix("kursora", in: transcript, bench))
+    fix.right = "Cursor"
+    await fix.check()
+    #expect(!fix.isOrdinary)
+    #expect(await fix.save() == "Cursor")
+    #expect(bench.store.words.map(\.entry) == [entry])
+    #expect(try await bench.dictate(transcript) == "Nie ma Cursora dzisiaj.")
+  }
+
+  @Test func showsTheChoiceForAnEndingOfAnOrdinaryWordThatWasNotTaught() async throws {
+    let bench = try await bench([.init(term: "Cursor")])
+    defer { bench.remove() }
+    let fix = try #require(fix("kursora", in: "Nie ma kursora dzisiaj.", bench))
+    fix.right = "Cursor"
+    await fix.check()
+    #expect(fix.isOrdinary)
+  }
+
   /// In every alphabetical order of the two words.
   @Test(arguments: [["Wersel", "x y z"], ["wer sel", "x y z"]], ["Aa", "Bb", "Yy", "Zz"])
   func movesASpellingToTheLatestWord(spellings: [String], right: String) async throws {

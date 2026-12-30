@@ -169,7 +169,7 @@ import VocabularyCore
     #expect(bench.store.words.map(\.term) == ["Vercel"])
   }
 
-  /// The damaged file is large, so its read ends long after the one that starts later.
+  /// The damaged file is large, so its read is still running when the next one is asked for and waits.
   @Test func aSlowFailedReadDoesNotTakeAwayAReadyVocabulary() async throws {
     let bench = Bench()
     defer { bench.remove() }
@@ -185,17 +185,15 @@ import VocabularyCore
     #expect(bench.store.words.map(\.term) == ["Figma", "Vercel"])
   }
 
-  /// The repaired file is large, so its read is still running when the user starts over.
   @Test func startingOverDoesNotLoseAFileThatIsBeingRead() async throws {
     let bench = Bench()
     defer { bench.remove() }
     try bench.write("not json")
     await bench.store.load()
-    try bench.write(
-      #"{"version": 1, "vocabulary": {"entries": [{"term": "Vercel"}]}}"#
-        + String(repeating: " ", count: 20_000_000))
+    try bench.write(#"{"version": 1, "vocabulary": {"entries": [{"term": "Vercel"}]}}"#)
     let read = Task { await bench.store.load() }
-    try await Task.sleep(for: .milliseconds(20))
+    await Task.yield()
+    #expect(bench.store.state != .ready)
     await bench.store.startOver()
     await read.value
     #expect(bench.store.words.map(\.term) == ["Vercel"])
