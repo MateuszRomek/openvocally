@@ -13,17 +13,19 @@ public struct Correction: Sendable {
 
   /// A reason to leave the text alone: each of these words is ordinary, in one of its spellings.
   struct Objection: Sendable {
-    let words: [Set<String>]
+    let words: [Set<WordQuestion>]
 
-    init(_ words: some Sequence<Word>) {
-      self.words = words.map { [$0.original, $0.lower] }
+    init(_ words: some Sequence<Word>, in language: WordQuestion.Language = .any) {
+      self.words = words.map {
+        [WordQuestion($0.original, in: language), WordQuestion($0.lower, in: language)]
+      }
     }
 
     init(_ word: String) {
-      words = [[word]]
+      words = [[WordQuestion(word)]]
     }
 
-    func holds(_ ordinary: Set<String>) -> Bool {
+    func holds(_ ordinary: Set<WordQuestion>) -> Bool {
       words.allSatisfy { !$0.isDisjoint(with: ordinary) }
     }
   }
@@ -33,7 +35,7 @@ public struct Correction: Sendable {
   private let candidates: [Candidate]
 
   /// Every word whose being ordinary changes the result.
-  public let questions: Set<String>
+  public let questions: Set<WordQuestion>
 
   init(of text: String, candidates: [Candidate]) {
     original = text
@@ -49,7 +51,7 @@ public struct Correction: Sendable {
   }
 
   /// The corrected text, given which of the `questions` are ordinary words.
-  public func text(ordinary: Set<String>) -> String {
+  public func text(ordinary: Set<WordQuestion>) -> String {
     var taken: Set<Int> = []
     var chosen: [Candidate] = []
     for candidate in candidates

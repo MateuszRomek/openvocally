@@ -10,8 +10,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
 /// thread, and the app's text fields share its one instance, so each word is looked up on the main
 /// actor. This actor keeps the answers and asks only for new words.
 actor SystemDictionary: WordDictionary {
-  /// A dictation mixes Polish and English.
-  private static let usual = ["pl", "en", "en_GB"]
+  private static let polish = ["pl"]
+  private static let english = ["en", "en_GB"]
   /// In a shorter text the guess of a third language is chance.
   private static let fewestWordsToGuess = 4
   /// Spanish is often taken for Catalan first, so a second guess counts too.
@@ -21,38 +21,47 @@ actor SystemDictionary: WordDictionary {
   private var answers: [String: [String: Bool]] = [:]
   private var installed: Set<String>?
 
-  func ordinaryWords(
-    among words: Set<String>, in text: String, patience: Duration
-  ) async -> Set<String> {
-    guard !words.isEmpty else { return [] }
+  func ordinary(
+    among questions: Set<WordQuestion>, in text: String, patience: Duration
+  ) async -> Set<WordQuestion> {
+    guard !questions.isEmpty else { return [] }
     let guesses = Self.otherLanguages(of: text)
-    let answer = await withDeadline(patience) { await self.lookUp(words, guesses: guesses) }
+    let answer = await withDeadline(patience) { await self.lookUp(questions, guesses: guesses) }
     if let answer { return answer }
     logger.notice("The spelling dictionary did not answer in time")
-    return words.filter { isOrdinary($0, in: Self.usual + guesses) ?? true }
+    return questions.filter { isOrdinary($0, orIn: guesses) ?? true }
   }
 
   /// One main actor job per lookup, so a long list never holds up a frame.
-  private func lookUp(_ words: Set<String>, guesses: [String]) async -> Set<String> {
+  private func lookUp(_ questions: Set<WordQuestion>, guesses: [String]) async -> Set<WordQuestion> {
     let installed =
       if let known = self.installed { known } else { await Self.installedLanguages() }
     self.installed = installed
     let others = guesses.filter(installed.contains)
     // Without a dictionary nothing tells the language's words from misheard terms.
-    if others.isEmpty, !guesses.isEmpty { return words }
-    let languages = Self.usual + others
-    for word in words {
-      for language in languages where isOrdinary(word, in: languages) == nil {
-        guard !Task.isCancelled else { return words }
-        answers[language, default: [:]][word] = await Self.knows(word, in: language)
+    if others.isEmpty, !guesses.isEmpty { return questions }
+    for question in questions {
+      for language in Self.languages(of: question) + others
+      where isOrdinary(question, orIn: others) == nil && answers[language]?[question.word] == nil {
+        guard !Task.isCancelled else { return questions }
+        answers[language, default: [:]][question.word] = await Self.knows(question.word, in: language)
       }
     }
-    return words.filter { isOrdinary($0, in: languages) ?? true }
+    return questions.filter { isOrdinary($0, orIn: others) ?? true }
+  }
+
+  private static func languages(of question: WordQuestion) -> [String] {
+    switch question.language {
+    // A dictation mixes the two.
+    case .any: polish + english
+    case .polish: polish
+    case .notPolish: english
+    }
   }
 
   /// Nil when a dictionary that could know the word has not been asked.
-  private func isOrdinary(_ word: String, in languages: [String]) -> Bool? {
-    let known = languages.map { answers[$0]?[word] }
+  private func isOrdinary(_ question: WordQuestion, orIn others: [String]) -> Bool? {
+    let known = (Self.languages(of: question) + others).map { answers[$0]?[question.word] }
     return known.contains(true) ? true : known.contains(nil) ? nil : false
   }
 

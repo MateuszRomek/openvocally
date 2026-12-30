@@ -175,17 +175,28 @@ extension VocabularyIndex {
       return ending.isEmpty && !form.isSpokenForm
         ? [Correction.Objection(span.first.lower)] : [Correction.Objection([span.first])]
     }
-    return mayBeOrdinaryWords(span, form) ? [Correction.Objection(span.heard)] : []
+    let language = FunctionWords.language(of: span.sentence)
+    if form.isSpokenForm {
+      // "to nie" for Tony. English words in a Polish sentence are the term.
+      return (language.map { [$0] } ?? [.polish, .notPolish]).map {
+        Correction.Objection(span.heard, in: $0)
+      }
+    }
+    let term = terms[form.term]
+    guard term.wordCount == 1 else { return [] }
+    // "roll back the change", "in post"
+    if term.isPlain || FunctionWords.edges.contains(span.first.lower) {
+      return [Correction.Objection(span.heard)]
+    }
+    if language == .polish { return [Correction.Objection(span.heard, in: .polish)] }
+    return lacksSign(span, form) ? [Correction.Objection(span.heard)] : []
   }
 
-  /// Whether a split term, such as `use state` for useState, would also read as ordinary words.
-  private func mayBeOrdinaryWords(_ span: Span, _ form: Form) -> Bool {
+  /// Whether nothing around a split term, such as `use state` for useState, shows that it is the term
+  /// rather than English words.
+  private func lacksSign(_ span: Span, _ form: Form) -> Bool {
     let term = terms[form.term]
-    guard term.wordCount == 1 else { return false }
-    // "roll back the change", "in post"
-    if !form.isSpokenForm, term.isPlain || FunctionWords.edges.contains(span.first.lower) { return true }
-    // English words in a Polish sentence are the term. In any other sentence they need a sign.
-    if span.isCapitalizedName || FunctionWords.isPolish(span.sentence) { return false }
+    if span.isCapitalizedName { return false }
     // "the tail scale": nothing in Tailscale says that it is two words.
     guard span.breaks.isSubset(of: form.breaks) else { return true }
     guard !span.first.startsSentence else { return term.isCamelCase }

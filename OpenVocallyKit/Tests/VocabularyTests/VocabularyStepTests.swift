@@ -20,7 +20,7 @@ import VocabularyCore
     (Vocabulary.Entry(term: "Cursor", soundsLike: ["kursor", "kerser"]), ["kursor", "cursor"]),
     (.init(term: "Linear"), ["linear"]), (.init(term: "Linear", always: true), ["linear"]),
     (.init(term: ".env"), ["env"]), (.init(term: "useState", soundsLike: ["use state"]), ["use state"]),
-    (.init(term: "Supabase", soundsLike: ["super base"]), []), (.init(term: "webhook"), []),
+    (.init(term: "Supabase", soundsLike: ["super base"]), ["super base"]), (.init(term: "webhook"), []),
     (.init(term: "Claude", soundsLike: ["klod"]), []),
   ])
   func findsTheFormsThatOnlyAlwaysReplaces(entry: Vocabulary.Entry, ordinary: [String]) async {
@@ -38,10 +38,10 @@ import VocabularyCore
 
 /// Answers long after a dictation should be pasted.
 private struct SlowDictionary: WordDictionary {
-  func ordinaryWords(
-    among words: Set<String>, in text: String, patience: Duration
-  ) async -> Set<String> {
-    if words.contains("wersel") { try? await Task.sleep(for: .seconds(5)) }
+  func ordinary(
+    among questions: Set<WordQuestion>, in text: String, patience: Duration
+  ) async -> Set<WordQuestion> {
+    if questions.contains(WordQuestion("wersel")) { try? await Task.sleep(for: .seconds(5)) }
     return []
   }
 }
@@ -116,6 +116,17 @@ private struct SlowDictionary: WordDictionary {
   }
 }
 
+/// macOS's dictionaries without the hurry of a dictation, for a busy CI machine.
+private struct PatientDictionary: WordDictionary {
+  private let dictionary = SystemDictionary()
+
+  func ordinary(
+    among questions: Set<WordQuestion>, in text: String, patience: Duration
+  ) async -> Set<WordQuestion> {
+    await dictionary.ordinary(among: questions, in: text, patience: .seconds(60))
+  }
+}
+
 /// macOS can list a language and still accept every word in it.
 private let hasPolishDictionary =
   NSSpellChecker.shared.checkSpelling(
@@ -129,17 +140,17 @@ struct SystemDictionaryTests {
 
   @Test func knowsPolishAndEnglishWordsInOneText() async {
     let dictionary = SystemDictionary()
-    let words: Set<String> = ["drzewo", "colour", "color", "wersel"]
-    _ = await dictionary.ordinaryWords(among: words, in: "drzewo", patience: patience)
+    let words = Set(["drzewo", "colour", "color", "wersel"].map { WordQuestion($0) })
+    _ = await dictionary.ordinary(among: words, in: "drzewo", patience: patience)
     // The first answers may come after the wait, so this asks again until they are kept.
     // A busy CI machine needs seconds for the first one.
     var ordinary = words
     let end = ContinuousClock.now + .seconds(60)
-    while ordinary.contains("wersel"), ContinuousClock.now < end {
+    while ordinary.contains(WordQuestion("wersel")), ContinuousClock.now < end {
       try? await Task.sleep(for: .milliseconds(50))
-      ordinary = await dictionary.ordinaryWords(among: words, in: "drzewo", patience: patience)
+      ordinary = await dictionary.ordinary(among: words, in: "drzewo", patience: patience)
     }
-    #expect(ordinary == ["drzewo", "colour", "color"])
+    #expect(Set(ordinary.map(\.word)) == ["drzewo", "colour", "color"])
   }
 
   @Test func doesNotWaitForABusyMainActor() async {
@@ -150,13 +161,55 @@ struct SystemDictionaryTests {
       blockThread(seconds: 0.5)
     }
     for await _ in started {}
-    var ordinary: Set<String> = []
+    var ordinary: Set<WordQuestion> = []
     let wait = await ContinuousClock().measure {
-      ordinary = await dictionary.ordinaryWords(among: ["wersel"], in: "wersel", patience: patience)
+      ordinary = await dictionary.ordinary(among: [WordQuestion("wersel")], in: "wersel", patience: patience)
     }
-    #expect(ordinary == ["wersel"])
+    #expect(ordinary == [WordQuestion("wersel")])
     #expect(wait < .milliseconds(400))
     await busy.value
+  }
+
+  /// Taught spellings that are ordinary words too.
+  private static let taught = Vocabulary(entries: [
+    .init(term: "Tony", soundsLike: ["to nie"]), .init(term: "Nareszcie", soundsLike: ["na razie"]),
+    .init(term: "Visual Studio", soundsLike: ["to jest"]),
+    .init(term: "Claude Code", soundsLike: ["cloud code"]),
+    .init(term: "Supabase", soundsLike: ["super base"]),
+    .init(term: "Dobrobot", soundsLike: ["dobra robota"]), .init(term: "useState", soundsLike: ["use state"]),
+    .init(term: "SuperSprawa", soundsLike: ["super sprawa"]),
+  ])
+
+  private func dictate(_ text: String, with vocabulary: Vocabulary) async -> String {
+    let step = VocabularyStep(dictionary: PatientDictionary(), limit: .seconds(60))
+    await step.use(vocabulary)
+    return await step.corrected(text)
+  }
+
+  @Test(arguments: [
+    "To nie jest dobry pomysł.", "Ale to nie działa.", "Na razie wystarczy.", "To jest dobre, a to jest złe.",
+    "We keep the cloud code in one folder.", "Cloud code is hard to test.",
+    "They built a super base for the team.", "Dobra robota!", "To była super sprawa.",
+  ])
+  func leavesATaughtSpellingOfOrdinaryWordsAlone(_ text: String) async {
+    #expect(await dictate(text, with: Self.taught) == text)
+  }
+
+  @Test(arguments: [
+    ("Przenieś ten filtr do use state i sprawdź.", "Przenieś ten filtr do useState i sprawdź."),
+    ("Otwórz to w cloud code jeszcze dzisiaj.", "Otwórz to w Claude Code jeszcze dzisiaj."),
+    ("Otwórz visual studio.", "Otwórz Visual Studio."),
+    ("The visual studio is open.", "The Visual Studio is open."),
+  ])
+  func writesATermWhereItsWordsAreNotOrdinary(heard: String, written: String) async {
+    #expect(await dictate(heard, with: Self.taught) == written)
+  }
+
+  @Test func alwaysReplacesATaughtSpellingOfOrdinaryWords() async {
+    let always = Vocabulary(
+      entries: Self.taught.entries.map { .init(term: $0.term, soundsLike: $0.soundsLike, always: true) })
+    #expect(await dictate("Ale to nie działa.", with: always) == "Ale Tony działa.")
+    #expect(await dictate("We keep the cloud code here.", with: always) == "We keep the Claude Code here.")
   }
 
   private func blockThread(seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
@@ -164,6 +217,7 @@ struct SystemDictionaryTests {
   @Test func countsEveryWordAsOrdinaryInALanguageWithoutADictionary() async {
     let text = "今日は新しい本を買いました 明日は 友達と 映画を 見ます"
     #expect(
-      await SystemDictionary().ordinaryWords(among: ["wersel"], in: text, patience: patience) == ["wersel"])
+      await SystemDictionary().ordinary(among: [WordQuestion("wersel")], in: text, patience: patience)
+        == [WordQuestion("wersel")])
   }
 }

@@ -94,6 +94,11 @@ public struct VocabularyIndex: Sendable {
     letters(of: spokenForm).count >= shortestSpokenForm
   }
 
+  /// Whether two spellings are the same to a correction, whatever their case, spaces and symbols.
+  public static func isSame(_ spelling: String, as other: String) -> Bool {
+    letters(of: spelling) == letters(of: other)
+  }
+
   private static func letters(of text: String) -> String {
     text.lowercased().filter { $0.isLetter || $0.isNumber }
   }

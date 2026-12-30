@@ -26,12 +26,25 @@ private let vocabulary = Vocabulary(entries: [
 /// Terms that no dictionary has. The others, such as Cursor and Linear, are ordinary words too.
 private let names: Set<String> = ["github", "vercel", "claude", "kubernetes"]
 
+extension Correction {
+  /// Each of the words is ordinary in every language.
+  fileprivate func text(ordinary words: Set<String>) -> String {
+    text(ordinary: questions.filter { words.contains($0.word) })
+  }
+}
+
+/// The others are Polish too, for a dictionary that knows everything.
+private let english: Set<String> = ["use", "memo", "state", "tail", "scale", "cloud", "code"]
+
 /// Corrects `text` with a dictionary that knows every word except `names` and `misheard`.
 private func corrected(
   _ text: String, misheard: Set<String> = [], with vocabulary: Vocabulary = vocabulary
 ) -> String {
   let correction = VocabularyIndex(vocabulary).correction(of: text)
-  let ordinary = correction.questions.filter { !names.union(misheard).contains($0.lowercased()) }
+  let ordinary = correction.questions.filter {
+    let word = $0.word.lowercased()
+    return !names.union(misheard).contains(word) && !($0.language == .polish && english.contains(word))
+  }
   return correction.text(ordinary: ordinary)
 }
 
@@ -166,7 +179,7 @@ private func corrected(
     ], [false, true])
   func leavesASymbolThatIsAlreadyThere(_ text: String, always: Bool) {
     let correction = VocabularyIndex(Self.vocabulary(always: always)).correction(of: text)
-    #expect(correction.text(ordinary: []) == text)
+    #expect(correction.text(ordinary: Set<String>()) == text)
   }
 
   @Test(arguments: [
@@ -190,13 +203,13 @@ private func corrected(
   @Test func twoTermsDoNotShareOneSymbol() {
     let vocabulary = Vocabulary(entries: [.init(term: "Kahoot!"), .init(term: "!important")])
     let correction = VocabularyIndex(vocabulary).correction(of: "kahoot!Important")
-    #expect(correction.text(ordinary: []) == "Kahoot!Important")
+    #expect(correction.text(ordinary: Set<String>()) == "Kahoot!Important")
   }
 
   @Test(arguments: ["Serwer CS padł", "Mam com", "Ta kahoota"])
   func addsNoEndingAfterASymbol(_ text: String) {
     let correction = VocabularyIndex(Self.vocabulary(always: false)).correction(of: text)
-    #expect(correction.text(ordinary: []) == text)
+    #expect(correction.text(ordinary: Set<String>()) == text)
   }
 }
 
@@ -252,6 +265,28 @@ private func corrected(
     #expect(corrected(heard) == written)
   }
 
+  private static let taught = [
+    Vocabulary.Entry(term: "Tony", soundsLike: ["to nie"]),
+    .init(term: "Claude Code", soundsLike: ["cloud code"]),
+    .init(term: "SuperBaza"), .init(term: "Visual Studio"),
+  ]
+
+  @Test(arguments: [
+    // The small words say Polish, English, or nothing.
+    ("Ale to nie jest to.", "Ale to nie jest to."), ("To nie!", "To nie!"),
+    ("Keep the Cloud Code here.", "Keep the Cloud Code here."), ("Cloud code", "Cloud code"),
+    ("Zostaw to w cloud code na jutro.", "Zostaw to w Claude Code na jutro."),
+    ("To jest super baza dla nas.", "To jest super baza dla nas."),
+    ("Otwórz visual studio.", "Otwórz Visual Studio."),
+  ])
+  func leavesATaughtSpellingAloneWhereItsWordsAreOrdinary(heard: String, written: String) {
+    #expect(corrected(heard, with: Vocabulary(entries: Self.taught)) == written)
+    let always = Self.taught.map {
+      Vocabulary.Entry(term: $0.term, soundsLike: $0.soundsLike, always: true)
+    }
+    #expect(corrected(heard, with: Vocabulary(entries: always)) != heard)
+  }
+
   @Test func alwaysReplacesTheOrdinaryWordToo() {
     let vocabulary = Vocabulary(entries: [.init(term: "Cursor", soundsLike: ["kursor"], always: true)])
     #expect(
@@ -301,7 +336,7 @@ private func corrected(
   @Test func anEmptyVocabularyChangesNothing() {
     let correction = VocabularyIndex(Vocabulary()).correction(of: "wersel i githab")
     #expect(correction.questions.isEmpty)
-    #expect(correction.text(ordinary: []) == "wersel i githab")
+    #expect(correction.text(ordinary: Set<String>()) == "wersel i githab")
   }
 
   @Test func aCancelledTaskFindsNothing() async {

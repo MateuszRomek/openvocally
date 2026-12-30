@@ -5,14 +5,17 @@ import VocabularyCore
 
 @testable import Vocabulary
 
-/// Knows every word except `misheard`.
+/// Knows every word except `misheard`, and knows that `english` is not Polish.
 struct FakeDictionary: WordDictionary {
+  private static let english: Set<String> = ["use", "state"]
   var misheard: Set<String> = []
 
-  func ordinaryWords(
-    among words: Set<String>, in text: String, patience: Duration
-  ) async -> Set<String> {
-    words.subtracting(misheard)
+  func ordinary(
+    among questions: Set<WordQuestion>, in text: String, patience: Duration
+  ) async -> Set<WordQuestion> {
+    questions.filter {
+      !misheard.contains($0.word) && !($0.language == .polish && Self.english.contains($0.word))
+    }
   }
 }
 

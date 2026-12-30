@@ -30,8 +30,8 @@ enum FunctionWords {
     "inside", "via",
   ]
 
-  /// Whether a sentence is Polish rather than anything else, judged by its small words.
-  static func isPolish(_ sentence: ArraySlice<Word>) -> Bool {
+  /// The language of a sentence, judged by its small words. Nil when they do not say.
+  static func language(of sentence: ArraySlice<Word>) -> WordQuestion.Language? {
     var polishWords = 0
     var englishWords = 0
     for word in sentence {
@@ -41,7 +41,7 @@ enum FunctionWords {
         englishWords += 1
       }
     }
-    return polishWords > englishWords
+    return polishWords == englishWords ? nil : polishWords > englishWords ? .polish : .notPolish
   }
 
   private static let polishLetters: Set<Character> = ["ą", "ć", "ę", "ł", "ń", "ó", "ś", "ź", "ż"]

@@ -29,8 +29,8 @@ public actor VocabularyStep {
   public func use(_ vocabulary: Vocabulary) async {
     index = VocabularyIndex(vocabulary)
     // The first lookup starts macOS's spelling service and language guess, so it goes before a dictation.
-    _ = await dictionary.ordinaryWords(
-      among: ["start"], in: "Start before the first dictation", patience: Self.patience)
+    _ = await dictionary.ordinary(
+      among: [WordQuestion("start")], in: "Start before the first dictation", patience: Self.patience)
   }
 
   public func corrected(_ text: String) async -> String {
@@ -110,7 +110,7 @@ public actor VocabularyStep {
     _ text: String, with index: VocabularyIndex, asking dictionary: any WordDictionary, patience: Duration
   ) async -> String {
     let correction = index.correction(of: text)
-    let ordinary = await dictionary.ordinaryWords(
+    let ordinary = await dictionary.ordinary(
       among: correction.questions, in: text, patience: patience)
     return correction.text(ordinary: ordinary)
   }
