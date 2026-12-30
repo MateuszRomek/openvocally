@@ -66,7 +66,9 @@ struct VocabularyView: View {
         }
         .onChange(of: added) { _, id in withAnimation(unfold) { proxy.scrollTo(id) } }
       }
-      .searchable(text: $page.query, prompt: "Find a word")
+      .toolbar {
+        ToolbarItem(placement: .primaryAction) { SearchField(text: $page.query, prompt: "Find a word") }
+      }
     }
   }
 
