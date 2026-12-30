@@ -118,6 +118,8 @@ private func corrected(
     let vocabulary = Vocabulary(entries: [.init(term: "API", soundsLike: ["a pe i"])])
     #expect(corrected("Ape is a kind of animal.", with: vocabulary) == "Ape is a kind of animal.")
     #expect(corrected("Ape is a kind.", misheard: ["ape"], with: vocabulary) == "Ape is a kind.")
+    let name = Vocabulary(entries: [.init(term: "Adam")])
+    #expect(corrected("Potem Ada ma czas.", misheard: ["ada"], with: name) == "Potem Ada ma czas.")
   }
 
   @Test(arguments: ["Deploye robimy w piątek.", "Mamy dwa wercele.", "Both superbases are down."])
