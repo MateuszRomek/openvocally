@@ -6,23 +6,6 @@ import Testing
 
 @testable import AudioCapture
 
-struct WarmWindowTests {
-  @Test(arguments: [
-    (Microphone.Transport?.some(.bluetooth), Duration.seconds(5)),
-    (.some(.builtIn), .seconds(15)),
-    (.some(.usb), .seconds(15)),
-    (.some(.other), .seconds(15)),
-    (nil, .seconds(15)),
-  ])
-  func `only a Bluetooth mic closes after 5 s`(transport: Microphone.Transport?, warm: Duration) {
-    #expect(CaptureLimits.warm(base: .seconds(15), transport: transport) == warm)
-  }
-
-  @Test func `a shorter base stays as it is on Bluetooth`() {
-    #expect(CaptureLimits.warm(base: .seconds(2), transport: .bluetooth) == .seconds(2))
-  }
-}
-
 struct WatchdogLimitTests {
   @Test(arguments: [
     (Microphone.Transport?.some(.bluetooth), Duration.seconds(10)),

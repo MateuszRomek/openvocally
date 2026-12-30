@@ -7,7 +7,8 @@ protocol CaptureRecorder: Actor {
   nonisolated var sink: FrameSink { get }
   var isRunning: Bool { get }
   func prepare(device: InputDevice?) async throws(CaptureError)
-  func start(pressedAt press: HostTime, device: InputDevice?) async throws(CaptureError) -> MicStart
+  /// Returns when the mic was running.
+  func start(pressedAt press: HostTime, device: InputDevice?) async throws(CaptureError) -> HostTime
   func restart() async throws(CaptureError)
   func finishRecording(releasedAt release: HostTime) async throws(CaptureError) -> Recording
   func stopMic(discardingRecording: Bool) async

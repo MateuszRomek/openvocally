@@ -3,7 +3,7 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: scripts/latency/capture-latency.sh [--device UID|default] [--runs N] [--mode cold|warm] [--idle MS] [--hold MS] [--press-lead MS] [--check-idle] [--device-change [--bluetooth]] [--speech-check]
+Usage: scripts/latency/capture-latency.sh [--device UID|default] [--runs N] [--idle MS] [--hold MS] [--press-lead MS] [--check-idle] [--device-change [--bluetooth]] [--speech-check]
 
 Measures native capture start latency with the real AudioCapture library.
 Builds the capture probe in release, wraps it in a signed app bundle
@@ -12,15 +12,14 @@ is its own microphone (TCC) responsible process.
 
   --device  input device UID, or default (default: default)
   --runs    presses to measure (default: 20)
-  --mode    cold closes the mic between presses; warm keeps it warm 15 s (default: cold)
-  --idle    milliseconds between presses (default: 1500 cold, 1000 warm)
+  --idle    milliseconds between presses (default: 1500)
   --hold    milliseconds each press is held (default: 500)
   --press-lead  backdates each press by this many milliseconds, like a hotkey
                 event timestamp taken before the call reaches the probe (default: 0)
   --check-idle  one press, then report whether the device still runs with the
                 engine stopped and prepared (kAudioDevicePropertyDeviceIsRunningSomewhere)
   --device-change  runs the device-change cases instead (unplug during a
-                recording, plug in while warm, plug in during a recording) and fails
+                recording, plug in between recordings, plug in during a recording) and fails
                 when one misbehaves
   --bluetooth   with --device-change, runs only case 4 --runs times (default 20), 3 s apart:
                 a Bluetooth profile switch at the press on a connected headset such as
@@ -40,8 +39,7 @@ EOF
 
 device="default"
 runs=20
-mode="cold"
-idle=""
+idle=1500
 hold=500
 press_lead=0
 check_idle=()
@@ -74,7 +72,7 @@ while (($# > 0)); do
       bluetooth=1
       shift
       ;;
-    --device | --runs | --mode | --idle | --hold | --press-lead)
+    --device | --runs | --idle | --hold | --press-lead)
       (($# >= 2)) || {
         echo "Missing value for $1" >&2
         exit 64
@@ -85,7 +83,6 @@ while (($# > 0)); do
           runs="$2"
           runs_given=1
           ;;
-        --mode) mode="$2" ;;
         --idle) idle="$2" ;;
         --hold) hold="$2" ;;
         --press-lead) press_lead="$2" ;;
@@ -99,13 +96,6 @@ while (($# > 0)); do
       ;;
   esac
 done
-[[ "$mode" == cold || "$mode" == warm ]] || {
-  echo "--mode is cold or warm" >&2
-  exit 64
-}
-if [[ -z "$idle" ]]; then
-  if [[ "$mode" == warm ]]; then idle=1000; else idle=1500; fi
-fi
 
 package="$(cd "$(dirname "${BASH_SOURCE[0]}")/capture-probe" && pwd)"
 app="$package/.build/CaptureProbe.app"
@@ -114,7 +104,7 @@ if ((bluetooth)); then
   cases=()
   for ((i = 0; i < runs; i++)); do cases+=(4); done
 fi
-label="$mode"
+label=presses
 ((${#device_change[@]} == 0)) || label=device-change
 ((!speech_check)) || label=speech-check
 results="$package/.build/capture-$label-$(date +%Y%m%d-%H%M%S).jsonl"
@@ -194,7 +184,7 @@ if ((${#device_change[@]} > 0)); then
     fi
   done
 else
-  open -W -n "$app" --args --device "$device" --runs "$runs" --mode "$mode" --idle "$idle" --hold "$hold" --press-lead "$press_lead" --out "$results" ${check_idle[@]+"${check_idle[@]}"}
+  open -W -n "$app" --args --device "$device" --runs "$runs" --idle "$idle" --hold "$hold" --press-lead "$press_lead" --out "$results" ${check_idle[@]+"${check_idle[@]}"}
 fi
 
 [[ -s "$results" ]] || {
@@ -279,7 +269,6 @@ for name, values in (("press_to_engine_running_ms", engine), ("press_to_first_ke
     else:
         print(f"{name}: no data")
         failed = True
-print(f"warm runs: {sum(1 for r in runs if r['wasWarm'])} of {len(runs)}")
 if len(first) != len(runs):
     print("a run kept no samples")
     failed = True

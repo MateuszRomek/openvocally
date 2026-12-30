@@ -19,37 +19,28 @@ enum CaptureLimits {
   static func watchdog(base: Duration, transport: Microphone.Transport?) -> Duration {
     transport == .bluetooth ? max(base, .seconds(10)) : base
   }
-
-  /// A running capture holds a Bluetooth headset in its narrower headset profile, so music
-  /// sounds worse until the mic closes; the capture session cold-starts in about 55 to 140 ms
-  /// on AirPods, so a short window is enough to cover quick follow-ups.
-  static func warm(base: Duration, transport: Microphone.Transport?) -> Duration {
-    transport == .bluetooth ? min(base, .seconds(5)) : base
-  }
 }
 
 actor CaptureController {
   private let watchdog: Duration
-  private let warmDuration: Duration
   private let hardware: CaptureHardware
-  private var lifecycle = MicLifecycle()
+  /// From just before the mic opens until it is told to close.
+  private var isRecording = false
   private var recorder: (any CaptureRecorder)?
   private var device: InputDevice?
   private var savedUID: String?
   private var permissionRequested = false
   private var pendingPress: UInt64?
   private var pressCount: UInt64 = 0
-  private var warmTimer: Task<Void, Never>?
   private var active: ActiveRecording?
   private let onSourceStopped: @Sendable (ObjectIdentifier) -> Void
   private let levels: AsyncStream<AudioLevels>.Continuation
 
   init(
-    warmDuration: Duration, watchdog: Duration, hardware: CaptureHardware = .live,
+    watchdog: Duration, hardware: CaptureHardware = .live,
     levels: AsyncStream<AudioLevels>.Continuation,
     onSourceStopped: @escaping @Sendable (ObjectIdentifier) -> Void
   ) {
-    self.warmDuration = warmDuration
     self.watchdog = watchdog
     self.hardware = hardware
     self.levels = levels
@@ -57,7 +48,7 @@ actor CaptureController {
   }
 
   private var isBusy: Bool {
-    pendingPress != nil || active != nil || lifecycle.isRecording
+    pendingPress != nil || active != nil || isRecording
   }
 
   private func startMeter(_ sink: FrameSink, token: UInt64) {
@@ -110,7 +101,7 @@ actor CaptureController {
   /// gap during the restart stays in the recording as-is.
   func sourceStopped(_ id: ObjectIdentifier) async {
     guard let recorder, ObjectIdentifier(recorder) == id, let token = active?.token,
-      active?.interruption == nil, lifecycle.isRecording
+      active?.interruption == nil, isRecording
     else { return }
     let running = await withDeadline(watchdog) { await recorder.isRunning }
     guard isCurrent(recorder, token), running != true else { return }
@@ -171,9 +162,7 @@ actor CaptureController {
   /// Forgets the device and the recorder before anything awaits, then shuts the old recorder
   /// down in the background under the watchdog: a call on a vanished device can hang.
   private func dropRecorder() {
-    _ = lifecycle.release()
-    warmTimer?.cancel()
-    warmTimer = nil
+    isRecording = false
     device = nil
     guard let recorder else { return }
     self.recorder = nil
@@ -213,12 +202,7 @@ actor CaptureController {
     try await ensurePermission()
     let selected = try selectDevice()
     guard !isBusy else { throw .alreadyRecording }
-    let changed = selected != device
     device = selected
-    if changed, recorder != nil {
-      await perform(lifecycle.release(), discarding: true)
-      guard !isBusy else { return }
-    }
     let recorder = currentRecorder()
     try await guarded(recorder, timeout: .startTimedOut) { () throws(CaptureError) in
       try await recorder.prepare(device: selected)
@@ -254,16 +238,14 @@ actor CaptureController {
     try await ensurePermission()
     if device == nil { device = try selectDevice() }
     guard pendingPress == token else { throw .cancelled }
-    warmTimer?.cancel()
-    warmTimer = nil
-    lifecycle.start()
+    isRecording = true
     let interval = captureSignposter.beginInterval("micStart")
     defer { captureSignposter.endInterval("micStart", interval) }
     let recorder = currentRecorder()
     let device = device
-    let started: MicStart
+    let runningAt: HostTime
     do {
-      started = try await guarded(recorder, timeout: .startTimedOut) { () throws(CaptureError) in
+      runningAt = try await guarded(recorder, timeout: .startTimedOut) { () throws(CaptureError) in
         try await recorder.start(pressedAt: press, device: device)
       }
     } catch {
@@ -273,7 +255,7 @@ actor CaptureController {
     }
     guard pendingPress == token else { throw .cancelled }
     startMeter(recorder.sink, token: token)
-    return CaptureStart(wasWarm: !started.cold, micRunningAt: started.runningAt)
+    return CaptureStart(micRunningAt: runningAt)
   }
 
   func stop(releasedAt release: HostTime) async throws(CaptureError) -> Recording {
@@ -286,7 +268,7 @@ actor CaptureController {
       reconcile()
       throw interruption
     }
-    guard lifecycle.isRecording, let recorder else {
+    guard isRecording, let recorder else {
       endActive(token)
       reconcile()
       throw .notRecording
@@ -307,13 +289,10 @@ actor CaptureController {
     endActive(token)
     // An interruption already released the mic; a changed selection releases it here.
     if reconcile() || interrupted || self.recorder !== recorder { return recording }
-    let warm = CaptureLimits.warm(base: warmDuration, transport: device?.transport)
-    switch lifecycle.stop(now: .now, warm: warm) {
-    case .stopMic:
+    if isRecording {
+      isRecording = false
       // Stopping a USB device took up to 280 ms; the release must not wait for it.
-      Task { await perform(.stopMic, discarding: false) }
-    case let action:
-      await perform(action, discarding: false)
+      Task { await closeMic(discarding: false) }
     }
     return recording
   }
@@ -327,40 +306,29 @@ actor CaptureController {
     pendingPress = nil
     endActive()
     guard !reconcile() else { return }
-    await perform(lifecycle.release(), discarding: true)
+    await releaseMic()
   }
 
   private func releaseMic(ifStill recorder: any CaptureRecorder) async {
     guard self.recorder === recorder else { return }
-    await perform(lifecycle.release(), discarding: true)
+    await releaseMic()
   }
 
-  private func warmExpired() async {
-    await perform(lifecycle.warmExpired(now: .now), discarding: false)
+  /// Drops the recording and closes the mic. Does nothing when nothing records.
+  private func releaseMic() async {
+    guard isRecording else { return }
+    isRecording = false
+    await closeMic(discarding: true)
   }
 
-  private func perform(_ action: MicLifecycle.Action, discarding: Bool) async {
-    switch action {
-    case .none:
-      return
-    case .keepWarm(let until):
-      warmTimer?.cancel()
-      warmTimer = Task { [weak self] in
-        try? await Task.sleep(until: until, clock: .continuous)
-        guard !Task.isCancelled else { return }
-        await self?.warmExpired()
+  private func closeMic(discarding: Bool) async {
+    guard let recorder else { return }
+    do {
+      try await guarded(recorder, timeout: .stopTimedOut) { () throws(CaptureError) in
+        await recorder.stopMic(discardingRecording: discarding)
       }
-    case .stopMic:
-      warmTimer?.cancel()
-      warmTimer = nil
-      guard let recorder else { return }
-      do {
-        try await guarded(recorder, timeout: .stopTimedOut) { () throws(CaptureError) in
-          await recorder.stopMic(discardingRecording: discarding)
-        }
-      } catch {
-        captureLogger.error("Mic stop failed: \(String(describing: error), privacy: .public)")
-      }
+    } catch {
+      captureLogger.error("Mic stop failed: \(String(describing: error), privacy: .public)")
     }
   }
 
@@ -380,9 +348,7 @@ actor CaptureController {
     captureLogger.error("Capture call timed out; abandoning the recorder")
     if self.recorder === recorder {
       self.recorder = nil
-      _ = lifecycle.release()
-      warmTimer?.cancel()
-      warmTimer = nil
+      isRecording = false
     }
     throw timeout
   }

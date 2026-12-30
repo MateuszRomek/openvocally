@@ -105,7 +105,6 @@ private final class InterruptionBox: Sendable {
 }
 
 private struct Press {
-  let wasWarm: Bool
   let pressToEngineRunningMs: Double
   let samples: Int
   let peak: Float
@@ -126,7 +125,7 @@ private func press(_ capture: AudioCapture, device uid: String?) async throws(Ca
   let running = deviceRunningSomewhere(uid: uid)
   let recording = try await capture.stop(releasedAt: HostTime.now())
   return Press(
-    wasWarm: started.wasWarm, pressToEngineRunningMs: started.micRunningAt.milliseconds(since: pressed),
+    pressToEngineRunningMs: started.micRunningAt.milliseconds(since: pressed),
     samples: recording.samples.count, peak: peak(recording.samples), deviceRunning: running)
 }
 
@@ -136,7 +135,7 @@ private func settle() async {
 
 private func describe(_ press: Press) -> String {
   "next press: engine running after \(String(format: "%.1f", press.pressToEngineRunningMs)) ms, "
-    + "warm \(press.wasWarm), \(press.samples) samples, peak \(String(format: "%.4f", press.peak)), expected device running \(press.deviceRunning.map(String.init) ?? "unknown")"
+    + "\(press.samples) samples, peak \(String(format: "%.4f", press.peak)), expected device running \(press.deviceRunning.map(String.init) ?? "unknown")"
 }
 
 private func unplugDuringRecording() async -> ScenarioResult {
@@ -179,12 +178,11 @@ private func unplugDuringRecording() async -> ScenarioResult {
   }
 }
 
-private func plugInWhileWarm() async -> ScenarioResult {
-  let name = "2 plug in while warm"
+private func plugInBetweenRecordings() async -> ScenarioResult {
+  let name = "2 plug in between recordings"
   let fakeUID = FakeMic.makeUID()
   do {
-    // The app closes the mic at stop, but this case keeps the warm path covered.
-    let capture = AudioCapture(warmDuration: .seconds(15))
+    let capture = AudioCapture()
     try await capture.prepare(deviceUID: fakeUID)
     let first = try await press(capture, device: nil)
     let mic = try FakeMic.plugIn(uid: fakeUID)
@@ -322,7 +320,7 @@ private func switchFromBluetoothToBuiltIn() async -> ScenarioResult {
     return ScenarioResult(
       scenario: name, passed: pressToMicMs < 200 && keptMs > 800,
       detail:
-        "engine running \(String(format: "%.0f", pressToMicMs)) ms after the press, first sample \(firstMs.map { String(format: "%.0f", $0) } ?? "none") ms, warm \(started.wasWarm), recording kept \(String(format: "%.0f", keptMs)) ms of 1000; log: "
+        "engine running \(String(format: "%.0f", pressToMicMs)) ms after the press, first sample \(firstMs.map { String(format: "%.0f", $0) } ?? "none") ms, recording kept \(String(format: "%.0f", keptMs)) ms of 1000; log: "
         + log.joined(separator: " | "),
       keptMs: keptMs)
   } catch {
@@ -341,7 +339,7 @@ private func captureLog(since date: Date) throws -> [String] {
 func deviceChangeScenario(_ number: Int) async -> ScenarioResult? {
   switch number {
   case 1: await unplugDuringRecording()
-  case 2: await plugInWhileWarm()
+  case 2: await plugInBetweenRecordings()
   case 3: await plugInDuringRecording()
   case 4: await bluetoothProfileSwitch()
   case 5: await switchFromBluetoothToBuiltIn()

@@ -10,7 +10,7 @@ struct CaptureControllerTests {
 
   func controller(_ fake: FakeHardware, watchdog: Duration = .seconds(30)) -> CaptureController {
     CaptureController(
-      warmDuration: .zero, watchdog: watchdog, hardware: fake.hardware,
+      watchdog: watchdog, hardware: fake.hardware,
       levels: AsyncStream<AudioLevels>.makeStream().continuation, onSourceStopped: { _ in })
   }
 
@@ -20,20 +20,51 @@ struct CaptureControllerTests {
     let started = try await controller.start(pressedAt: press, onInterrupted: interruptions.handler)
     let recording = try await controller.stop(releasedAt: release)
 
-    #expect(started.wasWarm == false)
     #expect(started.micRunningAt == press)
     #expect(recording.samples == FakeRecorder.samples)
   }
 
+  @Test func `a release closes the mic without waiting for it`() async throws {
+    let closing = Gate()
+    let recorder = FakeRecorder(close: closing)
+    let controller = controller(FakeHardware(recorders: [recorder]))
+    _ = try await controller.start(pressedAt: press, onInterrupted: interruptions.handler)
+
+    _ = try await controller.stop(releasedAt: release)
+    await closing.arrived()
+    #expect(await recorder.isRunning)
+    closing.open()
+    try await controller.prepare(deviceUID: nil)
+
+    #expect(await recorder.isRunning == false)
+  }
+
+  @Test func `a press while the mic is closing records`() async throws {
+    let closing = Gate()
+    let recorder = FakeRecorder(close: closing)
+    let controller = controller(FakeHardware(recorders: [recorder]))
+    _ = try await controller.start(pressedAt: press, onInterrupted: interruptions.handler)
+    _ = try await controller.stop(releasedAt: release)
+    await closing.arrived()
+
+    let next = Task { try await controller.start(pressedAt: press, onInterrupted: interruptions.handler) }
+    closing.open()
+    _ = try await next.value
+
+    #expect(await recorder.isRunning)
+    #expect(try await controller.stop(releasedAt: release).samples == FakeRecorder.samples)
+  }
+
   @Test func `a cancel drops the recording and releases the mic`() async throws {
-    let controller = controller(FakeHardware())
+    let recorder = FakeRecorder()
+    let controller = controller(FakeHardware(recorders: [recorder]))
     _ = try await controller.start(pressedAt: press, onInterrupted: interruptions.handler)
 
     await controller.cancel()
 
     await #expect(throws: CaptureError.notRecording) { try await controller.stop(releasedAt: release) }
-    let next = try await controller.start(pressedAt: press, onInterrupted: interruptions.handler)
-    #expect(next.wasWarm == false)
+    #expect(await recorder.isRunning == false)
+    _ = try await controller.start(pressedAt: press, onInterrupted: interruptions.handler)
   }
 
   @Test func `a cancel while the mic is starting cancels the press`() async throws {
@@ -50,8 +81,8 @@ struct CaptureControllerTests {
     await #expect(throws: CaptureError.cancelled) { try await start.value }
     await cancel.value
     await #expect(throws: CaptureError.notRecording) { try await controller.stop(releasedAt: release) }
-    let next = try await controller.start(pressedAt: press, onInterrupted: interruptions.handler)
-    #expect(next.wasWarm == false)
+    #expect(await recorder.isRunning == false)
+    _ = try await controller.start(pressedAt: press, onInterrupted: interruptions.handler)
   }
 
   @Test func `a release while the mic is starting cancels the press and keeps its audio`() async throws {
