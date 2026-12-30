@@ -12,7 +12,7 @@ public enum TranscriptRetention: String, CaseIterable, Identifiable, Sendable {
 
   public var id: Self { self }
 
-  var days: Int? {
+  public var days: Int? {
     switch self {
     case .never: nil
     case .days7: 7
@@ -62,5 +62,18 @@ extension AppDatabase {
 
   public func transcriptCount() async throws -> Int {
     try await writer.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM transcripts") ?? 0 }
+  }
+
+  /// How many transcripts `deleteTranscripts(olderThan:)` would delete.
+  public func transcriptCount(olderThan cutoff: Date) async throws -> Int {
+    let cutoffMs = unixMilliseconds(cutoff)
+    return try await writer.read { db in
+      try Int.fetchOne(
+        db,
+        sql: """
+          SELECT COUNT(*) FROM transcripts t JOIN sessions s ON s.id = t.session_id
+          WHERE s.started_at < ?
+          """, arguments: [cutoffMs]) ?? 0
+    }
   }
 }
