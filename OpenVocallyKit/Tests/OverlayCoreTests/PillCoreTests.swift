@@ -39,7 +39,7 @@ private let failureReasons: [DictationFailureReason] = [
   .microphonePermissionDenied,
   .captureError(.noInputDevice), .captureError(.startTimedOut), .captureError(.stopTimedOut),
   .captureError(.deviceLost), .captureError(.captureFailed),
-  .transcriptionError, .noSpeech, .modelNotInstalled, .pasteNotSupported,
+  .transcriptionError, .noSpeech, .modelNotInstalled,
   .pastePermissionDenied, .pasteRuntimeError, .nothingToPaste, .manualPasteExpired,
 ]
 

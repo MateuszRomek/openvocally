@@ -11,7 +11,7 @@ struct HoldKeyRiskTests {
     let layer = OptionLayer(language: "pl", base: latin, option: Set("ąćęłńóśźż©™"))
     let warning = HoldKeyRisk.warning(
       for: .rightOption, layer: layer, letters: polishLetters, fnUsage: .doNothing)
-    #expect(warning == .optionTypesLetters(.rightOption, language: "Polish", examples: ["ó", "ą", "ć"]))
+    #expect(warning == .optionTypesLetters(.rightOption, language: "Polish"))
   }
 
   @Test func `us option is quiet`() {
@@ -64,7 +64,7 @@ struct HoldKeyRiskTests {
 
   @Test func `message copy`() {
     #expect(
-      HoldKeyWarning.optionTypesLetters(.rightOption, language: "Polish", examples: ["ą"]).message
+      HoldKeyWarning.optionTypesLetters(.rightOption, language: "Polish").message
         == "Right ⌥ types Polish letters. You'd start recording while typing.")
     #expect(
       HoldKeyWarning.fnHasSystemAction(.showEmoji).message

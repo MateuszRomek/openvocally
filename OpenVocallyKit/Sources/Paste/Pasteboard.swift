@@ -15,9 +15,9 @@ protocol Pasteboard: Sendable {
   var changeCount: Int { get }
   /// Types whose data cannot be read, such as a lazy promise that fails, are skipped.
   func readItems() -> [PasteboardItemSnapshot]
-  /// Clears the board, writes `items` as separate items and returns the new change count.
-  /// `currentHostOnly` keeps the write off Universal Clipboard.
-  func replace(with items: [PasteboardItemSnapshot], currentHostOnly: Bool) -> Int
+  /// Clears the board, writes `items` as separate items on this host only, so Universal Clipboard
+  /// does not share them, and returns the new change count.
+  func replace(with items: [PasteboardItemSnapshot]) -> Int
   /// Writes `item` on this host only and serves its data on demand, recording each read the
   /// target makes in `reads`. Returns the new change count.
   func replaceObserved(with item: PasteboardItemSnapshot, reads: PasteboardReads) -> Int
@@ -88,7 +88,7 @@ struct ClipboardTransaction: Sendable {
   /// would give it a change count its owner, such as a password manager, no longer clears.
   func restore(on pasteboard: some Pasteboard) -> RestoreResult {
     guard isCurrent(on: pasteboard) else { return .skippedBecauseChanged }
-    _ = pasteboard.replace(with: savedIsSecret ? [] : saved, currentHostOnly: true)
+    _ = pasteboard.replace(with: savedIsSecret ? [] : saved)
     return .restored
   }
 

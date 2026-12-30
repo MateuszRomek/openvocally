@@ -26,7 +26,6 @@ struct PillCopyTests {
     (.failure(.microphonePermissionDenied), true),
     (.failure(.captureError(.deviceLost)), true),
     (.failure(.noSpeech), true),
-    (.failure(.pasteNotSupported), true),
   ])
   func `a failure has a warning sign`(notice: Notice, needsAttention: Bool) {
     #expect(notice.alert().needsAttention == needsAttention)
@@ -47,7 +46,6 @@ struct PillCopyTests {
     (.transcriptionError, "Couldn't transcribe"),
     (.noSpeech, "No speech detected"),
     (.modelNotInstalled, "Download a model in Models"),
-    (.pasteNotSupported, "Can't paste here"),
     (.pastePermissionDenied, "Accessibility access needed"),
     (.pasteRuntimeError, "Couldn't paste"),
     (.nothingToPaste, "Nothing to paste yet"),

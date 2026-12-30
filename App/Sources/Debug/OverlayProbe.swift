@@ -61,7 +61,6 @@
       ("transcriptionError", .transcriptionError),
       ("noSpeech", .noSpeech),
       ("modelNotInstalled", .modelNotInstalled),
-      ("pasteNotSupported", .pasteNotSupported),
       ("pastePermissionDenied", .pastePermissionDenied),
       ("pasteRuntimeError", .pasteRuntimeError),
       ("nothingToPaste", .nothingToPaste),

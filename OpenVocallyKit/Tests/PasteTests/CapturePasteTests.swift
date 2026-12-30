@@ -136,7 +136,7 @@ struct CapturePasteTests {
     }
     await paster.waitForPendingRestore()
     #expect(keys.attempts == 4)
-    let writes = board.writes.map(\.items)
+    let writes = board.writes
     #expect(writes.count == 5)
     #expect(writes.prefix(3).allSatisfy { $0.count == 1 && $0[0].representations[0].type == "public.png" })
     #expect(writes[0][0].representations[0].data == Data([1]))
@@ -215,7 +215,7 @@ struct CapturePasteTests {
     #expect(keys.attempts == 1)
     let paths = attachments.map { PastePlan.shellEscaped($0.file.path) }
     #expect(
-      board.writes.map(\.items).dropLast().last == [
+      board.writes.dropLast().last == [
         ClipboardTransaction.ownedItem(paths.joined(separator: " ") + " hello")
       ])
     #expect(board.items == [previous])
@@ -416,7 +416,7 @@ struct CapturePasteTests {
       Issue.record("expected a paste, got \(outcome)")
       return
     }
-    let writes = board.writes.map(\.items).prefix(4)
+    let writes = board.writes.prefix(4)
     #expect(
       writes.map { $0[0].representations[0].type } == [
         "public.png", "public.file-url", "public.png", PasteboardMarker.plainText,
@@ -431,7 +431,7 @@ struct CapturePasteTests {
     _ = await terminal.paste([shots[0], video, shots[1]], then: try #require(Transcript("hello")))
     await terminal.waitForPendingRestore()
     let texts = terminalBoard.writes.prefix(4).map {
-      String(decoding: $0.items[0].representations[0].data, as: UTF8.self)
+      String(decoding: $0[0].representations[0].data, as: UTF8.self)
     }
     #expect(texts.dropFirst().first == " " + PastePlan.shellEscaped(video.file.path))
     #expect(texts.last == " hello")
@@ -484,7 +484,7 @@ struct CapturePasteTests {
     let outcome = await paster.paste(shots, then: try #require(Transcript("hello")))
     #expect(outcome == .needsManualPaste)
     #expect(keys.attempts == 0)
-    #expect(board.writes.map(\.items) == [[ClipboardTransaction.ownedItem("hello")]])
+    #expect(board.writes == [[ClipboardTransaction.ownedItem("hello")]])
     #expect(shots.allSatisfy { FileManager.default.fileExists(atPath: $0.file.path) })
   }
 }

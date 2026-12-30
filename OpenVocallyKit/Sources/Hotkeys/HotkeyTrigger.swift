@@ -32,8 +32,6 @@ public enum ModifierKey: CaseIterable, Hashable, Sendable {
   /// The left key's ANSI keycode. Storage writes a double tap as this keycode with no modifiers.
   public var leftKeyCode: KeyCode { left.keyCode }
 
-  var rightKeyCode: KeyCode { right.keyCode }
-
   /// Either side's keycode.
   public init?(keyCode: KeyCode) {
     guard let key = HoldKey(keyCode: keyCode)?.family else { return nil }
