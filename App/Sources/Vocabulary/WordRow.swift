@@ -216,7 +216,6 @@
     }
   }
 
-  /// The switch for a word that is heard as an ordinary word too.
   struct AlwaysReplace: View {
     let term: String
     let ordinary: [String]

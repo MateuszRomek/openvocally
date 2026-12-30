@@ -8,7 +8,7 @@
   private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabulary-harness")
 
   /// `scripts/vocabulary/page-shots.sh`. Launch with `-vocabularyHarness DIR -dataFolder DIR` to walk
-  /// the Vocabulary page through its states. The window gets clicks and keys as events that this
+  /// the Vocabulary page through its states, and with `-vocabularyFix YES` a fix in Transcripts. The window gets clicks and keys as events that this
   /// process makes for itself, so the user's mouse, keyboard and focus stay alone. Each state waits
   /// until the script has captured it, and `checks.txt` says what each action did.
   @MainActor enum VocabularyHarness {
@@ -22,7 +22,8 @@
     ]
     private static let heard = "Deploy it to wersel and fix the use state bug."
 
-    private static var checks: [String] = []
+    static var checks: [String] = []
+    private static var keyWindow: NSWindow?
 
     static func run(_ model: AppModel) async {
       guard let path = UserDefaults.standard.string(forKey: "vocabularyHarness") else { return }
@@ -37,7 +38,11 @@
       if let window = await TranscriptsHarness.mainWindow(model) {
         find(NSSplitView.self, in: window) { _ in true }?.autosaveName = nil
         looksActive(window)
-        await walk(model, page, window, folder)
+        if UserDefaults.standard.bool(forKey: "vocabularyFix") {
+          await walkFix(model, window, folder)
+        } else {
+          await walk(model, page, window, folder)
+        }
         window.close()
       } else {
         checks.append("FAIL no window")
@@ -101,6 +106,11 @@
     private static func crowd(
       _ model: AppModel, _ page: VocabularyPage, _ window: NSWindow, _ folder: URL
     ) async {
+      let opened = ContinuousClock.now
+      await page.checkFixes()
+      let checked = Int((ContinuousClock.now - opened) / .milliseconds(1))
+      checks.append("what \(page.store.words.count) words fix is known after \(checked) ms")
+      check("each of them fixes its spelling", page.store.words.count { !page.fixes(of: $0).isEmpty } > 490)
       for _ in 0..<5 {
         model.screen = .home
         await settle()
@@ -152,10 +162,7 @@
 
     private static func walkTheWords(_ page: VocabularyPage, _ window: NSWindow, _ folder: URL) async {
       func open() -> String? { page.store.words.first { $0.id == page.openWord }?.term }
-      func press(_ key: Key) async {
-        if let event = keyDown(key.characters, code: key.code) { window.sendEvent(event) }
-        await settle()
-      }
+      func press(_ key: Key) async { await Self.press(key, in: window) }
       guard let content = window.contentView else { return }
       // Down the middle of the page, the first word is the first thing that opens.
       for y in stride(from: 120, to: content.bounds.height, by: 20) where page.openWord == nil {
@@ -174,6 +181,9 @@
         "Return adds a wrong spelling",
         page.store.words.first { $0.term == "Claude" }?.soundsLike == ["klod", "cloud"])
       await shot("ordinary", window, folder)
+      check(
+        "its row does not claim a spelling that is left alone",
+        page.store.words.first { $0.term == "Claude" }.map(page.fixes) == ["klod"])
       if let id = page.openWord { page.store.removeSpelling("cloud", from: id) }
       await rename(to: "vercel", page, window)
       check("a word renamed to one that exists opens that one", open() == "Vercel")
@@ -258,7 +268,7 @@
     }
 
     /// Runs the text step, as a dictation does after its transcription.
-    private static func dictate(_ text: String, _ model: AppModel) async -> String {
+    static func dictate(_ text: String, _ model: AppModel) async -> String {
       guard let transcript = Transcript(text) else { return "" }
       return await model.vocabulary.store.processor.process(transcript).text
     }
@@ -266,12 +276,14 @@
     // MARK: Captures
 
     /// Names the state in `state.txt` and waits until the script has captured it in light and dark.
-    private static func shot(_ name: String, _ window: NSWindow, _ folder: URL) async {
+    static func shot(_ name: String, _ window: NSWindow, _ folder: URL) async {
       for appearance in ["light", "dark"] {
         NSApplication.shared.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
         await settle()
         let request = folder.appending(path: "state.txt")
-        try? "\(name)-\(appearance) \(window.windowNumber)\n".write(
+        let windows = [window] + (window.childWindows ?? [])
+        let numbers = windows.map { String($0.windowNumber) }.joined(separator: " ")
+        try? "\(name)-\(appearance) \(numbers)\n".write(
           to: request, atomically: true, encoding: .utf8)
         for _ in 0..<200 where FileManager.default.fileExists(atPath: request.path) {
           try? await Task.sleep(for: .milliseconds(50))
@@ -280,28 +292,34 @@
     }
 
     /// Draws the window as the active one, which it cannot be without taking the user's focus.
-    private static func looksActive(_ window: NSWindow) {
+    static func looksActive(_ window: NSWindow) {
       let yes: @convention(block) (AnyObject) -> Bool = { _ in true }
+      let isKey: @convention(block) (NSWindow) -> Bool = { window in
+        MainActor.assumeIsolated { window === keyWindow }
+      }
+      keyWindow = window
+      class_replaceMethod(
+        type(of: window), #selector(getter: NSWindow.isKeyWindow), imp_implementationWithBlock(isKey), "B@:")
       for name in [
-        "isKeyWindow", "isMainWindow", "_hasActiveAppearance", "_hasActiveControls", "hasKeyAppearance",
-        "hasMainAppearance",
+        "isMainWindow", "_hasActiveAppearance", "_hasActiveControls", "hasKeyAppearance", "hasMainAppearance",
       ] {
         class_replaceMethod(type(of: window), Selector((name)), imp_implementationWithBlock(yes), "B@:")
       }
       class_replaceMethod(
         type(of: NSApplication.shared), #selector(getter: NSApplication.isActive),
         imp_implementationWithBlock(yes), "B@:")
+      if window.canBecomeMain { window.becomeKey() }
     }
 
-    private static func settle() async { try? await Task.sleep(for: .milliseconds(500)) }
+    static func settle() async { try? await Task.sleep(for: .milliseconds(500)) }
 
-    private static func check(_ name: String, _ passed: Bool) {
+    static func check(_ name: String, _ passed: Bool) {
       checks.append("\(passed ? "PASS" : "FAIL") \(name)")
     }
 
     // MARK: Events for this window
 
-    private enum Key {
+    enum Key {
       case enter
       case escape
       case down
@@ -326,18 +344,23 @@
       }
     }
 
-    private static func key(_ key: Key, in responder: NSResponder?) {
+    static func press(_ key: Key, in window: NSWindow) async {
+      if let event = keyDown(key.characters, code: key.code) { window.sendEvent(event) }
+      await settle()
+    }
+
+    static func key(_ key: Key, in responder: NSResponder?) {
       guard let responder, let event = keyDown(key.characters, code: key.code) else { return }
       responder.keyDown(with: event)
     }
 
-    private static func write(_ text: String, in window: NSWindow) {
+    static func write(_ text: String, in window: NSWindow) {
       for character in text {
         if let event = keyDown(String(character), code: 0) { window.firstResponder?.keyDown(with: event) }
       }
     }
 
-    private static func keyDown(_ characters: String, code: UInt16) -> NSEvent? {
+    static func keyDown(_ characters: String, code: UInt16) -> NSEvent? {
       NSEvent.keyEvent(
         with: .keyDown, location: .zero, modifierFlags: [],
         timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: 0, context: nil,
@@ -345,14 +368,17 @@
         charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)
     }
 
-    private static func click(_ view: NSView, at point: NSPoint) async {
+    static func click(_ view: NSView, at point: NSPoint) async {
       guard let window = view.window else { return }
       await mouse(in: window, at: view.convert(point, to: nil))
     }
 
     /// Goes through the app's event queue, where a real click comes from. The view under it must take
-    /// the first click, which a window in the background keeps for itself.
-    private static func mouse(in window: NSWindow, at place: NSPoint) async {
+    /// the first click, which a window in the background keeps for itself. With `end`, a drag.
+    static func mouse(
+      in window: NSWindow, at place: NSPoint, clicks: Int = 1, to end: NSPoint? = nil,
+      beforeRelease: () -> Void = {}
+    ) async {
       guard let content = window.contentView else { return }
       let point = content.superview?.convert(place, from: nil) ?? place
       if let view = content.hitTest(point) {
@@ -360,21 +386,34 @@
         class_replaceMethod(
           type(of: view), #selector(NSView.acceptsFirstMouse(for:)), imp_implementationWithBlock(yes), "B@:@")
       }
-      for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+      func post(_ type: NSEvent.EventType, at place: NSPoint, clicks: Int) async {
         guard
           let event = NSEvent.mouseEvent(
             with: type, location: place, modifierFlags: [],
             timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
-            eventNumber: 0, clickCount: 1, pressure: 1)
-        else { continue }
+            eventNumber: 0, clickCount: clicks, pressure: 1)
+        else { return }
         NSApplication.shared.postEvent(event, atStart: false)
         try? await Task.sleep(for: .milliseconds(50))
+      }
+      for click in 1...clicks {
+        await post(.leftMouseDown, at: place, clicks: click)
+        if let end, click == clicks {
+          for step in 1...5 {
+            let part = CGFloat(step) / 5
+            let point = NSPoint(
+              x: place.x + (end.x - place.x) * part, y: place.y + (end.y - place.y) * part)
+            await post(.leftMouseDragged, at: point, clicks: click)
+          }
+        }
+        if click == clicks { beforeRelease() }
+        await post(.leftMouseUp, at: end ?? place, clicks: click)
       }
       // A second click right away would count as a double click.
       try? await Task.sleep(for: .milliseconds(500))
     }
 
-    private static func find<View: NSView>(
+    static func find<View: NSView>(
       _: View.Type, in window: NSWindow, where matches: (View) -> Bool
     ) -> View? {
       var views = window.contentView.map { [$0] } ?? []

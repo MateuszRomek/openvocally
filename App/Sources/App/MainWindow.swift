@@ -99,6 +99,9 @@ struct MainWindow: View {
     case .transcripts:
       TranscriptsView(database: model.history.state, cache: model.history.cache, retry: model.reopenDatabase)
         .environment(\.capturesFolder, model.captureFeature.folder)
+        #if FEATURE_VOCABULARY
+          .environment(model.vocabulary.store)
+        #endif
     #if FEATURE_VOCABULARY
       case .vocabulary:
         VocabularyView(page: model.vocabulary)

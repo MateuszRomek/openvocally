@@ -55,7 +55,7 @@ The app has no automation API. It is driven by launch arguments, read in the Deb
 - `-overlayProbe <file>` drives the overlay from a file a script rewrites, `<x> <y> <shown>`: the pointer in global screen points and 1 or 0. The overlay follows that pointer instead of the real cursor, so a script can aim at another display without moving the user's cursor. The log category is overlay-demo, and it logs `probe ready` once it reads the file.
 - `-pillProbe <file>` shows one pill scene at a time from `<x> <y> <scene>` and logs `pill probe shown <scene> display <id> window <n>`. `-pillAppearance aqua|darkAqua|highContrastAqua|highContrastDarkAqua` forces the pill's appearance and `-pillReduceMotion YES` its Reduce Motion variant.
 - `-diagnosticsExport <path>` writes the diagnostics file and quits. `-diagnosticsSecret <text>` first logs the text with default privacy, so the script can check the file leaves it out. `-diagnosticsSettings YES` shows Settings scrolled to the Support section without activating the app.
-- `-vocabularyHarness <dir> -dataFolder <dir>` walks the Vocabulary page with clicks and keys that the app makes for its own window, and names each state for `scripts/vocabulary/page-shots.sh` to capture.
+- `-vocabularyHarness <dir> -dataFolder <dir>` walks the Vocabulary page, or **Fix** in Transcripts with `-vocabularyFix YES`, with clicks and keys that the app makes for its own windows, and names each state for `scripts/vocabulary/page-shots.sh` to capture.
 - `-transcriptsHarness YES -seedTranscripts <rows> -harnessOutput <path>` seeds and times Transcripts. `scripts/latency/transcripts-latency.sh` builds it optimized and passes the rest.
 
 Each feature file under `features/` gives the exact commands. `features/README.md` is the index.

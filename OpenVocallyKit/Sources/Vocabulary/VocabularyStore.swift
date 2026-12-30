@@ -182,7 +182,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   }
 
   enum Lesson: Equatable {
-    /// The next dictation writes `term`.
+    /// Nothing stands in the way of `term`.
     case works(term: String)
     /// `heard` is an ordinary word, so only `always` replaces it.
     case ordinary(term: String)
@@ -206,7 +206,6 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
     }
   }
 
-  /// The spellings that a dictation really turns into each word.
   func fixes() async -> [Word.ID: [String]] {
     let words = words
     let fixes = await step.fixes(of: Vocabulary(entries: words.map(\.entry)))

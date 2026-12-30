@@ -2,7 +2,7 @@ extension VocabularyIndex {
   /// Finds what in `text` may be a term written another way. Finds nothing in a cancelled task.
   public func correction(of text: String) -> Correction {
     guard !isEmpty else { return Correction(of: text, candidates: []) }
-    let words = Word.words(in: text)
+    let words = Word.words(in: text[...])
     let shortened = words.map { $0.withoutContraction(in: text) }
     var candidates: [Correction.Candidate] = []
     var closest: [Span.Sound: Match?] = [:]

@@ -1,0 +1,225 @@
+#if FEATURE_VOCABULARY
+  import AppKit
+  import DictationCore
+  import Vocabulary
+
+  extension VocabularyHarness {
+    private static let transcripts = [
+      Array(repeating: "The list was longer than anyone had planned for this week.", count: 60)
+        .joined(separator: " ") + " Then we moved it to wersel.",
+      "Open the project in kursor and look at the second tab.",
+      "Deploy the new page to wersel and ask the team for a review. If the build is slow, open a pull "
+        + "request with the smaller images first, and tell me when it is live.",
+    ]
+
+    /// Fixes misheard words in the detail of a transcript, with the clicks and keys of a person.
+    static func walkFix(_ model: AppModel, _ window: NSWindow, _ folder: URL) async {
+      let store = model.vocabulary.store
+      guard let database = await model.history.open() else {
+        checks.append("FAIL no database")
+        return
+      }
+      for (number, text) in transcripts.enumerated() {
+        guard let transcript = Transcript(text) else { continue }
+        try? await database.save(
+          DictationEntry(
+            session: .synthetic(UInt64(number + 1)), mode: .pushToTalk, pressedAt: .now(),
+            recordingDuration: .seconds(9), transcript: transcript,
+            target: TargetApp(name: "Notes", bundleIdentifier: "com.apple.Notes")))
+      }
+      model.screen = .transcripts
+      await settle()
+
+      guard let view = await open(0, window) else { return }
+      await shot("pane", window, folder)
+      await select("wersel", in: view)
+      check("a double click offers Fix", popover(of: window) != nil && field(in: window) == nil)
+      check("and leaves the keyboard with the text", window.firstResponder === view)
+      check("and copies the word", copied(from: view) == "wersel")
+      await shot("offer", window, folder)
+      await press(.escape, in: window)
+      check("Escape closes it", popover(of: window) == nil)
+      check("and keeps the transcript open", view.window != nil)
+
+      await select("wersel", in: view)
+      await clickFix(window)
+      check("a click on Fix opens a field with the keyboard", field(in: window)?.currentEditor() != nil)
+      await type("Vercel", window)
+      await shot("field", window, folder)
+      check("the vocabulary is the same until Return", store.words.isEmpty)
+      await pressReturn(window)
+      check("Return closes it", popover(of: window) == nil)
+      check("the vocabulary has the word", store.words.map(\.term) == ["Vercel"])
+      check("with the wrong spelling", store.words.first?.soundsLike == ["wersel"])
+      check("the transcript stays as it was", view.string == transcripts[2])
+      let next = await dictate("Move it to wersel today.", model)
+      check("the next dictation has the word", next == "Move it to Vercel today.")
+
+      var shownInDrag = true
+      await select("pull request", in: view, drag: true) { shownInDrag = popover(of: window) != nil }
+      check("nothing shows while the mouse is down", !shownInDrag)
+      check("a drag over two words offers Fix", popover(of: window) != nil)
+      await select("team", in: view)
+      check("another word takes the popover over", popover(of: window) != nil)
+      await select("build is slow, open", in: view, drag: true)
+      check("words with a comma between them offer nothing", popover(of: window) == nil)
+      await select("Deploy the new page to wersel and ask", in: view, drag: true)
+      check("a long selection is selected", view.selectedRange().length > 30)
+      check("and offers nothing", popover(of: window) == nil)
+      await shot("long", window, folder)
+      await fixFromTheMenu(view, window, store)
+
+      await select("review", in: view)
+      check("a word offers Fix before another transcript opens", popover(of: window) != nil)
+      guard let view = await open(1, window) else { return }
+      check("another transcript closes it", popover(of: window) == nil)
+      await fixAnOrdinaryWord(view, window, folder, model)
+
+      guard let view = await open(2, window) else { return }
+      await select("list", in: view)
+      check("a word in a long transcript offers Fix", popover(of: window) != nil)
+      scroll(view)
+      await settle()
+      check("scrolling closes it", popover(of: window) == nil)
+    }
+
+    private static func fixAnOrdinaryWord(
+      _ view: NSTextView, _ window: NSWindow, _ folder: URL, _ model: AppModel
+    ) async {
+      let store = model.vocabulary.store
+      await select("kursor", in: view)
+      await clickFix(window)
+      await type("Cursor", window)
+      await shot("ordinary", window, folder)
+      check("an ordinary word shows Always replace, off", toggle(in: window)?.state == .off)
+      check("and the vocabulary has not changed", !store.words.contains { $0.term == "Cursor" })
+      if let toggle = toggle(in: window) { await click(toggle, at: toggle.bounds.center) }
+      await shot("always", window, folder)
+      await pressReturn(window)
+      let word = store.words.first { $0.term == "Cursor" }
+      check("Return saves the choice", word?.always == true && word?.soundsLike == ["kursor"])
+      check("the next dictation has it", await dictate("Open kursor.", model) == "Open Cursor.")
+    }
+
+    private static func fixFromTheMenu(_ view: NSTextView, _ window: NSWindow, _ store: VocabularyStore) async
+    {
+      await select("smaller images", in: view, drag: true)
+      let place = view.convert(rect(of: "images", in: view).center, to: nil)
+      guard
+        let event = NSEvent.mouseEvent(
+          with: .rightMouseDown, location: place, modifierFlags: [],
+          timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+          eventNumber: 0, clickCount: 1, pressure: 1), let menu = view.menu(for: event)
+      else {
+        checks.append("FAIL no menu")
+        return
+      }
+      menu.update()
+      check("the menu has Fix…", menu.item(at: 0)?.title == "Fix…" && menu.item(at: 0)?.isEnabled == true)
+      menu.performActionForItem(at: 0)
+      await settle()
+      check("and it opens the field", field(in: window) != nil)
+      await type("Something", window)
+      if let popover = popover(of: window) { await press(.escape, in: popover) }
+      check("Escape closes the field", popover(of: window) == nil)
+      check("and adds nothing", store.words.count == 1)
+      view.setSelectedRange(NSRange(location: 0, length: view.string.utf16.count))
+      check("a long selection has no Fix… in the menu", view.menu(for: event)?.item(withTitle: "Fix…") == nil)
+    }
+
+    // MARK: The transcript
+
+    private static func open(_ row: Int, _ window: NSWindow) async -> NSTextView? {
+      TranscriptsHarness.driver.selectRow = row
+      try? await Task.sleep(for: .seconds(1))
+      let view = find(FixableTextView.self, in: window) { _ in true }
+      if view == nil { checks.append("FAIL no text for row \(row)") }
+      return view
+    }
+
+    private static func rect(of text: String, in view: NSTextView) -> NSRect {
+      let range = (view.string as NSString).range(of: text)
+      let onScreen = view.firstRect(forCharacterRange: range, actualRange: nil)
+      return view.convert(view.window?.convertFromScreen(onScreen) ?? .zero, from: nil)
+    }
+
+    /// A double click on a word, or a drag from the first word to the last.
+    private static func select(
+      _ text: String, in view: NSTextView, drag: Bool = false, beforeRelease: () -> Void = {}
+    ) async {
+      guard let window = view.window else { return }
+      let words = text.split(separator: " ")
+      let first = rect(of: text, in: view)
+      let place = { (x: CGFloat, y: CGFloat) in view.convert(NSPoint(x: x, y: y), to: nil) }
+      if drag {
+        let end = view.firstRect(
+          forCharacterRange: NSRange(
+            location: (view.string as NSString).range(of: text).upperBound - 1, length: 1), actualRange: nil)
+        let last = view.convert(window.convertFromScreen(end), from: nil)
+        await mouse(
+          in: window, at: place(first.minX + 1, first.midY), to: place(last.maxX - 1, last.midY),
+          beforeRelease: beforeRelease)
+      } else if words.count == 1 {
+        await mouse(in: window, at: place(first.midX, first.midY), clicks: 2, beforeRelease: beforeRelease)
+      }
+    }
+
+    /// What Command-C puts on the clipboard, on another one: the user's stays as it is.
+    private static func copied(from view: NSTextView) -> String? {
+      let pasteboard = NSPasteboard.withUniqueName()
+      defer { pasteboard.releaseGlobally() }
+      view.writeSelection(to: pasteboard, types: view.writablePasteboardTypes)
+      return pasteboard.string(forType: .string)
+    }
+
+    private static func scroll(_ view: NSTextView) {
+      guard
+        let wheel = CGEvent(
+          scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: -60, wheel2: 0, wheel3: 0),
+        let event = NSEvent(cgEvent: wheel)
+      else { return }
+      view.enclosingScrollView?.scrollWheel(with: event)
+    }
+
+    // MARK: The popover
+
+    private static func popover(of window: NSWindow) -> NSWindow? {
+      window.childWindows?.first { $0.isVisible }
+    }
+
+    private static func field(in window: NSWindow) -> NSTextField? {
+      popover(of: window).flatMap { find(NSTextField.self, in: $0) { $0.isEditable } }
+    }
+
+    private static func toggle(in window: NSWindow) -> NSSwitch? {
+      popover(of: window).flatMap { find(NSSwitch.self, in: $0) { _ in true } }
+    }
+
+    private static func clickFix(_ window: NSWindow) async {
+      guard let popover = popover(of: window), let content = popover.contentView else {
+        checks.append("FAIL no Fix")
+        return
+      }
+      await mouse(in: popover, at: content.convert(content.bounds.center, to: nil))
+      if let popover = self.popover(of: window) { looksActive(popover) }
+      await settle()
+    }
+
+    private static func type(_ text: String, _ window: NSWindow) async {
+      guard let popover = popover(of: window) else { return }
+      write(text, in: popover)
+      await settle()
+    }
+
+    private static func pressReturn(_ window: NSWindow) async {
+      guard let popover = popover(of: window) else { return }
+      key(.enter, in: popover.firstResponder)
+      await settle()
+      looksActive(window)
+    }
+  }
+
+  extension NSRect {
+    fileprivate var center: NSPoint { NSPoint(x: midX, y: midY) }
+  }
+#endif

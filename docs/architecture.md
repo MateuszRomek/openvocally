@@ -20,7 +20,7 @@ The code is split into a Swift package and a thin app target.
 | `Models` | The model catalog, pinned manifests and the downloader. |
 | `Transcription` | Installs and loads models, and runs the Parakeet, Whisper, Cohere and Apple speech engines. |
 | `VocabularyCore` | Finds the user's terms in a transcript and writes them their way. It has no dependencies. |
-| `Vocabulary` | The user's words around `VocabularyCore`: the text step, the vocabulary file, the macOS spelling dictionaries and the model of the Vocabulary page. |
+| `Vocabulary` | The user's words around `VocabularyCore`: the text step, the vocabulary file, the macOS spelling dictionaries, and the models of the Vocabulary page and of a fix in Transcripts. |
 | `Paste` | Writes the transcript to the clipboard, posts Command-V, and restores the clipboard. |
 | `Dictation` | `DictationPipeline`, which connects the state machine to capture, transcription, paste and storage. |
 | `Overlay` | The dictation pill, one panel per display, and the Capture key's selection overlay. |
@@ -109,7 +109,9 @@ A vocabulary entry is a term, the ways it sounds (`soundsLike`), and `always`, w
 
 `VocabularyStore` owns the words and is the only writer of `vocabulary.json`. After a change it first gives the words to `VocabularyStep`, so the next dictation uses them, and then writes the file. One task does both, in order, and changes made while it works go into its next round. When the file can't be read, the store refuses changes until the user starts a new list, and that renames the old file instead of replacing it. A file that no longer decodes at a save is renamed too. A person who edits the file by hand must quit the app first, because the app reads it once.
 
-`VocabularyPage` holds what the page shows: the search, the open word and what is typed in it. **Always replace** shows only for a word where it changes something. `VocabularyStep.ordinaryForms(of:)` finds that out by running the correction on the term and on each wrong spelling, with and without `always`. So the page and a dictation agree on which words are ordinary.
+`VocabularyPage` holds what the page shows: the search, the open word and what is typed in it. **Always replace** shows only for a word where it changes something. `VocabularyStep.ordinaryForms(of:)` finds that out by running the correction on the term and on each wrong spelling, with and without `always`. So the page and a dictation agree on which words are ordinary. A row says "fixes" only for the spellings that `VocabularyStep.fixes(of:)` turned into the word with the whole vocabulary. An ordinary word or a spelling that another word gets is not among them. That runs off the main actor after each change.
+
+`VocabularyFix` adds a word from the detail of a transcript. The person selects up to four words there, and `VocabularyIndex.spokenForm(in:touching:)` grows the selection to whole words. A popover at the words shows **Fix**, then a field for the right form. `VocabularyStore.lesson(_:as:)` asks the corrector what the typed form would do, before anything changes: it works, the words are ordinary and need **Always replace**, or they belong to another word already. The transcript stays as it is. `FixableText` shows the transcript in an `NSTextView`, because a SwiftUI `Text` does not say what is selected. Without the flag the detail shows the `Text`.
 
 `scripts/vocabulary` measures the corrector and walks the page.
 
