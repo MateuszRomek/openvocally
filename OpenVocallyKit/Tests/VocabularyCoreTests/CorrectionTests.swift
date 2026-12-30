@@ -108,6 +108,12 @@ private func corrected(
     #expect(corrected("Pogadamy o \(heard) jutro.", misheard: [heard]) == "Pogadamy o \(written) jutro.")
   }
 
+  /// The `e` of Claude is silent, so the ending takes its place in the text and not in the term.
+  @Test func keepsAnEndingInThePlaceOfASilentE() {
+    #expect(
+      corrected("Zapytaj o to razem z claudem.", misheard: ["claudem"]) == "Zapytaj o to razem z Claude'em.")
+  }
+
   @Test func takesNoEndingFromAFunctionWord() {
     let vocabulary = Vocabulary(entries: [.init(term: "API", soundsLike: ["a pe i"])])
     #expect(corrected("Ape is a kind of animal.", with: vocabulary) == "Ape is a kind of animal.")
@@ -248,11 +254,19 @@ private func corrected(
   }
 
   @Test func leavesAShortWordThatIsNotQuiteTheTerm() {
-    #expect(corrected("Kup nowy fikus.", misheard: ["fikus"]) == "Kup nowy fikus.")
+    let text = "Kupił wczoraj obiektyw Sigma."
+    #expect(corrected(text, misheard: ["figma", "sigma"]) == text)
   }
 
   @Test func doesNotGuessAtATermThatIsAnOrdinaryWord() {
-    #expect(corrected("To jest lineal.", misheard: ["lineal"]) == "To jest lineal.")
+    #expect(corrected("Move the curser down.", misheard: ["curser"]) == "Move the curser down.")
+  }
+
+  /// "do Kerra" sounds like Dockera, and "Benn to" like Bento.
+  @Test(arguments: ["Zadzwoń do Kerra jutro.", "Potem Benn to naprawił."])
+  func aCloseMatchNeverTakesAFunctionWord(_ text: String) {
+    let vocabulary = Vocabulary(entries: [.init(term: "Docker"), .init(term: "Bento")])
+    #expect(corrected(text, misheard: ["docker", "bento", "kerra", "benn"], with: vocabulary) == text)
   }
 }
 
