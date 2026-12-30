@@ -97,8 +97,13 @@ import VocabularyCore
     await bench.store.load()
     let cursor = try #require(bench.store.add("Cursor", wrongSpellings: ["kursor"]))
     let typo = try #require(bench.store.add("Cursro", wrongSpellings: ["kerser"]))
+    // Saved as two words first, so that only the merge can change the file.
+    await bench.store.finish()
     #expect(bench.store.rename(typo, to: "cursor") == cursor)
-    #expect(bench.store.words.map(\.entry) == [.init(term: "Cursor", wrongSpellings: ["kursor", "kerser"])])
+    let merged = [Vocabulary.Entry(term: "Cursor", wrongSpellings: ["kursor", "kerser"])]
+    #expect(bench.store.words.map(\.entry) == merged)
+    #expect(try await bench.dictate("otwórz kerser") == "otwórz Cursor")
+    #expect(await bench.relaunched().store.words.map(\.entry) == merged)
   }
 
   @Test func aSpellingBelongsToTheLatestWord() async throws {
@@ -216,6 +221,30 @@ import VocabularyCore
     bench.store.save()
     #expect(await bench.relaunched().store.words.map(\.term) == ["Vercel"])
     #expect(bench.store.isSaved)
+  }
+
+  /// `isSaved` turns true inside the save of "Vercel", so "Figma" always comes before that save ends.
+  @Test func aChangeMadeDuringASaveIsSavedToo() async throws {
+    let bench = Bench()
+    defer { bench.remove() }
+    await bench.store.load()
+    try Data().write(to: bench.folder)
+    bench.store.add("Vercel")
+    await bench.store.finish()
+    #expect(!bench.store.isSaved)
+    try FileManager.default.removeItem(at: bench.folder)
+
+    let store = bench.store
+    withObservationTracking {
+      _ = store.isSaved
+    } onChange: {
+      MainActor.assumeIsolated { _ = store.add("Figma", wrongSpellings: ["figmo"]) }
+    }
+    store.save()
+    await store.finish()
+    #expect(store.words.map(\.term) == ["Figma", "Vercel"])
+    #expect(try await bench.dictate("otwórz figmo") == "otwórz Figma")
+    #expect(await bench.relaunched().store.words.map(\.term) == ["Figma", "Vercel"])
   }
 
   @Test func undoOfADeleteMergesIntoAWordThatWasAddedAgain() async throws {
