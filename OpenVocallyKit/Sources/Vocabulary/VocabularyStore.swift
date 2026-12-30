@@ -77,6 +77,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
       state = .ready
       isSaved = true
     } catch {
+      guard state != .ready else { return }
       logger.error("Reading the vocabulary failed: \(String(describing: error), privacy: .public)")
       state = .unreadable(error)
     }

@@ -143,6 +143,22 @@ import VocabularyCore
     #expect(bench.store.words.map(\.term) == ["Vercel"])
   }
 
+  /// The damaged file is large, so its read ends long after the one that starts later.
+  @Test func aSlowFailedReadDoesNotTakeAwayAReadyVocabulary() async throws {
+    let bench = Bench()
+    defer { bench.remove() }
+    try bench.write("[" + String(repeating: "0,", count: 10_000_000))
+    let slow = Task { await bench.store.load() }
+    try await Task.sleep(for: .milliseconds(50))
+    try VocabularyFile(folder: bench.folder).save(Vocabulary(entries: [.init(term: "Vercel")]))
+    await bench.store.load()
+    #expect(bench.store.state == .ready)
+    await slow.value
+    #expect(bench.store.state == .ready)
+    #expect(bench.store.add("Figma") != nil)
+    #expect(bench.store.words.map(\.term) == ["Figma", "Vercel"])
+  }
+
   @Test func saysWhenAChangeIsNotSavedAndSavesItLater() async throws {
     let bench = Bench()
     defer { bench.remove() }
