@@ -41,7 +41,7 @@ private struct SlowDictionary: WordDictionary {
     await step.use(
       Vocabulary(entries: (0..<terms).map { .init(term: "Vercel\($0)", soundsLike: ["wersel"]) }))
     var corrected = ""
-    let time = await ContinuousClock().measure { corrected = await step.corrected(text).text }
+    let time = await ContinuousClock().measure { corrected = await step.corrected(text) }
     return (corrected, time)
   }
 

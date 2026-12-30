@@ -65,6 +65,33 @@ import VocabularyCore
     #expect(try await next.dictate("na wersel") == "na Vercel")
   }
 
+  @Test func teachesANewWordFromWhatWasHeard() async throws {
+    let bench = try Bench()
+    defer { bench.remove() }
+    await bench.store.load()
+    #expect(bench.store.teach("use state", as: " useState ") == (try bench.id("useState")))
+    #expect(bench.store.words.map(\.entry) == [.init(term: "useState", soundsLike: ["use state"])])
+    #expect(try await bench.dictate("Tutaj jest use state do poprawy.") == "Tutaj jest useState do poprawy.")
+  }
+
+  @Test func teachesTheWordThatHasTheTermOneMoreSpelling() async throws {
+    let bench = try Bench()
+    defer { bench.remove() }
+    await bench.store.load()
+    bench.store.teach("versal", as: "Vercel")
+    bench.store.teach("reykast", as: "vercel")
+    #expect(bench.store.words.map(\.entry) == [.init(term: "Vercel", soundsLike: ["versal", "reykast"])])
+  }
+
+  @Test func teachesOnlyTheWordWhenWhatWasHeardIsTooShort() async throws {
+    let bench = try Bench()
+    defer { bench.remove() }
+    await bench.store.load()
+    bench.store.teach("ej", as: "AI")
+    #expect(bench.store.words.map(\.entry) == [.init(term: "AI")])
+    #expect(bench.store.teach("ej aj", as: "!") == nil)
+  }
+
   @Test func manyQuickChangesEndWithTheLastOneOnDisk() async throws {
     let bench = try Bench()
     defer { bench.remove() }

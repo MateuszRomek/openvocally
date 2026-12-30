@@ -254,7 +254,7 @@ extension VocabularyIndex {
     distance: Double = 0, objections: [Correction.Objection] = [], isWritten: Bool = false
   ) -> Correction.Candidate {
     Correction.Candidate(
-      words: span.range, range: place, term: terms[form.term].text,
+      words: span.range, range: place,
       replacement: isWritten ? nil : written(form, ending: ending, in: span), distance: distance,
       objections: objections)
   }

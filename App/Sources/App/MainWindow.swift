@@ -101,7 +101,7 @@ struct MainWindow: View {
         .environment(\.capturesFolder, model.captureFeature.folder)
     #if FEATURE_VOCABULARY
       case .vocabulary:
-        VocabularyView(page: model.vocabulary, history: model.history)
+        VocabularyView(page: model.vocabulary)
           .frame(minWidth: Self.detailMinWidth)
     #endif
     case .models: ModelsView(library: model.models).frame(minWidth: Self.detailMinWidth)

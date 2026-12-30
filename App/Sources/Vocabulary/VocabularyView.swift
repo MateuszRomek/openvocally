@@ -6,15 +6,13 @@
 
   enum VocabularyFocus: Hashable {
     case newWord
-    case rightForm
     case word(VocabularyStore.Word.ID)
     case term(VocabularyStore.Word.ID)
   }
 
-  /// The switch, a field for a new word, the last dictation to teach a word from, and the words.
+  /// The switch, a field for a new word, and the words.
   struct VocabularyView: View {
     @Bindable var page: VocabularyPage
-    let history: History
     @FocusState private var focus: VocabularyFocus?
     @Environment(\.undoManager) private var undoManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -27,7 +25,6 @@
       content
         .navigationTitle("Vocabulary")
         .task { await store.load() }
-        .task(id: history.database.map(ObjectIdentifier.init)) { await watchHistory() }
         .onDisappear(perform: page.close)
     }
 
@@ -107,11 +104,6 @@
         guard page.note != nil, (try? await Task.sleep(for: Self.noteTime)) != nil else { return }
         page.clearNote()
       }
-      if store.isOn, let dictation = page.dictation {
-        Section("Your last dictation") {
-          LastDictationRow(page: page, dictation: dictation, focus: $focus)
-        }
-      }
     }
 
     private var wordsSection: some View {
@@ -161,25 +153,6 @@
       if focus == .word(id) || focus == .term(id) { focus = next.map(VocabularyFocus.word) ?? .newWord }
       undoManager?.registerUndo(withTarget: store) { $0.restore(word) }
       undoManager?.setActionName("Delete “\(word.term)”")
-    }
-
-    /// Follows the newest transcript, so a new dictation shows here and a deleted one goes.
-    private func watchHistory() async {
-      guard let database = history.database else {
-        store.historyShows(nil)
-        return
-      }
-      do {
-        for try await page in database.transcripts(limit: 1) {
-          guard let id = page.items.first?.id else {
-            store.historyShows(nil)
-            continue
-          }
-          store.historyShows(try await database.transcript(id: id)?.text)
-        }
-      } catch {
-        store.historyShows(nil)
-      }
     }
   }
 

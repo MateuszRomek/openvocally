@@ -25,13 +25,6 @@ With the vocabulary (`FEATURE_VOCABULARY`), measured on 2026-12-30 on the same M
 | `en-short` | 0.06 / 0.07 | 4.01 / 6.15 | 146 / 190 | 153 / 207 |
 | `pl-short` | 0.06 / 0.07 | 3.72 / 3.97 | 179 / 205 | 185 / 200 |
 
-The Vocabulary page made the text step also keep what was heard and tell the page about each dictation. That costs nothing that these runs can show, with the same 76 terms, Mac and build, 10 runs per fixture on 2026-12-30. The host load was 3 to 4, and 12 when the last case started. Median and max in ms:
-
-| Fixture | LB-11 before | LB-11 after | LB-02 before | LB-02 after |
-| --- | --- | --- | --- | --- |
-| `en-short` | 5.38 / 5.88 | 5.28 / 6.00 | 143 / 176 | 152 / 181 |
-| `pl-short` | 3.89 / 4.39 | 4.26 / 4.51 | 183 / 196 | 183 / 197 |
-
 With `-O`, `correct-texts` takes this long for a text, median and max of 10 runs in ms at a host load of 5 to 7. The first run asks the spelling dictionaries about every word:
 
 | Words | 76 terms | 500 terms |

@@ -41,12 +41,6 @@ func temporaryFolder() -> URL {
     page = VocabularyPage(store: store)
   }
 
-  /// Waits until the last change is on disk and the last dictation shows how it reads now.
-  func settle() async {
-    await store.finish()
-    await store.reading?.value
-  }
-
   func relaunched() async throws -> Bench {
     await store.finish()
     let next = try Bench(misheard: misheard, folder: folder, suite: suite)
@@ -66,30 +60,11 @@ func temporaryFolder() -> URL {
     try Data(contents.utf8).write(to: fileURL)
   }
 
-  /// What the next dictation of `text` pastes. History then has it.
-  @discardableResult func dictate(_ text: String) async throws -> String {
+  /// What the next dictation of `text` pastes.
+  func dictate(_ text: String) async throws -> String {
     await store.finish()
-    let pasted = await store.processor.process(try #require(Transcript(text))).text
-    store.historyShows(pasted)
-    // The store hears of the dictation from a stream.
-    let end = ContinuousClock.now + .seconds(60)
-    while store.lastDictation?.pasted.heard != text, ContinuousClock.now < end {
-      try await Task.sleep(for: .milliseconds(5))
-    }
-    return pasted
+    return await store.processor.process(try #require(Transcript(text))).text
   }
 
   func id(_ term: String) throws -> VocabularyStore.Word.ID { try #require(store.word(named: term)).id }
-
-  /// Picks the words from `first` to `last` in the last dictation.
-  func pick(_ first: String, _ last: String? = nil) throws {
-    let text = try #require(page.dictation).text
-    func index(_ word: String) throws -> Int {
-      try #require(
-        text.words.firstIndex {
-          String(decoding: Array(text.text.utf16)[$0.range], as: UTF16.self) == word
-        })
-    }
-    page.pick(try index(first)...index(last ?? first))
-  }
 }

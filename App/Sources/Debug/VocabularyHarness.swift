@@ -20,7 +20,7 @@
       ("PostgreSQL", ["post gres"], false), ("Supabase", ["super base"], false), ("Tailwind", [], false),
       ("TypeScript", [], false), ("useState", [], false), ("Vercel", ["wersel"], false),
     ]
-    private static let heard = "Deploy it to wersel, ask cloud about the use state fix and open reykast."
+    private static let heard = "Deploy it to wersel and fix the use state bug."
 
     private static var checks: [String] = []
 
@@ -33,7 +33,6 @@
         $0.key.hasPrefix("NS") && $0.key.contains(" main")
       }
       await page.store.load()
-      await model.history.open()
       model.screen = .vocabulary
       if let window = await TranscriptsHarness.mainWindow(model) {
         find(NSSplitView.self, in: window) { _ in true }?.autosaveName = nil
@@ -71,73 +70,14 @@
         await shot("empty", window, folder)
         await addAsAPerson(page, window, folder)
       } else {
-        check("the words survived the relaunch", store.words.count == words.count + 1)
+        check("the words survived the relaunch", store.words.count == words.count)
         await shot("relaunched", window, folder)
         return
       }
 
       check(
-        "dictation",
-        await dictate(heard, model)
-          == heard.replacing("wersel", with: "Vercel")
-          .replacing("use state", with: "useState"))
-      await settle()
-      await shot("words", window, folder)
-      guard let text = find(NSTextView.self, in: window, where: { !$0.isEditable }) else {
-        checks.append("FAIL no dictation text")
-        return
-      }
-
-      await click(text, on: "Vercel")
-      await settle()
-      check(
-        "a click on a changed word shows what was heard", page.heard == "wersel" && page.changedTerm != nil)
-      await shot("heard", window, folder)
-      key(.escape, in: text)
-      await settle()
-      check("Escape clears the pick", page.pick == nil)
-
-      key(.right, in: text)
-      key(.right, in: text)
-      key(.right, in: text, shift: true)
-      await settle()
-      check("the arrow keys pick words, and Shift adds the next one", page.heard == "it to")
-      await drag(text, from: "ask", to: "about")
-      await settle()
-      check("a drag picks several words", page.heard == "ask cloud about")
-      await click(text, on: "the")
-      await click(text, on: "fix", shift: true)
-      await settle()
-      check("a shift-click extends the pick over a changed word", page.heard == "the use state fix")
-
-      await click(text, on: "reykast")
-      await settle()
-      check(
-        "the field for the right form has the keyboard",
-        window.firstResponder is NSTextView
-          && window.firstResponder !== text)
-      write("Raycast", in: window)
-      await settle()
-      await shot("teach", window, folder)
-      key(.enter, in: window.firstResponder)
-      await settle()
-      check(
-        "Return teaches the word",
-        store.words.contains { $0.term == "Raycast" && $0.soundsLike == ["reykast"] })
-      check("the dictation reads the new way", page.dictation?.text.text.hasSuffix("Raycast.") == true)
-      await shot("taught", window, folder)
-
-      await click(text, on: "cloud")
-      await settle()
-      write("Claude", in: window)
-      await settle()
-      check("an ordinary word gets the warning", page.effect == .isOrdinary)
-      await shot("ordinary", window, folder)
-      page.always = true
-      await settle()
-      await shot("ordinary-always", window, folder)
-      page.clearPick()
-
+        "a dictation has the words",
+        await dictate(heard, model) == "Deploy it to Vercel and fix the useState bug.")
       await walkTheWords(page, window, folder)
 
       page.query = "ver"
@@ -156,13 +96,10 @@
       check("on again, it is corrected", await dictate("na wersel", model) == "na Vercel")
     }
 
-    /// Many words and a long dictation: how long the page takes to open, and what it looks like in the
-    /// narrowest window.
+    /// Many words: how long the page takes to open, and what it looks like in the narrowest window.
     private static func crowd(
       _ model: AppModel, _ page: VocabularyPage, _ window: NSWindow, _ folder: URL
     ) async {
-      _ = await dictate(Array(repeating: heard, count: 40).joined(separator: " "), model)
-      await settle()
       for _ in 0..<5 {
         model.screen = .home
         await settle()
@@ -207,7 +144,7 @@
       // Down the middle of the page, the first word is the first thing that opens.
       for y in stride(from: 120, to: content.bounds.height, by: 20) where page.openWord == nil {
         let point = NSPoint(x: 550, y: content.isFlipped ? y : content.bounds.height - y)
-        await mouse(in: window, down: content.convert(point, to: nil))
+        await mouse(in: window, at: content.convert(point, to: nil))
         await settle()
       }
       check("a click opens a word", open() == "Claude")
@@ -261,15 +198,10 @@
       await shot("added", window, folder)
     }
 
-    /// Runs the text step and saves to history, as a dictation does after its transcription.
+    /// Runs the text step, as a dictation does after its transcription.
     private static func dictate(_ text: String, _ model: AppModel) async -> String {
       guard let transcript = Transcript(text) else { return "" }
-      let processed = await model.vocabulary.store.processor.process(transcript)
-      await model.history.save(
-        DictationEntry(
-          session: .synthetic(1), mode: .pushToTalk, pressedAt: .now(), recordingDuration: .seconds(4),
-          transcript: processed, target: nil))
-      return processed.text
+      return await model.vocabulary.store.processor.process(transcript).text
     }
 
     // MARK: Captures
@@ -313,7 +245,6 @@
     private enum Key {
       case enter
       case escape
-      case right
       case down
       case delete
 
@@ -321,7 +252,6 @@
         switch self {
         case .enter: 36
         case .escape: 53
-        case .right: 124
         case .down: 125
         case .delete: 51
         }
@@ -331,15 +261,14 @@
         switch self {
         case .enter: "\r"
         case .escape: "\u{1B}"
-        case .right: "\u{F703}"
         case .down: "\u{F701}"
         case .delete: "\u{7F}"
         }
       }
     }
 
-    private static func key(_ key: Key, in responder: NSResponder?, shift: Bool = false) {
-      guard let responder, let event = keyDown(key.characters, code: key.code, shift: shift) else { return }
+    private static func key(_ key: Key, in responder: NSResponder?) {
+      guard let responder, let event = keyDown(key.characters, code: key.code) else { return }
       responder.keyDown(with: event)
     }
 
@@ -349,53 +278,33 @@
       }
     }
 
-    private static func keyDown(_ characters: String, code: UInt16, shift: Bool = false) -> NSEvent? {
+    private static func keyDown(_ characters: String, code: UInt16) -> NSEvent? {
       NSEvent.keyEvent(
-        with: .keyDown, location: .zero, modifierFlags: shift ? .shift : [],
+        with: .keyDown, location: .zero, modifierFlags: [],
         timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: 0, context: nil,
         characters: characters,
         charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)
     }
 
-    private static func click(_ text: NSTextView, on word: String, shift: Bool = false) async {
-      guard let place = place(of: word, in: text) else {
-        checks.append("FAIL no word \(word)")
-        return
-      }
-      await click(text, at: place, shift: shift)
-    }
-
-    private static func click(_ view: NSView, at point: NSPoint, shift: Bool = false) async {
+    private static func click(_ view: NSView, at point: NSPoint) async {
       guard let window = view.window else { return }
-      await mouse(in: window, down: view.convert(point, to: nil), shift: shift)
-    }
-
-    private static func drag(_ text: NSTextView, from first: String, to last: String) async {
-      guard let window = text.window, let start = place(of: first, in: text),
-        let end = place(of: last, in: text)
-      else { return }
-      await mouse(in: window, down: text.convert(start, to: nil), up: text.convert(end, to: nil))
+      await mouse(in: window, at: view.convert(point, to: nil))
     }
 
     /// Goes through the app's event queue, where a real click comes from. The view under it must take
     /// the first click, which a window in the background keeps for itself.
-    private static func mouse(
-      in window: NSWindow, down: NSPoint, up: NSPoint? = nil, shift: Bool = false
-    ) async {
+    private static func mouse(in window: NSWindow, at place: NSPoint) async {
       guard let content = window.contentView else { return }
-      let point = content.superview?.convert(down, from: nil) ?? down
+      let point = content.superview?.convert(place, from: nil) ?? place
       if let view = content.hitTest(point) {
         let yes: @convention(block) (AnyObject, AnyObject?) -> Bool = { _, _ in true }
         class_replaceMethod(
           type(of: view), #selector(NSView.acceptsFirstMouse(for:)), imp_implementationWithBlock(yes), "B@:@")
       }
-      var steps: [(NSEvent.EventType, NSPoint)] = [(.leftMouseDown, down)]
-      if let up { steps.append((.leftMouseDragged, up)) }
-      steps.append((.leftMouseUp, up ?? down))
-      for (type, point) in steps {
+      for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
         guard
           let event = NSEvent.mouseEvent(
-            with: type, location: point, modifierFlags: shift ? .shift : [],
+            with: type, location: place, modifierFlags: [],
             timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
             eventNumber: 0, clickCount: 1, pressure: 1)
         else { continue }
@@ -404,15 +313,6 @@
       }
       // A second click right away would count as a double click.
       try? await Task.sleep(for: .milliseconds(500))
-    }
-
-    private static func place(of word: String, in text: NSTextView) -> NSPoint? {
-      let range = (text.string as NSString).range(of: word)
-      guard range.location != NSNotFound, let layout = text.layoutManager, let container = text.textContainer
-      else { return nil }
-      let glyphs = layout.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
-      let place = layout.boundingRect(forGlyphRange: glyphs, in: container)
-      return NSPoint(x: place.midX, y: place.midY)
     }
 
     private static func find<View: NSView>(

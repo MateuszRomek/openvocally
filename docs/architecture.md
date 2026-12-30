@@ -101,7 +101,7 @@ A vocabulary entry is a term, the ways it sounds (`soundsLike`), and `always`, w
 
 1. `VocabularyIndex.correction(of:)` finds every place that may be a term: the same letters in another case or spacing, a spoken form, or a close sound, each with a Polish ending. An English `'s` at the end stays as it is, and so do the symbols of a term such as `.env` or `Kahoot!` that the text already has. An ending it does not know, as in `deploye`, leaves the word alone.
 2. The `WordDictionary` says which of the words heard there are ordinary.
-3. `Correction.corrected(ordinary:)` replaces the places that are not ordinary words, the closest match first. Its `CorrectedText` keeps what was heard at each place.
+3. `Correction.text(ordinary:)` replaces the places that are not ordinary words, the closest match first.
 
 `use state` and `web socket` are ordinary English words as well as terms. A Polish sentence has no use for them, so there they are the term. In any other sentence they need a sign: a capital, an article before `use state`, or no subject or modal verb before `web socket`. A term that does not show it is two words, such as Tailscale, is never joined there from ordinary words.
 
@@ -109,9 +109,7 @@ A vocabulary entry is a term, the ways it sounds (`soundsLike`), and `always`, w
 
 `VocabularyStore` owns the words and is the only writer of `vocabulary.json`. After a change it first gives the words to `VocabularyStep`, so the next dictation uses them, and then writes the file. One task does both, in order, and changes made while it works go into its next round. When the file can't be read, the store refuses changes until the user starts a new list, and that renames the old file instead of replacing it. A person who edits the file by hand must quit the app first, because the app reads it once.
 
-`VocabularyPage` holds what the page shows: the search, the open word and the word being taught. To tell what teaching a word would do, it runs the correction with the new entry on the last dictation (`VocabularyStep.effect(of:at:in:)`). So the page and a dictation always agree on which words are ordinary.
-
-The last dictation on the page is the newest transcript in history. `VocabularyStep` also sends each corrected text to the store through a stream that never holds up the paste. When that text is the newest transcript, the page marks what the vocabulary changed. What was heard stays in memory until the next dictation or until the app quits, and never goes to disk.
+`VocabularyPage` holds what the page shows: the search and the open word.
 
 `scripts/vocabulary` measures the corrector and walks the page.
 

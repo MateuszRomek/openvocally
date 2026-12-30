@@ -44,8 +44,6 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   public private(set) var words: [Word] = []
   /// The last change is on disk.
   public private(set) var isSaved = true
-  /// Nil when history has no transcript.
-  public private(set) var lastDictation: LastDictation?
 
   public var isOn: Bool {
     didSet {
@@ -63,12 +61,6 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   @ObservationIgnored private var onDisk = Vocabulary()
   @ObservationIgnored private var needsApplying = false
   @ObservationIgnored private var applying: Task<Void, Never>?
-  /// The look at how the last dictation reads after a change.
-  @ObservationIgnored private(set) var reading: Task<Void, Never>?
-  @ObservationIgnored private var listening: Task<Void, Never>?
-  /// This run's last dictation, with what was heard. It is never written to disk.
-  @ObservationIgnored private var corrected: CorrectedText?
-  @ObservationIgnored private var newestTranscript: String?
 
   public convenience init(file: VocabularyFile, defaults: UserDefaults) {
     self.init(file: file, defaults: defaults, step: VocabularyStep())
@@ -85,12 +77,6 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
 
   /// Launch, before the first dictation. Later calls read a file that could not be read again.
   public func load() async {
-    if listening == nil {
-      let dictations = step.dictations
-      listening = Task { [weak self] in
-        for await corrected in dictations { self?.didCorrect(corrected) }
-      }
-    }
     guard state != .ready else { return }
     do throws(VocabularyFile.ReadError) {
       let read = try await Self.read(file)
@@ -180,57 +166,20 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   /// Tries again after a save failed.
   public func save() { apply() }
 
+  /// Adds `heard` as a wrong spelling of the word `right`, which may be new. A `heard` that is too short
+  /// to have an effect adds the word alone. Nil when `right` has nothing to find a term by.
+  @discardableResult func teach(_ heard: String, as right: String) -> Word.ID? {
+    guard let naming = add(right) else { return nil }
+    let id =
+      switch naming {
+      case .done(let id), .taken(let id): id
+      }
+    addSpelling(heard, to: id)
+    return id
+  }
+
   func word(named term: String) -> Word? {
     words.first { $0.term.lowercased() == term.lowercased() }
-  }
-
-  // MARK: Teaching
-
-  /// The word that teaching makes: a new one, or the one that has the term with one more spelling.
-  func entry(teaching heard: String, as term: String) -> Vocabulary.Entry {
-    let entry = word(named: term)?.entry ?? Vocabulary.Entry(term: term)
-    return Self.spelling(heard).map(entry.adding) ?? entry
-  }
-
-  func effect(of entry: Vocabulary.Entry, at place: Range<Int>, in heard: String) async -> TeachingEffect {
-    await step.effect(of: entry, at: place, in: heard)
-  }
-
-  func teach(_ entry: Vocabulary.Entry) {
-    guard state == .ready else { return }
-    if let index = words.firstIndex(where: { $0.term == entry.term }) {
-      guard words[index].entry != entry else { return }
-      words[index].entry = entry
-      apply()
-    } else {
-      insert(Word(entry))
-    }
-  }
-
-  // MARK: The last dictation
-
-  /// The newest transcript in history, or nil without one. Deleting it there hides it here.
-  public func historyShows(_ newest: String?) {
-    newestTranscript = newest
-    showLastDictation()
-  }
-
-  private func didCorrect(_ corrected: CorrectedText) {
-    self.corrected = corrected
-    showLastDictation()
-  }
-
-  private func showLastDictation() {
-    guard let newestTranscript else {
-      lastDictation = nil
-      return
-    }
-    let pasted =
-      if let corrected, corrected.text == newestTranscript { corrected } else {
-        CorrectedText(unchanged: newestTranscript)
-      }
-    guard pasted != lastDictation?.pasted else { return }
-    lastDictation = LastDictation(pasted)
   }
 
   // MARK: Applying changes
@@ -245,8 +194,6 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
         await write()
       }
       applying = nil
-      // On its own, so slow spelling dictionaries never hold up the next change or quitting.
-      reading = Task { await readAgain() }
     }
   }
 
@@ -267,14 +214,6 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
       logger.error("Saving the vocabulary failed: \(String(describing: error), privacy: .private)")
       isSaved = false
     }
-  }
-
-  private func readAgain() async {
-    guard let pasted = lastDictation?.pasted else { return }
-    let asked = vocabulary
-    let now = await step.reading(of: pasted.heard)
-    guard lastDictation?.pasted == pasted, vocabulary == asked else { return }
-    lastDictation = LastDictation(pasted, now: now)
   }
 
   @concurrent private nonisolated static func read(
@@ -306,7 +245,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
     words.sort { $0.term.localizedStandardCompare($1.term) == .orderedAscending }
   }
 
-  static func term(_ text: String) -> String? {
+  private static func term(_ text: String) -> String? {
     let term = oneLine(text)
     return VocabularyIndex.canUse(term: term) ? term : nil
   }
@@ -318,21 +257,6 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
 
   private static func oneLine(_ text: String) -> String {
     text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-  }
-}
-
-/// The last dictation and how it reads with the vocabulary as it is now.
-public struct LastDictation: Sendable, Equatable {
-  let pasted: CorrectedText
-  public let text: DictatedText
-  /// The vocabulary has changed since, and would write the dictation another way.
-  public let isNewReading: Bool
-
-  init(_ pasted: CorrectedText, now: CorrectedText? = nil) {
-    self.pasted = pasted
-    let now = now ?? pasted
-    text = DictatedText(now)
-    isNewReading = now.text != pasted.text
   }
 }
 

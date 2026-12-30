@@ -32,7 +32,7 @@ private func corrected(
 ) -> String {
   let correction = VocabularyIndex(vocabulary).correction(of: text)
   let ordinary = correction.questions.filter { !names.union(misheard).contains($0.lowercased()) }
-  return correction.corrected(ordinary: ordinary).text
+  return correction.text(ordinary: ordinary)
 }
 
 @Suite struct SameLettersTests {
@@ -133,13 +133,13 @@ private func corrected(
   func keepsThePossessive(heard: String, written: String) {
     let ordinary: Set<String> = ["read", "it", "the", "use", "open", "is", "be", "down", "free", "error"]
     let correction = VocabularyIndex(Self.vocabulary).correction(of: heard)
-    #expect(correction.corrected(ordinary: ordinary).text == written)
+    #expect(correction.text(ordinary: ordinary) == written)
   }
 
   @Test(arguments: ["mcdonald's", "mcdonalds", "Macdonald's", "McDonald's"])
   func writesATermThatIsAPossessiveItself(_ heard: String) {
     let correction = VocabularyIndex(Self.vocabulary).correction(of: "Lunch at \(heard) today")
-    #expect(correction.corrected(ordinary: ["lunch", "at", "today"]).text == "Lunch at McDonald's today")
+    #expect(correction.text(ordinary: ["lunch", "at", "today"]) == "Lunch at McDonald's today")
   }
 
   @Test func leavesThePossessiveOfAnOrdinaryWordAlone() {
@@ -166,7 +166,7 @@ private func corrected(
     ], [false, true])
   func leavesASymbolThatIsAlreadyThere(_ text: String, always: Bool) {
     let correction = VocabularyIndex(Self.vocabulary(always: always)).correction(of: text)
-    #expect(correction.corrected(ordinary: []).text == text)
+    #expect(correction.text(ordinary: []) == text)
   }
 
   @Test(arguments: [
@@ -179,7 +179,7 @@ private func corrected(
   ])
   func writesOnlyTheMissingSymbols(heard: String, written: String) {
     let correction = VocabularyIndex(Self.vocabulary(always: false)).correction(of: heard)
-    #expect(correction.corrected(ordinary: ["edit", "play", "use"]).text == written)
+    #expect(correction.text(ordinary: ["edit", "play", "use"]) == written)
   }
 
   @Test func doesNotTakeAnotherTermsSymbol() {
@@ -190,13 +190,13 @@ private func corrected(
   @Test func twoTermsDoNotShareOneSymbol() {
     let vocabulary = Vocabulary(entries: [.init(term: "Kahoot!"), .init(term: "!important")])
     let correction = VocabularyIndex(vocabulary).correction(of: "kahoot!Important")
-    #expect(correction.corrected(ordinary: []).text == "Kahoot!Important")
+    #expect(correction.text(ordinary: []) == "Kahoot!Important")
   }
 
   @Test(arguments: ["Serwer CS padł", "Mam com", "Ta kahoota"])
   func addsNoEndingAfterASymbol(_ text: String) {
     let correction = VocabularyIndex(Self.vocabulary(always: false)).correction(of: text)
-    #expect(correction.corrected(ordinary: []).text == text)
+    #expect(correction.text(ordinary: []) == text)
   }
 }
 
@@ -301,7 +301,7 @@ private func corrected(
   @Test func anEmptyVocabularyChangesNothing() {
     let correction = VocabularyIndex(Vocabulary()).correction(of: "wersel i githab")
     #expect(correction.questions.isEmpty)
-    #expect(correction.corrected(ordinary: []).text == "wersel i githab")
+    #expect(correction.text(ordinary: []) == "wersel i githab")
   }
 
   @Test func aCancelledTaskFindsNothing() async {
@@ -316,32 +316,5 @@ private func corrected(
   @Test func aTermWithoutLettersIsIgnored() {
     #expect(
       corrected("Raz, dwa.", with: Vocabulary(entries: [.init(term: ""), .init(term: "!")])) == "Raz, dwa.")
-  }
-}
-
-@Suite struct CorrectedTextTests {
-  private func parts(_ text: String, ordinary: Set<String> = []) -> [CorrectedText.Part] {
-    VocabularyIndex(vocabulary).correction(of: text).corrected(ordinary: ordinary).parts
-  }
-
-  @Test func namesWhatWasHeardInEveryPlaceItChanged() {
-    #expect(
-      parts("Na wersel, przez engine x.") == [
-        .kept("Na "), .changed(text: "Vercel", heard: "wersel", term: "Vercel"), .kept(", przez "),
-        .changed(text: "nginx", heard: "engine x", term: "nginx"), .kept("."),
-      ])
-  }
-
-  @Test func namesTheTermOfAnInflectedForm() {
-    #expect(parts("wersela") == [.changed(text: "Vercela", heard: "wersela", term: "Vercel")])
-  }
-
-  @Test func marksNeitherAWrittenTermNorAnOrdinaryWord() {
-    #expect(parts("Vercel and kursor", ordinary: ["kursor"]) == [.kept("Vercel and kursor")])
-  }
-
-  @Test func givesBackTheTextAsItWasHeard() {
-    let text = "(wersel's) i githab-a 👩‍💻 klod\n"
-    #expect(VocabularyIndex(vocabulary).correction(of: text).corrected(ordinary: []).heard == text)
   }
 }
