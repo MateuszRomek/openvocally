@@ -1,0 +1,152 @@
+/// A vocabulary prepared for matching. Building it costs more than a correction, so build it once
+/// per vocabulary change.
+public struct VocabularyIndex: Sendable {
+  struct Term: Sendable {
+    let text: String
+    let always: Bool
+    let wordCount: Int
+    /// Only lowercase letters and spaces, such as `webhook`: a sentence start may capitalize it.
+    let isPlain: Bool
+    /// Starts lowercase with a capital inside, such as `useState`: its first word is often a verb.
+    let isCamelCase: Bool
+
+    init(_ entry: Vocabulary.Entry) {
+      text = entry.term
+      always = entry.always
+      wordCount = entry.term.split { !$0.isLetter && !$0.isNumber }.count
+      isPlain = entry.term.allSatisfy { $0 == " " || $0.isLetter && !$0.isUppercase }
+      isCamelCase = !isPlain && entry.term.first?.isLowercase == true
+    }
+  }
+
+  /// One way to say a term.
+  struct Form: Sendable {
+    let term: Int
+    /// How many letters the term loses before an ending is added.
+    let cut: Int
+    let endings: Set<String>
+    /// Letter counts after which the form may be split: at its own spaces and inner capitals.
+    let breaks: Set<Int>
+    let isSpokenForm: Bool
+  }
+
+  struct Sounding: Sendable {
+    let form: Int
+    let key: SoundKey
+  }
+
+  /// The most words one term can be heard as.
+  static let longestSpan = 4
+  /// A shorter spoken form is an ordinary syllable too often.
+  private static let shortestSpokenForm = 4
+
+  private(set) var terms: [Term] = []
+  private(set) var forms: [Form] = []
+  private(set) var formsByLetters: [String: [Int]] = [:]
+  /// Indexed by the number of sounds.
+  private(set) var formsBySoundCount: [[Sounding]] = Array(repeating: [], count: SoundKey.longest)
+  private(set) var longestSpan = 2
+
+  public init(_ vocabulary: Vocabulary) {
+    for entry in vocabulary.entries {
+      let letters = Self.letters(of: entry.term)
+      guard !letters.isEmpty else { continue }
+      terms.append(Term(entry))
+      add(entry.term, isSpokenForm: false)
+      for spoken in entry.soundsLike {
+        let spokenLetters = Self.letters(of: spoken)
+        guard spokenLetters.count >= Self.shortestSpokenForm else { continue }
+        // "propsy" for props is the term with an ending. As a spoken form it would lose the ending.
+        if spokenLetters.hasPrefix(letters),
+          Ending.masculine.contains(String(spokenLetters.dropFirst(letters.count)))
+        {
+          continue
+        }
+        add(spoken, isSpokenForm: true)
+      }
+    }
+  }
+
+  public var isEmpty: Bool { terms.isEmpty }
+
+  private static func letters(of text: String) -> String {
+    text.lowercased().filter { $0.isLetter || $0.isNumber }
+  }
+
+  /// Adds a way to say the last term.
+  private mutating func add(_ spoken: String, isSpokenForm: Bool) {
+    let term = terms[terms.count - 1].text
+    let letters = Self.letters(of: spoken)
+    let breaks = Self.breaks(in: spoken)
+    longestSpan = max(longestSpan, min(Self.longestSpan, breaks.count + 2))
+
+    func put(_ stem: Substring, cut: Int, endings: Set<String>) {
+      guard !stem.isEmpty else { return }
+      let form = forms.count
+      let stem = String(stem)
+      forms.append(
+        Form(term: terms.count - 1, cut: cut, endings: endings, breaks: breaks, isSpokenForm: isSpokenForm))
+      formsByLetters[stem, default: []].append(form)
+      let key = SoundKey(stem)
+      if Closeness.isLongEnough(key), key.count < SoundKey.longest {
+        formsBySoundCount[key.count].append(Sounding(form: form, key: key))
+      }
+    }
+
+    if term.count > 3, term.hasSuffix("a"), letters.hasSuffix("a") {
+      put(letters[...], cut: 0, endings: [""])
+      put(letters.dropLast(), cut: 1, endings: Ending.feminine)
+      if term.hasSuffix("ka"), letters.hasSuffix("ka") {
+        put(letters.dropLast(2), cut: 2, endings: Ending.afterK)
+      }
+    } else {
+      put(letters[...], cut: 0, endings: Ending.masculine)
+      if term.hasSuffix("e"), letters.hasSuffix("e") {
+        put(letters.dropLast(), cut: 0, endings: Ending.afterSilentE)
+      }
+    }
+  }
+
+  private static func breaks(in spoken: String) -> Set<Int> {
+    var breaks: Set<Int> = []
+    var count = 0
+    var followsLowercase = false
+    for character in spoken {
+      guard character.isLetter || character.isNumber else {
+        breaks.insert(count)
+        followsLowercase = false
+        continue
+      }
+      if character.isUppercase, followsLowercase { breaks.insert(count) }
+      followsLowercase = character.isLowercase
+      count += 1
+    }
+    return breaks
+  }
+}
+
+/// How close two sounds must be to count as the same term.
+enum Closeness {
+  private static let shortest = 5
+  private static let share = 0.22
+  /// Under this many sounds only one close sound may differ.
+  private static let strictBelow = 7
+
+  static func isLongEnough(_ key: SoundKey) -> Bool { key.count >= shortest }
+
+  /// Lengths of keys that could be close to one of `count` sounds.
+  static func counts(near count: Int) -> ClosedRange<Int>? {
+    let reach = Int(share * Double(count)) + 1
+    let first = max(shortest, count - reach)
+    let last = min(SoundKey.longest - 1, count + reach)
+    return first <= last ? first...last : nil
+  }
+
+  /// The distance as a share of the length, or nil when the keys are not close.
+  static func distance(_ heard: SoundKey, _ form: SoundKey, row: inout [Int]) -> Double? {
+    let length = max(heard.count, form.count)
+    let limit = length < strictBelow ? 1 : Int(share * 2 * Double(length) + 1e-9)
+    guard let halves = heard.distance(to: form, limit: limit, row: &row) else { return nil }
+    return Double(halves) / 2 / Double(length)
+  }
+}
