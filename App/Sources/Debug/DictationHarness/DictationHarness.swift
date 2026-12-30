@@ -379,7 +379,8 @@
       let history = parts.history
       var services = DictationServices.live(
         commands: commands, phaseDidChange: { _ in }, capture: parts.capture, runtime: runtime,
-        paster: Paster(), playCue: { _ in }, save: { await history.save($0) })
+        paster: Paster(), processor: await TextStep.processor(), playCue: { _ in },
+        save: { await history.save($0) })
       services.startCapture = { _, _ in
         fixture.start()
         await runtime.warm(listening: { fixture.soFar() })
