@@ -25,8 +25,19 @@ final class ManualClock: Sendable {
   }
 }
 
-func eventually(isolation: isolated (any Actor)? = #isolation, _ condition: () async -> Bool) async {
-  for _ in 0..<10_000 where !(await condition()) { await Task.yield() }
+/// Waits for `condition`, however long a busy machine takes. The limit only ends a test that hangs.
+func eventually(
+  isolation: isolated (any Actor)? = #isolation, sourceLocation: SourceLocation = #_sourceLocation,
+  _ condition: () async -> Bool
+) async {
+  let start = ContinuousClock.now
+  while !(await condition()) {
+    guard .now - start < .seconds(60) else {
+      Issue.record("The condition never came true", sourceLocation: sourceLocation)
+      return
+    }
+    try? await Task.sleep(for: .milliseconds(1))
+  }
 }
 
 struct TranscriptionRuntimeTests {
@@ -325,6 +336,41 @@ struct KeepWarmTests {
     #expect(try await runtime.transcribe([0]) == "text")
     await runtime.shutDown()
     #expect(pings.events == ["ping", "ping done", "transcribe"])
+  }
+
+  @Test func `a press starts the idle time again`() async {
+    let runtime = runtime()
+    await runtime.activate(.hosted(.parakeetV3))
+    await clock.sleepers(atLeast: 1)
+    clock.advance(by: .seconds(19 * 60))
+
+    // The held ping keeps the warm loop off the clock, so only the idle timer sleeps on it.
+    pings.holdNextPing()
+    await runtime.warm()
+    await pings.holding.wait()
+    await clock.sleepers(atLeast: 1)
+    #expect(clock.sleepers(dueWithin: .seconds(19 * 60)) == 0)
+    #expect(clock.sleepers(dueWithin: .seconds(20 * 60)) == 1)
+
+    pings.releasePing()
+    await runtime.shutDown()
+  }
+
+  @Test(.timeLimit(.minutes(1)))
+  func `a press without a release still unloads, and a release after that loads the model again`()
+    async throws
+  {
+    let runtime = runtime()
+    await runtime.activate(.hosted(.parakeetV3))
+    await clock.sleepers(atLeast: 1)
+    await runtime.warm()
+    await clock.sleepers(atLeast: 2)
+    clock.advance(by: .seconds(20 * 60))
+    while await runtime.isLoaded { await Task.yield() }
+
+    #expect(try await runtime.transcribe([0]) == "text")
+    #expect(await runtime.isLoaded)
+    await runtime.shutDown()
   }
 
   @Test func `cooling down stops the pings`() async throws {

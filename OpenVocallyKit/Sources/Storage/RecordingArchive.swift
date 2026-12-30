@@ -188,7 +188,6 @@ extension DictationFailureReason {
     case .transcriptionError: "transcriptionError"
     case .noSpeech: "noSpeech"
     case .modelNotInstalled: "modelNotInstalled"
-    case .pasteNotSupported: "pasteNotSupported"
     case .pastePermissionDenied: "pastePermissionDenied"
     case .pasteRuntimeError: "pasteRuntimeError"
     case .nothingToPaste: "nothingToPaste"

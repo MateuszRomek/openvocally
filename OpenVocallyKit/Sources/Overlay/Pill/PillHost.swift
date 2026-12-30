@@ -126,47 +126,47 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
   public func meter(loudness: Float) {
     guard isRecording else { return }
     voice.hear(loudness)
-    let outcome = core.send(.level(loudness), at: .now())
-    if !outcome.frames.isEmpty { draw(outcome) }
+    let frames = core.send(.level(loudness), at: .now())
+    if !frames.isEmpty { draw(frames) }
   }
 
   private func aim() {
     if panels.isEmpty { rebuild() }
-    if let display = pointerDisplay(), display != core.pointerDisplay?.rawValue {
-      send(.pointer(movedOnto: DisplayID(rawValue: display)))
+    if let display = pointerDisplay(), display != core.pointerDisplay {
+      send(.pointer(movedOnto: display))
     }
   }
 
   func send(_ event: PillEvent) {
-    let outcome = core.send(event, at: .now())
+    let frames = core.send(event, at: .now())
     let records = core.scene.lead == .voice(.recording)
     // Cleared at both ends, because the next press shows the voice before its recording starts.
     if records != isRecording { voice.hear(0) }
     isRecording = records
     // The frame may take the shape from under the pointer.
     if !core.scene.takesPointer { holdPointer() }
-    draw(outcome)
+    draw(frames)
     track()
     scheduleTick()
   }
 
-  private func draw(_ outcome: PillOutcome) {
+  private func draw(_ frames: [CGDirectDisplayID: PillFrame]) {
     let now = Date.now
     let hostNow = HostTime.now()
-    for (display, frame) in outcome.frames {
-      guard let panel = panels[display.rawValue] else {
-        logger.notice("Overlay skipped: no panel for display \(display.rawValue, privacy: .public)")
+    for (display, frame) in frames {
+      guard let panel = panels[display] else {
+        logger.notice("Overlay skipped: no panel for display \(display, privacy: .public)")
         continue
       }
       panel.model.drawing = PillDrawing(frame, after: panel.model.drawing, now: now, hostNow: hostNow)
       panel.draw()
     }
-    if !outcome.frames.isEmpty { announceIfNewNotice() }
+    if !frames.isEmpty { announceIfNewNotice() }
   }
 
   private func track() {
     if core.scene == .hidden { stopFollowing() } else { startFollowing() }
-    let visible = core.scene == .hidden ? nil : core.activeDisplay?.rawValue
+    let visible = core.scene == .hidden ? nil : core.activeDisplay
     defer { trackPointer() }
     guard visible != shownOn else { return }
     let old = shownOn
@@ -326,9 +326,9 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
 
   private func followCursor() {
     if watch.isRunning, pointer() != lastPointer { pointerMoved() }
-    guard let to = display(at: pointer(), in: displays()), to != core.pointerDisplay?.rawValue
+    guard let to = display(at: pointer(), in: displays()), to != core.pointerDisplay
     else { return }
-    send(.pointer(movedOnto: DisplayID(rawValue: to)))
+    send(.pointer(movedOnto: to))
   }
 
   /// A shown pill the user cannot see leaves no trace in the log on its own. Once the scene has
@@ -391,10 +391,9 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
         panels[display.id] = panel
       }
     }
-    let withMenuBar = MenuBarPresence.displays(
-      displays.map { DisplayID(rawValue: $0.id) },
-      separateSpaces: separateSpaces ?? NSScreen.screensHaveSeparateSpaces)
-    send(.displays(withMenuBar: Set(withMenuBar)))
+    // Without separate Spaces only the primary display, which comes first, has a menu bar.
+    let hasSeparateSpaces = separateSpaces ?? NSScreen.screensHaveSeparateSpaces
+    send(.displays(withMenuBar: hasSeparateSpaces ? ids : Set(displays.prefix(1).map(\.id))))
   }
 
   private var actions: PillActions {

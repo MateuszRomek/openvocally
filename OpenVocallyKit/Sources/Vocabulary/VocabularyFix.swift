@@ -9,7 +9,7 @@ import VocabularyCore
   public let range: NSRange
   /// What the words should be. Starts as `heard`.
   public var right: String
-  private var lesson: VocabularyStore.Lesson?
+  private var outcome: VocabularyStore.Outcome?
   private let words: Range<String.Index>
   private let transcript: String
   private let store: VocabularyStore
@@ -17,7 +17,7 @@ import VocabularyCore
   /// Nil when the vocabulary can't use the selection, or can't change.
   public init?(_ selection: NSRange, in transcript: String, for store: VocabularyStore) {
     guard store.state == .ready, let selection = Range(selection, in: transcript),
-      let words = VocabularyIndex.spokenForm(in: transcript, touching: selection)
+      let words = VocabularyIndex.wrongSpelling(in: transcript, touching: selection)
     else { return nil }
     heard = String(transcript[words])
     right = heard
@@ -36,26 +36,27 @@ import VocabularyCore
   /// The word that ordinary words turn into from now on. Nil when the words heard are not ordinary,
   /// don't become a wrong spelling, or stay as they are where they stand.
   public var changesOrdinaryWords: String? {
-    guard let lesson, lesson.owner == nil, lesson.effect.changesOrdinary, lesson.term != heard, !isUnchanged
+    guard let outcome, outcome.owner == nil, outcome.effect == .changesOrdinaryWords,
+      outcome.term != heard, !isUnchanged
     else { return nil }
-    return lesson.term
+    return outcome.term
   }
 
   /// The other word that `heard` is itself.
-  public var owner: String? { lesson?.owner }
+  public var owner: String? { outcome?.owner }
 
   public func check() async {
-    let lesson = isUnchanged ? nil : await store.lesson(words, in: transcript, as: right)
-    if !Task.isCancelled { self.lesson = lesson }
+    let outcome = isUnchanged ? nil : await store.outcome(of: words, in: transcript, as: right)
+    if !Task.isCancelled { self.outcome = outcome }
   }
 
   /// Returns the word. Nil when nothing was saved, because nothing usable is typed or `heard` is another
   /// word.
   public func save() async -> String? {
     await check()
-    guard let lesson, lesson.owner == nil else { return nil }
-    store.forget(heard, exceptIn: lesson.term)
-    store.teach(lesson.effect.isWritten ? [] : [heard], as: lesson.term)
-    return lesson.term
+    guard let outcome, outcome.owner == nil else { return nil }
+    store.forget(heard, exceptIn: outcome.term)
+    store.add(outcome.term, wrongSpellings: outcome.effect == .isWritten ? [] : [heard])
+    return outcome.term
   }
 }

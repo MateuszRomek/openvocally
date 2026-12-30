@@ -5,15 +5,10 @@ import Synchronization
 @testable import Paste
 
 final class FakePasteboard: Pasteboard {
-  struct Write: Equatable {
-    let items: [PasteboardItemSnapshot]
-    let currentHostOnly: Bool
-  }
-
   private struct State {
     var items: [PasteboardItemSnapshot]
     var changeCount = 1
-    var writes: [Write] = []
+    var writes: [[PasteboardItemSnapshot]] = []
     var reads: PasteboardReads?
   }
 
@@ -26,7 +21,7 @@ final class FakePasteboard: Pasteboard {
   }
 
   var items: [PasteboardItemSnapshot] { state.withLock { $0.items } }
-  var writes: [Write] { state.withLock { $0.writes } }
+  var writes: [[PasteboardItemSnapshot]] { state.withLock { $0.writes } }
   var changeCount: Int { state.withLock { $0.changeCount } }
 
   func readItems() -> [PasteboardItemSnapshot] {
@@ -34,18 +29,18 @@ final class FakePasteboard: Pasteboard {
     return items
   }
 
-  func replace(with items: [PasteboardItemSnapshot], currentHostOnly: Bool) -> Int {
+  func replace(with items: [PasteboardItemSnapshot]) -> Int {
     state.withLock {
       $0.items = items
       $0.changeCount += 1
-      $0.writes.append(Write(items: items, currentHostOnly: currentHostOnly))
+      $0.writes.append(items)
       return $0.changeCount
     }
   }
 
   func replaceObserved(with item: PasteboardItemSnapshot, reads: PasteboardReads) -> Int {
     state.withLock { $0.reads = reads }
-    return replace(with: [item], currentHostOnly: true)
+    return replace(with: [item])
   }
 
   /// The target app reads the types of the item on the board.

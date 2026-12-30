@@ -6,7 +6,6 @@ public enum DictationFailureReason: Sendable, Equatable {
   /// The hold was silent or too short to transcribe.
   case noSpeech
   case modelNotInstalled
-  case pasteNotSupported
   case pastePermissionDenied
   case pasteRuntimeError
   /// Paste-last before any dictation produced text.

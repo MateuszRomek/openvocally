@@ -185,22 +185,6 @@ struct AppDatabaseTests {
     #expect(try await database.appBundleIDs() == ["com.apple.Notes", "com.apple.mail"])
     #expect(try await database.appBundleIDs(limit: 1).count == 1)
   }
-
-  @Test func daysGroupInOrder() throws {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
-    let dayStart = Date(timeIntervalSince1970: 1_700_006_400)
-    func item(_ id: Int64, _ offset: TimeInterval) -> TranscriptItem {
-      TranscriptItem(
-        id: id, createdAt: dayStart.addingTimeInterval(offset), preview: "t\(id)", recordingDuration: .zero,
-        appName: nil, bundleID: nil)
-    }
-    let items = [item(3, 90_000), item(2, 3600), item(1, 60)]
-    let days = TranscriptDay.group(items, calendar: calendar)
-    #expect(days.map(\.id) == [dayStart.addingTimeInterval(86_400), dayStart])
-    #expect(days.map { $0.items.map(\.id) } == [[3], [2, 1]])
-    #expect(TranscriptDay.group([], calendar: calendar).isEmpty)
-  }
 }
 
 /// GRDB's synchronous access. In an async test the compiler would pick the async overloads,

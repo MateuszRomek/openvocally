@@ -14,13 +14,9 @@ struct SystemPasteboard: Pasteboard {
     }
   }
 
-  func replace(with items: [PasteboardItemSnapshot], currentHostOnly: Bool) -> Int {
+  func replace(with items: [PasteboardItemSnapshot]) -> Int {
     let board = NSPasteboard.general
-    if currentHostOnly {
-      board.prepareForNewContents(with: .currentHostOnly)
-    } else {
-      board.clearContents()
-    }
+    board.prepareForNewContents(with: .currentHostOnly)
     let objects = items.map { snapshot in
       let item = NSPasteboardItem()
       for representation in snapshot.representations {

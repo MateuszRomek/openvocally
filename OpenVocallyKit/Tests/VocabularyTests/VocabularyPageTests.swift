@@ -37,7 +37,7 @@ import VocabularyCore
 
   @Test func findsAWordByItsTermOrASpelling() async throws {
     let bench = try await bench([
-      .init(term: "Vercel", soundsLike: ["wersel"]), .init(term: "Żabka"), .init(term: "Figma"),
+      .init(term: "Vercel", wrongSpellings: ["wersel"]), .init(term: "Żabka"), .init(term: "Figma"),
     ])
     defer { bench.remove() }
     let searches = [
@@ -71,7 +71,7 @@ import VocabularyCore
   }
 
   @Test func editsTheWordInPlace() async throws {
-    let bench = try await bench([.init(term: "Figma", soundsLike: ["figmar"]), .init(term: "Vercel")])
+    let bench = try await bench([.init(term: "Figma", wrongSpellings: ["figmar"]), .init(term: "Vercel")])
     defer { bench.remove() }
     let page = bench.page
     let figma = try bench.id("Figma")
@@ -90,15 +90,17 @@ import VocabularyCore
     page.begin(.init(word: figma, side: .term))
     page.typed = "vercel"
     #expect(page.submit() == (try bench.id("Vercel")))
-    #expect(bench.store.words.map(\.entry) == [.init(term: "Vercel", soundsLike: ["figmar"])])
+    #expect(bench.store.words.map(\.entry) == [.init(term: "Vercel", wrongSpellings: ["figmar"])])
   }
 
   @Test func editsTheWrongSpellingsAsAList() async throws {
-    let bench = try await bench([.init(term: "Claude", soundsLike: ["klod", "klołd"]), .init(term: "Figma")])
+    let bench = try await bench([
+      .init(term: "Claude", wrongSpellings: ["klod", "klołd"]), .init(term: "Figma"),
+    ])
     defer { bench.remove() }
     let page = bench.page
-    let place = VocabularyPage.Edit(word: try bench.id("Claude"), side: .spellings)
-    func spellings() -> [String]? { bench.store.word(named: "Claude")?.soundsLike }
+    let place = VocabularyPage.Edit(word: try bench.id("Claude"), side: .wrongSpellings)
+    func spellings() -> [String]? { bench.store.word(named: "Claude")?.wrongSpellings }
     page.begin(place)
     #expect(page.typed == "klod, klołd")
     page.typed = "klod,cloud"
@@ -134,35 +136,35 @@ import VocabularyCore
   @Test func aSpellingMayHaveExtraSpaces() async throws {
     let bench = try await bench([.init(term: "GitHub")])
     defer { bench.remove() }
-    bench.page.begin(.init(word: try bench.id("GitHub"), side: .spellings))
+    bench.page.begin(.init(word: try bench.id("GitHub"), side: .wrongSpellings))
     bench.page.typed = "git   hab"
     #expect(bench.page.submit() != nil)
-    #expect(bench.store.words.map(\.soundsLike) == [["git hab"]])
+    #expect(bench.store.words.map(\.wrongSpellings) == [["git hab"]])
   }
 
   @Test func keepsWhatIsTypedWhenThePageChanges() async throws {
     let bench = try await bench([.init(term: "Vercel")])
     defer { bench.remove() }
-    bench.page.begin(.init(word: try bench.id("Vercel"), side: .spellings))
+    bench.page.begin(.init(word: try bench.id("Vercel"), side: .wrongSpellings))
     bench.page.typed = "wersel, ej"
     bench.page.close()
     #expect(bench.page.edit == nil)
-    #expect(bench.page.passingNote == nil)
-    #expect(bench.store.words.map(\.entry) == [.init(term: "Vercel", soundsLike: ["wersel"])])
+    #expect(bench.page.refused == nil)
+    #expect(bench.store.words.map(\.entry) == [.init(term: "Vercel", wrongSpellings: ["wersel"])])
   }
 
   @Test(arguments: [
     (
-      VocabularyPage.Side.spellings, "wersel, versel",
-      Vocabulary.Entry(term: "Vercel", soundsLike: ["wersel", "versel"])
+      VocabularyPage.Side.wrongSpellings, "wersel, versel",
+      Vocabulary.Entry(term: "Vercel", wrongSpellings: ["wersel", "versel"])
     ),
-    (.term, "Zed", .init(term: "Zed", soundsLike: ["wersel"])),
-    (.term, "figma", .init(term: "Figma", soundsLike: ["wersel"])),
+    (.term, "Zed", .init(term: "Zed", wrongSpellings: ["wersel"])),
+    (.term, "figma", .init(term: "Figma", wrongSpellings: ["wersel"])),
   ])
   func undoOfADeleteDuringAnEditBringsBackWhatWasTyped(
     side: VocabularyPage.Side, typed: String, entry: Vocabulary.Entry
   ) async throws {
-    let bench = try await bench([.init(term: "Figma"), .init(term: "Vercel", soundsLike: ["wersel"])])
+    let bench = try await bench([.init(term: "Figma"), .init(term: "Vercel", wrongSpellings: ["wersel"])])
     defer { bench.remove() }
     let page = bench.page
     let id = try bench.id("Vercel")
@@ -192,11 +194,11 @@ import VocabularyCore
     let page = bench.page
     page.begin(.init(word: try bench.id("Figma"), side: .term))
     page.typed = "FigJam"
-    page.begin(.init(word: try bench.id("Vercel"), side: .spellings))
+    page.begin(.init(word: try bench.id("Vercel"), side: .wrongSpellings))
     page.typed = "wersel"
     await page.finish()
     #expect(
       await bench.relaunched().store.words.map(\.entry)
-        == [.init(term: "FigJam"), .init(term: "Vercel", soundsLike: ["wersel"])])
+        == [.init(term: "FigJam"), .init(term: "Vercel", wrongSpellings: ["wersel"])])
   }
 }

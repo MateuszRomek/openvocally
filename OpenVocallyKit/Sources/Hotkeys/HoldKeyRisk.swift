@@ -30,7 +30,7 @@ struct OptionLayer: Sendable, Equatable {
 }
 
 public enum HoldKeyWarning: Sendable, Equatable {
-  case optionTypesLetters(HoldKey, language: String, examples: [Character])
+  case optionTypesLetters(HoldKey, language: String)
   case fnHasSystemAction(FnUsage)
   case shiftTypesCapitals(HoldKey)
   /// The left ⌘ and ⌃ start most shortcuts; each one would open the mic until it is dropped.
@@ -38,7 +38,7 @@ public enum HoldKeyWarning: Sendable, Equatable {
 
   public var message: String {
     switch self {
-    case .optionTypesLetters(let key, let language, _):
+    case .optionTypesLetters(let key, let language):
       "\(key.label) types \(language) letters. You'd start recording while typing."
     case .fnHasSystemAction(let usage):
       "macOS uses Fn to \(usage.actionPhrase). Set Globe key to Do Nothing in Keyboard settings."
@@ -77,12 +77,12 @@ enum HoldKeyRisk {
       return .shiftTypesCapitals(key)
     case .leftOption, .rightOption:
       let lowerLetters = Set(letters.map { $0.lowercased() })
-      let gained = layer.option.subtracting(layer.base).filter { lowerLetters.contains($0.lowercased()) }
-      guard !gained.isEmpty else { return nil }
+      let gained = layer.option.subtracting(layer.base)
+      guard gained.contains(where: { lowerLetters.contains($0.lowercased()) }) else { return nil }
       let language =
         layer.language.flatMap { Locale(identifier: "en_US").localizedString(forLanguageCode: $0) }
         ?? "accented"
-      return .optionTypesLetters(key, language: language, examples: Array(gained.sorted().prefix(3)))
+      return .optionTypesLetters(key, language: language)
     case .leftCommand, .leftControl:
       return .usedForShortcuts(key)
     case .rightCommand, .rightControl:

@@ -101,13 +101,13 @@ extension VocabularyIndex {
     /// Before a slash, or several words before a hyphen: "in post-processing" is not InPost.
     var isPartOfMore: Bool { last.isGluedAfter || isSplit && last.gap == .hyphen }
 
-    /// Whether `form` can be a part of more: it was taught with these gaps, or the text has the term
+    /// Whether `form` can be a part of more: it is a wrong spelling with these gaps, or the text has the term
     /// already, and another term must not claim a word of it.
     func isPart(_ form: Form, writtenAs term: String, at place: Range<String.Index>) -> Bool {
-      !last.isGluedAfter && isTaught(form) || text[place] == term
+      !last.isGluedAfter && isWrongSpelling(form) || text[place] == term
     }
 
-    func isTaught(_ form: Form) -> Bool { form.taughtGaps == breaks }
+    func isWrongSpelling(_ form: Form) -> Bool { form.wrongSpellingGaps == breaks }
 
     /// "ape is" is not "ape i" with an `s`, but "Riak-ta" is Reacta.
     var endsWithFunctionWord: Bool {
@@ -153,12 +153,6 @@ extension VocabularyIndex {
       let end = words[range.upperBound...].firstIndex(where: \.startsSentence) ?? words.count
       return words[start..<end]
     }
-
-    /// The rest of the sentence.
-    var around: [Word] {
-      let sentence = sentence
-      return Array(sentence[..<range.lowerBound] + sentence[range.upperBound...])
-    }
   }
 
   /// Matches over case, spacing and joined or split words. Stops at the first without objections.
@@ -169,7 +163,9 @@ extension VocabularyIndex {
         let form = forms[index]
         let term = terms[form.term]
         guard span.mayBe(form, of: term), let place = span.place(of: term) else { continue }
-        if !span.isSplit, form.taughtGaps == nil, span.text[place].hasPrefix(term.text.dropLast(form.cut)) {
+        if !span.isSplit, form.wrongSpellingGaps == nil,
+          span.text[place].hasPrefix(term.text.dropLast(form.cut))
+        {
           return found + [candidate(span, form, ending, at: place, isWritten: true)]
         }
         if span.isPartOfMore,
@@ -180,7 +176,7 @@ extension VocabularyIndex {
         if span.isSplit, !span.breaks.isSubset(of: form.breaks), span.hasDot || span.letters.count < 5 {
           continue
         }
-        let objections = span.isTaught(form) ? [] : objections(to: form, ending: ending, in: span)
+        let objections = span.isWrongSpelling(form) ? [] : objections(to: form, ending: ending, in: span)
         found.append(candidate(span, form, ending, at: place, objections: objections))
         if objections.isEmpty { return found }
       }
@@ -192,15 +188,11 @@ extension VocabularyIndex {
     guard span.isSplit else {
       // "Github" is GitHub in another case, whatever the dictionary says about that case. "Rodos"
       // is not RODO with an ending.
-      return ending.isEmpty && form.taughtGaps == nil
+      return ending.isEmpty && form.wrongSpellingGaps == nil
         ? [Correction.Objection(span.first.lower)] : [Correction.Objection([span.first])]
     }
-    if form.taughtGaps != nil {
-      // "to nie" for Tony. English words in a Polish sentence are the term. The words themselves, such
-      // as "to nie", do not say what language is around them.
-      let isPolish = FunctionWords.language(of: span.around) == .polish
-      return (isPolish ? [.polish] : [.polish, .notPolish]).map { Correction.Objection(span.heard, in: $0) }
-    }
+    // "kod eks" for a listed "kodeks"
+    if form.wrongSpellingGaps != nil { return [Correction.Objection(span.heard)] }
     let term = terms[form.term]
     guard term.wordCount == 1 else { return [] }
     // "roll back the change", "in post"
@@ -208,7 +200,7 @@ extension VocabularyIndex {
       return [Correction.Objection(span.heard)]
     }
     // "super sprawa" for SuperSprawa. The Polish dictionary has "change" and "set" too.
-    if FunctionWords.language(of: span.sentence) == .polish {
+    if FunctionWords.isPolish(span.sentence) {
       return Correction.Objection.onlyPolish(span.heard)
     }
     return lacksSign(span, form) ? [Correction.Objection(span.heard)] : []

@@ -107,8 +107,3 @@ package struct PillFrame: Sendable, Equatable {
   /// The content is there in the first frame, without a swap.
   package let isInstant: Bool
 }
-
-/// The frames one event produced, empty when nothing visible changed.
-package struct PillOutcome: Sendable, Equatable {
-  package let frames: [DisplayID: PillFrame]
-}

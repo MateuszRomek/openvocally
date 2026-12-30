@@ -16,8 +16,6 @@ public enum TextStyle: String, CaseIterable, Sendable {
   case caption
   /// One large number with a grey label beside it, for stats and day groups.
   case numeral
-  /// Paths, identifiers and anything the user may copy character by character.
-  case code
   case overlayGlyph
   /// A badge over a capture tile, such as a video's length: white on a dark capsule.
   case captureBadge
@@ -37,7 +35,6 @@ public enum TextStyle: String, CaseIterable, Sendable {
     case .footnote: .footnote
     case .caption: .caption
     case .numeral: .system(size: 28, weight: .semibold).monospacedDigit()
-    case .code: .caption.monospaced()
     case .overlayGlyph: .system(size: 11, weight: .semibold)
     case .captureBadge: .system(size: 11, weight: .medium).monospacedDigit()
     case .dropCount: .system(size: 14, weight: .semibold, design: .rounded).monospacedDigit()
@@ -55,7 +52,7 @@ public enum TextStyle: String, CaseIterable, Sendable {
     case .headline, .body: 13
     case .callout: 12
     case .subheadline, .overlayGlyph, .captureBadge: 11
-    case .footnote, .caption, .code: 10
+    case .footnote, .caption: 10
     case .numeral: 28
     }
   }

@@ -90,7 +90,6 @@ struct HeldKeysParsingTests {
 
   @Test func `modifier keycodes derive from the hold key table`() {
     #expect(ModifierKey.command.leftKeyCode == KeyCode(rawValue: 55))
-    #expect(ModifierKey.command.rightKeyCode == KeyCode(rawValue: 54))
     #expect(ModifierKey(keyCode: KeyCode(rawValue: 61)) == .option)
     #expect(ModifierKey(keyCode: KeyCode(rawValue: 63)) == nil)
   }

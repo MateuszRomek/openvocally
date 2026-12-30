@@ -41,28 +41,11 @@ public enum CaptureTileStyle {
   }
 }
 
-/// Which ends of a scrolling row or list hide content and get the fade.
-struct ScrollEdges: Equatable, Sendable {
-  var leading = false
-  var trailing = false
-
-  init(leading: Bool = false, trailing: Bool = false) {
-    self.leading = leading
-    self.trailing = trailing
-  }
-
-  init(offset: CGFloat, visible: CGFloat, content: CGFloat) {
-    leading = offset > 1
-    trailing = offset + visible < content - 1
-  }
-}
-
 /// A transcript's captures under its text: "Captures · N", then one row in capture order that
 /// bleeds to the pane edges and fades the ends that hide content.
 public struct CaptureRow<Tiles: View>: View {
   let count: Int
   let tiles: Tiles
-  @State private var edges = ScrollEdges()
 
   public init(count: Int, @ViewBuilder tiles: () -> Tiles) {
     self.count = count
@@ -83,32 +66,10 @@ public struct CaptureRow<Tiles: View>: View {
           .padding(.vertical, Space.s)
       }
       .scrollIndicators(.never)
-      .mask { fadeMask }
-      .onScrollGeometryChange(for: ScrollEdges.self) { geometry in
-        ScrollEdges(
-          offset: geometry.contentOffset.x, visible: geometry.containerSize.width,
-          content: geometry.contentSize.width)
-      } action: { _, new in
-        edges = new
-      }
+      // The content's vertical padding keeps hover shadows inside the mask.
+      .fadesHiddenEnds(.horizontal, over: CaptureTileStyle.fade)
     }
     .padding(.vertical, Space.s)
-  }
-
-  /// Fades the scrolled content itself, so the ends blend into whatever is behind the row and
-  /// span exactly its height. The content's vertical padding keeps hover shadows inside it.
-  private var fadeMask: some View {
-    HStack(spacing: 0) {
-      LinearGradient(
-        colors: [edges.leading ? .clear : .black, .black], startPoint: .leading, endPoint: .trailing
-      )
-      .frame(width: CaptureTileStyle.fade)
-      Color.black
-      LinearGradient(
-        colors: [.black, edges.trailing ? .clear : .black], startPoint: .leading, endPoint: .trailing
-      )
-      .frame(width: CaptureTileStyle.fade)
-    }
   }
 }
 

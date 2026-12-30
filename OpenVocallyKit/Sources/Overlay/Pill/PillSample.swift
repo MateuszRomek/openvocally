@@ -1,3 +1,4 @@
+import CoreGraphics
 import DictationCore
 import Foundation
 import OverlayCore
@@ -16,11 +17,11 @@ public struct PillSample: Identifiable, Sendable {
     var core = PillCore()
     var now = HostTime.now()
     var drawings: [PillDrawing] = []
-    let display = DisplayID(rawValue: 0)
+    let display: CGDirectDisplayID = 0
     for event in [.displays(withMenuBar: [display]), .pointer(movedOnto: display)] + events {
       if event == .level(0) { now = now.advanced(by: .seconds(1)) }
       if event == .tick, let deadline = core.nextDeadline { now = deadline }
-      guard let frame = core.send(event, at: now).frames[display] else { continue }
+      guard let frame = core.send(event, at: now)[display] else { continue }
       drawings.append(PillDrawing(frame, after: drawings.last ?? .hidden))
     }
     return drawings

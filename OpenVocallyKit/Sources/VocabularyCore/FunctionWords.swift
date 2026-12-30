@@ -30,8 +30,8 @@ enum FunctionWords {
     "inside", "via",
   ]
 
-  /// The language of a sentence, judged by its small words. Nil when they do not say.
-  static func language(of sentence: some Sequence<Word>) -> WordQuestion.Language? {
+  /// Whether a sentence has more Polish small words than English ones.
+  static func isPolish(_ sentence: some Sequence<Word>) -> Bool {
     var polishWords = 0
     var englishWords = 0
     for word in sentence {
@@ -41,7 +41,7 @@ enum FunctionWords {
         englishWords += 1
       }
     }
-    return polishWords == englishWords ? nil : polishWords > englishWords ? .polish : .notPolish
+    return polishWords > englishWords
   }
 
   private static let polishLetters: Set<Character> = ["ą", "ć", "ę", "ł", "ń", "ó", "ś", "ź", "ż"]
