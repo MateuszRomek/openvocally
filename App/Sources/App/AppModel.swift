@@ -113,10 +113,12 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
   /// wait, and only for Accessibility.
   private func launch() async {
     #if DEBUG
-      if VocabularyHarness.isRequested {
-        await VocabularyHarness.run(self)
-        return
-      }
+      #if FEATURE_VOCABULARY
+        if VocabularyHarness.isRequested {
+          await VocabularyHarness.run(self)
+          return
+        }
+      #endif
       if TranscriptsHarness.isRequested {
         await TranscriptsHarness.run(self, database: await history.open())
         return
@@ -126,7 +128,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
           .init(
             provisioner: provisioner, preferences: preferences, runtime: transcription, history: history,
             feedback: feedback, capture: input.capture, processor: await textProcessor(),
-            vocabulary: vocabulary))
+            addWord: add))
         return
       }
     #endif
@@ -206,6 +208,17 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
       feedback.show(update)
     }
   }
+
+  #if DEBUG
+    private func add(_ word: DictationScenario.Word) {
+      #if FEATURE_VOCABULARY
+        vocabulary.newWord = word.term
+        vocabulary.add()
+        guard let id = vocabulary.store.words.first(where: { $0.term == word.term })?.id else { return }
+        for spelling in word.soundsLike ?? [] { vocabulary.store.addSpelling(spelling, to: id) }
+      #endif
+    }
+  #endif
 
   private func textProcessor() async -> TextProcessor {
     #if FEATURE_VOCABULARY
