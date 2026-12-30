@@ -1,4 +1,4 @@
-#if FEATURE_VOCABULARY
+#if DEBUG
   import AppKit
   import DictationCore
   import ObjectiveC

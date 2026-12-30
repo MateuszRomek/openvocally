@@ -6,8 +6,6 @@ public struct TextProcessor: Sendable {
   public init(_ process: @escaping @Sendable (Transcript) async -> Transcript) {
     self.process = process
   }
-
-  public static let passThrough = TextProcessor { $0 }
 }
 
 /// Where a recording's audio waits while it is transcribed. Kept until the transcript

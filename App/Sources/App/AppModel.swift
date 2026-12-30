@@ -10,11 +10,8 @@ import SoundCues
 import Storage
 import SwiftUI
 import Transcription
+import Vocabulary
 import os
-
-#if FEATURE_VOCABULARY
-  import Vocabulary
-#endif
 
 private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
 
@@ -28,10 +25,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
   let feedback = DictationFeedback()
   let updates = Updates()
   let captureFeature = CaptureFeature()
-  #if FEATURE_VOCABULARY
-    let vocabulary = VocabularyPage(
-      store: VocabularyStore(file: VocabularyFile(folder: AppData.directory)))
-  #endif
+  let vocabulary = VocabularyPage(
+    store: VocabularyStore(file: VocabularyFile(folder: AppData.directory)))
   /// The add-ons this build ships.
   let extensions: AppExtensions
 
@@ -113,12 +108,10 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
   /// wait, and only for Accessibility.
   private func launch() async {
     #if DEBUG
-      #if FEATURE_VOCABULARY
-        if VocabularyHarness.isRequested {
-          await VocabularyHarness.run(self)
-          return
-        }
-      #endif
+      if VocabularyHarness.isRequested {
+        await VocabularyHarness.run(self)
+        return
+      }
       if TranscriptsHarness.isRequested {
         await TranscriptsHarness.run(self, database: await history.open())
         return
@@ -211,22 +204,16 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
 
   #if DEBUG
     private func add(_ word: DictationScenario.Word) {
-      #if FEATURE_VOCABULARY
-        vocabulary.newWord = word.term
-        vocabulary.add()
-        guard let id = vocabulary.store.words.first(where: { $0.term == word.term })?.id else { return }
-        for spelling in word.soundsLike ?? [] { vocabulary.store.addSpelling(spelling, to: id) }
-      #endif
+      vocabulary.newWord = word.term
+      vocabulary.add()
+      guard let id = vocabulary.store.words.first(where: { $0.term == word.term })?.id else { return }
+      for spelling in word.soundsLike ?? [] { vocabulary.store.addSpelling(spelling, to: id) }
     }
   #endif
 
   private func textProcessor() async -> TextProcessor {
-    #if FEATURE_VOCABULARY
-      await vocabulary.store.load()
-      return vocabulary.store.processor
-    #else
-      return .passThrough
-    #endif
+    await vocabulary.store.load()
+    return vocabulary.store.processor
   }
 
   /// The Transcripts and Home Try Again when the database failed to open.
@@ -317,9 +304,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     let transcription = transcription
     _ = await withDeadline(.seconds(0.8)) { await transcription.shutDown() }
     shortcuts.stop()
-    #if FEATURE_VOCABULARY
-      await vocabulary.finish()
-    #endif
+    await vocabulary.finish()
     await history.close()
   }
 

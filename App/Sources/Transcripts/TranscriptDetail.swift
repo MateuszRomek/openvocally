@@ -3,11 +3,8 @@ import DesignSystem
 import DictationCore
 import Storage
 import SwiftUI
+import Vocabulary
 import os
-
-#if FEATURE_VOCABULARY
-  import Vocabulary
-#endif
 
 private let logger = Logger(subsystem: "com.openvocally.app", category: "transcripts")
 
@@ -29,9 +26,7 @@ struct TranscriptDetailPane: View {
   @State private var load: Load = .empty
   @State private var copied = false
   @Environment(\.calendar) private var calendar
-  #if FEATURE_VOCABULARY
-    @Environment(VocabularyStore.self) private var vocabulary
-  #endif
+  @Environment(VocabularyStore.self) private var vocabulary
 
   var body: some View {
     Group {
@@ -75,7 +70,7 @@ struct TranscriptDetailPane: View {
         .padding(.top, .m)
         .padding(.bottom, .s)
       ScrollView {
-        text(detail)
+        FixableText(text: detail.text, vocabulary: vocabulary)
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(.horizontal, .l)
           .padding(.vertical, .s)
@@ -92,17 +87,6 @@ struct TranscriptDetailPane: View {
           .padding(.vertical, .s)
       }
     }
-  }
-
-  private func text(_ detail: TranscriptDetail) -> some View {
-    #if FEATURE_VOCABULARY
-      FixableText(text: detail.text, vocabulary: vocabulary)
-    #else
-      Text(detail.text)
-        .textStyle(.body)
-        .lineSpacing(LineSpacing.reading.points)
-        .textSelection(.enabled)
-    #endif
   }
 
   private func header(_ detail: TranscriptDetail) -> some View {
