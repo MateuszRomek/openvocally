@@ -35,6 +35,25 @@ import VocabularyCore
     let transcript = try #require(Transcript("Wrzuć to na wersel."))
     #expect(await step.processor.process(transcript) == transcript)
   }
+
+  @Test func asksNoDictionaryWithoutAVocabulary() async {
+    await confirmation(expectedCount: 0) { asked in
+      let step = VocabularyStep(dictionary: WatchedDictionary { asked() })
+      await step.use(Vocabulary())
+      _ = await step.corrected("Wrzuć to na wersel.")
+    }
+  }
+}
+
+private struct WatchedDictionary: WordDictionary {
+  let asked: @Sendable () -> Void
+
+  func ordinary(
+    among questions: Set<WordQuestion>, in text: String, patience: Duration
+  ) async -> Set<WordQuestion> {
+    asked()
+    return questions
+  }
 }
 
 /// Answers long after a dictation should be pasted.

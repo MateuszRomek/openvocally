@@ -64,6 +64,7 @@ Release builds are signed with a Developer ID certificate, notarized by Apple an
 The app keeps its data under `~/Library/Application Support/<bundle ID>`:
 
 - `openvocally.sqlite` holds transcripts, the target app of each dictation, statistics and shortcuts.
+- `vocabulary.json` holds the names and terms you add in **Vocabulary**.
 - `recordings/` holds the audio described under Microphone.
 - `Captures/` holds the screenshots and videos you took while dictating. Deleting a transcript deletes its captures.
 - `local-models/` holds the downloaded speech models.

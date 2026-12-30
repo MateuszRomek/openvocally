@@ -6,9 +6,7 @@ import SwiftUI
 enum Screen: String, CaseIterable, Identifiable {
   case home
   case transcripts
-  #if FEATURE_VOCABULARY
-    case vocabulary
-  #endif
+  case vocabulary
   case models
   case settings
 
@@ -20,9 +18,7 @@ enum Screen: String, CaseIterable, Identifiable {
     switch self {
     case .home: "Home"
     case .transcripts: "Transcripts"
-    #if FEATURE_VOCABULARY
-      case .vocabulary: "Vocabulary"
-    #endif
+    case .vocabulary: "Vocabulary"
     case .models: "Models"
     case .settings: "Settings"
     }
@@ -32,9 +28,7 @@ enum Screen: String, CaseIterable, Identifiable {
     switch self {
     case .home: "house"
     case .transcripts: "text.bubble"
-    #if FEATURE_VOCABULARY
-      case .vocabulary: "character.book.closed"
-    #endif
+    case .vocabulary: "character.book.closed"
     case .models: "cpu"
     case .settings: "gearshape"
     }
@@ -99,14 +93,10 @@ struct MainWindow: View {
     case .transcripts:
       TranscriptsView(database: model.history.state, cache: model.history.cache, retry: model.reopenDatabase)
         .environment(\.capturesFolder, model.captureFeature.folder)
-        #if FEATURE_VOCABULARY
-          .environment(model.vocabulary.store)
-        #endif
-    #if FEATURE_VOCABULARY
-      case .vocabulary:
-        VocabularyView(page: model.vocabulary)
-          .frame(minWidth: Self.detailMinWidth)
-    #endif
+        .environment(model.vocabulary.store)
+    case .vocabulary:
+      VocabularyView(page: model.vocabulary)
+        .frame(minWidth: Self.detailMinWidth)
     case .models: ModelsView(library: model.models).frame(minWidth: Self.detailMinWidth)
     case .settings: SettingsView(model: model).frame(minWidth: Self.detailMinWidth)
     }
