@@ -47,22 +47,6 @@ struct PastePlanTests {
       ])
   }
 
-  @Test func `an app that rejects a video gets its path as text and keeps screenshots as files`() {
-    let items = PastePlan([shot, clip, clip], then: "hi", for: .guiVideoPath, read: { _ in png }).items
-    #expect(items[0].representations.map(\.type).prefix(2) == ["public.png", "public.file-url"])
-    #expect(items.dropFirst().compactMap(text) == ["/c/2.mov", " /c/2.mov", " hi"])
-  }
-
-  @Test func `the reject-video list picks the video-path target and terminals stay path targets`() {
-    let rejecting: Set<String> = ["com.example.NoVideo", "com.apple.Terminal"]
-    #expect(
-      PasteTarget(bundleIdentifier: "com.example.NoVideo", rejectingVideo: rejecting) == .guiVideoPath)
-    #expect(PasteTarget(bundleIdentifier: "com.apple.Terminal", rejectingVideo: rejecting) == .path)
-    #expect(PasteTarget(bundleIdentifier: "com.apple.Safari", rejectingVideo: rejecting) == .gui)
-    #expect(PasteTarget(bundleIdentifier: nil, rejectingVideo: rejecting) == .gui)
-    #expect(PasteTarget.rejectsVideoBundleIdentifiers.isDisjoint(with: PasteTarget.pathBundleIdentifiers))
-  }
-
   @Test func `an unreadable image is left out`() {
     #expect(PastePlan([shot], then: "hi", for: .gui, read: { _ in nil }).items.count == 1)
   }

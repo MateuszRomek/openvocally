@@ -38,13 +38,9 @@ public struct PasteAttachment: Sendable, Equatable, Identifiable {
 /// target: in its terminal Claude Code attaches the image from the path, and in its editor a
 /// path is harmless text. Every other app is `gui` and gets the PNG and the file URL with no
 /// plain text, because ChatGPT keeps only the text of an item that carries both.
-///
-/// `guiVideoPath` targets are GUI apps that reject a pasted video file: their screenshots
-/// paste as for `gui`, and each video pastes as its shell-escaped path in plain text.
 enum PasteTarget: Equatable {
   case gui
   case path
-  case guiVideoPath
 
   static let pathBundleIdentifiers: Set<String> = [
     "com.apple.Terminal",
@@ -63,26 +59,8 @@ enum PasteTarget: Equatable {
     "dev.zed.Zed",
   ]
 
-  /// GUI apps seen to reject a pasted video file, each added from a run that showed it. Kept
-  /// as the rule's seam while empty:
-  /// in the VM paste check a chat composer page in Safari took the .mp4 as a file, and no other
-  /// GUI app has been seen to reject one yet.
-  static let rejectsVideoBundleIdentifiers: Set<String> = []
-
-  init(bundleIdentifier: String?, rejectingVideo: Set<String> = Self.rejectsVideoBundleIdentifiers) {
-    guard let bundleIdentifier else {
-      self = .gui
-      return
-    }
-    if Self.pathBundleIdentifiers.contains(bundleIdentifier) {
-      self = .path
-    } else {
-      self = rejectingVideo.contains(bundleIdentifier) ? .guiVideoPath : .gui
-    }
-  }
-
-  func pastesAsPath(_ kind: PasteAttachment.Kind) -> Bool {
-    self == .path || (self == .guiVideoPath && kind == .video)
+  init(bundleIdentifier: String?) {
+    self = bundleIdentifier.map(Self.pathBundleIdentifiers.contains) == true ? .path : .gui
   }
 }
 
@@ -104,24 +82,15 @@ struct PastePlan {
   let text: String
   let target: PasteTarget
   let read: @Sendable (URL) -> Data?
-  let isReadable: @Sendable (URL) -> Bool
 
-  /// Without `read`, readability is a file system check, so planning the remainder does not
-  /// load a whole image just to see it would paste.
   init(
     _ attachments: [PasteAttachment], then text: String, for target: PasteTarget,
-    read: (@Sendable (URL) -> Data?)? = nil
+    read: @escaping @Sendable (URL) -> Data? = { try? Data(contentsOf: $0) }
   ) {
     self.attachments = attachments
     self.text = text
     self.target = target
-    if let read {
-      self.read = read
-      self.isReadable = { read($0) != nil }
-    } else {
-      self.read = { try? Data(contentsOf: $0) }
-      self.isReadable = { FileManager.default.isReadableFile(atPath: $0.path) }
-    }
+    self.read = read
   }
 
   var indices: Range<Int> { 0..<(attachments.count + 1) }
@@ -130,13 +99,12 @@ struct PastePlan {
   /// cannot be read, which is left out.
   func item(at index: Int) -> PasteboardItemSnapshot? {
     guard index < attachments.count else {
-      let separator = emitsPath(before: index) ? " " : ""
-      return ClipboardTransaction.ownedItem(separator + text)
+      return ClipboardTransaction.ownedItem(separator(before: index) + text)
     }
     let attachment = attachments[index]
-    if target.pastesAsPath(attachment.kind) {
+    if target == .path {
       return ClipboardTransaction.ownedItem(
-        (emitsPath(before: index) ? " " : "") + Self.shellEscaped(attachment.file.path))
+        separator(before: index) + Self.shellEscaped(attachment.file.path))
     }
     var representations: [PasteboardRepresentation] = []
     if attachment.kind == .image {
@@ -158,18 +126,12 @@ struct PastePlan {
   /// item: the fallback once a target left a capture paste unread.
   func remainder(from index: Int) -> PasteboardItemSnapshot {
     let words = attachments[index...].map { Self.shellEscaped($0.file.path) } + [text]
-    return ClipboardTransaction.ownedItem(
-      (emitsPath(before: index) ? " " : "") + words.joined(separator: " "))
+    return ClipboardTransaction.ownedItem(separator(before: index) + words.joined(separator: " "))
   }
 
-  /// Whether the last item pasted before paste `index` was a path, skipping the unreadable
-  /// images that are left out.
-  private func emitsPath(before index: Int) -> Bool {
-    for attachment in attachments[..<index].reversed() {
-      if target.pastesAsPath(attachment.kind) { return true }
-      if attachment.kind == .video || isReadable(attachment.file) { return false }
-    }
-    return false
+  /// Keeps paste `index` apart from the path pasted before it.
+  private func separator(before index: Int) -> String {
+    target == .path && index > 0 ? " " : ""
   }
 
   var items: [PasteboardItemSnapshot] { indices.compactMap(item(at:)) }
