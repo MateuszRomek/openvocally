@@ -26,12 +26,25 @@ private let vocabulary = Vocabulary(entries: [
 /// Terms that no dictionary has. The others, such as Cursor and Linear, are ordinary words too.
 private let names: Set<String> = ["github", "vercel", "claude", "kubernetes"]
 
+extension Correction {
+  /// Each of the words is ordinary in every language.
+  fileprivate func text(ordinary words: Set<String>) -> String {
+    text(ordinary: questions.filter { words.contains($0.word) })
+  }
+}
+
+/// The others are Polish too, for a dictionary that knows everything.
+private let english: Set<String> = ["use", "memo", "state", "tail", "scale", "cloud", "code"]
+
 /// Corrects `text` with a dictionary that knows every word except `names` and `misheard`.
 private func corrected(
   _ text: String, misheard: Set<String> = [], with vocabulary: Vocabulary = vocabulary
 ) -> String {
   let correction = VocabularyIndex(vocabulary).correction(of: text)
-  let ordinary = correction.questions.filter { !names.union(misheard).contains($0.lowercased()) }
+  let ordinary = correction.questions.filter {
+    let word = $0.word.lowercased()
+    return !names.union(misheard).contains(word) && !($0.language == .polish && english.contains(word))
+  }
   return correction.text(ordinary: ordinary)
 }
 
@@ -44,6 +57,16 @@ private func corrected(
     #expect(
       corrected("Postaw kuber netes u siebie.", misheard: ["kuber", "netes"]) == "Postaw Kubernetes u siebie."
     )
+  }
+
+  @Test(arguments: [
+    ("wersel", "Vercel"), ("na wersel i", "na Vercel i"), ("netes", "Kubernetes"),
+    ("i kuber", "i Kubernetes"), ("Wrzuć", "Wrzuć"), ("teraz.", "teraz."),
+  ])
+  func givesThePartForARange(heard: String, written: String) throws {
+    let text = "Wrzuć na wersel i kuber netes teraz."
+    let correction = VocabularyIndex(vocabulary).correction(of: text)
+    #expect(correction.text(of: try #require(text.range(of: heard)), ordinary: []) == written)
   }
 
   @Test func usesASpokenForm() {
@@ -147,7 +170,7 @@ private func corrected(
   }
 
   @Test func alwaysKeepsThePossessive() {
-    let vocabulary = Vocabulary(entries: [.init(term: "Cursor", always: true)])
+    let vocabulary = Vocabulary(entries: [.init(term: "Cursor", always: ["cursor"])])
     #expect(corrected("Follow the cursor's tail.", with: vocabulary) == "Follow the Cursor's tail.")
   }
 }
@@ -155,7 +178,7 @@ private func corrected(
 @Suite struct SymbolTests {
   private static func vocabulary(always: Bool) -> Vocabulary {
     let terms = [".npmrc", ".zshrc", "Kahoot!", "C++", "C#", ".NET", ".env", "--force"]
-    return Vocabulary(entries: terms.map { .init(term: $0, always: always) })
+    return Vocabulary(entries: terms.map { .init(term: $0, always: always ? [$0] : []) })
   }
 
   @Test(
@@ -166,7 +189,7 @@ private func corrected(
     ], [false, true])
   func leavesASymbolThatIsAlreadyThere(_ text: String, always: Bool) {
     let correction = VocabularyIndex(Self.vocabulary(always: always)).correction(of: text)
-    #expect(correction.text(ordinary: []) == text)
+    #expect(correction.text(ordinary: Set<String>()) == text)
   }
 
   @Test(arguments: [
@@ -183,20 +206,20 @@ private func corrected(
   }
 
   @Test func doesNotTakeAnotherTermsSymbol() {
-    let vocabulary = Vocabulary(entries: [.init(term: "C++", always: true)])
+    let vocabulary = Vocabulary(entries: [.init(term: "C++", always: ["c"])])
     #expect(corrected("Learn C# first", with: vocabulary) == "Learn C# first")
   }
 
   @Test func twoTermsDoNotShareOneSymbol() {
     let vocabulary = Vocabulary(entries: [.init(term: "Kahoot!"), .init(term: "!important")])
     let correction = VocabularyIndex(vocabulary).correction(of: "kahoot!Important")
-    #expect(correction.text(ordinary: []) == "Kahoot!Important")
+    #expect(correction.text(ordinary: Set<String>()) == "Kahoot!Important")
   }
 
   @Test(arguments: ["Serwer CS padł", "Mam com", "Ta kahoota"])
   func addsNoEndingAfterASymbol(_ text: String) {
     let correction = VocabularyIndex(Self.vocabulary(always: false)).correction(of: text)
-    #expect(correction.text(ordinary: []) == text)
+    #expect(correction.text(ordinary: Set<String>()) == text)
   }
 }
 
@@ -252,15 +275,37 @@ private func corrected(
     #expect(corrected(heard) == written)
   }
 
-  @Test func alwaysReplacesTheOrdinaryWordToo() {
-    let vocabulary = Vocabulary(entries: [.init(term: "Cursor", soundsLike: ["kursor"], always: true)])
+  private static let taught = [
+    Vocabulary.Entry(term: "Tony", soundsLike: ["to nie"]),
+    .init(term: "Claude Code", soundsLike: ["cloud code"]),
+    .init(term: "SuperBaza"), .init(term: "Visual Studio"),
+  ]
+
+  @Test(arguments: [
+    // The small words say Polish, English, or nothing.
+    ("Ale to nie jest to.", "Ale to nie jest to."), ("To nie!", "To nie!"),
+    ("Keep the Cloud Code here.", "Keep the Cloud Code here."), ("Cloud code", "Cloud code"),
+    ("Zostaw to w cloud code na jutro.", "Zostaw to w Claude Code na jutro."),
+    ("To jest super baza dla nas.", "To jest super baza dla nas."),
+    ("Otwórz visual studio.", "Otwórz Visual Studio."),
+  ])
+  func leavesATaughtSpellingAloneWhereItsWordsAreOrdinary(heard: String, written: String) {
+    #expect(corrected(heard, with: Vocabulary(entries: Self.taught)) == written)
+    let always = Self.taught.map {
+      Vocabulary.Entry(term: $0.term, soundsLike: $0.soundsLike, always: $0.soundsLike + [$0.term])
+    }
+    #expect(corrected(heard, with: Vocabulary(entries: always)) != heard)
+  }
+
+  @Test func alwaysReplacesOnlyItsOwnForm() {
+    let vocabulary = Vocabulary(entries: [.init(term: "Cursor", soundsLike: ["kursor"], always: ["kursor"])])
     #expect(
       corrected("Otwórz to w kursorze, w kursor wklej resztę, cursor poczeka.", with: vocabulary)
-        == "Otwórz to w Cursorze, w Cursor wklej resztę, Cursor poczeka.")
+        == "Otwórz to w Cursorze, w Cursor wklej resztę, cursor poczeka.")
   }
 
   @Test func alwaysDoesNotReplaceAnOrdinaryWordThatOnlySoundsClose() {
-    let vocabulary = Vocabulary(entries: [.init(term: "Codex", soundsLike: ["kodeks"], always: true)])
+    let vocabulary = Vocabulary(entries: [.init(term: "Codex", soundsLike: ["kodeks"], always: ["kodeks"])])
     #expect(corrected("Zmienili kodeksy i kodery.", with: vocabulary) == "Zmienili Codexy i kodery.")
   }
 
@@ -301,7 +346,7 @@ private func corrected(
   @Test func anEmptyVocabularyChangesNothing() {
     let correction = VocabularyIndex(Vocabulary()).correction(of: "wersel i githab")
     #expect(correction.questions.isEmpty)
-    #expect(correction.text(ordinary: []) == "wersel i githab")
+    #expect(correction.text(ordinary: Set<String>()) == "wersel i githab")
   }
 
   @Test func aCancelledTaskFindsNothing() async {

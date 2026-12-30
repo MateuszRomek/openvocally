@@ -20,7 +20,7 @@ The code is split into a Swift package and a thin app target.
 | `Models` | The model catalog, pinned manifests and the downloader. |
 | `Transcription` | Installs and loads models, and runs the Parakeet, Whisper, Cohere and Apple speech engines. |
 | `VocabularyCore` | Finds the user's terms in a transcript and writes them their way. It has no dependencies. |
-| `Vocabulary` | The text step around `VocabularyCore`: the vocabulary file and the macOS spelling dictionaries. |
+| `Vocabulary` | The user's words around `VocabularyCore`: the text step, the vocabulary file, the macOS spelling dictionaries, and the models of the Vocabulary page and of a fix in Transcripts. |
 | `Paste` | Writes the transcript to the clipboard, posts Command-V, and restores the clipboard. |
 | `Dictation` | `DictationPipeline`, which connects the state machine to capture, transcription, paste and storage. |
 | `Overlay` | The dictation pill, one panel per display, and the Capture key's selection overlay. |
@@ -32,7 +32,7 @@ The code is split into a Swift package and a thin app target.
 
 ### App target
 
-`App/Sources` has one folder per area. `App/` holds `AppModel`, the composition root that starts the modules in order and shuts them down in order. `Home`, `Transcripts`, `Models`, `Settings` and `Onboarding` hold the screens. `Debug/` holds the Design Gallery and the harnesses that drive the app in tests, and builds only in Debug.
+`App/Sources` has one folder per area. `App/` holds `AppModel`, the composition root that starts the modules in order and shuts them down in order. `Home`, `Transcripts`, `Vocabulary`, `Models`, `Settings` and `Onboarding` hold the screens. `Debug/` holds the Design Gallery and the harnesses that drive the app in tests, and builds only in Debug.
 
 ## One dictation, start to finish
 
@@ -97,24 +97,38 @@ Core ML keeps the compiled copies in `~/Library/Caches/<bundle ID>/com.apple.e5r
 
 ## Vocabulary
 
-A vocabulary entry is a term, the ways it sounds (`soundsLike`), and `always`, which replaces an ordinary word that sounds like the term too. `VocabularyIndex` prepares the entries once per change. A correction then takes three steps:
+A vocabulary entry is a term, the ways it sounds (`soundsLike`), and `always`, the list of its forms that replace an ordinary word too. A form is one of the spellings or the term itself as a word: Cursor with `kursor` in `always` still leaves "move the cursor" alone. `always` goes with its spelling when that is removed or moved. A rename drops it for the old term. `VocabularyIndex` prepares the entries once per change. A correction then takes three steps:
 
 1. `VocabularyIndex.correction(of:)` finds every place that may be a term: the same letters in another case or spacing, a spoken form, or a close sound, each with a Polish ending. An English `'s` at the end stays as it is, and so do the symbols of a term such as `.env` or `Kahoot!` that the text already has. An ending it does not know, as in `deploye`, leaves the word alone.
 2. The `WordDictionary` says which of the words heard there are ordinary.
 3. `Correction.text(ordinary:)` replaces the places that are not ordinary words, the closest match first.
 
-`use state` and `web socket` are ordinary English words as well as terms. A Polish sentence has no use for them, so there they are the term. In any other sentence they need a sign: a capital, an article before `use state`, or no subject or modal verb before `web socket`. A term that does not show it is two words, such as Tailscale, is never joined there from ordinary words.
+A spelling of several words that the user taught, such as `to nie` for Tony or `cloud code` for Claude Code, is left alone in a Polish sentence when all of them are Polish words. In any other sentence it is left alone when all of them are Polish or all of them are English, so `na razie` also stays in an English sentence. `FunctionWords` tells the language from the small words around the spelling. So `cloud code` becomes Claude Code in a Polish sentence and stays in an English one. `always` changes it in both.
+
+A term's own words, such as `visual studio`, always get their capitals. Words that only joined are the term, such as `use state` and `web socket`, are ordinary English words too. In a Polish sentence they are the term, unless they are all Polish words and one of them is not English, as in `super sprawa`. The Polish dictionary also has `change`, `set` and `turbo`, so `change set` is ChangeSet there. In any other sentence they need a sign: a capital, an article before `use state`, or no subject or modal verb before `web socket`. A term that does not show it is two words, such as Tailscale, is never joined there from ordinary words.
 
 `VocabularyStep` gives a correction 150 ms. After that the text goes on as it was heard, so a long text never holds up the paste.
 
-`scripts/vocabulary` measures the corrector.
+`VocabularyStore` owns the words and is the only writer of `vocabulary.json`. After a change it first gives the words to `VocabularyStep`, so the next dictation uses them, and then writes the file. One task does both, in order, and changes made while it works go into its next round. `load()` and `startOver()` run one at a time, so a file that is being read is never set aside. When the file can't be read, the store refuses changes until the user starts a new list, and that renames the old file instead of replacing it. A file that no longer decodes at a save is renamed too. A person who edits the file by hand must quit the app first, because the app reads it once.
+
+`VocabularyPage` holds what the page shows: the search, the open word and what is typed in it. The open word has one **Always change** switch per ordinary form. `VocabularyStep.ordinaryForms(of:)` finds them by running the correction on the term and on each wrong spelling alone, with and without `always`. A form that has it on keeps its switch in any case, so it can be turned off. A row says "fixes" only for the spellings that `VocabularyStep.fixes(of:)` turned into the word with the whole vocabulary. An ordinary word or a spelling that another word gets is not among them. That runs off the main actor after each change. A spelling alone has no sentence to tell its language, so the page counts `cloud code` as ordinary although a Polish sentence changes it.
+
+`VocabularyFix` adds a word from the detail of a transcript. The person selects up to four words there, and `VocabularyIndex.spokenForm(in:touching:)` grows the selection to whole words. A popover at the words shows **Fix**, then a field that starts with the words heard. Before anything changes, `VocabularyStore.lesson(_:in:as:)` corrects the whole transcript as a dictation would, with the typed form in the vocabulary, and looks at what becomes of the selected words. So `use state` is ordinary in an English sentence and not in a Polish one:
+
+- Ordinary words show **Always change**, on, for the words heard only. Off adds the word without the spelling.
+- A spelling of another word moves to this one. Words that are another word themselves can't be a spelling, and the popover says so.
+- When the word alone already writes what was heard with its ending, as Vercel does with "wersela", only the word is added. As a spelling, "wersela" would lose the ending.
+
+The transcript stays as it is. `FixableText` shows it in an `NSTextView`, because a SwiftUI `Text` does not say what is selected. When the text scrolls or changes width, the popover closes, or stays at its word while something is typed in it and the word is in sight. Without the flag the detail shows the `Text`.
+
+`scripts/vocabulary` measures the corrector and walks the page.
 
 ## Storage
 
 All data lives under `~/Library/Application Support/<bundle ID>`. Debug and Release builds have different bundle IDs, so they never share data.
 
 - `openvocally.sqlite` is the database. Migrations are named, ordered and append-only. A shipped migration is never edited. A new one comes with a committed snapshot (`scripts/storage/record-snapshot.sh`) that the tests check.
-- `vocabulary.json` holds the user's vocabulary, with a version number. Without the file the vocabulary is empty. The app does not write it yet.
+- `vocabulary.json` holds the user's vocabulary, with a version number. Without the file the vocabulary is empty. A file that couldn't be read is kept as `vocabulary-<time>-<random>.json` once the user starts a new list.
 - `recordings/` holds the audio of a dictation while it transcribes. The audio of a failed dictation stays in `recordings/failed` for 7 days.
 - `local-models/` holds the downloaded models.
 - `Captures/` holds the screenshots and videos taken while dictating, named `<UTC time>-<random>.png|mp4` when taken and never renamed. The database stores each file name with its transcript. Deleting a transcript, by hand or through retention, queues its files in `capture_trash`, and `CaptureStore` deletes them.

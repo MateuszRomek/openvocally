@@ -33,7 +33,7 @@ Each script builds the app, launches it in the background with the arguments its
 | Goal | Command | Ready when |
 | --- | --- | --- |
 | Dictation end to end | `make dictation-harness` or `scripts/latency/dictation-harness.sh --runs 3` | `results.jsonl` ends with a `"summary":true` line |
-| Screens of one feature | `make gallery-shots`, `make onboarding-shots`, `scripts/latency/transcripts-latency.sh --screenshots` | the script prints each PNG path |
+| Screens of one feature | `make gallery-shots`, `make onboarding-shots`, `scripts/latency/transcripts-latency.sh --screenshots`, `scripts/vocabulary/page-shots.sh` | the script prints each PNG path |
 | Idle health | `make smoke-idle` | the script prints the settle time and the CPU percentage |
 | Pill on every display | `.agents/skills/verify-openvocally/pill-panel-shots.sh` | the script prints each contact sheet path |
 | Overlay over full-screen apps | `.agents/skills/verify-openvocally/overlay-fullscreen.sh` | the script prints `PASS`, `FAIL` or `NOT REPRODUCED` |
@@ -55,6 +55,7 @@ The app has no automation API. It is driven by launch arguments, read in the Deb
 - `-overlayProbe <file>` drives the overlay from a file a script rewrites, `<x> <y> <shown>`: the pointer in global screen points and 1 or 0. The overlay follows that pointer instead of the real cursor, so a script can aim at another display without moving the user's cursor. The log category is overlay-demo, and it logs `probe ready` once it reads the file.
 - `-pillProbe <file>` shows one pill scene at a time from `<x> <y> <scene>` and logs `pill probe shown <scene> display <id> window <n>`. `-pillAppearance aqua|darkAqua|highContrastAqua|highContrastDarkAqua` forces the pill's appearance and `-pillReduceMotion YES` its Reduce Motion variant.
 - `-diagnosticsExport <path>` writes the diagnostics file and quits. `-diagnosticsSecret <text>` first logs the text with default privacy, so the script can check the file leaves it out. `-diagnosticsSettings YES` shows Settings scrolled to the Support section without activating the app.
+- `-vocabularyHarness <dir> -dataFolder <dir>` walks the Vocabulary page, or **Fix** in Transcripts with `-vocabularyFix YES`, with clicks and keys that the app makes for its own windows, and names each state for `scripts/vocabulary/page-shots.sh` to capture.
 - `-transcriptsHarness YES -seedTranscripts <rows> -harnessOutput <path>` seeds and times Transcripts. `scripts/latency/transcripts-latency.sh` builds it optimized and passes the rest.
 
 Each feature file under `features/` gives the exact commands. `features/README.md` is the index.
@@ -69,6 +70,7 @@ Every script writes its proof under `.build`, and the proof outlives cleanup:
 | `gallery-shots.sh` | `.build/design-gallery/<section>.png` |
 | `onboarding/shots.sh` | `.build/onboarding-shots/<step>.png` |
 | `transcripts-latency.sh` | `.build/transcripts-latency/` |
+| `vocabulary/page-shots.sh` | `.build/vocabulary-page/<state>-<light\|dark>.png` and its `PASS` and `FAIL` lines |
 | `diagnostics-export.sh` | `.build/diagnostics-export/diagnostics.txt` |
 | `smoke-idle.sh` | its output only, so copy the last lines into your report |
 | `pill-panel-shots.sh` | `.build/pill-panel-shots/<display>-<variant>.png` contact sheets and `<display>-<variant>/<scene>.png` |

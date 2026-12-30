@@ -67,6 +67,9 @@
       let history: History
       let feedback: DictationFeedback
       let capture: AudioCapture
+      let processor: TextProcessor
+      /// Adds a word as a person does on the Vocabulary page.
+      let addWord: (DictationScenario.Word) -> Void
     }
 
     private struct Waiter {
@@ -167,6 +170,7 @@
       }
 
       for run in scenario.runs {
+        if let word = run.addWord { parts.addWord(word) }
         let samples = fixtures[run.fixture] ?? []
         fixture.load(samples)
         feedbackMs = nil
@@ -379,7 +383,7 @@
       let history = parts.history
       var services = DictationServices.live(
         commands: commands, phaseDidChange: { _ in }, capture: parts.capture, runtime: runtime,
-        paster: Paster(), processor: await TextStep.processor(), playCue: { _ in },
+        paster: Paster(), processor: parts.processor, playCue: { _ in },
         save: { await history.save($0) })
       services.startCapture = { _, _ in
         fixture.start()

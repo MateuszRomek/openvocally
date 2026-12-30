@@ -2,7 +2,7 @@ extension VocabularyIndex {
   /// Finds what in `text` may be a term written another way. Finds nothing in a cancelled task.
   public func correction(of text: String) -> Correction {
     guard !isEmpty else { return Correction(of: text, candidates: []) }
-    let words = Word.words(in: text)
+    let words = Word.words(in: text[...])
     let shortened = words.map { $0.withoutContraction(in: text) }
     var candidates: [Correction.Candidate] = []
     var closest: [Span.Sound: Match?] = [:]
@@ -144,6 +144,12 @@ extension VocabularyIndex {
       let end = words[range.upperBound...].firstIndex(where: \.startsSentence) ?? words.count
       return words[start..<end]
     }
+
+    /// The rest of the sentence.
+    var around: [Word] {
+      let sentence = sentence
+      return Array(sentence[..<range.lowerBound] + sentence[range.upperBound...])
+    }
   }
 
   /// Matches over case, spacing and joined or split words. Stops at the first without objections.
@@ -160,7 +166,7 @@ extension VocabularyIndex {
         if span.isSplit, !span.breaks.isSubset(of: form.breaks), span.hasDot || span.letters.count < 5 {
           continue
         }
-        let objections = term.always ? [] : objections(to: form, ending: ending, in: span)
+        let objections = form.always ? [] : objections(to: form, ending: ending, in: span)
         found.append(candidate(span, form, ending, at: place, objections: objections))
         if objections.isEmpty { return found }
       }
@@ -175,17 +181,30 @@ extension VocabularyIndex {
       return ending.isEmpty && !form.isSpokenForm
         ? [Correction.Objection(span.first.lower)] : [Correction.Objection([span.first])]
     }
-    return mayBeOrdinaryWords(span, form) ? [Correction.Objection(span.heard)] : []
+    if form.isSpokenForm {
+      // "to nie" for Tony. English words in a Polish sentence are the term. The words themselves, such
+      // as "to nie", do not say what language is around them.
+      let isPolish = FunctionWords.language(of: span.around) == .polish
+      return (isPolish ? [.polish] : [.polish, .notPolish]).map { Correction.Objection(span.heard, in: $0) }
+    }
+    let term = terms[form.term]
+    guard term.wordCount == 1 else { return [] }
+    // "roll back the change", "in post"
+    if term.isPlain || FunctionWords.edges.contains(span.first.lower) {
+      return [Correction.Objection(span.heard)]
+    }
+    // "super sprawa" for SuperSprawa. The Polish dictionary has "change" and "set" too.
+    if FunctionWords.language(of: span.sentence) == .polish {
+      return Correction.Objection.onlyPolish(span.heard)
+    }
+    return lacksSign(span, form) ? [Correction.Objection(span.heard)] : []
   }
 
-  /// Whether a split term, such as `use state` for useState, would also read as ordinary words.
-  private func mayBeOrdinaryWords(_ span: Span, _ form: Form) -> Bool {
+  /// Whether nothing around a split term, such as `use state` for useState, shows that it is the term
+  /// rather than English words.
+  private func lacksSign(_ span: Span, _ form: Form) -> Bool {
     let term = terms[form.term]
-    guard term.wordCount == 1 else { return false }
-    // "roll back the change", "in post"
-    if !form.isSpokenForm, term.isPlain || FunctionWords.edges.contains(span.first.lower) { return true }
-    // English words in a Polish sentence are the term. In any other sentence they need a sign.
-    if span.isCapitalizedName || FunctionWords.isPolish(span.sentence) { return false }
+    if span.isCapitalizedName { return false }
     // "the tail scale": nothing in Tailscale says that it is two words.
     guard span.breaks.isSubset(of: form.breaks) else { return true }
     guard !span.first.startsSentence else { return term.isCamelCase }

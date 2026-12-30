@@ -19,7 +19,7 @@ struct Word {
     case barrier
   }
 
-  static func words(in text: String) -> [Word] {
+  static func words(in text: Substring) -> [Word] {
     let ranges = wordRanges(in: text)
     return ranges.indices.map { index in
       let range = ranges[index]
@@ -65,7 +65,7 @@ struct Word {
     "_", "/", "@", "\\", "#", ":", "=", ".", "$", "~", "`", "<", ">", "+", "&", "%",
   ]
 
-  private static func wordRanges(in text: String) -> [Range<String.Index>] {
+  private static func wordRanges(in text: Substring) -> [Range<String.Index>] {
     func isWord(_ index: String.Index) -> Bool {
       index < text.endIndex && (text[index].isLetter || text[index].isNumber)
     }

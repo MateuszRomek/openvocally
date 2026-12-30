@@ -94,6 +94,8 @@ Measured with `make transcripts-latency` (`scripts/latency/transcripts-latency.s
 
 LB-04 to LB-10 at 50000 rows, interleaved before and after the captures-in-Transcripts change (`scripts/latency/transcripts-latency.sh --rows 50000 --runs 5 --data-folder DIR`, 2 blocks of 5 launches per build, host load 5 to 24): every metric is within noise. Block medians (before, after), in ms: Transcripts open from Home 113 and 101 before, 110 and 107 after; first Transcripts open 137 and 130 before, 119 and 136 after; Home open 96 and 96 before, 90 and 96 after; Transcripts save to row at 20 pages 158 and 150 before, 148 and 147 after; load more to 20 pages 269 and 279 before, 284 and 280 after; memory at 20 pages 69.6 and 67.2 MB before, 66.7 and 68.9 MB after. Frame gaps keep the same shape on both builds: sidebar frames up to 53 to 86 ms, detail frames 40 to 114 ms, scroll frames 13 to 63 ms. The budgets LB-04 to LB-09 are missed on both builds by about the same amount, so the change neither causes nor fixes those misses.
 
+LB-08 with the transcript in an `NSTextView` (`FEATURE_VOCABULARY`), on 2026-12-30 at 50000 rows, a host load of 6 to 38, 5 launches with the plain `Text` and 5 with the text view in turn (`--scenario width`, 25 opens each): the longest open frame took 37.2 ms with either. Frames over 33 ms were 1 of 1188 before and 4 of 1192 after, all in the first open after a launch. A profile of that open shows 92 ms of main thread work with the text view and 94 ms with the `Text`.
+
 Cold mic means the input device is closed at the press. Warm mic means it is still open from a recent recording. Report both for LB-01.
 
 Change a budget in a pull request that says why.

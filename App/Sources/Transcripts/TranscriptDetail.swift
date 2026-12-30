@@ -5,6 +5,10 @@ import Storage
 import SwiftUI
 import os
 
+#if FEATURE_VOCABULARY
+  import Vocabulary
+#endif
+
 private let logger = Logger(subsystem: "com.openvocally.app", category: "transcripts")
 
 /// The selected transcript in the inspector: what is stored about it, the full text, Copy and
@@ -25,6 +29,9 @@ struct TranscriptDetailPane: View {
   @State private var load: Load = .empty
   @State private var copied = false
   @Environment(\.calendar) private var calendar
+  #if FEATURE_VOCABULARY
+    @Environment(VocabularyStore.self) private var vocabulary
+  #endif
 
   var body: some View {
     Group {
@@ -68,10 +75,7 @@ struct TranscriptDetailPane: View {
         .padding(.top, .m)
         .padding(.bottom, .s)
       ScrollView {
-        Text(detail.text)
-          .textStyle(.body)
-          .lineSpacing(LineSpacing.reading.points)
-          .textSelection(.enabled)
+        text(detail)
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(.horizontal, .l)
           .padding(.vertical, .s)
@@ -88,6 +92,17 @@ struct TranscriptDetailPane: View {
           .padding(.vertical, .s)
       }
     }
+  }
+
+  private func text(_ detail: TranscriptDetail) -> some View {
+    #if FEATURE_VOCABULARY
+      FixableText(text: detail.text, vocabulary: vocabulary)
+    #else
+      Text(detail.text)
+        .textStyle(.body)
+        .lineSpacing(LineSpacing.reading.points)
+        .textSelection(.enabled)
+    #endif
   }
 
   private func header(_ detail: TranscriptDetail) -> some View {
