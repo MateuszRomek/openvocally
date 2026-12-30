@@ -6,7 +6,8 @@ if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
 Usage: scripts/vocabulary/page-shots.sh [output folder]
 
 Holds the Debug app lock, builds the Debug app and walks the Vocabulary page through its states:
-empty, twelve words, a word open, an ordinary wrong spelling, a word that always replaces, search, after a relaunch, with a file that cannot be read, with 500 words, and with a file that
+empty, twelve words, an ordinary wrong spelling, a word that always replaces, a word open, search,
+after a relaunch, with a file that cannot be read or renamed, with 500 words, and with a file that
 cannot be written. Captures only its window, in light and dark, to .build/vocabulary-page, and
 prints what each click and key did. The app makes those events for its own window, never takes
 focus, and keeps its words in a scratch folder.

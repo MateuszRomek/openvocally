@@ -18,10 +18,7 @@
       ("Claude", ["klod"], false), ("Cursor", ["kursor"], true), ("Figma", [], false),
       ("GitHub", ["githab"], false), ("Kubernetes", [], false), ("Notion", [], false),
       ("PostgreSQL", ["post gres"], false), ("Supabase", ["super base"], false), ("Tailwind", [], false),
-      ("TypeScript", [], false), ("useState", [], false),
-      (
-        "Vercel", ["wersel", "versel"], false
-      ),
+      ("TypeScript", [], false), ("useState", [], false), ("Vercel", ["wersel", "versel"], false),
     ]
     private static let heard = "Deploy it to wersel and fix the use state bug."
 
