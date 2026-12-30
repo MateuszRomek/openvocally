@@ -7,7 +7,7 @@ Usage: scripts/vocabulary/page-shots.sh [output folder]
 
 Holds the Debug app lock, builds the Debug app and walks the Vocabulary page through its states:
 empty, twelve words, a word open, teaching a word, the ordinary-word warning, search, off, after a
-relaunch and with a file that cannot be read. Captures only its window, in light and dark, to
+relaunch, with a file that cannot be read, and with 500 words and a long dictation. Captures only its window, in light and dark, to
 .build/vocabulary-page, and prints what each click and key did. The app makes those events for its
 own window, never takes focus, and keeps its words, history and switch in a scratch folder.
 Exits 1 when a check fails. Needs Screen Recording for the terminal.
@@ -24,7 +24,12 @@ mkdir -p "$out"
 executable="$PWD/.build/DerivedData/Build/Products/Debug/OpenVocally Dev.app/Contents/MacOS/OpenVocally"
 scratch="$(mktemp -d "${TMPDIR:-/tmp}/vocabulary-page.XXXXXX")"
 trap 'rm -rf "$scratch"' EXIT
-mkdir -p "$scratch/broken"
+mkdir -p "$scratch/broken" "$scratch/crowd"
+python3 -I -c '
+import json
+entries = [{"term": "Term %d" % n, "soundsLike": ["term numer %d" % n], "always": False} for n in range(500)]
+print(json.dumps({"version": 1, "vocabulary": {"entries": entries}}))
+' >"$scratch/crowd/vocabulary.json"
 echo 'not json' >"$scratch/broken/vocabulary.json"
 
 running() {
@@ -63,5 +68,6 @@ walk() {
 walk "$scratch/data"
 walk "$scratch/data"
 walk "$scratch/broken"
+walk "$scratch/crowd"
 echo "kept: $(ls "$scratch/broken" | tr '\n' ' ')"
 ! grep -q '^FAIL' "$scratch/checks.txt"

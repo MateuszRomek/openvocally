@@ -54,6 +54,10 @@
         await shot("started-over", window, folder)
         return
       }
+      if store.words.count > 100 {
+        await crowd(model, page, window, folder)
+        return
+      }
       if store.words.isEmpty {
         await shot("empty", window, folder)
         await addAsAPerson(page, window, folder)
@@ -141,6 +145,28 @@
       store.isOn = true
       await store.finish()
       check("on again, it is corrected", await dictate("na wersel", model) == "na Vercel")
+    }
+
+    /// Many words and a long dictation: how long the page takes to open, and what it looks like in the
+    /// narrowest window.
+    private static func crowd(
+      _ model: AppModel, _ page: VocabularyPage, _ window: NSWindow, _ folder: URL
+    ) async {
+      _ = await dictate(Array(repeating: heard, count: 40).joined(separator: " "), model)
+      await settle()
+      for _ in 0..<5 {
+        model.screen = .home
+        await settle()
+        let start = ContinuousClock.now
+        model.screen = .vocabulary
+        window.contentView?.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        let time = (ContinuousClock.now - start) / .milliseconds(1)
+        checks.append("\(page.store.words.count) words open in \(Int(time)) ms")
+        await settle()
+      }
+      window.setContentSize(NSSize(width: 768, height: 550))
+      await shot("crowd", window, folder)
     }
 
     /// Opens, closes, deletes and restores words with the mouse and the keyboard.

@@ -37,11 +37,19 @@
           .rotationEffect(.degrees(isOpen ? 90 : 0))
       }
       .contentShape(.rect)
+      .background {
+        if focus == .word(word.id) {
+          Radius.small.shape.fill(.token(.selection))
+            .padding(.horizontal, -Space.xs.points)
+            .padding(.vertical, -Space.xs.points)
+        }
+      }
       .onTapGesture {
         focus = .word(word.id)
         toggle()
       }
       .focusable()
+      .focusEffectDisabled()
       .focused($focus, equals: .word(word.id))
       .onKeyPress(keys: [.return, .space]) { _ in
         toggle()

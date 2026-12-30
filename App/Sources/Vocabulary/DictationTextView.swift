@@ -236,7 +236,7 @@
 
   /// Draws a pick with rounded corners, a little wider than its letters.
   final class PickLayoutManager: NSLayoutManager {
-    static let outset: CGFloat = 3
+    static let outset: CGFloat = 2
 
     override func fillBackgroundRectArray(
       _ rects: UnsafePointer<NSRect>, count: Int, forCharacterRange range: NSRange, color: NSColor

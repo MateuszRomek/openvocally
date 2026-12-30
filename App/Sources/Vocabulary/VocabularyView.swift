@@ -25,27 +25,31 @@
     private var store: VocabularyStore { page.store }
 
     var body: some View {
-      ScrollViewReader { proxy in
-        Form {
-          if case .unreadable(let error) = store.state {
-            Section { UnreadableFile(store: store, error: error).plainRow() }
-          } else {
+      content
+        .navigationTitle("Vocabulary")
+        .task { await store.load() }
+        .task(id: history.database.map(ObjectIdentifier.init)) { await watchHistory() }
+        .onDisappear(perform: page.close)
+    }
+
+    @ViewBuilder private var content: some View {
+      if case .unreadable(let error) = store.state {
+        UnreadableFile(store: store, error: error)
+      } else {
+        ScrollViewReader { proxy in
+          Form {
             if !page.isSearching { top }
             wordsSection
           }
+          .formStyle(.grouped)
+          .onChange(of: page.openWord) { _, id in
+            guard let id else { return }
+            // After the details have their place, so all of them come into view.
+            Task { withAnimation(unfold) { proxy.scrollTo(WordDetail.ID(word: id)) } }
+          }
         }
-        .formStyle(.grouped)
-        .onChange(of: page.openWord) { _, id in
-          guard let id else { return }
-          // After the details have their place, so all of them come into view.
-          Task { withAnimation(unfold) { proxy.scrollTo(WordDetail.ID(word: id)) } }
-        }
+        .searchable(text: $page.query, prompt: "Find a word")
       }
-      .navigationTitle("Vocabulary")
-      .searchable(text: $page.query, prompt: "Find a word")
-      .task { await store.load() }
-      .task(id: history.database.map(ObjectIdentifier.init)) { await watchHistory() }
-      .onDisappear(perform: page.close)
     }
 
     private var unfold: Animation? { Motion.windowUnfold.resolved(reduceMotion: reduceMotion) }
@@ -63,7 +67,7 @@
           ) {
             Button("Try Again", action: store.save).appButton(size: .small)
           }
-          .plainRow()
+
         }
       }
       Section {
@@ -165,23 +169,20 @@
     }
   }
 
-  extension View {
-    /// A form row without the form's own card, for a view that brings one.
-    fileprivate func plainRow() -> some View {
-      listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-    }
-  }
-
   /// Shown in place of everything else, because a change would overwrite the file.
   private struct UnreadableFile: View {
     let store: VocabularyStore
     let error: VocabularyFile.ReadError
 
     var body: some View {
-      Banner(tone: .attention, title: "Your words can't be read", message: message) {
+      ContentUnavailableView {
+        Label("Your words can't be read", systemImage: "exclamationmark.triangle")
+      } description: {
+        Text(message)
+      } actions: {
         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([store.fileURL]) }
-          .appButton(size: .small)
-        Button("Start a New List") { Task { await store.startOver() } }.appButton(size: .small)
+          .appButton()
+        Button("Start a New List") { Task { await store.startOver() } }.appButton()
       }
     }
 
@@ -191,7 +192,7 @@
         case .damaged: "The vocabulary file is damaged."
         case .unknownVersion: "A newer version of OpenVocally wrote the vocabulary file."
         }
-      return "\(reason) Dictation works without it. A new list keeps the old file next to the new one."
+      return "\(reason) Dictation works without it. If you start a new list, OpenVocally keeps the old file."
     }
   }
 #endif
