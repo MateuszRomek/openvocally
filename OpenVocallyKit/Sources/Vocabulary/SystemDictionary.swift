@@ -55,13 +55,19 @@ actor SystemDictionary: WordDictionary {
     // A dictation mixes the two.
     case .any: polish + english
     case .polish: polish
-    case .notPolish: english
+    case .notPolish, .notEnglish: english
     }
   }
 
   /// Nil when a dictionary that could know the word has not been asked.
   private func isOrdinary(_ question: WordQuestion, orIn others: [String]) -> Bool? {
-    let known = (Self.languages(of: question) + others).map { answers[$0]?[question.word] }
+    let languages = Self.languages(of: question)
+    return question.language == .notEnglish
+      ? isKnown(question.word, in: languages).map { !$0 } : isKnown(question.word, in: languages + others)
+  }
+
+  private func isKnown(_ word: String, in languages: [String]) -> Bool? {
+    let known = languages.map { answers[$0]?[word] }
     return known.contains(true) ? true : known.contains(nil) ? nil : false
   }
 

@@ -188,7 +188,8 @@ extension VocabularyIndex {
     if term.isPlain || FunctionWords.edges.contains(span.first.lower) {
       return [Correction.Objection(span.heard)]
     }
-    if language == .polish { return [Correction.Objection(span.heard, in: .polish)] }
+    // "super sprawa" for SuperSprawa. The Polish dictionary has "change" and "set" too.
+    if language == .polish { return Correction.Objection.onlyPolish(span.heard) }
     return lacksSign(span, form) ? [Correction.Objection(span.heard)] : []
   }
 

@@ -25,6 +25,21 @@ public struct Correction: Sendable {
       words = [[WordQuestion(word)]]
     }
 
+    /// One for each of `words`: all of them are Polish, and that one is not English in any spelling.
+    static func onlyPolish(_ words: [Word]) -> [Objection] {
+      let polish = Objection(words, in: .polish).words
+      return words.map { word in
+        Objection(
+          words: polish + [
+            [WordQuestion(word.original, in: .notEnglish)], [WordQuestion(word.lower, in: .notEnglish)],
+          ])
+      }
+    }
+
+    private init(words: [Set<WordQuestion>]) {
+      self.words = words
+    }
+
     func holds(_ ordinary: Set<WordQuestion>) -> Bool {
       words.allSatisfy { !$0.isDisjoint(with: ordinary) }
     }

@@ -105,7 +105,7 @@ A vocabulary entry is a term, the ways it sounds (`soundsLike`), and `always`, w
 
 A spelling of several words that the user taught, such as `to nie` for Tony or `cloud code` for Claude Code, is left alone when all of them are ordinary words of the sentence's own language. `FunctionWords` tells the language from the small words, and a sentence without any counts as both. So `cloud code` becomes Claude Code in a Polish sentence and stays in an English one. `always` changes it in both.
 
-A term's own words, such as `visual studio`, always get their capitals. Words that only joined are the term, such as `use state` and `web socket`, are ordinary English words too. In a Polish sentence they are the term, unless they are all Polish words. In any other sentence they need a sign: a capital, an article before `use state`, or no subject or modal verb before `web socket`. A term that does not show it is two words, such as Tailscale, is never joined there from ordinary words.
+A term's own words, such as `visual studio`, always get their capitals. Words that only joined are the term, such as `use state` and `web socket`, are ordinary English words too. In a Polish sentence they are the term, unless they are all Polish words and one of them is not English, as in `super sprawa`. The Polish dictionary also has `change`, `set` and `turbo`, so `change set` is ChangeSet there. In any other sentence they need a sign: a capital, an article before `use state`, or no subject or modal verb before `web socket`. A term that does not show it is two words, such as Tailscale, is never joined there from ordinary words.
 
 `VocabularyStep` gives a correction 150 ms. After that the text goes on as it was heard, so a long text never holds up the paste.
 

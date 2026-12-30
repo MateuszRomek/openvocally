@@ -205,6 +205,32 @@ struct SystemDictionaryTests {
     #expect(await dictate(heard, with: Self.taught) == written)
   }
 
+  /// Terms that nobody taught another spelling.
+  private static let own = Vocabulary(
+    entries: ["ChangeSet", "Turborepo", "DatabaseSync", "SuperSprawa"].map { .init(term: $0) })
+
+  /// The Polish dictionary has many English words, such as "change", "turbo" and "Database".
+  @Test(arguments: [
+    ("Klient dostaje nowy change set z bazy.", "Klient dostaje nowy ChangeSet z bazy."),
+    ("Dodaj pakiet do Turbo Repo.", "Dodaj pakiet do Turborepo."),
+    ("Dodaj pakiet do turbo repo.", "Dodaj pakiet do Turborepo."),
+    ("To moduł, który używa Database Sync.", "To moduł, który używa DatabaseSync."),
+    ("To była super sprawa.", "To była super sprawa."),
+    ("Super sprawa, dodaj to jeszcze dzisiaj.", "Super sprawa, dodaj to jeszcze dzisiaj."),
+  ])
+  func joinsTheTermsOwnWordsUnlessTheyAreOnlyPolish(heard: String, written: String) async {
+    #expect(await dictate(heard, with: Self.own) == written)
+  }
+
+  @Test func leavesTheTermsOwnWordsAloneWithoutAnAnswer() async {
+    let text = "Dodaj pakiet do turbo repo."
+    let correction = VocabularyIndex(Self.own).correction(of: text)
+    let ordinary = await SystemDictionary().ordinary(
+      among: correction.questions, in: text, patience: .zero)
+    #expect(ordinary == correction.questions)
+    #expect(correction.text(ordinary: ordinary) == text)
+  }
+
   @Test func alwaysReplacesATaughtSpellingOfOrdinaryWords() async {
     let always = Vocabulary(
       entries: Self.taught.entries.map { .init(term: $0.term, soundsLike: $0.soundsLike, always: true) })
