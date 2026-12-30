@@ -257,6 +257,18 @@ struct CapturePasteTests {
       }, environment: Paster.Environment(frontmostProcess: process, now: log.now))
   }
 
+  @Test func `another app coming to the front during the clipboard snapshot posts no Cmd+V`() async throws {
+    let front = Mutex<pid_t>(7)
+    let board = FakePasteboard(items: [previous], onReadItems: { front.withLock { $0 = 8 } })
+    let keys = FakeKeystroke(results: [], onPost: { board.targetReads() })
+    let paster = paster(
+      board, keys, bundle: "com.apple.Safari", log: SleepLog(), process: { front.withLock { $0 } })
+    let outcome = await paster.paste(try files(1), then: try #require(Transcript("hello")))
+    #expect(outcome == .failed(.targetChanged))
+    #expect(keys.attempts == 0)
+    #expect(board.writes.isEmpty)
+  }
+
   @Test func `another app coming to the front during the late wait posts no Cmd+V`() async throws {
     let board = FakePasteboard(items: [previous])
     let front = Mutex<pid_t>(7)

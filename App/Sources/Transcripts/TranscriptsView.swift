@@ -25,6 +25,7 @@ struct TranscriptsView: View {
   private struct Query: Equatable {
     var database: ObjectIdentifier?
     var limit: Int
+    var attempt: Int
   }
 
   /// A load-more waiting for its grown page, for the TX-more signpost.
@@ -47,6 +48,8 @@ struct TranscriptsView: View {
 
   @State private var phase: Phase
   @State private var limit = TranscriptPaging.pageSize
+  /// Bumped by Try Again to restart the observation.
+  @State private var attempt = 0
   @State private var selection: TranscriptItem.ID?
   @State private var showsDetail = false
   @State private var anchor = ViewAnchor()
@@ -87,8 +90,8 @@ struct TranscriptsView: View {
   }
 
   private var query: Query {
-    guard case .ready(let db) = database else { return Query(database: nil, limit: limit) }
-    return Query(database: ObjectIdentifier(db), limit: limit)
+    let id: ObjectIdentifier? = if case .ready(let db) = database { ObjectIdentifier(db) } else { nil }
+    return Query(database: id, limit: limit, attempt: attempt)
   }
 
   private func observe() async {
@@ -247,7 +250,7 @@ struct TranscriptsView: View {
     } else {
       phase = .loading
       limit = TranscriptPaging.pageSize
-      Task { await observe() }
+      attempt += 1
     }
   }
 
