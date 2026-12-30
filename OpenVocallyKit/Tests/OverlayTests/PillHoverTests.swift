@@ -96,7 +96,8 @@ extension PillWindowTests {
       try list.move(to: list.text(0))
       try await list.expectLit([0], of: 3)
       try list.move(to: CGPoint(x: 5, y: 5))
-      try await Task.sleep(for: .milliseconds(60))
+      // Without an await the list cannot close before the pointer is back, however slow the machine is.
+      #expect(try list.lit(3) == ([], []))
       try list.move(to: list.text(2))
       try await list.expectLit([2], of: 3)
       try list.move(to: list.text(0))
