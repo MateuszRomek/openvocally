@@ -7,6 +7,15 @@ public protocol WordDictionary: Sendable {
   ) async -> Set<WordQuestion>
 }
 
+extension WordDictionary {
+  /// Whether each word of `phrase`, which stands in `text`, is an ordinary one.
+  public func knowsEveryWord(of phrase: String, in text: String, patience: Duration) async -> Bool {
+    let phrase = Correction.Objection(Word.words(in: phrase[...]))
+    let questions = phrase.words.reduce(into: Set()) { $0.formUnion($1) }
+    return phrase.holds(await ordinary(among: questions, in: text, patience: patience))
+  }
+}
+
 public struct WordQuestion: Sendable, Hashable {
   public enum Language: Sendable {
     /// Any language of a dictation.

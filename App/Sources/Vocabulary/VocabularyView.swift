@@ -4,12 +4,25 @@ import SwiftUI
 import Vocabulary
 
 enum VocabularyFocus: Hashable {
-  case newWord
-  case word(VocabularyStore.Word.ID)
-  case term(VocabularyStore.Word.ID)
+  /// A field for a new word.
+  case new(VocabularyPage.Side)
+  /// One side of a row.
+  case side(VocabularyPage.Edit)
+  /// The field of the side that is being edited.
+  case field(VocabularyPage.Edit)
+  case delete(VocabularyStore.Word.ID)
+
+  /// The word whose row has the keyboard.
+  var word: VocabularyStore.Word.ID? {
+    switch self {
+    case .new: nil
+    case .side(let place), .field(let place): place.word
+    case .delete(let word): word
+    }
+  }
 }
 
-/// A field for a new word, and the words.
+/// Fields for a new word, and the words: what is heard on the left, what it becomes on the right.
 struct VocabularyView: View {
   @Bindable var page: VocabularyPage
   @State private var added: VocabularyStore.Word.ID?
@@ -27,7 +40,6 @@ struct VocabularyView: View {
     content
       .navigationTitle("Vocabulary")
       .task { await store.load() }
-      .task(id: store.words) { await page.checkFixes() }
       .onDisappear(perform: page.close)
   }
 
@@ -44,17 +56,15 @@ struct VocabularyView: View {
             .scrollContentBackground(.hidden)
             .contentMargins(.top, 0, for: .scrollContent)
         }
+        // A click beside a field ends the edit.
+        .contentShape(.rect)
+        .onTapGesture { focus = nil }
         .safeAreaInset(edge: .bottom, spacing: 0) { if !store.isSaved { unsaved } }
         .onChange(of: focus) { old, focus in
-          if case .term = old { rename() }
-          guard case .word(let id) = focus else { return }
-          proxy.scrollTo(id)
+          if case .field(let place) = old, page.edit == place { withAnimation(unfold) { _ = page.endEdit() } }
+          if let word = focus?.word { proxy.scrollTo(word) }
         }
         .onChange(of: added) { _, id in withAnimation(unfold) { proxy.scrollTo(id) } }
-        .onChange(of: page.openWord) { _, id in
-          guard let id else { return }
-          Task { await reveal(id, proxy) }
-        }
       }
       .searchable(text: $page.query, prompt: "Find a word")
     }
@@ -73,13 +83,6 @@ struct VocabularyView: View {
     .background(.bar)
   }
 
-  /// The word first, because a lazy row has no place for its details before it is built.
-  private func reveal(_ id: VocabularyStore.Word.ID, _ proxy: ScrollViewProxy) async {
-    withAnimation(unfold) { proxy.scrollTo(id) }
-    try? await Task.sleep(for: .milliseconds(50))
-    withAnimation(unfold) { proxy.scrollTo(WordDetail.ID(word: id)) }
-  }
-
   private var unfold: Animation? { Motion.windowUnfold.resolved(reduceMotion: reduceMotion) }
 
   private var header: some View {
@@ -87,60 +90,85 @@ struct VocabularyView: View {
       Text("Names and terms OpenVocally should spell your way.")
         .foregroundStyle(.secondary)
         .padding(.horizontal, Self.rowInset)
-      TextField("Add a word", text: $page.newWord, prompt: Text("Add a word, such as Supabase"))
-        .labelsHidden()
-        .textFieldStyle(.plain)
-        .focused($focus, equals: .newWord)
-        .onKeyPress(.downArrow) {
-          guard let first = page.word(after: nil) else { return .ignored }
-          focus = .word(first)
-          return .handled
+      ArrowColumns {
+        newField(.spellings, "Wrong spelling", $page.newSpellings)
+        ArrowColumns.arrow
+        HStack(spacing: Space.s.points) {
+          newField(.term, "Your word", $page.newTerm)
+          note
+          ReturnButton(action: add)
         }
-        .disabled(store.state != .ready)
-        .accessibilityLabel("Add a word")
-        // Taller than a system text field, because adding a word is what the page is for.
-        .padding(.horizontal, Self.rowInset)
-        .padding(.vertical, Self.rowInset)
-        .contentShape(.rect)
-        .onTapGesture { focus = .newWord }
-        .background {
+        .motion(.windowReveal, value: page.note)
+      }
+      .disabled(store.state != .ready)
+      .padding(.horizontal, Self.rowInset)
+      .background {
+        Radius.small.shape
+          .fill(.token(.contentBackground))
+          .strokeBorder(.token(.separator))
+      }
+      .overlay {
+        if case .new = focus {
           Radius.small.shape
-            .fill(.token(.contentBackground))
-            .strokeBorder(.token(.separator))
+            .stroke(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3)  // allowed: focus ring
+            .allowsHitTesting(false)
         }
-        .overlay {
-          if focus == .newWord {
-            Radius.small.shape
-              .stroke(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3)  // allowed: focus ring
-          }
-        }
-        .addsOnReturn(note: exists, action: add)
+      }
     }
     .padding(.horizontal, .xl)
     .padding(.top, .m)
     .padding(.bottom, .s)
-    .task(id: page.note) {
-      guard page.note != nil, (try? await Task.sleep(for: Self.noteTime)) != nil else { return }
-      page.clearNote()
+    .task(id: page.passingNote) {
+      guard page.passingNote != nil, (try? await Task.sleep(for: Self.noteTime)) != nil else { return }
+      page.clearNotes()
     }
   }
 
+  private func newField(
+    _ side: VocabularyPage.Side, _ title: String, _ text: Binding<String>
+  ) -> some View {
+    TextField(title, text: text, prompt: Text(title))
+      .labelsHidden()
+      .textFieldStyle(.plain)
+      .focused($focus, equals: .new(side))
+      .onSubmit(add)
+      .onKeyPress(.downArrow) {
+        guard let first = page.word(after: nil) else { return .ignored }
+        focus = .side(.init(word: first, side: side))
+        return .handled
+      }
+      .onChange(of: text.wrappedValue) { _, typed in if !typed.isEmpty { page.clearNotes() } }
+      // Taller than a system text field, because adding a word is what the page is for.
+      .padding(.vertical, Self.rowInset)
+      .contentShape(.rect)
+      .onTapGesture { focus = .new(side) }
+  }
+
   /// A new word needs no note, because its row shows.
-  private var exists: String? {
-    if case .exists = page.note { page.note?.text } else { nil }
+  @ViewBuilder private var note: some View {
+    switch page.note {
+    case .refused(let refusal): RefusalNote(refusal: refusal)
+    case .exists:
+      Text(page.note?.text ?? "")
+        .textStyle(.callout)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+        .truncationMode(.middle)
+        .layoutPriority(1)
+        .allowsHitTesting(false)
+        .transition(.opacity)
+    case .added, nil: EmptyView()
+    }
   }
 
   @ViewBuilder private var words: some View {
     let words = page.words
     if !words.isEmpty {
-      let afterOpen = page.openWord.flatMap { page.word(after: $0) }
       // One row of the form for all words, because a form builds every row at once: 500 took two seconds.
       LazyVStack(spacing: 0) {
         ForEach(words) { word in
           VStack(spacing: 0) {
-            if word.id != words.first?.id {
-              Divider().opacity([page.openWord, afterOpen].contains(word.id) ? 0 : 1)
-            }
+            if word.id != words.first?.id { Divider() }
             WordRow(page: page, word: word, focus: $focus, delete: { delete(word.id) })
           }
           .id(word.id)
@@ -152,29 +180,23 @@ struct VocabularyView: View {
     }
   }
 
+  /// Adds the word when one is typed. The keyboard is then where the next one starts.
   private func add() {
+    guard page.newTerm.contains(where: { !$0.isWhitespace }) else {
+      focus = .new(.term)
+      return
+    }
     withAnimation(unfold) { added = page.add() }
-    focus = .newWord
-    announce()
-  }
-
-  private func rename() {
-    let renamed = page.openWord
-    withAnimation(unfold) { page.rename() }
-    guard let open = page.openWord, open != renamed else { return }
-    focus = .word(open)
-    announce()
-  }
-
-  private func announce() {
+    focus = .new(.spellings)
     if let note = page.note { AccessibilityNotification.Announcement(note.text).post() }
   }
 
   /// Deletes at once, because Undo brings the word back with its spellings.
   private func delete(_ id: VocabularyStore.Word.ID) {
     let next = page.word(after: id) ?? page.word(after: id, by: -1)
+    let hadFocus = focus?.word == id
     guard let word = withAnimation(unfold, { page.delete(id) }) else { return }
-    if focus == .word(id) || focus == .term(id) { focus = next.map(VocabularyFocus.word) ?? .newWord }
+    if hadFocus { focus = next.map { .side(.init(word: $0, side: .term)) } ?? .new(.spellings) }
     undoManager?.registerUndo(withTarget: store) { $0.restore(word) }
     undoManager?.setActionName("Delete “\(word.term)”")
   }
@@ -184,33 +206,20 @@ extension VocabularyPage.Note {
   fileprivate var text: String {
     switch self {
     case .added(let term): "Added “\(term)”."
-    case .exists(let term): "“\(term)” is already in your words."
+    case .exists(let term): "“\(term)” is already in Vocabulary."
+    case .refused(let refusal): refusal.text
     }
   }
 }
 
-extension View {
-  /// A text field that adds what is typed when Return is pressed, or its sign is clicked. The note
-  /// says what became of it, inside the field, so nothing below moves.
-  func addsOnReturn(note: String? = nil, action: @escaping () -> Void) -> some View {
-    onSubmit(action)
-      .overlay(alignment: .trailing) {
-        HStack(spacing: Space.s.points) {
-          if let note {
-            Text(note)
-              .textStyle(.callout)
-              .foregroundStyle(.secondary)
-              .lineLimit(1)
-              .allowsHitTesting(false)
-              .transition(.opacity)
-          }
-          IconButton("Add", systemImage: "return", action: action)
-            .imageScale(.small)
-            .accessibilityHidden(true)
-        }
-        .padding(.trailing, .s)
-      }
-      .motion(.windowReveal, value: note)
+/// The sign at the end of a text field that Return adds what is typed. A click does the same.
+struct ReturnButton: View {
+  let action: () -> Void
+
+  var body: some View {
+    IconButton("Add", systemImage: "return", action: action)
+      .imageScale(.small)
+      .accessibilityHidden(true)
   }
 }
 

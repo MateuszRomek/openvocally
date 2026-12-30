@@ -63,7 +63,7 @@
       await select("wersel", in: view)
       await clickFix(window)
       await type("Vercel", window)
-      check("a word that is not ordinary shows no checkbox", checkbox(in: window) == nil)
+      check("a word that is not ordinary shows no line", !hasLine(in: window))
       check("the vocabulary is the same until Return", store.words.isEmpty)
       await pressReturn(window)
       check("Return closes it", popover(of: window) == nil)
@@ -162,18 +162,13 @@
       await select("To nie", in: view, drag: true)
       await clickFix(window)
       await type("Tony", window)
-      check("several ordinary words show the checkbox", checkbox(in: window) != nil)
-      await shot("ordinary-words", window, folder)
-      if let popover = popover(of: window), let checkbox = checkbox(in: window) {
-        await mouse(in: popover, at: checkbox)
-      }
-      await shot("ordinary-words-off", window, folder)
+      check("several ordinary words show the line", hasLine(in: window))
+      await shot("fix-ordinary-words", window, folder)
       await pressReturn(window)
-      let tony = store.words.first { $0.term == "Tony" }
+      check("Return adds them", store.words.first { $0.term == "Tony" }?.soundsLike == ["To nie"])
       check(
-        "Return with it off adds the word alone", tony?.soundsLike == [] && tony?.isAlways("to nie") == false)
-      let sentence = "To nie jest dobry pomysł."
-      check("the next dictation keeps the ordinary words", await dictate(sentence, model) == sentence)
+        "the next dictation has the word",
+        await dictate("To nie jest dobry pomysł.", model) == "Tony jest dobry pomysł.")
 
       await select("Vercel", in: view)
       await clickFix(window)
@@ -193,16 +188,14 @@
       await select("kursor", in: view)
       await clickFix(window)
       await type("Cursor", window)
-      await shot("ordinary", window, folder)
-      check("an ordinary word shows the checkbox", checkbox(in: window) != nil)
+      await shot("fix-ordinary", window, folder)
+      check("an ordinary word shows the line", hasLine(in: window))
       check("and the vocabulary has not changed", !store.words.contains { $0.term == "Cursor" })
       await pressReturn(window)
-      let word = store.words.first { $0.term == "Cursor" }
+      check("Return saves it", store.words.first { $0.term == "Cursor" }?.soundsLike == ["kursor"])
       check(
-        "Return saves it, on",
-        word?.isAlways("kursor") == true && word?.isAlways("cursor") == false
-          && word?.soundsLike == ["kursor"])
-      check("the next dictation has it", await dictate("Open kursor.", model) == "Open Cursor.")
+        "the next dictation has it, and the word's own ordinary form stays",
+        await dictate("Open kursor and move the cursor.", model) == "Open Cursor and move the cursor.")
     }
 
     private static func fixEnglishWordsInPolish(
@@ -211,13 +204,12 @@
       await select("use state", in: view, drag: true)
       await clickFix(window)
       await type("useState", window)
-      check("English words in a Polish sentence show no checkbox", checkbox(in: window) == nil)
+      check("words that the term alone writes show no line", !hasLine(in: window))
       await shot("english-in-polish", window, folder)
       await pressReturn(window)
-      let word = model.vocabulary.store.words.first { $0.term == "useState" }
       check(
-        "Return saves them, not always",
-        word?.isAlways("use state") == false && word?.soundsLike == ["use state"])
+        "Return adds the term alone",
+        model.vocabulary.store.words.first { $0.term == "useState" }?.soundsLike == [])
       check(
         "the next dictation has the term",
         await dictate("Przenieś to do use state.", model) == "Przenieś to do useState.")
@@ -319,12 +311,11 @@
       popover(of: window).flatMap { find(NSTextField.self, in: $0) { $0.isEditable } }
     }
 
-    /// SwiftUI draws the checkbox without a view of its own, so this is the place below the field.
-    private static func checkbox(in window: NSWindow) -> NSPoint? {
-      guard let field = field(in: window), let popover = popover(of: window) else { return nil }
+    /// SwiftUI draws the line without a view of its own, so this is whether there is room for it.
+    private static func hasLine(in window: NSWindow) -> Bool {
+      guard let field = field(in: window), let popover = popover(of: window) else { return false }
       let place = field.convert(field.bounds, to: nil)
-      let hasRoom = place.minY > popover.frame.height - place.maxY + 10
-      return hasRoom ? NSPoint(x: place.minX + 8, y: place.minY - 16) : nil
+      return place.minY > popover.frame.height - place.maxY + 10
     }
 
     private static func clickFix(_ window: NSWindow) async {

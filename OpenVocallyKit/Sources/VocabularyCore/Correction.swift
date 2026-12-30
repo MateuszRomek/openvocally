@@ -6,7 +6,7 @@ public struct Correction: Sendable {
     let range: Range<String.Index>
     /// Nil when the text already has the term.
     let replacement: String?
-    /// 0 when the letters are the term's own or a spoken form's, else the distance in sound.
+    /// 0 when the letters are the term's own or a taught spelling's, else the distance in sound.
     let distance: Double
     let objections: [Objection]
   }

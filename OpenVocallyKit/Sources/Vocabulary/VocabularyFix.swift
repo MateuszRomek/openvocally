@@ -9,8 +9,6 @@ import VocabularyCore
   public let range: NSRange
   /// What the words should be. Starts as `heard`.
   public var right: String
-  /// Counts only while `isOrdinary`. On at first, because the person has just asked for the change.
-  public var always = true
   private var lesson: VocabularyStore.Lesson?
   private let words: Range<String.Index>
   private let transcript: String
@@ -35,8 +33,12 @@ import VocabularyCore
     return right.isEmpty || right == heard
   }
 
-  /// `heard` is ordinary words in its sentence, so only `always` changes them there.
-  public var isOrdinary: Bool { lesson.map { $0.owner == nil && $0.effect.ordinaryForm != nil } ?? false }
+  /// The word that ordinary words turn into from now on. Nil when the words heard are not ordinary, or
+  /// don't become a wrong spelling.
+  public var changesOrdinaryWords: String? {
+    guard let lesson, lesson.owner == nil, lesson.effect.isOrdinary, !isUnchanged else { return nil }
+    return right.trimmingCharacters(in: .whitespacesAndNewlines)
+  }
 
   /// The other word that `heard` is itself.
   public var owner: String? { lesson?.owner }
@@ -46,20 +48,13 @@ import VocabularyCore
     if !Task.isCancelled { self.lesson = lesson }
   }
 
-  /// Returns the word. Nil when nothing was saved: nothing usable is typed, `heard` is another word, or it
-  /// turned out to be ordinary only now, so the person has not seen the choice yet.
+  /// Returns the word. Nil when nothing was saved, because nothing usable is typed or `heard` is another
+  /// word.
   public func save() async -> String? {
-    let wasOffered = isOrdinary
     await check()
-    guard let lesson, lesson.owner == nil, !isOrdinary || wasOffered else { return nil }
+    guard let lesson, lesson.owner == nil else { return nil }
     store.forget(heard, exceptIn: lesson.term)
-    guard !isOrdinary || always else {
-      store.add(lesson.term)
-      return lesson.term
-    }
-    if lesson.effect.hasEnding { store.forget(heard) }
-    store.teach(
-      lesson.effect.hasEnding ? nil : heard, as: lesson.term, always: lesson.effect.ordinaryForm)
+    store.teach(lesson.effect.isWritten ? [] : [heard], as: lesson.term)
     return lesson.term
   }
 }

@@ -2,48 +2,72 @@ import Foundation
 import Observation
 import VocabularyCore
 
-/// What a person is doing on the Vocabulary page: the search and the open word.
+/// What a person is doing on the Vocabulary page: the search, the new word and the side of a row that is
+/// being edited.
 @MainActor @Observable public final class VocabularyPage {
+  public enum Side: Hashable, Sendable {
+    /// Separated by commas.
+    case spellings
+    case term
+  }
+
+  public struct Edit: Hashable, Sendable {
+    public let word: VocabularyStore.Word.ID
+    public let side: Side
+
+    public init(word: VocabularyStore.Word.ID, side: Side) {
+      self.word = word
+      self.side = side
+    }
+  }
+
+  /// What became of a new word.
   public enum Note: Equatable {
     case added(String)
-    /// The word was there already, so it opened.
+    /// The word was there already, and nothing about it is new.
     case exists(String)
+    /// Nothing was added.
+    case refused(VocabularyStore.Refusal)
   }
 
   public let store: VocabularyStore
   public var query = ""
-  public var newWord = ""
-  /// Closing a word keeps the term typed in it.
-  public var openWord: VocabularyStore.Word.ID? {
-    willSet { keepTypedTerm() }
-    didSet { showTerm() }
-  }
-  /// The term of the open word as it is being typed.
-  public var typedTerm = ""
+  public var newSpellings = ""
+  public var newTerm = ""
   public private(set) var note: Note?
-  private var fixes: [VocabularyStore.Word.ID: [String]] = [:]
+  public private(set) var edit: Edit?
+  /// The text of the side that is being edited.
+  public var typed = ""
+  /// The wrong spelling that the last edit left out, and its word.
+  public private(set) var refused: (word: VocabularyStore.Word.ID, refusal: VocabularyStore.Refusal)?
 
   public init(store: VocabularyStore) {
     self.store = store
   }
 
-  public func clearNote() { note = nil }
+  /// What the page says for a moment. A note beside an open field stays with it.
+  public var passingNote: Note? { note ?? (edit == nil ? refused.map { .refused($0.refusal) } : nil) }
+
+  public func clearNotes() {
+    note = nil
+    refused = nil
+  }
 
   /// Keeps what is typed and waits until it is on disk.
   public func finish() async {
-    keepTypedTerm()
+    endEdit()
     await store.finish()
   }
 
   public func close() {
+    endEdit()
     query = ""
-    note = nil
-    openWord = nil
+    clearNotes()
   }
 
-  public var isSearching: Bool { Self.isSearch(query) }
+  public var isSearching: Bool { query.contains { !$0.isWhitespace } }
 
-  /// The words that match the search in their term or a spelling.
+  /// The words that match the search in their term or a wrong spelling.
   public var words: [VocabularyStore.Word] {
     guard isSearching else { return store.words }
     let query = query.trimmingCharacters(in: .whitespaces)
@@ -52,60 +76,73 @@ import VocabularyCore
     }
   }
 
-  /// The spellings that a dictation really turns into the word, once `checkFixes` has found out.
-  public func fixes(of word: VocabularyStore.Word) -> [String] {
-    word.soundsLike.filter { fixes[word.id]?.contains($0) == true }
-  }
+  // MARK: A new word
 
-  /// Call it again after the words change.
-  public func checkFixes() async {
-    let fixes = await store.fixes()
-    if !Task.isCancelled { self.fixes = fixes }
-  }
-
-  /// Returns the new word. One that exists opens instead. Either way the search ends, so the list shows the word.
+  /// Returns the word, which may exist already. The search ends, so the list shows it. Nil when nothing
+  /// was added.
   @discardableResult public func add() -> VocabularyStore.Word.ID? {
-    let naming = store.add(newWord)
-    if naming != nil { query = "" }
-    switch naming {
-    case .done(let id):
-      note = store.words.first { $0.id == id }.map { .added($0.term) }
-      newWord = ""
-      return id
-    case .taken(let id):
-      note = store.words.first { $0.id == id }.map { .exists($0.term) }
-      openWord = id
-      newWord = ""
-    case nil: note = nil
+    clearNotes()
+    let spellings = Self.list(newSpellings)
+    if let refusal = refusal(among: spellings, for: newTerm) {
+      note = .refused(refusal)
+      return nil
     }
-    return nil
+    let known = store.words
+    guard let id = store.teach(spellings, as: newTerm), let word = word(id) else { return nil }
+    note = known.contains(word) ? .exists(word.term) : .added(word.term)
+    query = ""
+    newSpellings = ""
+    newTerm = ""
+    return id
   }
 
-  /// Gives the open word its typed term. A word that has that term opens instead.
-  public func rename() {
-    guard let openWord else { return }
-    if case .taken(let id) = store.rename(openWord, to: typedTerm) {
-      note = store.words.first { $0.id == id }.map { .exists($0.term) }
-      showTerm()
-      query = ""
-      self.openWord = id
-    } else {
-      showTerm()
+  // MARK: Editing in place
+
+  /// Keeps the last edit first.
+  public func begin(_ edit: Edit) {
+    endEdit()
+    guard let word = word(edit.word) else { return }
+    refused = nil
+    typed = text(of: edit.side, in: word)
+    self.edit = edit
+  }
+
+  /// Return was pressed. A wrong spelling that has no effect keeps the edit open, and nothing changes.
+  /// Otherwise returns the word that the row is now: another one after a rename to its term.
+  public func submit() -> VocabularyStore.Word.ID? {
+    guard let edit, let word = word(edit.word) else { return nil }
+    if edit.side == .spellings, let refusal = refusal(among: Self.list(typed), for: word.term) {
+      refused = (edit.word, refusal)
+      return nil
+    }
+    return endEdit()
+  }
+
+  /// Keeps what is typed, without a wrong spelling that has no effect. An empty term changes nothing.
+  @discardableResult public func endEdit() -> VocabularyStore.Word.ID? {
+    guard let edit, let word = word(edit.word) else { return nil }
+    self.edit = nil
+    refused = nil
+    guard typed != text(of: edit.side, in: word) else { return edit.word }
+    switch edit.side {
+    case .term: return store.rename(edit.word, to: typed) ?? edit.word
+    case .spellings:
+      let spellings = Self.list(typed)
+      refused = refusal(among: spellings, for: word.term).map { (edit.word, $0) }
+      store.spell(edit.word, spellings)
+      return edit.word
     }
   }
 
-  /// Puts back the open word's term.
-  public func showTerm() {
-    typedTerm = store.words.first { $0.id == openWord }?.term ?? ""
+  public func cancelEdit() {
+    edit = nil
+    refused = nil
   }
 
-  private func keepTypedTerm() {
-    if let openWord { store.rename(openWord, to: typedTerm) }
-  }
-
+  /// Returns the word, for `VocabularyStore.restore`.
   @discardableResult public func delete(_ id: VocabularyStore.Word.ID) -> VocabularyStore.Word? {
-    if openWord == id { openWord = nil }
-    note = nil
+    if edit?.word == id { cancelEdit() }
+    clearNotes()
     return store.delete(id)
   }
 
@@ -117,5 +154,20 @@ import VocabularyCore
     return words.indices.contains(next) ? words[next].id : nil
   }
 
-  private static func isSearch(_ query: String) -> Bool { query.contains { !$0.isWhitespace } }
+  private func word(_ id: VocabularyStore.Word.ID) -> VocabularyStore.Word? {
+    store.words.first { $0.id == id }
+  }
+
+  private func text(of side: Side, in word: VocabularyStore.Word) -> String {
+    side == .term ? word.term : word.soundsLike.joined(separator: ", ")
+  }
+
+  private func refusal(among spellings: [String], for term: String) -> VocabularyStore.Refusal? {
+    spellings.lazy.compactMap { self.store.refusal(of: $0, for: term) }.first
+  }
+
+  private static func list(_ typed: String) -> [String] {
+    typed.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+      .filter { !$0.isEmpty }
+  }
 }

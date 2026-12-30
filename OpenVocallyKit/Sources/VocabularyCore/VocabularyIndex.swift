@@ -35,9 +35,11 @@ public struct VocabularyIndex: Sendable {
     let endings: Set<String>
     /// Letter counts after which the form may be split: at its own spaces and inner capitals.
     let breaks: Set<Int>
-    let isSpokenForm: Bool
-    /// Replaces ordinary words too.
-    let always: Bool
+    /// Letter counts after which a new word starts in a spelling that the user taught. Nil for the term's
+    /// own letters. Words heard with exactly these gaps change even when they are ordinary words.
+    let taughtGaps: Set<Int>?
+    /// Ends as an English possessive does, or its term does.
+    let isContraction: Bool
   }
 
   struct Sounding: Sendable {
@@ -65,23 +67,10 @@ public struct VocabularyIndex: Sendable {
   public init(_ vocabulary: Vocabulary) {
     for entry in vocabulary.entries {
       guard Self.canUse(term: entry.term) else { continue }
-      let letters = Self.letters(of: entry.term)
-      let term = Term(entry)
-      terms.append(term)
-      hasContractions = hasContractions || term.isContraction
-      add(entry.term, isSpokenForm: false, always: entry.isAlways(entry.term))
-      for spoken in entry.soundsLike {
-        let spokenLetters = Self.letters(of: spoken)
-        guard Self.canUse(spokenForm: spoken) else { continue }
-        // "propsy" for props is the term with an ending. As a spoken form it would lose the ending.
-        // "w get" for wget has the term's letters, but only the spoken form says where they split.
-        if spokenLetters.hasPrefix(letters),
-          spokenLetters != letters || Self.breaks(in: spoken).isSubset(of: Self.breaks(in: entry.term)),
-          Ending.masculine.contains(String(spokenLetters.dropFirst(letters.count)))
-        {
-          continue
-        }
-        add(spoken, isSpokenForm: true, always: entry.isAlways(spoken))
+      terms.append(Term(entry))
+      add(entry.term, isTaught: false)
+      for spoken in entry.soundsLike where Self.problem(with: spoken) == nil {
+        add(spoken, isTaught: true)
       }
     }
   }
@@ -91,9 +80,17 @@ public struct VocabularyIndex: Sendable {
   /// Whether a term has a letter or a digit to find it by.
   public static func canUse(term: String) -> Bool { !letters(of: term).isEmpty }
 
-  /// Whether a spoken form is long enough to replace. A shorter one has no effect.
-  public static func canUse(spokenForm: String) -> Bool {
-    letters(of: spokenForm).count >= shortestSpokenForm
+  /// Why a wrong spelling could have no effect.
+  public enum SpellingProblem: Sendable {
+    /// Under three letters.
+    case tooShort
+    /// Over four words.
+    case tooLong
+  }
+
+  public static func problem(with spelling: String) -> SpellingProblem? {
+    if letters(of: spelling).count < shortestSpokenForm { return .tooShort }
+    return Word.words(in: spelling[...]).count > longestSpan ? .tooLong : nil
   }
 
   /// Whether two spellings are the same to a correction, whatever their case, spaces and symbols.
@@ -106,10 +103,13 @@ public struct VocabularyIndex: Sendable {
   }
 
   /// Adds a way to say the last term.
-  private mutating func add(_ spoken: String, isSpokenForm: Bool, always: Bool) {
+  private mutating func add(_ spoken: String, isTaught: Bool) {
     let term = terms[terms.count - 1]
     let letters = Self.letters(of: spoken)
     let breaks = Self.breaks(in: spoken)
+    let taughtGaps = isTaught ? Self.gaps(in: spoken) : nil
+    let isContraction = term.isContraction || Word.contraction(in: spoken[...]) != nil
+    hasContractions = hasContractions || isContraction
     let wordCount = max(term.wordCount, breaks.count)
     longestSpan = max(longestSpan, min(Self.longestSpan, breaks.count + 2))
 
@@ -119,8 +119,8 @@ public struct VocabularyIndex: Sendable {
       let stem = String(stem)
       forms.append(
         Form(
-          term: terms.count - 1, cut: cut, endings: endings, breaks: breaks, isSpokenForm: isSpokenForm,
-          always: always))
+          term: terms.count - 1, cut: cut, endings: endings, breaks: breaks, taughtGaps: taughtGaps,
+          isContraction: isContraction))
       formsByLetters[stem, default: []].append(form)
       let key = SoundKey(stem)
       if Closeness.isLongEnough(key), key.count < SoundKey.longest {
@@ -130,7 +130,7 @@ public struct VocabularyIndex: Sendable {
       }
     }
 
-    if !term.trailingSymbols.isEmpty || isSpokenForm && letters.count < Self.shortestInflectedSpokenForm {
+    if !term.trailingSymbols.isEmpty || isTaught && letters.count < Self.shortestInflectedSpokenForm {
       put(letters[...], cut: 0, endings: [""])
     } else if term.text.count > 3, term.text.hasSuffix("a"), letters.hasSuffix("a") {
       put(letters[...], cut: 0, endings: [""])
@@ -144,6 +144,15 @@ public struct VocabularyIndex: Sendable {
         put(letters.dropLast(), cut: 0, endings: Ending.afterSilentE)
       }
     }
+  }
+
+  private static func gaps(in spoken: String) -> Set<Int> {
+    var count = 0
+    return Set(
+      Word.words(in: spoken[...]).dropLast().map { word in
+        count += word.lower.count
+        return count
+      })
   }
 
   private static func breaks(in spoken: String) -> Set<Int> {

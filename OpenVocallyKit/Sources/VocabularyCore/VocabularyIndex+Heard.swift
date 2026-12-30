@@ -16,6 +16,6 @@ extension VocabularyIndex {
       !words.dropLast().contains(where: { $0.gap == .barrier })
     else { return nil }
     let heard = first.range.lowerBound..<(last.withoutContraction(in: text) ?? last).range.upperBound
-    return canUse(spokenForm: String(text[heard])) ? heard : nil
+    return problem(with: String(text[heard])) == nil ? heard : nil
   }
 }

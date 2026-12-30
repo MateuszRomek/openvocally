@@ -92,13 +92,15 @@ extension VocabularyIndex {
         endsWithFunctionWord: endsWithFunctionWord, contraction: contraction)
     }
 
-    func mayBe(_ term: Term) -> Bool {
+    func mayBe(_ form: Form, of term: Term) -> Bool {
       switch contraction {
       case .none: true
       case .setAside: !term.isContraction
-      case .ofTheTerm: term.isContraction
+      case .ofTheTerm: form.isContraction
       }
     }
+
+    func isTaught(_ form: Form) -> Bool { form.taughtGaps == breaks }
 
     /// "ape is" is not "ape i" with an `s`, but "Riak-ta" is Reacta.
     var endsWithFunctionWord: Bool {
@@ -159,14 +161,14 @@ extension VocabularyIndex {
       for index in formsByLetters[String(stem)] ?? [] where forms[index].endings.contains(ending) {
         let form = forms[index]
         let term = terms[form.term]
-        guard span.mayBe(term), let place = span.place(of: term) else { continue }
-        if !span.isSplit, span.text[place].hasPrefix(term.text.dropLast(form.cut)) {
+        guard span.mayBe(form, of: term), let place = span.place(of: term) else { continue }
+        if !span.isSplit, form.taughtGaps == nil, span.text[place].hasPrefix(term.text.dropLast(form.cut)) {
           return found + [candidate(span, form, ending, at: place, isWritten: true)]
         }
         if span.isSplit, !span.breaks.isSubset(of: form.breaks), span.hasDot || span.letters.count < 5 {
           continue
         }
-        let objections = form.always ? [] : objections(to: form, ending: ending, in: span)
+        let objections = span.isTaught(form) ? [] : objections(to: form, ending: ending, in: span)
         found.append(candidate(span, form, ending, at: place, objections: objections))
         if objections.isEmpty { return found }
       }
@@ -178,10 +180,10 @@ extension VocabularyIndex {
     guard span.isSplit else {
       // "Github" is GitHub in another case, whatever the dictionary says about that case. "Rodos"
       // is not RODO with an ending.
-      return ending.isEmpty && !form.isSpokenForm
+      return ending.isEmpty && form.taughtGaps == nil
         ? [Correction.Objection(span.first.lower)] : [Correction.Objection([span.first])]
     }
-    if form.isSpokenForm {
+    if form.taughtGaps != nil {
       // "to nie" for Tony. English words in a Polish sentence are the term. The words themselves, such
       // as "to nie", do not say what language is around them.
       let isPolish = FunctionWords.language(of: span.around) == .polish
@@ -249,7 +251,7 @@ extension VocabularyIndex {
             distance < best?.distance ?? 1
           else { continue }
           let form = forms[sounding.form]
-          guard form.endings.contains(ending), span.mayBe(terms[form.term])
+          guard form.endings.contains(ending), span.mayBe(form, of: terms[form.term])
           else { continue }
           // "deploye" is deploy with an ending that `Ending` does not have, so the ending would be lost.
           if let withoutLast, let shorter = Closeness.distance(withoutLast, sounding.key, row: &row),

@@ -6,9 +6,9 @@ if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
 Usage: scripts/vocabulary/page-shots.sh [--fix] [output folder]
 
 Holds the Debug app lock, builds the Debug app and walks the Vocabulary page through its states:
-empty, twelve words, an ordinary wrong spelling, a word that always changes, a word open, search,
-after a relaunch, with a file that cannot be read or renamed, with 500 words, and with a file that
-cannot be written. Then it fixes misheard words in the detail of a transcript: Fix at a selected
+empty, a word being added, twelve words, each side of a row being edited, a wrong spelling that is
+too short, the pointer on a row, search, after a relaunch, with a file that cannot be read or renamed,
+with 500 words, with a file that cannot be written, and in the narrowest window. Then it fixes misheard words in the detail of a transcript: Fix at a selected
 word, the field, an ordinary word, a long selection, the menu, and what closes the popover.
 --fix does only that. Captures only its windows, in light and dark, to .build/vocabulary-page,
 copies the fixed words there as fixed-vocabulary.json, and prints what each click and key did. The
@@ -36,7 +36,7 @@ trap 'rm -rf "$scratch"' EXIT
 mkdir -p "$scratch/broken" "$scratch/crowd"
 python3 -I -c '
 import json
-entries = [{"term": "Term %d" % n, "soundsLike": ["trenn %d" % n], "always": []} for n in range(500)]
+entries = [{"term": "Term %d" % n, "soundsLike": ["trenn %d" % n]} for n in range(500)]
 entries[495]["soundsLike"] = ["wrong spelling %d" % n for n in range(12)]
 print(json.dumps({"version": 1, "vocabulary": {"entries": entries}}))
 ' >"$scratch/crowd/vocabulary.json"
