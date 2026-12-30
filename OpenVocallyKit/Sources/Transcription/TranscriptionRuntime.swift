@@ -341,7 +341,6 @@ public actor TranscriptionRuntime {
     // A ping still running finishes beside this call, since waiting for it cost up to 95 ms.
     warming?.cancel()
     defer {
-      early = []
       inUse -= 1
       if inUse == 0 {
         for waiter in drained { waiter.resume() }
