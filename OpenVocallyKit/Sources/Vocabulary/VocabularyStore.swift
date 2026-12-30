@@ -107,7 +107,10 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   @discardableResult public func teach(_ spellings: [String] = [], as text: String) -> Word.ID? {
     guard state == .ready, let term = Self.term(text) else { return nil }
     let id = word(named: term)?.id ?? insert(Word(Vocabulary.Entry(term: term)))
-    if let index = index(of: id), !spellings.isEmpty { spell(id, words[index].soundsLike + spellings) }
+    if let index = index(of: id), !spellings.isEmpty {
+      setSpellings(words[index].soundsLike + spellings, at: index)
+    }
+    apply()
     return id
   }
 
@@ -125,6 +128,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
     words[index].entry.soundsLike.removeAll { $0 == term }
     forget(term, exceptIn: term)
     sort()
+    apply()
     return id
   }
 
@@ -132,6 +136,11 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   /// effect is left out.
   func spell(_ id: Word.ID, _ spellings: [String]) {
     guard let index = index(of: id) else { return }
+    setSpellings(spellings, at: index)
+    apply()
+  }
+
+  private func setSpellings(_ spellings: [String], at index: Int) {
     let term = words[index].term
     var entry = Vocabulary.Entry(term: term)
     for spelling in spellings.map(Self.oneLine) where refusal(of: spelling, for: term) == nil {
@@ -139,7 +148,6 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
       forget(spelling, exceptIn: term)
     }
     words[index].entry = entry
-    apply()
   }
 
   /// Nil when `spelling` can be a wrong spelling of `term`.
@@ -191,12 +199,12 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   /// Tries again after a save failed.
   public func save() { apply() }
 
-  /// Takes the wrong spelling `heard` from every word that has it, except the word `term`.
+  /// Takes the wrong spelling `heard` from every word that has it, except the word `term`. Part of another
+  /// change, which applies both.
   func forget(_ heard: String, exceptIn term: String) {
     for index in words.indices where !words[index].isNamed(term) {
       words[index].entry = words[index].entry.removing(heard)
     }
-    apply()
   }
 
   /// What the words heard would do as a wrong spelling of `term`.
