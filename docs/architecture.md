@@ -40,7 +40,7 @@ The code is split into a Swift package and a thin app target.
 2. **Record.** `AudioCapture` starts recording at the press and streams levels to the overlay.
 3. **Transcribe early.** While you speak, `TranscriptionRuntime` transcribes the audio so far at each pause. Parakeet transcribes the whole recording. Whisper and Cohere transcribe it in pieces of 10 to 15 seconds.
 4. **Release.** Capture stops and returns the samples. The runtime trims the trailing quiet and reuses each early result whose input has not changed, so it only decodes what is new.
-5. **Process.** The `TextProcessor` may change the text. Today it changes nothing, except in a Debug build (`FEATURE_VOCABULARY`), where it writes the terms of the user's vocabulary.
+5. **Process.** The `TextProcessor` writes the terms of the user's vocabulary their way. With an empty vocabulary it returns the text as it is.
 6. **Paste.** `Paster` saves the clipboard, writes the text, posts Command-V into the frontmost app and restores the clipboard. If no text field has focus, the text stays on the clipboard for 10 seconds so you can paste it yourself.
 7. **Save.** `Storage` saves the transcript and the session, and Home and Transcripts update.
 
@@ -107,7 +107,7 @@ A spelling of several words that the user taught, such as `to nie` for Tony or `
 
 A term's own words, such as `visual studio`, always get their capitals. Words that only joined are the term, such as `use state` and `web socket`, are ordinary English words too. In a Polish sentence they are the term, unless they are all Polish words and one of them is not English, as in `super sprawa`. The Polish dictionary also has `change`, `set` and `turbo`, so `change set` is ChangeSet there. In any other sentence they need a sign: a capital, an article before `use state`, or no subject or modal verb before `web socket`. A term that does not show it is two words, such as Tailscale, is never joined there from ordinary words.
 
-`VocabularyStep` gives a correction 150 ms. After that the text goes on as it was heard, so a long text never holds up the paste.
+`VocabularyStep` gives a correction 150 ms. After that the text goes on as it was heard, so a long text never holds up the paste. An empty vocabulary never asks the spelling dictionaries, at launch or in a dictation.
 
 `VocabularyStore` owns the words and is the only writer of `vocabulary.json`. After a change it first gives the words to `VocabularyStep`, so the next dictation uses them, and then writes the file. One task does both, in order, and changes made while it works go into its next round. `load()` and `startOver()` run one at a time, so a file that is being read is never set aside. When the file can't be read, the store refuses changes until the user starts a new list, and that renames the old file instead of replacing it. A file that no longer decodes at a save is renamed too. A person who edits the file by hand must quit the app first, because the app reads it once.
 
@@ -119,7 +119,7 @@ A term's own words, such as `visual studio`, always get their capitals. Words th
 - A spelling of another word moves to this one. Words that are another word themselves can't be a spelling, and the popover says so.
 - When the word alone already writes what was heard with its ending, as Vercel does with "wersela", only the word is added. As a spelling, "wersela" would lose the ending.
 
-The transcript stays as it is. `FixableText` shows it in an `NSTextView`, because a SwiftUI `Text` does not say what is selected. When the text scrolls or changes width, the popover closes, or stays at its word while something is typed in it and the word is in sight. Without the flag the detail shows the `Text`.
+The transcript stays as it is. `FixableText` shows it in an `NSTextView`, because a SwiftUI `Text` does not say what is selected. When the text scrolls or changes width, the popover closes, or stays at its word while something is typed in it and the word is in sight.
 
 `scripts/vocabulary` measures the corrector and walks the page.
 

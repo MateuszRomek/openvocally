@@ -1,6 +1,6 @@
 # Vocabulary
 
-The Vocabulary page holds the words that dictation must write the user's way. **Fix** at misheard words in the detail of a transcript adds to them. A word takes effect in the next dictation. Both exist only in a Debug build (`FEATURE_VOCABULARY`).
+The Vocabulary page holds the words that dictation must write the user's way. **Fix** at misheard words in the detail of a transcript adds to them. A word takes effect in the next dictation.
 
 ## Sub-features
 
