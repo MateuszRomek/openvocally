@@ -7,6 +7,7 @@
   import Paste
   import Storage
   import Transcription
+  import Vocabulary
   import os
 
   private let logger = Logger(subsystem: "com.openvocally.app", category: "dictation-harness")
@@ -67,6 +68,8 @@
       let history: History
       let feedback: DictationFeedback
       let capture: AudioCapture
+      let processor: TextProcessor
+      let vocabulary: VocabularyPage
     }
 
     private struct Waiter {
@@ -167,6 +170,7 @@
       }
 
       for run in scenario.runs {
+        if let word = run.addWord { add(word, to: parts.vocabulary) }
         let samples = fixtures[run.fixture] ?? []
         fixture.load(samples)
         feedbackMs = nil
@@ -212,6 +216,15 @@
         try? await Task.sleep(for: gap)
       }
       return (model, .played)
+    }
+
+    /// Adds a word as a person does on the Vocabulary page, just before the run.
+    private static func add(_ word: DictationScenario.Word, to page: VocabularyPage) {
+      page.newWord = word.term
+      page.add()
+      if let id = page.store.words.first(where: { $0.term == word.term })?.id {
+        for spelling in word.soundsLike ?? [] { page.store.addSpelling(spelling, to: id) }
+      }
     }
 
     private static func playCancelled(
@@ -379,7 +392,7 @@
       let history = parts.history
       var services = DictationServices.live(
         commands: commands, phaseDidChange: { _ in }, capture: parts.capture, runtime: runtime,
-        paster: Paster(), processor: await TextStep.processor(), playCue: { _ in },
+        paster: Paster(), processor: parts.processor, playCue: { _ in },
         save: { await history.save($0) })
       services.startCapture = { _, _ in
         fixture.start()

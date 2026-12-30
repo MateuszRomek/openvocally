@@ -1,0 +1,175 @@
+#if FEATURE_VOCABULARY
+  import AppKit
+  import DesignSystem
+  import SwiftUI
+  import Vocabulary
+
+  /// Where the keyboard is on the Vocabulary page.
+  enum VocabularyFocus: Hashable {
+    case newWord
+    case rightForm
+    case word(VocabularyStore.Word.ID)
+    case term(VocabularyStore.Word.ID)
+  }
+
+  /// The switch, a field for a new word, the last dictation to teach a word from, and the words.
+  struct VocabularyView: View {
+    @Bindable var page: VocabularyPage
+    let history: History
+    @FocusState private var focus: VocabularyFocus?
+    @Environment(\.undoManager) private var undoManager
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var store: VocabularyStore { page.store }
+
+    var body: some View {
+      ScrollViewReader { proxy in
+        Form {
+          if case .unreadable(let error) = store.state {
+            Section { UnreadableFile(store: store, error: error) }
+          } else {
+            if !page.isSearching { top }
+            wordsSection
+          }
+        }
+        .formStyle(.grouped)
+        .onChange(of: page.openWord) { _, id in
+          guard let id else { return }
+          withAnimation(unfold) { proxy.scrollTo(id) }
+        }
+      }
+      .navigationTitle("Vocabulary")
+      .searchable(text: $page.query, prompt: "Find a word")
+      .task { await store.load() }
+      .task(id: history.database.map(ObjectIdentifier.init)) { await watchHistory() }
+      .onDisappear(perform: page.close)
+    }
+
+    private var unfold: Animation? { Motion.windowUnfold.resolved(reduceMotion: reduceMotion) }
+
+    @ViewBuilder private var top: some View {
+      @Bindable var store = store
+      Section {
+        SettingRow("Use vocabulary", subtitle: "Writes your words your way in every dictation.") {
+          Toggle("Use vocabulary", isOn: $store.isOn).labelsHidden().switchStyle()
+        }
+        if !store.isSaved {
+          Banner(
+            tone: .attention, title: "Your last change isn't saved",
+            message: "OpenVocally couldn't write the vocabulary file. The change works until you quit."
+          ) {
+            Button("Try Again", action: store.save).appButton(size: .small)
+          }
+        }
+      }
+      Section {
+        TextField("Add a word", text: $page.newWord, prompt: Text("Add a word, then press Return"))
+          .labelsHidden()
+          .focused($focus, equals: .newWord)
+          .onSubmit(add)
+          .disabled(store.state != .ready)
+      } footer: {
+        if let note = page.note {
+          Text(note.text).frame(maxWidth: .infinity, alignment: .leading).transition(.opacity)
+        }
+      }
+      .motion(.windowReveal, value: page.note)
+      if store.isOn, let dictation = page.dictation {
+        Section("Your last dictation") {
+          LastDictationRow(page: page, dictation: dictation, focus: $focus)
+        }
+      }
+    }
+
+    private var wordsSection: some View {
+      Section {
+        if page.words.isEmpty {
+          Text(
+            page.isSearching
+              ? "No word matches “\(page.query)”."
+              : "No words yet. Add names and terms that come out wrong."
+          )
+          .foregroundStyle(.secondary)
+        }
+        ForEach(page.words) { word in
+          WordRow(page: page, word: word, focus: $focus, delete: { delete(word.id) })
+            .id(word.id)
+        }
+      } header: {
+        HStack(spacing: Space.s.points) {
+          Text("Words")
+          if !store.words.isEmpty {
+            Text(page.words.count, format: .number).foregroundStyle(.secondary).monospacedDigit()
+          }
+        }
+        .accessibilityElement(children: .combine)
+      }
+    }
+
+    private func add() {
+      withAnimation(unfold) { page.add() }
+      focus = .newWord
+      if let note = page.note { AccessibilityNotification.Announcement(note.text).post() }
+    }
+
+    /// Deletes at once, because Undo brings the word back with its spellings.
+    private func delete(_ id: VocabularyStore.Word.ID) {
+      let next = page.word(after: id) ?? page.word(after: id, by: -1)
+      guard let word = withAnimation(unfold, { page.delete(id) }) else { return }
+      if focus == .word(id) || focus == .term(id) { focus = next.map(VocabularyFocus.word) ?? .newWord }
+      undoManager?.registerUndo(withTarget: store) { $0.restore(word) }
+      undoManager?.setActionName("Delete “\(word.term)”")
+    }
+
+    /// Follows the newest transcript, so a new dictation shows here and a deleted one goes.
+    private func watchHistory() async {
+      guard let database = history.database else {
+        store.historyShows(nil)
+        return
+      }
+      do {
+        for try await page in database.transcripts(limit: 1) {
+          guard let id = page.items.first?.id else {
+            store.historyShows(nil)
+            continue
+          }
+          store.historyShows(try await database.transcript(id: id)?.text)
+        }
+      } catch {
+        store.historyShows(nil)
+      }
+    }
+  }
+
+  extension VocabularyPage.Note {
+    fileprivate var text: String {
+      switch self {
+      case .added(let term): "Added “\(term)”."
+      case .exists(let term): "“\(term)” is already in your words."
+      }
+    }
+  }
+
+  /// Shown in place of everything else, because a change would overwrite the file.
+  private struct UnreadableFile: View {
+    let store: VocabularyStore
+    let error: VocabularyFile.ReadError
+
+    var body: some View {
+      Banner(tone: .attention, title: "Your words can't be read", message: message) {
+        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([store.fileURL]) }
+          .appButton(size: .small)
+        Button("Start a New List") { Task { await store.startOver() } }.appButton(size: .small)
+      }
+    }
+
+    private var message: String {
+      let reason =
+        switch error {
+        case .damaged: "The vocabulary file is damaged."
+        case .unknownVersion: "A newer version of OpenVocally wrote the vocabulary file."
+        }
+      return "\(reason) Dictation works without it. A new list keeps the old file next to the new one."
+    }
+  }
+#endif

@@ -12,6 +12,10 @@ import SwiftUI
 import Transcription
 import os
 
+#if FEATURE_VOCABULARY
+  import Vocabulary
+#endif
+
 private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
 
 /// The composition root. It owns the five areas, runs the launch and shutdown order, the menu
@@ -24,6 +28,11 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
   let feedback = DictationFeedback()
   let updates = Updates()
   let captureFeature = CaptureFeature()
+  #if FEATURE_VOCABULARY
+    let vocabulary = VocabularyPage(
+      store: VocabularyStore(
+        file: VocabularyFile(folder: AppData.directory), defaults: AppData.vocabularyDefaults))
+  #endif
   /// The add-ons this build ships.
   let extensions: AppExtensions
 
@@ -113,7 +122,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
         await DictationHarness.run(
           .init(
             provisioner: provisioner, preferences: preferences, runtime: transcription, history: history,
-            feedback: feedback, capture: input.capture))
+            feedback: feedback, capture: input.capture, processor: await textProcessor(),
+            vocabulary: vocabulary))
         return
       }
     #endif
@@ -156,7 +166,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     #endif
     let archive = RecordingArchive(root: AppData.directory.appending(path: "recordings"))
     async let archiveReady: Void = archive.prepare()
-    async let processor = TextStep.processor()
+    async let processor = textProcessor()
     await history.open()
     // Starts before the hotkeys, which wait for Accessibility, so a Screen Recording grant
     // made meanwhile still clears the Settings badge.
@@ -192,6 +202,16 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
       if shortcuts.absorb(update) { continue }
       feedback.show(update)
     }
+  }
+
+  /// What a dictation's text goes through before the paste.
+  private func textProcessor() async -> TextProcessor {
+    #if FEATURE_VOCABULARY
+      await vocabulary.store.load()
+      return vocabulary.store.processor
+    #else
+      return .passThrough
+    #endif
   }
 
   /// The Transcripts and Home Try Again when the database failed to open.
@@ -267,7 +287,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     await shutdown?.value
   }
 
-  /// Shutdown order: pipeline, recording, transcription, shortcuts, retention, database. Cancelling the
+  /// Shutdown order: pipeline, recording, transcription, shortcuts, vocabulary, retention, database. Cancelling the
   /// pipeline run aborts an in-flight transcription; a history save still queued is dropped.
   /// An inference that ignores cancellation gets 1.5 s and transcription shutdown 0.8 s, so the
   /// later stages still run.
@@ -282,6 +302,9 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     let transcription = transcription
     _ = await withDeadline(.seconds(0.8)) { await transcription.shutDown() }
     shortcuts.stop()
+    #if FEATURE_VOCABULARY
+      await vocabulary.store.finish()
+    #endif
     await history.close()
   }
 
