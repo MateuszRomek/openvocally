@@ -103,8 +103,14 @@ private struct SlowDictionary: WordDictionary {
   }
 }
 
+/// macOS can list a language and still accept every word in it.
+private let hasPolishDictionary =
+  NSSpellChecker.shared.checkSpelling(
+    of: "wersel", startingAt: 0, language: "pl", wrap: false, inSpellDocumentWithTag: 0, wordCount: nil
+  ).location != NSNotFound
+
 /// These ask macOS's own dictionaries.
-@Suite(.enabled(if: NSSpellChecker.shared.availableLanguages.contains("pl"), "needs the Polish dictionary"))
+@Suite(.enabled(if: hasPolishDictionary, "needs the Polish dictionary"))
 struct SystemDictionaryTests {
   private let patience = Duration.milliseconds(60)
 
@@ -113,9 +119,11 @@ struct SystemDictionaryTests {
     let words: Set<String> = ["drzewo", "colour", "color", "wersel"]
     _ = await dictionary.ordinaryWords(among: words, in: "drzewo", patience: patience)
     // The first answers may come after the wait, so this asks again until they are kept.
+    // A busy CI machine needs seconds for the first one.
     var ordinary = words
-    for _ in 0..<50 where ordinary.contains("wersel") {
-      try? await Task.sleep(for: .milliseconds(20))
+    let end = ContinuousClock.now + .seconds(60)
+    while ordinary.contains("wersel"), ContinuousClock.now < end {
+      try? await Task.sleep(for: .milliseconds(50))
       ordinary = await dictionary.ordinaryWords(among: words, in: "drzewo", patience: patience)
     }
     #expect(ordinary == ["drzewo", "colour", "color"])
