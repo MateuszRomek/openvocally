@@ -1,3 +1,4 @@
+import CoreGraphics
 import DictationCore
 
 /// The dictation pill as a reducer: events in, frames for each display out.
@@ -26,10 +27,10 @@ package struct PillCore: Sendable {
   package var isHovered: Bool { inputs.hover != nil }
 
   /// The display under the pointer, whether or not the pill may show there.
-  package var pointerDisplay: DisplayID? { inputs.pointerDisplay }
+  package var pointerDisplay: CGDirectDisplayID? { inputs.pointerDisplay }
 
   /// The display under the pointer when it has a menu bar, where the pill shows.
-  package var activeDisplay: DisplayID? {
+  package var activeDisplay: CGDirectDisplayID? {
     guard let display = inputs.pointerDisplay, inputs.menuBarDisplays.contains(display) else {
       return nil
     }
@@ -41,11 +42,11 @@ package struct PillCore: Sendable {
     [inputs.connectingDeadline, inputs.longWaitDeadline, inputs.hover?.endsAt].compactMap(\.self).min()
   }
 
-  /// Applies `event` and returns the frames to show.
+  /// Applies `event` and returns the frame to show on each display, none when nothing visible changed.
   ///
   /// Send a `.displays` and a `.pointer` event before anything can show: until the pointer is on a
   /// display with a menu bar, events update the state but show nothing.
-  package mutating func send(_ event: PillEvent, at now: HostTime) -> PillOutcome {
+  package mutating func send(_ event: PillEvent, at now: HostTime) -> [CGDirectDisplayID: PillFrame] {
     let oldDisplay = activeDisplay
     inputs.apply(event, at: now)
     let display = activeDisplay
@@ -53,13 +54,13 @@ package struct PillCore: Sendable {
     let scene = inputs.scene
 
     if let display, display == oldDisplay {
-      guard scene != committed else { return PillOutcome(frames: [:]) }
+      guard scene != committed else { return [:] }
       let frame = PillFrame(scene: scene, isInstant: isInstant(scene, on: event))
       committed = scene
-      return PillOutcome(frames: [display: frame])
+      return [display: frame]
     }
 
-    var frames: [DisplayID: PillFrame] = [:]
+    var frames: [CGDirectDisplayID: PillFrame] = [:]
     if let oldDisplay, committed != .hidden {
       frames[oldDisplay] = PillFrame(scene: .hidden, isInstant: false)
     }
@@ -67,7 +68,7 @@ package struct PillCore: Sendable {
       frames[display] = PillFrame(scene: scene, isInstant: true)
     }
     committed = display == nil ? .hidden : scene
-    return PillOutcome(frames: frames)
+    return frames
   }
 
   /// A pill that comes out holds its content already. So does one that a key press starts a dictation

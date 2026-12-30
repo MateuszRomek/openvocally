@@ -1,10 +1,11 @@
+import CoreGraphics
 import DictationCore
 import OverlayCore
 import Testing
 
-private let one = DisplayID(rawValue: 1)
-private let two = DisplayID(rawValue: 2)
-private let three = DisplayID(rawValue: 3)
+private let one: CGDirectDisplayID = 1
+private let two: CGDirectDisplayID = 2
+private let three: CGDirectDisplayID = 3
 private let manualPasteEnd = HostTime(ticks: 9_000_000_000)
 
 private enum Swap { case atOnce, animated }
@@ -181,16 +182,16 @@ struct PillCoreTests {
 
   @Test func `nothing shows before the pointer reports a display`() {
     var core = PillCore()
-    let outcome = core.send(.dictation(.recording(.toggle)), at: HostTime(ticks: 1))
-    #expect(outcome.frames.isEmpty)
+    let frames = core.send(.dictation(.recording(.toggle)), at: HostTime(ticks: 1))
+    #expect(frames.isEmpty)
     #expect(core.scene.lead == .voice(.recording))
   }
 
   @Test func `nothing shows before the displays with a menu bar are known`() {
     var core = PillCore()
     _ = core.send(.pointer(movedOnto: one), at: HostTime(ticks: 1))
-    let outcome = core.send(.dictation(.recording(.toggle)), at: HostTime(ticks: 2))
-    #expect(outcome.frames.isEmpty)
+    let frames = core.send(.dictation(.recording(.toggle)), at: HostTime(ticks: 2))
+    #expect(frames.isEmpty)
     #expect(core.activeDisplay == nil)
   }
 }
