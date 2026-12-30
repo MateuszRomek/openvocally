@@ -84,29 +84,29 @@ private struct FixForm: View {
         .labelsHidden()
         .textFieldStyle(.roundedBorder)
         .focused($isFocused)
-        .addsOnReturn(action: save)
-      if let owner = fix.owner {
-        Text("“\(owner)” is already in Vocabulary.")
+        .onSubmit(save)
+        .overlay(alignment: .trailing) { ReturnButton(action: save).padding(.trailing, .s) }
+      if let note {
+        Text(note)
           .textStyle(.callout)
           .foregroundStyle(.secondary)
-          .lineLimit(1)
+          .lineLimit(2)
           .truncationMode(.middle)
-      }
-      if fix.isOrdinary {
-        // Not a switch: nothing happens until Return.
-        Toggle(isOn: $fix.always) {
-          Text("Always change “\(fix.heard)”").lineLimit(1).truncationMode(.middle)
-        }
-        .toggleStyle(.checkbox)
-        .transition(.opacity)
+          .fixedSize(horizontal: false, vertical: true)
+          .transition(.opacity)
       }
     }
-    .motion(.windowReveal, value: fix.isOrdinary)
+    .motion(.windowReveal, value: note == nil)
     .padding(.m)
     .frame(width: Self.width)
     .onAppear { isFocused = true }
     .onExitCommand(perform: close)
     .task(id: fix.right) { await fix.check() }
+  }
+
+  private var note: String? {
+    if let owner = fix.owner { return "“\(owner)” is already in Vocabulary." }
+    return fix.changesOrdinaryWords.map { "Every “\(fix.heard)” will become “\($0)”." }
   }
 
   private func save() {

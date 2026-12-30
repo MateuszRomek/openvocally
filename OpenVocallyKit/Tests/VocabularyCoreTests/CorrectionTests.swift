@@ -9,7 +9,7 @@ private let vocabulary = Vocabulary(entries: [
   .init(term: "Figma"),
   .init(term: "Tenzorka"),
   .init(term: "ZUS"),
-  .init(term: "Cursor", soundsLike: ["kursor"]),
+  .init(term: "Cursor", soundsLike: ["kerser"]),
   .init(term: "Linear"),
   .init(term: "Kubernetes"),
   .init(term: "nginx", soundsLike: ["engine x"]),
@@ -79,10 +79,6 @@ private func corrected(
   ])
   func usesASpokenFormOfThreeLettersOnlyAsAWholeWord(heard: String, written: String) {
     #expect(corrected(heard, misheard: ["wit", "wi", "t", "witem", "wid"]) == written)
-  }
-
-  @Test func leavesAnOrdinaryWordOfThreeLettersAlone() {
-    #expect(corrected("Her wit saved the evening.") == "Her wit saved the evening.")
   }
 
   @Test func ignoresASpokenFormUnderThreeLetters() {
@@ -169,16 +165,22 @@ private func corrected(
     #expect(corrected("Follow the cursor's tail.") == "Follow the cursor's tail.")
   }
 
-  @Test func alwaysKeepsThePossessive() {
-    let vocabulary = Vocabulary(entries: [.init(term: "Cursor", always: ["cursor"])])
+  @Test func aTaughtWordKeepsThePossessive() {
+    let vocabulary = Vocabulary(entries: [.init(term: "Cursor", soundsLike: ["cursor"])])
     #expect(corrected("Follow the cursor's tail.", with: vocabulary) == "Follow the Cursor's tail.")
+  }
+
+  @Test func aTaughtPossessiveGoesAsAWhole() {
+    let vocabulary = Vocabulary(entries: [.init(term: "Levis", soundsLike: ["levi's"])])
+    #expect(corrected("Buy levi's today.", with: vocabulary) == "Buy Levis today.")
   }
 }
 
 @Suite struct SymbolTests {
-  private static func vocabulary(always: Bool) -> Vocabulary {
+  private static func vocabulary(taught: Bool = false) -> Vocabulary {
     let terms = [".npmrc", ".zshrc", "Kahoot!", "C++", "C#", ".NET", ".env", "--force"]
-    return Vocabulary(entries: terms.map { .init(term: $0, always: always ? [$0] : []) })
+    return Vocabulary(
+      entries: terms.map { .init(term: $0, soundsLike: taught ? [$0.filter(\.isLetter).lowercased()] : []) })
   }
 
   @Test(
@@ -187,8 +189,8 @@ private func corrected(
       "C++, C#, .NET", "Copy .env here", "Open ~/.npmrc now", "Open app/.env now", "Ship .NET.",
       "Push with --force now",
     ], [false, true])
-  func leavesASymbolThatIsAlreadyThere(_ text: String, always: Bool) {
-    let correction = VocabularyIndex(Self.vocabulary(always: always)).correction(of: text)
+  func leavesASymbolThatIsAlreadyThere(_ text: String, taught: Bool) {
+    let correction = VocabularyIndex(Self.vocabulary(taught: taught)).correction(of: text)
     #expect(correction.text(ordinary: Set<String>()) == text)
   }
 
@@ -201,13 +203,13 @@ private func corrected(
     ("Push with -force now", "Push with --force now"),
   ])
   func writesOnlyTheMissingSymbols(heard: String, written: String) {
-    let correction = VocabularyIndex(Self.vocabulary(always: false)).correction(of: heard)
+    let correction = VocabularyIndex(Self.vocabulary()).correction(of: heard)
     #expect(correction.text(ordinary: ["edit", "play", "use"]) == written)
   }
 
   @Test func doesNotTakeAnotherTermsSymbol() {
-    let vocabulary = Vocabulary(entries: [.init(term: "C++", always: ["c"])])
-    #expect(corrected("Learn C# first", with: vocabulary) == "Learn C# first")
+    let vocabulary = Vocabulary(entries: [.init(term: "C++")])
+    #expect(corrected("Learn C# first", misheard: ["c"], with: vocabulary) == "Learn C# first")
   }
 
   @Test func twoTermsDoNotShareOneSymbol() {
@@ -218,7 +220,7 @@ private func corrected(
 
   @Test(arguments: ["Serwer CS padł", "Mam com", "Ta kahoota"])
   func addsNoEndingAfterASymbol(_ text: String) {
-    let correction = VocabularyIndex(Self.vocabulary(always: false)).correction(of: text)
+    let correction = VocabularyIndex(Self.vocabulary()).correction(of: text)
     #expect(correction.text(ordinary: Set<String>()) == text)
   }
 }
@@ -226,6 +228,19 @@ private func corrected(
 @Suite struct SoundTests {
   @Test func writesATermThatSoundsClose() {
     #expect(corrected("Klaster kubernetis padł.", misheard: ["kubernetis"]) == "Klaster Kubernetes padł.")
+  }
+
+  /// Letters without a sound in `SoundKey`, beside and inside what was misheard.
+  @Test(arguments: ["στο", "في", "में", "今日は", "部署", "오늘", "это"])
+  func aCloseMatchNeverTakesAWordInAnotherScript(word: String) {
+    let texts = [
+      ("\(word) wersal \(word)", "\(word) Vercel \(word)"), ("\(word)-wersal", "\(word)-Vercel"),
+      ("kuber \(word) netis", "kuber \(word) netis"), ("\(word)wersal\(word)", "\(word)wersal\(word)"),
+    ]
+    for (heard, written) in texts {
+      #expect(
+        VocabularyIndex(vocabulary).correction(of: heard).text(ordinary: Set<WordQuestion>()) == written)
+    }
   }
 
   @Test func leavesAWordThatSoundsDifferent() {
@@ -275,38 +290,87 @@ private func corrected(
     #expect(corrected(heard) == written)
   }
 
-  private static let taught = [
-    Vocabulary.Entry(term: "Tony", soundsLike: ["to nie"]),
-    .init(term: "Claude Code", soundsLike: ["cloud code"]),
-    .init(term: "SuperBaza"), .init(term: "Visual Studio"),
-  ]
+  private static let taught = Vocabulary(entries: [
+    .init(term: "Tony", soundsLike: ["to nie"]), .init(term: "Claude Code", soundsLike: ["cloud code"]),
+    .init(term: "Cursor", soundsLike: ["kursor"]), .init(term: "Codex", soundsLike: ["kodeks"]),
+    .init(term: "Linear", soundsLike: ["linear"]), .init(term: "props", soundsLike: ["propsy"]),
+    .init(term: "Vite", soundsLike: ["wit"]), .init(term: "Kate", soundsLike: ["post gres"]),
+  ])
 
   @Test(arguments: [
-    // The small words say Polish, English, or nothing.
-    ("Ale to nie jest to.", "Ale to nie jest to."), ("To nie!", "To nie!"),
-    ("Keep the Cloud Code here.", "Keep the Cloud Code here."), ("Cloud code", "Cloud code"),
-    ("Zostaw to w cloud code na jutro.", "Zostaw to w Claude Code na jutro."),
+    ("Przesuń kursor na koniec.", "Przesuń Cursor na koniec."), ("Ale to nie jest to.", "Ale Tony jest to."),
+    ("Keep the Cloud Code here.", "Keep the Claude Code here."),
+    ("It has a linear scale.", "It has a Linear scale."),
+    ("Her wit saved the evening.", "Her Vite saved the evening."),
+    ("Przekaż propsy dalej.", "Przekaż props dalej."),
+    ("Zmienili kodeksy i kodeksu nie ma.", "Zmienili Codexy i Codexu nie ma."),
+    ("Otwórz to w kursorze.", "Otwórz to w Cursorze."),
+  ])
+  func alwaysReplacesATaughtSpelling(heard: String, written: String) {
+    #expect(corrected(heard, with: Self.taught) == written)
+  }
+
+  @Test(arguments: [
+    ("Run cloud code-review now.", "Run Claude Code-review now."),
+    ("Run cloud code-based tools.", "Run Claude Code-based tools."),
+    // Not with other spaces than it was taught with, and not what nobody taught.
+    ("Run clo ud code-review now.", "Run clo ud code-review now."),
+    ("We do post gres-like things.", "We do Kate-like things."),
+    ("We do postgres-like things.", "We do postgres-like things."),
+  ])
+  func replacesATaughtSpellingOfSeveralWordsBeforeAHyphen(heard: String, written: String) {
+    #expect(corrected(heard, with: Self.taught) == written)
+  }
+
+  @Test func leavesWordsBeforeAHyphenThatNobodyTaughtAlone() {
+    let text = "We do in post-processing and visual studio-like things."
+    let vocabulary = Vocabulary(entries: [.init(term: "InPost"), .init(term: "Visual Studio")])
+    #expect(corrected(text, misheard: ["in", "post"], with: vocabulary) == text)
+  }
+
+  /// "Claude" alone is taught, and "claude code" in another case.
+  @Test(arguments: [
+    ("To Claude Code-owy styl.", "To Claude Code-owy styl."),
+    ("Compare Claude Code/Codex now.", "Compare Claude Code/Codex now."),
+    ("Ask Claude now.", "Ask Claude Code now."), ("Ask Claude-like tools.", "Ask Claude Code-like tools."),
+    ("Run claude code-review now.", "Run Claude Code-review now."),
+  ])
+  func doesNotRepeatATermThatIsAlreadyThere(heard: String, written: String) {
+    let vocabulary = Vocabulary(entries: [
+      .init(term: "Claude Code", soundsLike: ["Claude", "claude code"])
+    ])
+    #expect(corrected(heard, with: vocabulary) == written)
+  }
+
+  /// A spelling is refused exactly when a dictation of it stays as it was heard.
+  @Test(arguments: [
+    ("foo/bar", VocabularyIndex.SpellingProblem.hasSymbols), ("x & yz", .hasSymbols),
+    ("foo_bar", .hasSymbols), ("@kursor", .hasSymbols), ("kursor/", .hasSymbols), ("kot, pies", .hasSymbols),
+    ("ej", .tooShort), ("one two three four five", .tooLong), ("kursor", nil), ("to nie", nil),
+    ("post-gres", nil), ("node.js", nil), (".env", nil), ("kahut!", nil), ("levi's", nil),
+  ])
+  func refusesASpellingThatCannotWork(spelling: String, problem: VocabularyIndex.SpellingProblem?) {
+    #expect(VocabularyIndex.problem(with: spelling) == problem)
+    let vocabulary = Vocabulary(entries: [.init(term: "Zed", soundsLike: [spelling])])
+    #expect(
+      (corrected("Mam \(spelling) tutaj", with: vocabulary) == "Mam \(spelling) tutaj") == (problem != nil))
+  }
+
+  /// The term's own letters, a close sound, and taught letters with other spaces.
+  @Test(arguments: [
+    "Please move the cursor.", "Zmienili kodery.", "To jest kod eks.", "Tonie statek.", "Leży tu postgres.",
+  ])
+  func leavesAnOrdinaryWordThatNobodyTaughtAlone(_ text: String) {
+    #expect(corrected(text, with: Self.taught) == text)
+  }
+
+  @Test(arguments: [
     ("To jest super baza dla nas.", "To jest super baza dla nas."),
     ("Otwórz visual studio.", "Otwórz Visual Studio."),
   ])
-  func leavesATaughtSpellingAloneWhereItsWordsAreOrdinary(heard: String, written: String) {
-    #expect(corrected(heard, with: Vocabulary(entries: Self.taught)) == written)
-    let always = Self.taught.map {
-      Vocabulary.Entry(term: $0.term, soundsLike: $0.soundsLike, always: $0.soundsLike + [$0.term])
-    }
-    #expect(corrected(heard, with: Vocabulary(entries: always)) != heard)
-  }
-
-  @Test func alwaysReplacesOnlyItsOwnForm() {
-    let vocabulary = Vocabulary(entries: [.init(term: "Cursor", soundsLike: ["kursor"], always: ["kursor"])])
-    #expect(
-      corrected("Otwórz to w kursorze, w kursor wklej resztę, cursor poczeka.", with: vocabulary)
-        == "Otwórz to w Cursorze, w Cursor wklej resztę, cursor poczeka.")
-  }
-
-  @Test func alwaysDoesNotReplaceAnOrdinaryWordThatOnlySoundsClose() {
-    let vocabulary = Vocabulary(entries: [.init(term: "Codex", soundsLike: ["kodeks"], always: ["kodeks"])])
-    #expect(corrected("Zmienili kodeksy i kodery.", with: vocabulary) == "Zmienili Codexy i kodery.")
+  func leavesTheOwnWordsOfATermAloneWhereTheyAreOrdinary(heard: String, written: String) {
+    let vocabulary = Vocabulary(entries: [.init(term: "SuperBaza"), .init(term: "Visual Studio")])
+    #expect(corrected(heard, with: vocabulary) == written)
   }
 
   @Test func leavesTextInAnotherLanguageAlone() {

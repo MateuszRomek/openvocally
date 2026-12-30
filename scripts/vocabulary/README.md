@@ -5,7 +5,9 @@ right, and whether a text corrector fixes the rest without touching ordinary wor
 
 - `corpus/` holds the shared corpus: `corpus.json` and one FLAC file per clip. All of the audio is
   synthetic, from macOS voices.
-- `corpus/sounds-like.json` holds how a Polish developer would say each term, for the app's corrector.
+- `corpus/sounds-like.json` holds how a Polish developer would say each term, for the app's corrector. The
+  app always replaces these, so a term is not in its own list: `linear` there would change every
+  "linear". `kursor` and `kodeks` are ordinary Polish words, and the corrector breaks them on purpose.
 - `corpus.py` checks a corpus and writes the audio it is missing.
 - `report.py` scores texts against a corpus.
 - `apple-texts.sh` gets texts from the Apple models. `model-bench` covers all the others.

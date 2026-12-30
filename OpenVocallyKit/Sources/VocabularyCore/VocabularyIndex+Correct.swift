@@ -20,8 +20,6 @@ extension VocabularyIndex {
         }
         let before = letters
         letters += words[last].lower
-        // "in post-processing" is not InPost.
-        if words[last].isGluedAfter || last > first && words[last].gap == .hyphen { continue }
         func addCandidates(lastWord: Word, letters: String, contraction: Span.Contraction) {
           let span = Span(
             text: text, words: words, range: first..<(last + 1), last: lastWord, letters: letters,
@@ -29,7 +27,7 @@ extension VocabularyIndex {
           let sameLetters = candidatesWithSameLetters(span)
           candidates += sameLetters
           // One without objections already wins these words.
-          if !hasDot, sameLetters.last.map({ !$0.objections.isEmpty }) ?? true,
+          if !hasDot, !span.isPartOfMore, sameLetters.last.map({ !$0.objections.isEmpty }) ?? true,
             let close = closestCandidate(span, known: &closest)
           {
             candidates.append(close)
@@ -92,13 +90,24 @@ extension VocabularyIndex {
         endsWithFunctionWord: endsWithFunctionWord, contraction: contraction)
     }
 
-    func mayBe(_ term: Term) -> Bool {
+    func mayBe(_ form: Form, of term: Term) -> Bool {
       switch contraction {
       case .none: true
       case .setAside: !term.isContraction
-      case .ofTheTerm: term.isContraction
+      case .ofTheTerm: form.isContraction
       }
     }
+
+    /// Before a slash, or several words before a hyphen: "in post-processing" is not InPost.
+    var isPartOfMore: Bool { last.isGluedAfter || isSplit && last.gap == .hyphen }
+
+    /// Whether `form` can be a part of more: it was taught with these gaps, or the text has the term
+    /// already, and another term must not claim a word of it.
+    func isPart(_ form: Form, writtenAs term: String, at place: Range<String.Index>) -> Bool {
+      !last.isGluedAfter && isTaught(form) || text[place] == term
+    }
+
+    func isTaught(_ form: Form) -> Bool { form.taughtGaps == breaks }
 
     /// "ape is" is not "ape i" with an `s`, but "Riak-ta" is Reacta.
     var endsWithFunctionWord: Bool {
@@ -159,14 +168,19 @@ extension VocabularyIndex {
       for index in formsByLetters[String(stem)] ?? [] where forms[index].endings.contains(ending) {
         let form = forms[index]
         let term = terms[form.term]
-        guard span.mayBe(term), let place = span.place(of: term) else { continue }
-        if !span.isSplit, span.text[place].hasPrefix(term.text.dropLast(form.cut)) {
+        guard span.mayBe(form, of: term), let place = span.place(of: term) else { continue }
+        if !span.isSplit, form.taughtGaps == nil, span.text[place].hasPrefix(term.text.dropLast(form.cut)) {
           return found + [candidate(span, form, ending, at: place, isWritten: true)]
+        }
+        if span.isPartOfMore,
+          !span.isPart(form, writtenAs: written(form, ending: ending, in: span), at: place)
+        {
+          continue
         }
         if span.isSplit, !span.breaks.isSubset(of: form.breaks), span.hasDot || span.letters.count < 5 {
           continue
         }
-        let objections = form.always ? [] : objections(to: form, ending: ending, in: span)
+        let objections = span.isTaught(form) ? [] : objections(to: form, ending: ending, in: span)
         found.append(candidate(span, form, ending, at: place, objections: objections))
         if objections.isEmpty { return found }
       }
@@ -178,10 +192,10 @@ extension VocabularyIndex {
     guard span.isSplit else {
       // "Github" is GitHub in another case, whatever the dictionary says about that case. "Rodos"
       // is not RODO with an ending.
-      return ending.isEmpty && !form.isSpokenForm
+      return ending.isEmpty && form.taughtGaps == nil
         ? [Correction.Objection(span.first.lower)] : [Correction.Objection([span.first])]
     }
-    if form.isSpokenForm {
+    if form.taughtGaps != nil {
       // "to nie" for Tony. English words in a Polish sentence are the term. The words themselves, such
       // as "to nie", do not say what language is around them.
       let isPolish = FunctionWords.language(of: span.around) == .polish
@@ -241,7 +255,8 @@ extension VocabularyIndex {
     var row = [Int](repeating: 0, count: SoundKey.longest + 1)
     for (stem, ending) in span.readings where ending != "s" {
       let key = SoundKey(String(stem))
-      guard key.count < SoundKey.longest, let counts = Closeness.counts(near: key.count) else { continue }
+      guard key.isComplete, key.count < SoundKey.longest, let counts = Closeness.counts(near: key.count)
+      else { continue }
       let withoutLast = ending.isEmpty && endsLikeAnEnding(stem) ? SoundKey(String(stem.dropLast())) : nil
       for count in counts {
         for sounding in soundings[span.range.count][count] {
@@ -249,7 +264,7 @@ extension VocabularyIndex {
             distance < best?.distance ?? 1
           else { continue }
           let form = forms[sounding.form]
-          guard form.endings.contains(ending), span.mayBe(terms[form.term])
+          guard form.endings.contains(ending), span.mayBe(form, of: terms[form.term])
           else { continue }
           // "deploye" is deploy with an ending that `Ending` does not have, so the ending would be lost.
           if let withoutLast, let shorter = Closeness.distance(withoutLast, sounding.key, row: &row),

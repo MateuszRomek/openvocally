@@ -10,6 +10,10 @@ struct SoundKey: Sendable, Equatable {
   /// One bit per sound in the key, to rule out distant keys without comparing them.
   private(set) var mask: UInt64 = 0
 
+  /// Every letter has a sound here. A key without the Cyrillic or Japanese letters of a word would say that
+  /// the word sounds like its other letters alone.
+  private(set) var isComplete = true
+
   var count: Int { sounds.count }
 
   init(_ word: String) {
@@ -63,7 +67,8 @@ struct SoundKey: Sendable, Equatable {
     } else if letter.isASCII {
       append(String(letter))
     } else {
-      append(String(letter).folding(options: .diacriticInsensitive, locale: nil).filter(\.isASCII))
+      let plain = String(letter).folding(options: .diacriticInsensitive, locale: nil)
+      if plain.isEmpty || !plain.allSatisfy(\.isASCII) { isComplete = false } else { append(plain) }
     }
   }
 

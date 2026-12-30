@@ -16,20 +16,6 @@ import VocabularyCore
     #expect(await step.processor.process(transcript).text == "Wrzuć to na Vercel.")
   }
 
-  @Test(arguments: [
-    (Vocabulary.Entry(term: "Cursor", soundsLike: ["kursor", "kerser"]), ["kursor", "cursor"]),
-    (.init(term: "Linear"), ["linear"]), (.init(term: "Linear", always: ["linear"]), ["linear"]),
-    (.init(term: ".env"), ["env"]), (.init(term: "Claude", soundsLike: ["klod"], always: ["klod"]), ["klod"]),
-    (.init(term: "useState", soundsLike: ["use state"]), ["use state"]),
-    (.init(term: "Supabase", soundsLike: ["super base"]), ["super base"]), (.init(term: "webhook"), []),
-    (.init(term: "Claude", soundsLike: ["klod"]), []),
-  ])
-  func findsTheFormsThatOnlyAlwaysReplaces(entry: Vocabulary.Entry, ordinary: [String]) async {
-    let step = VocabularyStep(
-      dictionary: FakeDictionary(misheard: ["kerser", "usestate", "supabase", "claude", "klod"]))
-    #expect(await step.ordinaryForms(of: entry) == ordinary)
-  }
-
   @Test func leavesTheTranscriptAloneWithoutAVocabulary() async throws {
     let step = VocabularyStep(dictionary: FakeDictionary(misheard: ["wersel"]))
     let transcript = try #require(Transcript("Wrzuć to na wersel."))
@@ -61,7 +47,7 @@ private struct SlowDictionary: WordDictionary {
   func ordinary(
     among questions: Set<WordQuestion>, in text: String, patience: Duration
   ) async -> Set<WordQuestion> {
-    if questions.contains(WordQuestion("wersel")) { try? await Task.sleep(for: .seconds(5)) }
+    if questions.contains(WordQuestion("vercel0")) { try? await Task.sleep(for: .seconds(5)) }
     return []
   }
 }
@@ -79,8 +65,8 @@ private struct SlowDictionary: WordDictionary {
   }
 
   @Test func returnsTheTextWhenTheDictionaryIsSlow() async {
-    let (text, time) = await correct("na wersel", asking: SlowDictionary())
-    #expect(text == "na wersel")
+    let (text, time) = await correct("na vercel0", asking: SlowDictionary())
+    #expect(text == "na vercel0")
     #expect(time < .seconds(2))
   }
 
@@ -108,7 +94,7 @@ private struct SlowDictionary: WordDictionary {
     defer { try? FileManager.default.removeItem(at: folder) }
     let file = VocabularyFile(folder: folder)
     let vocabulary = Vocabulary(entries: [
-      .init(term: "Cursor", soundsLike: ["kursor"], always: ["kursor"]), .init(term: "Żabka"),
+      .init(term: "Cursor", soundsLike: ["kursor"]), .init(term: "Żabka"),
     ])
     try file.save(vocabulary)
     #expect(try file.load() == vocabulary)
@@ -118,6 +104,16 @@ private struct SlowDictionary: WordDictionary {
     defer { try? FileManager.default.removeItem(at: folder) }
     try write(#"{"version": 1, "vocabulary": {"entries": [{"term": "BLIK"}]}}"#)
     #expect(try VocabularyFile(folder: folder).load() == Vocabulary(entries: [.init(term: "BLIK")]))
+  }
+
+  @Test func ignoresAKeyItDoesNotKnow() throws {
+    defer { try? FileManager.default.removeItem(at: folder) }
+    try write(
+      #"{"version": 1, "vocabulary": {"entries": [{"term": "Cursor", "soundsLike": ["kursor"], "always": ["cursor"]}]}}"#
+    )
+    #expect(
+      try VocabularyFile(folder: folder).load()
+        == Vocabulary(entries: [.init(term: "Cursor", soundsLike: ["kursor"])]))
   }
 
   @Test(arguments: [
@@ -190,48 +186,23 @@ struct SystemDictionaryTests {
     await busy.value
   }
 
-  /// Taught spellings that are ordinary words too.
-  private static let taught = Vocabulary(entries: [
-    .init(term: "Tony", soundsLike: ["to nie"]), .init(term: "Nareszcie", soundsLike: ["na razie"]),
-    .init(term: "Visual Studio", soundsLike: ["to jest"]),
-    .init(term: "Claude Code", soundsLike: ["cloud code"]),
-    .init(term: "Supabase", soundsLike: ["super base"]),
-    .init(term: "Dobrobot", soundsLike: ["dobra robota"]), .init(term: "useState", soundsLike: ["use state"]),
-    .init(term: "SuperSprawa", soundsLike: ["super sprawa"]),
-  ])
-
   private func dictate(_ text: String, with vocabulary: Vocabulary) async -> String {
     let step = VocabularyStep(dictionary: PatientDictionary(), limit: .seconds(60))
     await step.use(vocabulary)
     return await step.corrected(text)
   }
 
+  /// In every language of a dictation, whatever the sentence around it is.
   @Test(arguments: [
-    "To nie jest dobry pomysł.", "Ale to nie działa.", "Na razie wystarczy.", "To jest dobre, a to jest złe.",
-    "We keep the cloud code in one folder.", "Cloud code is hard to test.",
-    "They built a super base for the team.", "Dobra robota!", "To była super sprawa.",
+    ("Ale to nie działa.", "Ale Tony działa."), ("They said to nie again.", "They said Tony again."),
+    ("Otwórz to w cloud code dzisiaj.", "Otwórz to w Claude Code dzisiaj."),
+    ("We keep the cloud code here.", "We keep the Claude Code here."),
   ])
-  func leavesATaughtSpellingOfOrdinaryWordsAlone(_ text: String) async {
-    #expect(await dictate(text, with: Self.taught) == text)
-  }
-
-  @Test(arguments: [
-    ("Przenieś ten filtr do use state i sprawdź.", "Przenieś ten filtr do useState i sprawdź."),
-    ("Otwórz to w cloud code jeszcze dzisiaj.", "Otwórz to w Claude Code jeszcze dzisiaj."),
-    ("Otwórz visual studio.", "Otwórz Visual Studio."),
-    ("The visual studio is open.", "The Visual Studio is open."),
-  ])
-  func writesATermWhereItsWordsAreNotOrdinary(heard: String, written: String) async {
-    #expect(await dictate(heard, with: Self.taught) == written)
-  }
-
-  /// The English sentence keeps what is ordinary in Polish too.
-  @Test(arguments: [
-    "We have the build on staging but na razie it is not for the team.",
-    "The team said to nie is what they wrote.",
-  ])
-  func leavesPolishWordsAloneInAnEnglishSentence(_ text: String) async {
-    #expect(await dictate(text, with: Self.taught) == text)
+  func alwaysReplacesATaughtSpelling(heard: String, written: String) async {
+    let taught = Vocabulary(entries: [
+      .init(term: "Tony", soundsLike: ["to nie"]), .init(term: "Claude Code", soundsLike: ["cloud code"]),
+    ])
+    #expect(await dictate(heard, with: taught) == written)
   }
 
   @Test(arguments: [
@@ -282,16 +253,31 @@ struct SystemDictionaryTests {
     #expect(correction.text(ordinary: ordinary) == text)
   }
 
-  @Test func alwaysReplacesATaughtSpellingOfOrdinaryWords() async {
-    let always = Vocabulary(
-      entries: Self.taught.entries.map {
-        .init(term: $0.term, soundsLike: $0.soundsLike, always: $0.soundsLike)
-      })
-    #expect(await dictate("Ale to nie działa.", with: always) == "Ale Tony działa.")
-    #expect(await dictate("We keep the cloud code here.", with: always) == "We keep the Claude Code here.")
+  private func blockThread(seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
+
+  private static let installed: Set<String> = [
+    "ar", "ars", "de", "en", "en_GB", "nb", "nn", "pl", "pt_BR", "pt_PT",
+  ]
+
+  @Test(arguments: [
+    ("pt", ["pt_BR", "pt_PT"]), ("de", ["de"]), ("ar", ["ar"]), ("nb", ["nb"]),
+    ("zh-Hans", []), ("ja", []),
+  ])
+  func findsTheDictionariesOfALanguage(language: String, dictionaries: [String]) {
+    #expect(SystemDictionary.dictionaries(for: [language], among: Self.installed) == dictionaries)
   }
 
-  private func blockThread(seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
+  @Test(
+    .enabled(if: NSSpellChecker.shared.availableLanguages.contains { $0.hasPrefix("pt") }),
+    arguments: [
+      ("Precisamos colocar isso no wersel ainda hoje.", "Precisamos colocar isso no Vercel ainda hoje."),
+      ("O repositório já está no github desde ontem.", "O repositório já está no GitHub desde ontem."),
+      ("Precisamos falar sobre isso ainda hoje.", "Precisamos falar sobre isso ainda hoje."),
+    ])
+  func correctsPortuguese(heard: String, written: String) async {
+    let vocabulary = Vocabulary(entries: [.init(term: "Vercel"), .init(term: "GitHub")])
+    #expect(await dictate(heard, with: vocabulary) == written)
+  }
 
   @Test func countsEveryWordAsOrdinaryInALanguageWithoutADictionary() async {
     let text = "今日は新しい本を買いました 明日は 友達と 映画を 見ます"

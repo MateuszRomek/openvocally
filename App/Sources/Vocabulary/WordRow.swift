@@ -2,255 +2,260 @@ import DesignSystem
 import SwiftUI
 import Vocabulary
 
+/// The wrong spellings of a word, an arrow and the word. A click on either side edits it in place.
 struct WordRow: View {
   @Bindable var page: VocabularyPage
   let word: VocabularyStore.Word
   @FocusState.Binding var focus: VocabularyFocus?
   let delete: () -> Void
   @State private var isHovered = false
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-  private var isOpen: Bool { page.openWord == word.id }
-  private var isFocused: Bool { focus == .word(word.id) }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      line
-      if isOpen {
-        Divider()
-        WordDetail(store: page.store, word: word)
-          .id(WordDetail.ID(word: word.id))
+    ArrowColumns {
+      side(.spellings)
+      ArrowColumns.arrow.opacity(hasArrow ? 1 : 0)
+      HStack(spacing: Space.m.points) {
+        side(.term)
+        if let refusal { RefusalNote(refusal: refusal) }
+        IconButton("Delete “\(word.term)”", systemImage: "trash", action: delete)
+          .focused($focus, equals: .delete(word.id))
+          .opacity(isActive ? 1 : 0)
       }
+      .motion(.windowReveal, value: refusal)
     }
-    .padding(isOpen ? .horizontal : [], .s)
     .background {
-      if isOpen {
-        Radius.small.shape
-          .fill(.token(.contentBackground))
-          .strokeBorder(isFocused ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.token(.separator)))
-      }
+      Radius.small.shape
+        .fill(isActive ? .token(.selection) : Color.clear)
+        .padding(.horizontal, -Space.s.points)
+        .padding(.vertical, .xxs)
     }
-    .padding(isOpen ? .horizontal : [], -Space.xs.points)
-    .padding(isOpen ? .vertical : [], .xs)
-    .onExitCommand(perform: close)
-  }
-
-  private var line: some View {
-    HStack(spacing: Space.l.points) {
-      if isOpen {
-        termField
-        Spacer(minLength: 0)
-        Button("Delete", action: delete)
-          .appButton(.quiet)
-          .foregroundStyle(.secondary)
-          .accessibilityLabel("Delete “\(word.term)”")
-      } else {
-        Text(word.term).lineLimit(1).layoutPriority(1)
-        Spacer(minLength: 0)
-        if let fixes { Text(fixes).foregroundStyle(.secondary).lineLimit(1) }
-      }
-    }
-    .allowsHitTesting(isOpen)
-    .accessibilityHidden(!isOpen)
-    .padding(.vertical, Space.s.points + Space.xxs.points)
-    .background { target }
-  }
-
-  /// As wide as its text, so a click beside it closes the word.
-  private var termField: some View {
-    Text(page.typedTerm.isEmpty ? "Word" : page.typedTerm)
-      .lineLimit(1)
-      .padding(.trailing, .s)
-      .hidden()
-      .overlay {
-        TextField("Word", text: $page.typedTerm)
-          .labelsHidden()
-          .textFieldStyle(.plain)
-          .focused($focus, equals: .term(word.id))
-          .onSubmit { focus = .word(word.id) }
-      }
-      .fontWeight(.semibold)
-  }
-
-  private var fixes: String? {
-    let fixes = page.fixes(of: word)
-    return fixes.isEmpty ? nil : "fixes " + fixes.map { "“\($0)”" }.joined(separator: ", ")
-  }
-
-  /// Takes the clicks and keys of the row. It lies behind the text, because a key typed in the
-  /// term's field would also reach a view around that field.
-  private var target: some View {
-    Radius.small.shape
-      .fill(!isOpen && (isFocused || isHovered) ? .token(.selection) : Color.clear)
-      .padding(.horizontal, -Space.xs.points)
-      .padding(.vertical, .xxs)
-      .contentShape(.rect)
-      .onHover { isHovered = $0 }
-      .onTapGesture {
-        focus = .word(word.id)
-        toggle()
-      }
-      .focusable()
-      .focusEffectDisabled()
-      .focused($focus, equals: .word(word.id))
-      .onKeyPress(keys: [.return, .space]) { _ in
-        toggle()
-        return .handled
-      }
-      .onMoveCommand(perform: move)
-      .onDeleteCommand(perform: delete)
-      .contextMenu {
-        Button(isOpen ? "Close" : "Edit", action: toggle)
-        Divider()
-        Button("Delete", role: .destructive, action: delete)
-      }
-      .accessibilityElement()
-      .accessibilityLabel([word.term, fixes].compactMap(\.self).joined(separator: ", "))
-      .accessibilityAddTraits(.isButton)
-      .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
-      .accessibilityAction(.default, toggle)
-      .accessibilityAction(named: "Delete", delete)
-  }
-
-  private func toggle() {
-    withAnimation(Motion.windowUnfold.resolved(reduceMotion: reduceMotion)) {
-      page.openWord = isOpen ? nil : word.id
+    .contentShape(.rect)
+    .onHover { isHovered = $0 }
+    .contextMenu {
+      Button("Edit Word") { edit(.term) }
+      Button("Edit Wrong Spellings") { edit(.spellings) }
+      Divider()
+      Button("Delete", role: .destructive, action: delete)
     }
   }
 
-  /// Escape in the term's field first puts the term back.
-  private func close() {
-    guard isOpen else { return }
-    if focus == .term(word.id) {
-      page.showTerm()
-    } else {
-      toggle()
-    }
-    focus = .word(word.id)
+  private var isActive: Bool { isHovered || focus?.word == word.id }
+
+  /// Shows where a wrong spelling goes, also in the row of a new word.
+  private var showsAdd: Bool { isActive || page.lastAdded == word.id }
+
+  private var hasArrow: Bool { showsAdd || !word.soundsLike.isEmpty }
+
+  private var refusal: VocabularyStore.Refusal? {
+    page.refused.flatMap { $0.word == word.id ? $0.refusal : nil }
   }
 
-  private func move(_ direction: MoveCommandDirection) {
+  private var spellings: String { word.soundsLike.joined(separator: ", ") }
+
+  private func edit(_ side: VocabularyPage.Side) { page.begin(.init(word: word.id, side: side)) }
+
+  /// The text stays below its field, because the keyboard can only return to a view that is there.
+  private func side(_ side: VocabularyPage.Side) -> some View {
+    let place = VocabularyPage.Edit(word: word.id, side: side)
+    let isEditing = page.edit == place
+    return SideText(
+      text: side == .term ? word.term : spellings, isTerm: side == .term, showsAdd: showsAdd,
+      isFocused: focus == .side(place)
+    )
+    .contentShape(.rect)
+    .onTapGesture { edit(side) }
+    .focusable()
+    .focusEffectDisabled()
+    .focused($focus, equals: .side(place))
+    .onKeyPress(keys: [.return, .space]) { _ in
+      edit(side)
+      return .handled
+    }
+    .onMoveCommand { move($0, from: side) }
+    .onDeleteCommand(perform: delete)
+    .accessibilityElement()
+    .accessibilityLabel(label(of: side))
+    .accessibilityHint(side == .term ? "Edits the word" : "Edits the wrong spellings")
+    .accessibilityAddTraits(.isButton)
+    .accessibilityAction(.default) { edit(side) }
+    .accessibilityAction(named: "Delete", delete)
+    .accessibilityHidden(isEditing)
+    .opacity(isEditing ? 0 : 1)
+    .overlay {
+      if isEditing { SideField(page: page, place: place, term: word.term, focus: $focus) }
+    }
+  }
+
+  private func label(of side: VocabularyPage.Side) -> String {
+    switch side {
+    case .term: word.term
+    case .spellings where spellings.isEmpty: "Add a wrong spelling of \(word.term)"
+    case .spellings: "\(spellings) becomes \(word.term)"
+    }
+  }
+
+  private func move(_ direction: MoveCommandDirection, from side: VocabularyPage.Side) {
+    func go(to id: VocabularyStore.Word.ID, _ side: VocabularyPage.Side) {
+      focus = .side(.init(word: id, side: side))
+    }
     switch direction {
-    case .up: focus = page.word(after: word.id, by: -1).map(VocabularyFocus.word) ?? .newWord
-    case .down: page.word(after: word.id).map { focus = .word($0) }
-    case .left where isOpen, .right where !isOpen: toggle()
-    default: break
+    case .up:
+      if let previous = page.word(after: word.id, by: -1) {
+        go(to: previous, side)
+      } else {
+        focus = .new
+      }
+    case .down: if let next = page.word(after: word.id) { go(to: next, side) }
+    case .left: go(to: word.id, .spellings)
+    case .right: go(to: word.id, .term)
+    @unknown default: break
     }
   }
 }
 
-struct WordDetail: View {
-  struct ID: Hashable { let word: VocabularyStore.Word.ID }
+extension View {
+  /// The height of a row, whether its side is a text or a field.
+  fileprivate func sidePadding() -> some View { padding(.vertical, Space.s.points + Space.xxs.points) }
 
-  let store: VocabularyStore
-  let word: VocabularyStore.Word
-  @State private var spelling = ""
-  @State private var isTooShort = false
-  @State private var ordinary: [String] = []
-  @FocusState private var spellingFocused: Bool
+  /// A box around a side that leaves its text where it was.
+  fileprivate func sideBox(isEditing: Bool, isFocused: Bool) -> some View {
+    background {
+      if isEditing || isFocused {
+        Radius.small.shape
+          .fill(isEditing ? .token(.contentBackground) : Color.clear)
+          .stroke(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3)  // allowed: focus ring
+          .padding(.horizontal, -Space.s.points)
+          .padding(.vertical, .xs)
+      }
+    }
+  }
+}
+
+private struct SideText: View {
+  let text: String
+  let isTerm: Bool
+  let showsAdd: Bool
+  let isFocused: Bool
 
   var body: some View {
-    VStack(alignment: .leading, spacing: Space.s.points) {
-      if !word.soundsLike.isEmpty { spellings }
-      TextField("Add a wrong spelling", text: $spelling, prompt: Text("Add a wrong spelling"))
-        .labelsHidden()
-        .textFieldStyle(.roundedBorder)
-        .focused($spellingFocused)
-        .addsOnReturn(action: addSpelling)
-      if isTooShort {
-        Label {
-          Text("A wrong spelling needs at least three letters.")
-            .textStyle(.callout)
-            .foregroundStyle(.secondary)
-        } icon: {
-          StatusIcon(.attention)
-        }
-        .transition(.opacity)
-      }
-      ForEach(ordinary, id: \.self) { form in
-        let title = "Always change “\(form)”"
-        SettingRow(title) {
-          Toggle(title, isOn: always(form)).labelsHidden().switchStyle().controlSize(.mini)
-        }
-        .padding(form == ordinary.first ? .top : [], .xs)
-        .transition(.opacity)
-      }
+    ViewThatFits(in: .horizontal) {
+      Text(text.isEmpty ? "Add" : text)
+      Text(text).truncationMode(.tail).help(text)
     }
-    .padding(.vertical, .m)
-    .motion(.windowReveal, value: isTooShort)
-    .motion(.windowReveal, value: ordinary)
-    .task(id: word) {
-      let ordinary = await store.ordinaryForms(of: word)
-      if !Task.isCancelled { self.ordinary = ordinary }
-    }
-    .onChange(of: spelling) { isTooShort = false }
-  }
-
-  private var spellings: some View {
-    WrappingRow(spacing: Space.xs.points) {
-      ForEach(word.soundsLike, id: \.self) { spelling in
-        HStack(spacing: Space.xs.points) {
-          Text(spelling).textStyle(.callout)
-          Button("Remove “\(spelling)”", systemImage: "xmark") {
-            store.removeSpelling(spelling, from: word.id)
-          }
-          .labelStyle(.iconOnly)
-          .imageScale(.small)
-          .appButton(.quiet, size: .small)
-        }
-        .padding(.horizontal, .s)
-        .padding(.vertical, .xxs)
-        .background(.token(.selection), in: Capsule())
-      }
-    }
-  }
-
-  private func always(_ form: String) -> Binding<Bool> {
-    Binding(get: { word.isAlways(form) }, set: { store.setAlways($0, form, for: word.id) })
-  }
-
-  private func addSpelling() {
-    if store.addSpelling(spelling, to: word.id) {
-      spelling = ""
-    } else {
-      isTooShort = !spelling.isEmpty
-    }
-    spellingFocused = true
+    .opacity(text.isEmpty && !showsAdd ? 0 : 1)
+    .lineLimit(1)
+    .foregroundStyle(isTerm ? .primary : .secondary)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .sidePadding()
+    .sideBox(isEditing: false, isFocused: isFocused)
   }
 }
 
-/// Views side by side that continue on the next line.
-private struct WrappingRow: Layout {
-  let spacing: CGFloat
+private struct SideField: View {
+  @Bindable var page: VocabularyPage
+  let place: VocabularyPage.Edit
+  let term: String
+  @FocusState.Binding var focus: VocabularyFocus?
+  @State private var selection: TextSelection?
+
+  private var isTerm: Bool { place.side == .term }
+
+  var body: some View {
+    TextField(
+      isTerm ? "Word" : "Wrong spellings of \(term), with commas between them", text: $page.typed,
+      selection: $selection,
+      prompt: Text(isTerm ? "Your word" : "Wrong spelling, another one")
+    )
+    .labelsHidden()
+    .textFieldStyle(.plain)
+    .focused($focus, equals: .field(place))
+    .onSubmit(submit)
+    .onExitCommand {
+      page.cancelEdit()
+      focus = .side(place)
+    }
+    .onAppear { focus = .field(place) }
+    .onChange(of: focus) { _, focus in
+      // The next wrong spelling goes after the others. A term is selected, as in a rename in Finder.
+      if focus == .field(place), !isTerm { selection = TextSelection(insertionPoint: page.typed.endIndex) }
+    }
+    .sidePadding()
+    .sideBox(isEditing: true, isFocused: true)
+  }
+
+  private func submit() {
+    if let word = page.submit() {
+      focus = .side(.init(word: word, side: place.side))
+    } else {
+      focus = .field(place)
+      if let refusal = page.refused?.refusal {
+        AccessibilityNotification.Announcement(refusal.text).post()
+      }
+    }
+  }
+}
+
+/// Says beside a field why a wrong spelling was not taken.
+private struct RefusalNote: View {
+  let refusal: VocabularyStore.Refusal
+
+  var body: some View {
+    HStack(spacing: Space.xs.points) {
+      StatusIcon(.attention)
+      Text(refusal.text).lineLimit(1).truncationMode(.middle)
+    }
+    .textStyle(.callout)
+    .foregroundStyle(.secondary)
+    .layoutPriority(1)
+    .allowsHitTesting(false)
+    .transition(.opacity)
+  }
+}
+
+extension VocabularyStore.Refusal {
+  var text: String {
+    switch self {
+    case .tooShort(let spelling): "“\(spelling)” needs 3 letters."
+    case .tooLong: "Use up to 4 words."
+    case .hasSymbols: "Use words without symbols."
+    case .isWord(let term): "“\(term)” is already in Vocabulary."
+    }
+  }
+}
+
+/// The wrong spellings, an arrow and the word, at the same places in every row.
+private struct ArrowColumns: Layout {
+  private static let share = 0.4
+
+  static var arrow: some View {
+    Image(systemName: "arrow.right")
+      .imageScale(.small)
+      .foregroundStyle(.secondary)
+      .accessibilityHidden(true)
+  }
 
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    place(subviews, in: proposal.width ?? .infinity).size
+    let width = proposal.replacingUnspecifiedDimensions().width
+    let height = zip(subviews, columns(in: width, subviews)).map { subview, column in
+      subview.sizeThatFits(ProposedViewSize(width: column.width, height: nil)).height
+    }
+    return CGSize(width: width, height: height.max() ?? 0)
   }
 
   func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-    for (subview, origin) in zip(subviews, place(subviews, in: bounds.width).origins) {
+    for (subview, column) in zip(subviews, columns(in: bounds.width, subviews)) {
       subview.place(
-        at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y),
-        proposal: ProposedViewSize(width: bounds.width, height: nil))
+        at: CGPoint(x: bounds.minX + column.x, y: bounds.midY), anchor: .leading,
+        proposal: ProposedViewSize(width: column.width, height: nil))
     }
   }
 
-  private func place(_ subviews: Subviews, in width: CGFloat) -> (origins: [CGPoint], size: CGSize) {
-    var origins: [CGPoint] = []
-    var next = CGPoint.zero
-    var size = CGSize.zero
-    var lineHeight: CGFloat = 0
-    for subview in subviews {
-      let fitting = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
-      if next.x > 0, next.x + fitting.width > width {
-        next = CGPoint(x: 0, y: next.y + lineHeight + spacing)
-        lineHeight = 0
-      }
-      origins.append(next)
-      lineHeight = max(lineHeight, fitting.height)
-      size = CGSize(width: max(size.width, next.x + fitting.width), height: next.y + lineHeight)
-      next.x += fitting.width + spacing
-    }
-    return (origins, size)
+  private func columns(in width: CGFloat, _ subviews: Subviews) -> [(x: CGFloat, width: CGFloat)] {
+    guard subviews.count == 3 else { return [] }
+    let gap = Space.l.points
+    let left = width * Self.share
+    let arrow = subviews[1].sizeThatFits(.unspecified).width
+    let right = left + arrow + 2 * gap
+    return [(0, left), (left + gap, arrow), (right, max(0, width - right))]
   }
 }

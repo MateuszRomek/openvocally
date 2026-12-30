@@ -11,8 +11,8 @@ public actor VocabularyStep {
   private let limit: Duration
   /// How long a dictation waits for the spelling dictionaries.
   private static let patience = Duration.milliseconds(60)
-  /// How long the Vocabulary page and a fix wait for them. No paste depends on it.
-  private static let pagePatience = Duration.seconds(2)
+  /// How long a fix waits for them. No paste depends on it.
+  private static let fixPatience = Duration.seconds(2)
 
   private let dictionary: any WordDictionary
   private var index = VocabularyIndex(Vocabulary())
@@ -44,96 +44,44 @@ public actor VocabularyStep {
     return text
   }
 
-  /// The forms of `entry` that are ordinary words, so only `always` replaces them, and those that have it.
-  func ordinaryForms(of entry: Vocabulary.Entry) async -> [String] {
-    var plain = entry
-    plain.always = []
-    let index = VocabularyIndex(Vocabulary(entries: [plain]))
-    var ordinary: [String] = []
-    for form in entry.forms where !ordinary.contains(where: { VocabularyIndex.isSame($0, as: form) }) {
-      let always = VocabularyIndex(Vocabulary(entries: [plain.changingAlways(form)]))
-      if entry.isAlways(form) {
-        ordinary.append(form)
-      } else if await written(in: form, with: index) != written(in: form, with: always) {
-        ordinary.append(form)
-      }
-    }
-    return ordinary
-  }
-
-  /// The spellings of each entry that the whole vocabulary turns into its term. It leaves an ordinary
-  /// word alone, and of two terms with one spelling only one gets it.
-  @concurrent nonisolated func fixes(of vocabulary: Vocabulary) async -> [[String]] {
-    let index = VocabularyIndex(vocabulary)
-    var fixes: [[String]] = []
-    for entry in vocabulary.entries where !Task.isCancelled {
-      var fixed: [String] = []
-      for spelling in entry.soundsLike {
-        if Self.isTerm(entry.term, await written(in: spelling, with: index), for: spelling) {
-          fixed.append(spelling)
-        }
-      }
-      fixes.append(fixed)
-    }
-    return fixes
-  }
-
+  /// What `heard` is to a dictation of its transcript.
   struct Effect {
-    /// Set when `heard` is ordinary in its sentence: the form that must always change for `heard` to
-    /// change there. With `hasEnding` it is `heard` without its ending, such as `kodeks` for "kodeksie".
-    let ordinaryForm: String?
-    /// The term alone writes `heard` with its ending, and as a spelling `heard` would lose it.
-    let hasEnding: Bool
+    /// The term alone already writes `heard`: "Github" as GitHub, or "wersela" as Vercela. As a taught
+    /// spelling "wersela" would lose its ending.
+    let isWritten: Bool
+    /// Each of the words is an ordinary one, and teaching them changes them, here and in sentences that
+    /// mean the word.
+    let changesOrdinary: Bool
   }
 
-  /// What a dictation of `transcript` would do with `range` if the entry at `position` had the words there
-  /// as a spelling too.
+  /// Judges the words at `range` of `transcript` for the entry at `position`.
   @concurrent nonisolated func effect(
     of range: Range<String.Index>, in transcript: String, on vocabulary: Vocabulary, at position: Int
   ) async -> Effect {
     let heard = String(transcript[range])
-    func written(with vocabulary: Vocabulary) async -> String {
-      await self.written(range, in: transcript, with: VocabularyIndex(vocabulary))
+    var entries = vocabulary.entries
+    entries[position] = entries[position].removing(heard)
+    let entry = entries[position]
+    let written = await written(range, in: transcript, with: Vocabulary(entries: entries))
+    if written != heard,
+      VocabularyIndex.isSame(heard, as: entry.term) || !VocabularyIndex.isSame(written, as: entry.term),
+      await written == self.written(range, in: transcript, with: Vocabulary(entries: [entry]))
+    {
+      return Effect(isWritten: true, changesOrdinary: false)
     }
-    /// Whether `vocabulary` turns the words into the term of `entry` with an ending, such as "Vercela".
-    func isInflected(_ entry: Vocabulary.Entry, in vocabulary: Vocabulary) async -> Bool {
-      let result = await written(with: vocabulary)
-      guard result != heard, !VocabularyIndex.isSame(result, as: entry.term) else { return false }
-      return await result == written(with: Vocabulary(entries: [entry]))
-    }
-    func using(_ entry: Vocabulary.Entry) -> Vocabulary {
-      var entries = vocabulary.entries
-      entries[position] = entry
-      return Vocabulary(entries: entries)
-    }
-    let known = vocabulary.entries[position]
-    let plain = known.removing(heard)
-    if await isInflected(plain, in: using(plain)) { return Effect(ordinaryForm: nil, hasEnding: true) }
-    let taught = known.adding(heard)
-    let usual = await written(with: using(taught))
-    var ordinaryForm: String?
-    // An index ignores the spelling "cursora", because it is the term with an ending.
-    for form in [heard, known.word] where ordinaryForm == nil {
-      if await written(with: using(taught.changingAlways(form))) != usual { ordinaryForm = form }
-    }
-    guard ordinaryForm != nil else { return Effect(ordinaryForm: nil, hasEnding: false) }
-    for form in plain.forms {
-      let entry = plain.changingAlways(form)
-      if await isInflected(entry, in: using(entry)) { return Effect(ordinaryForm: form, hasEnding: true) }
-    }
-    return Effect(ordinaryForm: ordinaryForm, hasEnding: false)
+    entries[position].soundsLike.append(heard)
+    let changes = await written != self.written(range, in: transcript, with: Vocabulary(entries: entries))
+    guard changes else { return Effect(isWritten: false, changesOrdinary: false) }
+    let isOrdinary = await dictionary.knowsEveryWord(of: heard, in: transcript, patience: Self.fixPatience)
+    return Effect(isWritten: false, changesOrdinary: isOrdinary)
   }
 
-  /// A sentence start may capitalize a term such as `webhook`.
-  private static func isTerm(_ term: String, _ written: String, for heard: String) -> Bool {
-    written == term || written != heard && written.lowercased() == term.lowercased()
-  }
-
-  /// For the app's windows, which can wait longer than a paste.
+  /// What a correction with `vocabulary` has for `range` of `text`.
   private nonisolated func written(
-    _ range: Range<String.Index>? = nil, in text: String, with index: VocabularyIndex
+    _ range: Range<String.Index>, in text: String, with vocabulary: Vocabulary
   ) async -> String {
-    await Self.correct(range, in: text, with: index, asking: dictionary, patience: Self.pagePatience)
+    await Self.correct(
+      range, in: text, with: VocabularyIndex(vocabulary), asking: dictionary, patience: Self.fixPatience)
   }
 
   /// Off this actor, which must stay free to end the wait. Returns the part for `range`, or all of `text`.

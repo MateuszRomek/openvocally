@@ -15,8 +15,6 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
 
     public var term: String { entry.term }
     public var soundsLike: [String] { entry.soundsLike }
-    /// Whether `form`, a spelling or the term itself, replaces an ordinary word too.
-    public func isAlways(_ form: String) -> Bool { entry.isAlways(form) }
 
     fileprivate init(_ entry: Vocabulary.Entry) {
       id = UUID()
@@ -33,11 +31,13 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
     case unreadable(VocabularyFile.ReadError)
   }
 
-  /// What became of a spelling for a word.
-  public enum Naming: Equatable {
-    case done(Word.ID)
-    /// Another word has it, in some case.
-    case taken(Word.ID)
+  /// Why a wrong spelling can't be used.
+  public enum Refusal: Sendable, Equatable {
+    case tooShort(String)
+    case tooLong(String)
+    case hasSymbols(String)
+    /// It is this word of the list itself.
+    case isWord(String)
   }
 
   public private(set) var state = State.loading
@@ -102,48 +102,60 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
 
   // MARK: Words
 
-  /// Nil when `text` has nothing to find a term by.
-  @discardableResult public func add(_ text: String) -> Naming? {
+  /// Adds the word `text`, which may exist already, with more wrong spellings. A spelling with no effect
+  /// is left out. Nil when `text` has nothing to find a term by.
+  @discardableResult public func teach(_ spellings: [String] = [], as text: String) -> Word.ID? {
     guard state == .ready, let term = Self.term(text) else { return nil }
-    if let word = word(named: term) { return .taken(word.id) }
-    return .done(insert(Word(Vocabulary.Entry(term: term))))
+    let id = word(named: term)?.id ?? insert(Word(Vocabulary.Entry(term: term)))
+    if let index = index(of: id), !spellings.isEmpty { spell(id, words[index].soundsLike + spellings) }
+    return id
   }
 
-  @discardableResult public func rename(_ id: Word.ID, to text: String) -> Naming? {
+  /// Gives the word another term. When another word has that term, in some case, it gets the spellings and
+  /// this word goes. Returns the word that has the term now.
+  @discardableResult func rename(_ id: Word.ID, to text: String) -> Word.ID? {
     guard let index = index(of: id), let term = Self.term(text) else { return nil }
-    if let word = word(named: term), word.id != id { return .taken(word.id) }
-    guard words[index].entry.term != term else { return .done(id) }
-    words[index].entry = words[index].entry.renamed(to: term)
+    if let word = word(named: term), word.id != id {
+      let spellings = words.remove(at: index).soundsLike
+      spell(word.id, word.soundsLike + spellings)
+      return word.id
+    }
+    guard words[index].term != term else { return id }
+    words[index].entry.term = term
+    words[index].entry.soundsLike.removeAll { $0 == term }
+    forget(term, exceptIn: term)
     sort()
-    apply()
-    return .done(id)
+    return id
   }
 
-  /// False when the spelling is too short to have an effect.
-  @discardableResult public func addSpelling(_ text: String, to id: Word.ID) -> Bool {
-    guard let index = index(of: id), let spelling = Self.spelling(text) else { return false }
-    words[index].entry = words[index].entry.adding(spelling)
-    apply()
-    return true
-  }
-
-  public func removeSpelling(_ spelling: String, from id: Word.ID) {
+  /// Gives the word these wrong spellings and no others. Each leaves another word that has it. One with no
+  /// effect is left out.
+  func spell(_ id: Word.ID, _ spellings: [String]) {
     guard let index = index(of: id) else { return }
-    words[index].entry = words[index].entry.removing(where: { $0 == spelling })
+    let term = words[index].term
+    var entry = Vocabulary.Entry(term: term)
+    for spelling in spellings.map(Self.oneLine) where refusal(of: spelling, for: term) == nil {
+      entry = entry.adding(spelling)
+      forget(spelling, exceptIn: term)
+    }
+    words[index].entry = entry
     apply()
   }
 
-  /// `form` is one of `ordinaryForms(of:)`.
-  public func setAlways(_ always: Bool, _ form: String, for id: Word.ID) {
-    guard let index = index(of: id), words[index].isAlways(form) != always else { return }
-    words[index].entry = words[index].entry.changingAlways(form, to: always)
-    apply()
+  /// Nil when `spelling` can be a wrong spelling of `term`.
+  func refusal(of spelling: String, for term: String) -> Refusal? {
+    let spelling = Self.oneLine(spelling)
+    return switch VocabularyIndex.problem(with: spelling) {
+    case .tooShort: .tooShort(spelling)
+    case .tooLong: .tooLong(spelling)
+    case .hasSymbols: .hasSymbols(spelling)
+    case nil: owner(of: spelling, exceptFor: term).map(Refusal.isWord)
+    }
   }
 
-  /// What the user says for `word` that is also an ordinary word. A dictation keeps it unless it always
-  /// changes.
-  public func ordinaryForms(of word: Word) async -> [String] {
-    await step.ordinaryForms(of: word.entry)
+  /// The word that `heard` is itself, other than `term`.
+  private func owner(of heard: String, exceptFor term: String) -> String? {
+    words.first { !$0.isNamed(term) && VocabularyIndex.isSame($0.term, as: heard) }?.term
   }
 
   /// Returns the word, for `restore`.
@@ -156,13 +168,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   /// Brings a deleted word back. A word added since under the same term gets its spellings instead.
   public func restore(_ word: Word) {
     guard state == .ready else { return }
-    guard let index = words.firstIndex(where: { $0.isNamed(word.term) }) else {
-      insert(word)
-      return
-    }
-    let entry = word.soundsLike.reduce(words[index].entry) { $0.adding($1) }
-    words[index].entry = word.entry.always.reduce(entry) { $0.changingAlways($1) }
-    apply()
+    if !words.contains(where: { $0.isNamed(word.term) }) { insert(word) }
+    teach(word.soundsLike, as: word.term)
   }
 
   /// Keeps the unreadable file under another name and starts an empty vocabulary.
@@ -184,23 +191,9 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   /// Tries again after a save failed.
   public func save() { apply() }
 
-  /// Adds the word `right`, which may exist already, with `heard` as a wrong spelling. A `heard` that is
-  /// nil or too short to have an effect adds the word alone. The form `always` replaces an ordinary word
-  /// from now on. Nil when `right` has nothing to find a term by.
-  @discardableResult func teach(_ heard: String?, as right: String, always: String? = nil) -> Word.ID? {
-    guard let naming = add(right) else { return nil }
-    let id =
-      switch naming {
-      case .done(let id), .taken(let id): id
-      }
-    if let heard { addSpelling(heard, to: id) }
-    if let always { setAlways(true, always, for: id) }
-    return id
-  }
-
   /// Takes the wrong spelling `heard` from every word that has it, except the word `term`.
-  func forget(_ heard: String, exceptIn term: String? = nil) {
-    for index in words.indices where words[index].term != term {
+  func forget(_ heard: String, exceptIn term: String) {
+    for index in words.indices where !words[index].isNamed(term) {
       words[index].entry = words[index].entry.removing(heard)
     }
     apply()
@@ -223,18 +216,11 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
     var entries = words.map { $0.isNamed(right) ? $0.entry : $0.entry.removing(heard) }
     let position = words.firstIndex { $0.isNamed(right) } ?? entries.endIndex
     if position == entries.endIndex { entries.append(Vocabulary.Entry(term: right)) }
-    let owner = entries.indices.first {
-      $0 != position && VocabularyIndex.isSame(entries[$0].term, as: heard)
-    }
+    let term = entries[position].term
+    let owner = owner(of: heard, exceptFor: term)
     let effect = await step.effect(
       of: range, in: transcript, on: Vocabulary(entries: entries), at: position)
-    return Lesson(term: entries[position].term, owner: owner.map { entries[$0].term }, effect: effect)
-  }
-
-  func fixes() async -> [Word.ID: [String]] {
-    let words = words
-    let fixes = await step.fixes(of: Vocabulary(entries: words.map(\.entry)))
-    return Dictionary(uniqueKeysWithValues: zip(words.map(\.id), fixes))
+    return Lesson(term: term, owner: owner, effect: effect)
   }
 
   func word(named term: String) -> Word? {
@@ -291,8 +277,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
 
   @discardableResult private func insert(_ word: Word) -> Word.ID {
     words.append(word)
+    forget(word.term, exceptIn: word.term)
     sort()
-    apply()
     return word.id
   }
 
@@ -307,64 +293,25 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
     return VocabularyIndex.canUse(term: term) ? term : nil
   }
 
-  private static func spelling(_ text: String) -> String? {
-    let spelling = oneLine(text)
-    return VocabularyIndex.canUse(spokenForm: spelling) ? spelling : nil
-  }
-
   private static func oneLine(_ text: String) -> String {
     text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
   }
 }
 
 extension Vocabulary.Entry {
-  /// Adds a spelling that is neither the term nor known yet.
-  func adding(_ spelling: String) -> Vocabulary.Entry {
-    guard !isWritten(spelling) else { return self }
+  /// Adds a spelling that is neither the term nor known yet. "cursor" for Cursor is one.
+  fileprivate func adding(_ spelling: String) -> Vocabulary.Entry {
+    guard spelling != term, !soundsLike.contains(where: { $0.lowercased() == spelling.lowercased() }) else {
+      return self
+    }
     var entry = self
     entry.soundsLike.append(spelling)
     return entry
   }
 
   func removing(_ spelling: String) -> Vocabulary.Entry {
-    removing(where: { VocabularyIndex.isSame($0, as: spelling) })
-  }
-
-  /// A form that no spelling is left for does not always change any more.
-  fileprivate func removing(where isRemoved: (String) -> Bool) -> Vocabulary.Entry {
     var entry = self
-    entry.soundsLike.removeAll(where: isRemoved)
-    let removed = soundsLike.filter(isRemoved)
-    entry.always.removeAll { form in
-      removed.contains { VocabularyIndex.isSame($0, as: form) }
-        && !entry.soundsLike.contains { VocabularyIndex.isSame($0, as: form) }
-    }
+    entry.soundsLike.removeAll { VocabularyIndex.isSame($0, as: spelling) }
     return entry
-  }
-
-  /// The old term as a word is no form of the new one.
-  fileprivate func renamed(to term: String) -> Vocabulary.Entry {
-    var entry = self
-    entry.term = term
-    let forms = entry.forms
-    entry.always.removeAll { form in !forms.contains { VocabularyIndex.isSame($0, as: form) } }
-    return entry
-  }
-
-  /// What the user says for the term: the spellings and the term itself.
-  var forms: [String] { soundsLike + [word] }
-
-  /// The term as it is heard: without its capitals, and `.env` without its dot.
-  var word: String { term.lowercased().trimmingCharacters(in: .alphanumerics.inverted) }
-
-  func changingAlways(_ form: String, to always: Bool = true) -> Vocabulary.Entry {
-    var entry = self
-    entry.always.removeAll { VocabularyIndex.isSame($0, as: form) }
-    if always { entry.always.append(forms.first { VocabularyIndex.isSame($0, as: form) } ?? form) }
-    return entry
-  }
-
-  private func isWritten(_ spelling: String) -> Bool {
-    ([term] + soundsLike).contains { $0.lowercased() == spelling.lowercased() }
   }
 }
