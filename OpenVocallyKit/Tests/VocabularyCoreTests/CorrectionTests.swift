@@ -230,6 +230,19 @@ private func corrected(
     #expect(corrected("Klaster kubernetis padł.", misheard: ["kubernetis"]) == "Klaster Kubernetes padł.")
   }
 
+  /// Letters without a sound in `SoundKey`, beside and inside what was misheard.
+  @Test(arguments: ["στο", "في", "में", "今日は", "部署", "오늘", "это"])
+  func aCloseMatchNeverTakesAWordInAnotherScript(word: String) {
+    let texts = [
+      ("\(word) wersal \(word)", "\(word) Vercel \(word)"), ("\(word)-wersal", "\(word)-Vercel"),
+      ("kuber \(word) netis", "kuber \(word) netis"), ("\(word)wersal\(word)", "\(word)wersal\(word)"),
+    ]
+    for (heard, written) in texts {
+      #expect(
+        VocabularyIndex(vocabulary).correction(of: heard).text(ordinary: Set<WordQuestion>()) == written)
+    }
+  }
+
   @Test func leavesAWordThatSoundsDifferent() {
     #expect(corrected("Klaster cybernetyki padł.", misheard: ["cybernetyki"]) == "Klaster cybernetyki padł.")
   }
@@ -295,6 +308,52 @@ private func corrected(
   ])
   func alwaysReplacesATaughtSpelling(heard: String, written: String) {
     #expect(corrected(heard, with: Self.taught) == written)
+  }
+
+  @Test(arguments: [
+    ("Run cloud code-review now.", "Run Claude Code-review now."),
+    ("Run cloud code-based tools.", "Run Claude Code-based tools."),
+    // Not with other spaces than it was taught with, and not what nobody taught.
+    ("Run clo ud code-review now.", "Run clo ud code-review now."),
+    ("We do post gres-like things.", "We do Kate-like things."),
+    ("We do postgres-like things.", "We do postgres-like things."),
+  ])
+  func replacesATaughtSpellingOfSeveralWordsBeforeAHyphen(heard: String, written: String) {
+    #expect(corrected(heard, with: Self.taught) == written)
+  }
+
+  @Test func leavesWordsBeforeAHyphenThatNobodyTaughtAlone() {
+    let text = "We do in post-processing and visual studio-like things."
+    let vocabulary = Vocabulary(entries: [.init(term: "InPost"), .init(term: "Visual Studio")])
+    #expect(corrected(text, misheard: ["in", "post"], with: vocabulary) == text)
+  }
+
+  /// "Claude" alone is taught, and "claude code" in another case.
+  @Test(arguments: [
+    ("To Claude Code-owy styl.", "To Claude Code-owy styl."),
+    ("Compare Claude Code/Codex now.", "Compare Claude Code/Codex now."),
+    ("Ask Claude now.", "Ask Claude Code now."), ("Ask Claude-like tools.", "Ask Claude Code-like tools."),
+    ("Run claude code-review now.", "Run Claude Code-review now."),
+  ])
+  func doesNotRepeatATermThatIsAlreadyThere(heard: String, written: String) {
+    let vocabulary = Vocabulary(entries: [
+      .init(term: "Claude Code", soundsLike: ["Claude", "claude code"])
+    ])
+    #expect(corrected(heard, with: vocabulary) == written)
+  }
+
+  /// A spelling is refused exactly when a dictation of it stays as it was heard.
+  @Test(arguments: [
+    ("foo/bar", VocabularyIndex.SpellingProblem.hasSymbols), ("x & yz", .hasSymbols),
+    ("foo_bar", .hasSymbols), ("@kursor", .hasSymbols), ("kursor/", .hasSymbols), ("kot, pies", .hasSymbols),
+    ("ej", .tooShort), ("one two three four five", .tooLong), ("kursor", nil), ("to nie", nil),
+    ("post-gres", nil), ("node.js", nil), (".env", nil), ("kahut!", nil), ("levi's", nil),
+  ])
+  func refusesASpellingThatCannotWork(spelling: String, problem: VocabularyIndex.SpellingProblem?) {
+    #expect(VocabularyIndex.problem(with: spelling) == problem)
+    let vocabulary = Vocabulary(entries: [.init(term: "Zed", soundsLike: [spelling])])
+    #expect(
+      (corrected("Mam \(spelling) tutaj", with: vocabulary) == "Mam \(spelling) tutaj") == (problem != nil))
   }
 
   /// The term's own letters, a close sound, and taught letters with other spaces.

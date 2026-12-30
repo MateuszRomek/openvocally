@@ -86,11 +86,21 @@ public struct VocabularyIndex: Sendable {
     case tooShort
     /// Over four words.
     case tooLong
+    /// Reads as a path, an address or code, such as `foo/bar`, and a correction leaves those alone.
+    case hasSymbols
   }
 
   public static func problem(with spelling: String) -> SpellingProblem? {
     if letters(of: spelling).count < shortestSpokenForm { return .tooShort }
-    return Word.words(in: spelling[...]).count > longestSpan ? .tooLong : nil
+    let words = Word.words(in: spelling[...])
+    if words.count > longestSpan { return .tooLong }
+    return canBeHeard(words) ? nil : .hasSymbols
+  }
+
+  /// Whether a correction can read the words as one term.
+  static func canBeHeard(_ words: [Word]) -> Bool {
+    words.first?.isGluedBefore == false && words.last?.isGluedAfter == false
+      && !words.dropLast().contains { $0.gap == .barrier }
   }
 
   /// Whether two spellings are the same to a correction, whatever their case, spaces and symbols.
@@ -123,7 +133,7 @@ public struct VocabularyIndex: Sendable {
           isContraction: isContraction))
       formsByLetters[stem, default: []].append(form)
       let key = SoundKey(stem)
-      if Closeness.isLongEnough(key), key.count < SoundKey.longest {
+      if key.isComplete, Closeness.isLongEnough(key), key.count < SoundKey.longest {
         for count in 1...min(wordCount + 1, Self.longestSpan) {
           soundings[count][key.count].append(Sounding(form: form, key: key))
         }

@@ -94,6 +94,62 @@ import VocabularyCore
       try await bench.dictate(transcript) == transcript.replacingOccurrences(of: heard, with: right))
   }
 
+  @Test(arguments: [
+    ("kursor", "cursor", "Cursor"), ("kursor", " CURSOR ", "Cursor"),
+    ("kursor", "claude   code", "Claude Code"),
+    ("kursor", "Zed  Two", "Zed Two"), ("To nie", "To  nie", nil),
+  ])
+  func namesTheWordAsItIsSaved(heard: String, right: String, shown: String?) async throws {
+    let bench = try await bench([.init(term: "Claude Code"), .init(term: "Cursor")])
+    defer { bench.remove() }
+    let fix = try #require(fix(heard, in: "To nie jest kursor.", bench))
+    fix.right = right
+    await fix.check()
+    #expect(fix.changesOrdinaryWords == shown)
+    if let shown { #expect(await fix.save() == shown) }
+  }
+
+  /// The next dictation leaves paths, addresses and code alone.
+  @Test(arguments: [
+    ("kursor", "Otwórz kursor/mysz teraz."), ("mysz", "Otwórz kursor/mysz teraz."),
+    ("kursor", "Napisz do @kursor teraz."), ("kursor", "Otwórz kursor.app teraz."),
+    ("kursor", "Zmienna kursor_x jest pusta."), ("moj kursor", "Otwórz moj kursor/mysz teraz."),
+  ])
+  func isNotThereInAPath(selected: String, transcript: String) async throws {
+    let bench = try await bench()
+    defer { bench.remove() }
+    #expect(fix(selected, in: transcript, bench) == nil)
+  }
+
+  @Test(arguments: [
+    ("kursor", "Otwórz (kursor)."), ("kursor", "To kursor-owy styl."),
+    ("moj kursor", "To moj kursor-owy styl."),
+    ("node.js", "Otwórz node.js teraz."),
+  ])
+  func changesTheSameTextNextTime(selected: String, transcript: String) async throws {
+    let bench = try await bench()
+    defer { bench.remove() }
+    let fix = try #require(fix(selected, in: transcript, bench))
+    fix.right = "Zed"
+    await fix.check()
+    #expect(fix.changesOrdinaryWords == "Zed")
+    #expect(await fix.save() == "Zed")
+    #expect(
+      try await bench.dictate(transcript) == transcript.replacingOccurrences(of: selected, with: "Zed"))
+  }
+
+  @Test func doesNotPromiseAChangeThatAnotherWordPrevents() async throws {
+    let bench = try await bench([.init(term: "Visual Studio")])
+    defer { bench.remove() }
+    let transcript = "Open Visual Studio now."
+    let fix = try #require(fix("Studio", in: transcript, bench))
+    fix.right = "Stadium"
+    await fix.check()
+    #expect(fix.changesOrdinaryWords == nil)
+    #expect(await fix.save() == "Stadium")
+    #expect(try await bench.dictate(transcript) == transcript)
+  }
+
   /// English words in a Polish sentence are the term already, and an English sentence keeps them.
   @Test func addsTheWordAloneWhenThatAlreadyWritesTheWords() async throws {
     let bench = try await bench()

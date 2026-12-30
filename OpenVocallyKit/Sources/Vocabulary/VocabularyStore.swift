@@ -35,6 +35,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   public enum Refusal: Sendable, Equatable {
     case tooShort(String)
     case tooLong(String)
+    case hasSymbols(String)
     /// It is this word of the list itself.
     case isWord(String)
   }
@@ -143,9 +144,11 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
 
   /// Nil when `spelling` can be a wrong spelling of `term`.
   func refusal(of spelling: String, for term: String) -> Refusal? {
-    switch VocabularyIndex.problem(with: spelling) {
+    let spelling = Self.oneLine(spelling)
+    return switch VocabularyIndex.problem(with: spelling) {
     case .tooShort: .tooShort(spelling)
     case .tooLong: .tooLong(spelling)
+    case .hasSymbols: .hasSymbols(spelling)
     case nil: owner(of: spelling, exceptFor: term).map(Refusal.isWord)
     }
   }

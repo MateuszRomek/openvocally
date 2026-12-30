@@ -49,8 +49,9 @@ public actor VocabularyStep {
     /// The term alone already writes `heard`: "Github" as GitHub, or "wersela" as Vercela. As a taught
     /// spelling "wersela" would lose its ending.
     let isWritten: Bool
-    /// Each of the words is an ordinary one, so teaching them changes sentences that mean the word.
-    let isOrdinary: Bool
+    /// Each of the words is an ordinary one, and teaching them changes them, here and in sentences that
+    /// mean the word.
+    let changesOrdinary: Bool
   }
 
   /// Judges the words at `range` of `transcript` for the entry at `position`.
@@ -66,10 +67,13 @@ public actor VocabularyStep {
       VocabularyIndex.isSame(heard, as: entry.term) || !VocabularyIndex.isSame(written, as: entry.term),
       await written == self.written(range, in: transcript, with: Vocabulary(entries: [entry]))
     {
-      return Effect(isWritten: true, isOrdinary: false)
+      return Effect(isWritten: true, changesOrdinary: false)
     }
+    entries[position].soundsLike.append(heard)
+    let changes = await written != self.written(range, in: transcript, with: Vocabulary(entries: entries))
+    guard changes else { return Effect(isWritten: false, changesOrdinary: false) }
     let isOrdinary = await dictionary.knowsEveryWord(of: heard, in: transcript, patience: Self.fixPatience)
-    return Effect(isWritten: false, isOrdinary: isOrdinary)
+    return Effect(isWritten: false, changesOrdinary: isOrdinary)
   }
 
   /// What a correction with `vocabulary` has for `range` of `text`.

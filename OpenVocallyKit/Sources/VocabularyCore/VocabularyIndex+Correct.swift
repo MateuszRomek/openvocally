@@ -20,8 +20,6 @@ extension VocabularyIndex {
         }
         let before = letters
         letters += words[last].lower
-        // "in post-processing" is not InPost.
-        if words[last].isGluedAfter || last > first && words[last].gap == .hyphen { continue }
         func addCandidates(lastWord: Word, letters: String, contraction: Span.Contraction) {
           let span = Span(
             text: text, words: words, range: first..<(last + 1), last: lastWord, letters: letters,
@@ -29,7 +27,7 @@ extension VocabularyIndex {
           let sameLetters = candidatesWithSameLetters(span)
           candidates += sameLetters
           // One without objections already wins these words.
-          if !hasDot, sameLetters.last.map({ !$0.objections.isEmpty }) ?? true,
+          if !hasDot, !span.isPartOfMore, sameLetters.last.map({ !$0.objections.isEmpty }) ?? true,
             let close = closestCandidate(span, known: &closest)
           {
             candidates.append(close)
@@ -100,6 +98,15 @@ extension VocabularyIndex {
       }
     }
 
+    /// Before a slash, or several words before a hyphen: "in post-processing" is not InPost.
+    var isPartOfMore: Bool { last.isGluedAfter || isSplit && last.gap == .hyphen }
+
+    /// Whether `form` can be a part of more: it was taught with these gaps, or the text has the term
+    /// already, and another term must not claim a word of it.
+    func isPart(_ form: Form, writtenAs term: String, at place: Range<String.Index>) -> Bool {
+      !last.isGluedAfter && isTaught(form) || text[place] == term
+    }
+
     func isTaught(_ form: Form) -> Bool { form.taughtGaps == breaks }
 
     /// "ape is" is not "ape i" with an `s`, but "Riak-ta" is Reacta.
@@ -164,6 +171,11 @@ extension VocabularyIndex {
         guard span.mayBe(form, of: term), let place = span.place(of: term) else { continue }
         if !span.isSplit, form.taughtGaps == nil, span.text[place].hasPrefix(term.text.dropLast(form.cut)) {
           return found + [candidate(span, form, ending, at: place, isWritten: true)]
+        }
+        if span.isPartOfMore,
+          !span.isPart(form, writtenAs: written(form, ending: ending, in: span), at: place)
+        {
+          continue
         }
         if span.isSplit, !span.breaks.isSubset(of: form.breaks), span.hasDot || span.letters.count < 5 {
           continue
@@ -243,7 +255,8 @@ extension VocabularyIndex {
     var row = [Int](repeating: 0, count: SoundKey.longest + 1)
     for (stem, ending) in span.readings where ending != "s" {
       let key = SoundKey(String(stem))
-      guard key.count < SoundKey.longest, let counts = Closeness.counts(near: key.count) else { continue }
+      guard key.isComplete, key.count < SoundKey.longest, let counts = Closeness.counts(near: key.count)
+      else { continue }
       let withoutLast = ending.isEmpty && endsLikeAnEnding(stem) ? SoundKey(String(stem.dropLast())) : nil
       for count in counts {
         for sounding in soundings[span.range.count][count] {

@@ -255,6 +255,30 @@ struct SystemDictionaryTests {
 
   private func blockThread(seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
 
+  private static let installed: Set<String> = [
+    "ar", "ars", "de", "en", "en_GB", "nb", "nn", "pl", "pt_BR", "pt_PT",
+  ]
+
+  @Test(arguments: [
+    ("pt", ["pt_BR", "pt_PT"]), ("de", ["de"]), ("ar", ["ar"]), ("nb", ["nb"]),
+    ("zh-Hans", []), ("ja", []),
+  ])
+  func findsTheDictionariesOfALanguage(language: String, dictionaries: [String]) {
+    #expect(SystemDictionary.dictionaries(for: [language], among: Self.installed) == dictionaries)
+  }
+
+  @Test(
+    .enabled(if: NSSpellChecker.shared.availableLanguages.contains { $0.hasPrefix("pt") }),
+    arguments: [
+      ("Precisamos colocar isso no wersel ainda hoje.", "Precisamos colocar isso no Vercel ainda hoje."),
+      ("O repositório já está no github desde ontem.", "O repositório já está no GitHub desde ontem."),
+      ("Precisamos falar sobre isso ainda hoje.", "Precisamos falar sobre isso ainda hoje."),
+    ])
+  func correctsPortuguese(heard: String, written: String) async {
+    let vocabulary = Vocabulary(entries: [.init(term: "Vercel"), .init(term: "GitHub")])
+    #expect(await dictate(heard, with: vocabulary) == written)
+  }
+
   @Test func countsEveryWordAsOrdinaryInALanguageWithoutADictionary() async {
     let text = "今日は新しい本を買いました 明日は 友達と 映画を 見ます"
     #expect(

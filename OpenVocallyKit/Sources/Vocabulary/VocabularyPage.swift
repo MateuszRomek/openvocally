@@ -21,20 +21,24 @@ import VocabularyCore
     }
   }
 
-  /// What became of a new word.
+  /// What the page says for a moment.
   public enum Note: Equatable {
     case added(String)
-    /// The word was there already, and nothing about it is new.
+    /// The word was there already.
     case exists(String)
-    /// Nothing was added.
+    /// An edit left out a wrong spelling.
     case refused(VocabularyStore.Refusal)
   }
 
   public let store: VocabularyStore
   public var query = ""
-  public var newSpellings = ""
-  public var newTerm = ""
+  public var newTerm = "" {
+    didSet { if !newTerm.isEmpty { clearNotes() } }
+  }
+  /// What became of the new word.
   public private(set) var note: Note?
+  /// The new word, until the next one.
+  public private(set) var lastAdded: VocabularyStore.Word.ID?
   public private(set) var edit: Edit?
   /// The text of the side that is being edited.
   public var typed = ""
@@ -62,6 +66,7 @@ import VocabularyCore
   public func close() {
     endEdit()
     query = ""
+    lastAdded = nil
     clearNotes()
   }
 
@@ -82,16 +87,12 @@ import VocabularyCore
   /// was added.
   @discardableResult public func add() -> VocabularyStore.Word.ID? {
     clearNotes()
-    let spellings = Self.list(newSpellings)
-    if let refusal = refusal(among: spellings, for: newTerm) {
-      note = .refused(refusal)
-      return nil
-    }
     let known = store.words
-    guard let id = store.teach(spellings, as: newTerm), let word = word(id) else { return nil }
-    note = known.contains(word) ? .exists(word.term) : .added(word.term)
+    guard let id = store.teach(as: newTerm), let word = word(id) else { return nil }
+    let isNew = !known.contains(word)
+    note = isNew ? .added(word.term) : .exists(word.term)
+    lastAdded = isNew ? id : nil
     query = ""
-    newSpellings = ""
     newTerm = ""
     return id
   }
@@ -139,9 +140,10 @@ import VocabularyCore
     refused = nil
   }
 
-  /// Returns the word, for `VocabularyStore.restore`.
+  /// Keeps what is typed in the word first. Returns the word, for `VocabularyStore.restore`: another one
+  /// after a rename to its term.
   @discardableResult public func delete(_ id: VocabularyStore.Word.ID) -> VocabularyStore.Word? {
-    if edit?.word == id { cancelEdit() }
+    let id = edit?.word == id ? endEdit() ?? id : id
     clearNotes()
     return store.delete(id)
   }

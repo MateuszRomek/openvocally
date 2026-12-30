@@ -33,11 +33,12 @@ import VocabularyCore
     return right.isEmpty || right == heard
   }
 
-  /// The word that ordinary words turn into from now on. Nil when the words heard are not ordinary, or
-  /// don't become a wrong spelling.
+  /// The word that ordinary words turn into from now on. Nil when the words heard are not ordinary,
+  /// don't become a wrong spelling, or stay as they are where they stand.
   public var changesOrdinaryWords: String? {
-    guard let lesson, lesson.owner == nil, lesson.effect.isOrdinary, !isUnchanged else { return nil }
-    return right.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let lesson, lesson.owner == nil, lesson.effect.changesOrdinary, lesson.term != heard, !isUnchanged
+    else { return nil }
+    return lesson.term
   }
 
   /// The other word that `heard` is itself.
