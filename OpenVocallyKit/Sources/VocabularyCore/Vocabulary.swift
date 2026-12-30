@@ -5,11 +5,11 @@ public struct Vocabulary: Sendable, Equatable {
     public var term: String
     /// The wrong spellings of the term, such as `githab`. Each always becomes the term, even when it is
     /// an ordinary word, because the user listed it.
-    public var soundsLike: [String]
+    public var wrongSpellings: [String]
 
-    public init(term: String, soundsLike: [String] = []) {
+    public init(term: String, wrongSpellings: [String] = []) {
       self.term = term
-      self.soundsLike = soundsLike
+      self.wrongSpellings = wrongSpellings
     }
   }
 
@@ -23,10 +23,16 @@ public struct Vocabulary: Sendable, Equatable {
 extension Vocabulary: Codable {}
 
 extension Vocabulary.Entry: Codable {
+  private enum CodingKeys: String, CodingKey {
+    case term
+    /// The name in the files that exist.
+    case wrongSpellings = "soundsLike"
+  }
+
   public init(from decoder: any Decoder) throws {
     let values = try decoder.container(keyedBy: CodingKeys.self)
     self.init(
       term: try values.decode(String.self, forKey: .term),
-      soundsLike: try values.decodeIfPresent([String].self, forKey: .soundsLike) ?? [])
+      wrongSpellings: try values.decodeIfPresent([String].self, forKey: .wrongSpellings) ?? [])
   }
 }

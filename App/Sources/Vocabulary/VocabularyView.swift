@@ -26,6 +26,8 @@ enum VocabularyFocus: Hashable {
 struct VocabularyView: View {
   @Bindable var page: VocabularyPage
   @State private var added: VocabularyStore.Word.ID?
+  /// Changes when the same word is added again too.
+  @State private var additions = 0
   @FocusState private var focus: VocabularyFocus?
   @Environment(\.undoManager) private var undoManager
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -64,7 +66,7 @@ struct VocabularyView: View {
           if case .field(let place) = old, page.edit == place { withAnimation(unfold) { _ = page.endEdit() } }
           if let word = focus?.word { proxy.scrollTo(word) }
         }
-        .onChange(of: added) { _, id in withAnimation(unfold) { proxy.scrollTo(id) } }
+        .onChange(of: additions) { withAnimation(unfold) { proxy.scrollTo(added) } }
       }
       .toolbar { search }
     }
@@ -133,10 +135,15 @@ struct VocabularyView: View {
     .padding(.horizontal, .xl)
     .padding(.top, .m)
     .padding(.bottom, .s)
-    .task(id: page.passingNote) {
-      guard page.passingNote != nil, (try? await Task.sleep(for: Self.noteTime)) != nil else { return }
-      page.clearNotes()
-    }
+    .task(id: page.note) { if page.note != nil { await clearNotesLater() } }
+    .task(id: closedRefusal) { if closedRefusal != nil { await clearNotesLater() } }
+  }
+
+  /// The note in a row after its field closed. A note beside an open field stays with it.
+  private var closedRefusal: VocabularyStore.Refusal? { page.edit == nil ? page.refused?.refusal : nil }
+
+  private func clearNotesLater() async {
+    if (try? await Task.sleep(for: Self.noteTime)) != nil { page.clearNotes() }
   }
 
   private var newWord: some View {
@@ -193,7 +200,10 @@ struct VocabularyView: View {
   private func add() {
     focus = .new
     guard page.newTerm.contains(where: { !$0.isWhitespace }) else { return }
-    withAnimation(unfold) { added = page.add() }
+    withAnimation(unfold) {
+      added = page.add()
+      additions += 1
+    }
     if let note = page.note { AccessibilityNotification.Announcement(note.text).post() }
   }
 
@@ -216,7 +226,6 @@ extension VocabularyPage.Note {
     switch self {
     case .added(let term): "Added “\(term)”."
     case .exists(let term): "“\(term)” is already in Vocabulary."
-    case .refused(let refusal): refusal.text
     }
   }
 }

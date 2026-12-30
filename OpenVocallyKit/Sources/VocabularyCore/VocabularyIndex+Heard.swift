@@ -6,7 +6,7 @@ extension VocabularyIndex {
   /// between them that a term cannot span. Leaves out the punctuation around them and an English
   /// `'s` at the end, which a correction keeps. Nil for a part of a path, an address or code, which it
   /// leaves alone.
-  public static func spokenForm(
+  public static func wrongSpelling(
     in text: String, touching selection: Range<String.Index>
   ) -> Range<String.Index>? {
     guard !selection.isEmpty, text[selection].utf8.count <= longestSelection else { return nil }

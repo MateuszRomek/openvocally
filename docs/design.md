@@ -61,7 +61,7 @@ Text never takes a color token. It uses the hierarchical styles `.primary`, `.se
 
 Every value is a dynamic system color, so each one follows light, dark and Increase Contrast with no code. The app tints its windows with `accent`, so standard controls (prominent buttons, selection) are monochrome too. This overrides the user's system accent color on purpose. AppKit draws sidebar selection and sidebar icons from the app accent and ignores `.tint`, so the app also ships a graphite `AccentColor` asset and sidebar rows are `SidebarRow`s that draw their own `selection` pill, so AppKit's accent selection never shows.
 
-Switches are the exception. A mono switch that is on looks almost the same as one that is off in dark mode, so every switch uses `.switchStyle()`, which tints it the system green. The lint rejects `.toggleStyle(.switch)` outside the module. A switch acts at once. A choice that waits for Return, as in the **Fix** popover, is a `.checkbox`.
+Switches are the exception. A mono switch that is on looks almost the same as one that is off in dark mode, so every switch uses `.switchStyle()`, which tints it the system green. The lint rejects `.toggleStyle(.switch)` outside the module.
 
 ## Type
 

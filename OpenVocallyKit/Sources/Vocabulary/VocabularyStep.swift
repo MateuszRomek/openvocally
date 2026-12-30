@@ -45,13 +45,14 @@ public actor VocabularyStep {
   }
 
   /// What `heard` is to a dictation of its transcript.
-  struct Effect {
-    /// The term alone already writes `heard`: "Github" as GitHub, or "wersela" as Vercela. As a taught
+  enum Effect {
+    /// The term alone already writes `heard`: "Github" as GitHub, or "wersela" as Vercela. As a wrong
     /// spelling "wersela" would lose its ending.
-    let isWritten: Bool
-    /// Each of the words is an ordinary one, and teaching them changes them, here and in sentences that
-    /// mean the word.
-    let changesOrdinary: Bool
+    case isWritten
+    /// Each of the words is an ordinary one, and as a wrong spelling they change, here and in sentences
+    /// that mean the word.
+    case changesOrdinaryWords
+    case changesNoOrdinaryWord
   }
 
   /// Judges the words at `range` of `transcript` for the entry at `position`.
@@ -67,13 +68,13 @@ public actor VocabularyStep {
       VocabularyIndex.isSame(heard, as: entry.term) || !VocabularyIndex.isSame(written, as: entry.term),
       await written == self.written(range, in: transcript, with: Vocabulary(entries: [entry]))
     {
-      return Effect(isWritten: true, changesOrdinary: false)
+      return .isWritten
     }
-    entries[position].soundsLike.append(heard)
+    entries[position].wrongSpellings.append(heard)
     let changes = await written != self.written(range, in: transcript, with: Vocabulary(entries: entries))
-    guard changes else { return Effect(isWritten: false, changesOrdinary: false) }
+    guard changes else { return .changesNoOrdinaryWord }
     let isOrdinary = await dictionary.knowsEveryWord(of: heard, in: transcript, patience: Self.fixPatience)
-    return Effect(isWritten: false, changesOrdinary: isOrdinary)
+    return isOrdinary ? .changesOrdinaryWords : .changesNoOrdinaryWord
   }
 
   /// What a correction with `vocabulary` has for `range` of `text`.

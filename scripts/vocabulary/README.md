@@ -54,7 +54,7 @@ swift run -c release --package-path scripts/latency/model-bench correct-texts \
 scripts/vocabulary/report.py --before scripts/vocabulary/baseline/texts.jsonl corrected.jsonl
 ```
 
-`correct-texts` reads the spoken forms from `sounds-like.json` in the corpus folder, or from
+`correct-texts` reads the wrong spellings from `sounds-like.json` in the corpus folder, or from
 `--sounds-like FILE`. To score another corrector, write its texts as JSONL with the same `model` and
 `fixture` and the new `text`.
 

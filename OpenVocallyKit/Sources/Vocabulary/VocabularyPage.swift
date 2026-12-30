@@ -7,7 +7,7 @@ import VocabularyCore
 @MainActor @Observable public final class VocabularyPage {
   public enum Side: Hashable, Sendable {
     /// Separated by commas.
-    case spellings
+    case wrongSpellings
     case term
   }
 
@@ -21,13 +21,11 @@ import VocabularyCore
     }
   }
 
-  /// What the page says for a moment.
+  /// What became of the new word.
   public enum Note: Equatable {
     case added(String)
     /// The word was there already.
     case exists(String)
-    /// An edit left out a wrong spelling.
-    case refused(VocabularyStore.Refusal)
   }
 
   public let store: VocabularyStore
@@ -35,7 +33,6 @@ import VocabularyCore
   public var newTerm = "" {
     didSet { if !newTerm.isEmpty { clearNotes() } }
   }
-  /// What became of the new word.
   public private(set) var note: Note?
   /// The new word, until the next one.
   public private(set) var lastAdded: VocabularyStore.Word.ID?
@@ -48,9 +45,6 @@ import VocabularyCore
   public init(store: VocabularyStore) {
     self.store = store
   }
-
-  /// What the page says for a moment. A note beside an open field stays with it.
-  public var passingNote: Note? { note ?? (edit == nil ? refused.map { .refused($0.refusal) } : nil) }
 
   public func clearNotes() {
     note = nil
@@ -77,7 +71,7 @@ import VocabularyCore
     guard isSearching else { return store.words }
     let query = query.trimmingCharacters(in: .whitespaces)
     return store.words.filter { word in
-      ([word.term] + word.soundsLike).contains { $0.localizedStandardContains(query) }
+      ([word.term] + word.wrongSpellings).contains { $0.localizedStandardContains(query) }
     }
   }
 
@@ -88,7 +82,7 @@ import VocabularyCore
   @discardableResult public func add() -> VocabularyStore.Word.ID? {
     clearNotes()
     let known = store.words
-    guard let id = store.teach(as: newTerm), let word = word(id) else { return nil }
+    guard let id = store.add(newTerm), let word = word(id) else { return nil }
     let isNew = !known.contains(word)
     note = isNew ? .added(word.term) : .exists(word.term)
     lastAdded = isNew ? id : nil
@@ -112,7 +106,7 @@ import VocabularyCore
   /// Otherwise returns the word that the row is now: another one after a rename to its term.
   public func submit() -> VocabularyStore.Word.ID? {
     guard let edit, let word = word(edit.word) else { return nil }
-    if edit.side == .spellings, let refusal = refusal(among: Self.list(typed), for: word.term) {
+    if edit.side == .wrongSpellings, let refusal = refusal(among: Self.list(typed), for: word.term) {
       refused = (edit.word, refusal)
       return nil
     }
@@ -127,10 +121,10 @@ import VocabularyCore
     guard typed != text(of: edit.side, in: word) else { return edit.word }
     switch edit.side {
     case .term: return store.rename(edit.word, to: typed) ?? edit.word
-    case .spellings:
+    case .wrongSpellings:
       let spellings = Self.list(typed)
       refused = refusal(among: spellings, for: word.term).map { (edit.word, $0) }
-      store.spell(edit.word, spellings)
+      store.setWrongSpellings(spellings, of: edit.word)
       return edit.word
     }
   }
@@ -161,7 +155,7 @@ import VocabularyCore
   }
 
   private func text(of side: Side, in word: VocabularyStore.Word) -> String {
-    side == .term ? word.term : word.soundsLike.joined(separator: ", ")
+    side == .term ? word.term : word.wrongSpellings.joined(separator: ", ")
   }
 
   private func refusal(among spellings: [String], for term: String) -> VocabularyStore.Refusal? {
