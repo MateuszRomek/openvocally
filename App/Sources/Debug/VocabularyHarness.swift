@@ -28,18 +28,26 @@
       guard let path = UserDefaults.standard.string(forKey: "vocabularyHarness") else { return }
       let folder = URL(filePath: path, directoryHint: .isDirectory)
       let page = model.vocabulary
+      // macOS remembers the size this walk gives the window, and the user's Dev app must not open in it.
+      let layout = UserDefaults.standard.dictionaryRepresentation().filter {
+        $0.key.hasPrefix("NS") && $0.key.contains(" main")
+      }
       await page.store.load()
       await model.history.open()
       model.screen = .vocabulary
       if let window = await TranscriptsHarness.mainWindow(model) {
         looksActive(window)
         await walk(model, page, window, folder)
+        window.close()
       } else {
         checks.append("FAIL no window")
       }
       await page.store.finish()
       try? (checks.joined(separator: "\n") + "\n").write(
         to: folder.appending(path: "checks.txt"), atomically: true, encoding: .utf8)
+      for (key, value) in layout {
+        UserDefaults.standard.set(value, forKey: key)
+      }
       logger.notice("Vocabulary harness finished")
       NSApplication.shared.perform(#selector(NSApplication.terminate(_:)), with: nil, afterDelay: 0)
     }
