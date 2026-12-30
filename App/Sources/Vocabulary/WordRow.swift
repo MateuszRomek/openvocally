@@ -36,12 +36,13 @@
           .foregroundStyle(.tertiary)
           .rotationEffect(.degrees(isOpen ? 90 : 0))
       }
+      .padding(.vertical, Space.s.points + Space.xxs.points)
       .contentShape(.rect)
       .background {
         if focus == .word(word.id) {
           Radius.small.shape.fill(.token(.selection))
             .padding(.horizontal, -Space.xs.points)
-            .padding(.vertical, -Space.xs.points)
+            .padding(.vertical, .xxs)
         }
       }
       .onTapGesture {
@@ -136,7 +137,8 @@
           Button("Delete Word", role: .destructive, action: delete).appButton(size: .small)
         }
       }
-      .padding(.vertical, .xs)
+      .padding(.top, .s)
+      .padding(.bottom, .m)
       .motion(.windowReveal, value: problem)
       .onAppear { term = word.term }
       .onDisappear { store.rename(word.id, to: term) }

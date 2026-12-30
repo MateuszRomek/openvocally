@@ -42,14 +42,38 @@
             wordsSection
           }
           .formStyle(.grouped)
+          .safeAreaInset(edge: .bottom, spacing: 0) { if !store.isSaved { unsaved } }
+          .onChange(of: focus) { _, focus in
+            guard case .word(let id) = focus else { return }
+            proxy.scrollTo(id)
+          }
           .onChange(of: page.openWord) { _, id in
             guard let id else { return }
-            // After the details have their place, so all of them come into view.
-            Task { withAnimation(unfold) { proxy.scrollTo(WordDetail.ID(word: id)) } }
+            Task { await reveal(id, proxy) }
           }
         }
         .searchable(text: $page.query, prompt: "Find a word")
       }
+    }
+
+    /// Below the list, so it is in view wherever the change was made.
+    private var unsaved: some View {
+      Banner(
+        tone: .attention, title: "Your last change isn't saved",
+        message: "OpenVocally couldn't write the vocabulary file. The change works until you quit."
+      ) {
+        Button("Try Again", action: store.save).appButton(size: .small)
+      }
+      .padding(.horizontal, .l)
+      .padding(.vertical, .m)
+      .background(.bar)
+    }
+
+    /// The word first, because a lazy row has no place for its details before it is built.
+    private func reveal(_ id: VocabularyStore.Word.ID, _ proxy: ScrollViewProxy) async {
+      withAnimation(unfold) { proxy.scrollTo(id) }
+      try? await Task.sleep(for: .milliseconds(50))
+      withAnimation(unfold) { proxy.scrollTo(WordDetail.ID(word: id)) }
     }
 
     private var unfold: Animation? { Motion.windowUnfold.resolved(reduceMotion: reduceMotion) }
@@ -59,15 +83,6 @@
       Section {
         SettingRow("Use vocabulary", subtitle: "Writes your words your way in every dictation.") {
           Toggle("Use vocabulary", isOn: $store.isOn).labelsHidden().switchStyle()
-        }
-        if !store.isSaved {
-          Banner(
-            tone: .attention, title: "Your last change isn't saved",
-            message: "OpenVocally couldn't write the vocabulary file. The change works until you quit."
-          ) {
-            Button("Try Again", action: store.save).appButton(size: .small)
-          }
-
         }
       }
       Section {
@@ -109,10 +124,18 @@
               : "No words yet. Add names and terms that come out wrong."
           )
           .foregroundStyle(.secondary)
-        }
-        ForEach(page.words) { word in
-          WordRow(page: page, word: word, focus: $focus, delete: { delete(word.id) })
-            .id(word.id)
+        } else {
+          // One row of the form for all words, because a form builds every row at once: 500 took two seconds.
+          LazyVStack(spacing: 0) {
+            ForEach(page.words) { word in
+              VStack(spacing: 0) {
+                if word.id != page.words.first?.id { Divider() }
+                WordRow(page: page, word: word, focus: $focus, delete: { delete(word.id) })
+              }
+              .id(word.id)
+            }
+          }
+          .padding(.vertical, -Space.s.points)
         }
       } header: {
         HStack(spacing: Space.s.points) {

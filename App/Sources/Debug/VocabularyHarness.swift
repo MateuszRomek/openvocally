@@ -165,8 +165,27 @@
         checks.append("\(page.store.words.count) words open in \(Int(time)) ms")
         await settle()
       }
+      page.openWord = page.store.words.last?.id
+      await settle()
+      await shot("last-word", window, folder)
+      page.openWord = nil
+      await loseAndRetry(page, window, folder)
       window.setContentSize(NSSize(width: 768, height: 550))
       await shot("crowd", window, folder)
+    }
+
+    /// A locked file stands in for a disk that refuses the write.
+    private static func loseAndRetry(_ page: VocabularyPage, _ window: NSWindow, _ folder: URL) async {
+      let path = page.store.fileURL.path(percentEncoded: false)
+      try? FileManager.default.setAttributes([.immutable: true], ofItemAtPath: path)
+      page.store.add("Linear")
+      await page.store.finish()
+      check("a change that can't be written says so", !page.store.isSaved)
+      await shot("unsaved", window, folder)
+      try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: path)
+      page.store.save()
+      await page.store.finish()
+      check("a retry saves it", page.store.isSaved)
     }
 
     /// Opens, closes, deletes and restores words with the mouse and the keyboard.

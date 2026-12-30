@@ -42,6 +42,12 @@
 
   /// Leaves the wheel to the page while the whole text fits.
   private final class DictationScrollView: NSScrollView {
+    override func layout() {
+      super.layout()
+      guard let documentView, documentView.frame.width != contentView.bounds.width else { return }
+      documentView.setFrameSize(NSSize(width: contentView.bounds.width, height: documentView.frame.height))
+    }
+
     override func scrollWheel(with event: NSEvent) {
       if let documentView, documentView.frame.height > contentView.bounds.height + 1 {
         super.scrollWheel(with: event)
@@ -76,7 +82,6 @@
       view.drawsBackground = false
       view.textContainerInset = .zero
       view.isVerticallyResizable = true
-      view.autoresizingMask = .width
       view.selectedTextAttributes = [:]
       view.setAccessibilityLabel("Your last dictation")
       view.setAccessibilityHelp("Pick a word with the arrow keys, then press Return to correct it.")
@@ -99,7 +104,10 @@
 
     func height(in width: CGFloat) -> CGFloat {
       guard let textContainer, let layoutManager else { return 0 }
-      if frame.width != width { setFrameSize(NSSize(width: width, height: frame.height)) }
+      // SwiftUI asks about widths that the view never gets.
+      let size = textContainer.size
+      defer { textContainer.size = size }
+      textContainer.size = NSSize(width: width, height: size.height)
       layoutManager.ensureLayout(for: textContainer)
       return ceil(layoutManager.usedRect(for: textContainer).height)
     }
