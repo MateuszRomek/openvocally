@@ -18,16 +18,21 @@ final class FakePasteboard: Pasteboard {
   }
 
   private let state: Mutex<State>
+  private let onReadItems: @Sendable () -> Void
 
-  init(items: [PasteboardItemSnapshot]) {
+  init(items: [PasteboardItemSnapshot], onReadItems: @escaping @Sendable () -> Void = {}) {
     state = Mutex(State(items: items))
+    self.onReadItems = onReadItems
   }
 
   var items: [PasteboardItemSnapshot] { state.withLock { $0.items } }
   var writes: [Write] { state.withLock { $0.writes } }
   var changeCount: Int { state.withLock { $0.changeCount } }
 
-  func readItems() -> [PasteboardItemSnapshot] { items }
+  func readItems() -> [PasteboardItemSnapshot] {
+    onReadItems()
+    return items
+  }
 
   func replace(with items: [PasteboardItemSnapshot], currentHostOnly: Bool) -> Int {
     state.withLock {
