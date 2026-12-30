@@ -28,6 +28,7 @@ public actor VocabularyStep {
 
   public func use(_ vocabulary: Vocabulary) async {
     index = VocabularyIndex(vocabulary)
+    guard !index.isEmpty else { return }
     // The first lookup starts macOS's spelling service and language guess, so it goes before a dictation.
     _ = await dictionary.ordinary(
       among: [WordQuestion("start")], in: "Start before the first dictation", patience: Self.patience)
