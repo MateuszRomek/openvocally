@@ -286,7 +286,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     await shutdown?.value
   }
 
-  /// Shutdown order: pipeline, recording, transcription, shortcuts, vocabulary, retention, database.
+  /// Shutdown order: vocabulary, pipeline, recording, transcription, shortcuts, retention, database.
+  /// The vocabulary is first, because a word that was just typed must not wait for a hung transcription.
   /// Cancelling the pipeline run aborts an in-flight transcription; a history save still queued is dropped.
   /// An inference that ignores cancellation gets 1.5 s and transcription shutdown 0.8 s, so the
   /// later stages still run.
@@ -296,12 +297,12 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     pipelineRun?.cancel()
     grantWatch?.cancel()
     captureFeature.stop()
+    await vocabulary.finish()
     if let pipelineRun { _ = await withDeadline(.seconds(1.5)) { await pipelineRun.value } }
     await input.capture.cancel()
     let transcription = transcription
     _ = await withDeadline(.seconds(0.8)) { await transcription.shutDown() }
     shortcuts.stop()
-    await vocabulary.finish()
     await history.close()
   }
 
