@@ -305,7 +305,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     _ = await withDeadline(.seconds(0.8)) { await transcription.shutDown() }
     shortcuts.stop()
     #if FEATURE_VOCABULARY
-      await vocabulary.store.finish()
+      await vocabulary.finish()
     #endif
     await history.close()
   }

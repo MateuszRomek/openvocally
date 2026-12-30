@@ -16,6 +16,19 @@ import VocabularyCore
     #expect(await step.processor.process(transcript).text == "Wrzuć to na Vercel.")
   }
 
+  @Test(arguments: [
+    (Vocabulary.Entry(term: "Cursor", soundsLike: ["kursor", "kerser"]), ["kursor", "cursor"]),
+    (.init(term: "Linear"), ["linear"]), (.init(term: "Linear", always: true), ["linear"]),
+    (.init(term: ".env"), ["env"]), (.init(term: "useState", soundsLike: ["use state"]), ["use state"]),
+    (.init(term: "Supabase", soundsLike: ["super base"]), []), (.init(term: "webhook"), []),
+    (.init(term: "Claude", soundsLike: ["klod"]), []),
+  ])
+  func findsTheFormsThatOnlyAlwaysReplaces(entry: Vocabulary.Entry, ordinary: [String]) async {
+    let step = VocabularyStep(
+      dictionary: FakeDictionary(misheard: ["kerser", "usestate", "supabase", "claude", "klod"]))
+    #expect(await step.ordinaryForms(of: entry) == ordinary)
+  }
+
   @Test func leavesTheTranscriptAloneWithoutAVocabulary() async throws {
     let step = VocabularyStep(dictionary: FakeDictionary(misheard: ["wersel"]))
     let transcript = try #require(Transcript("Wrzuć to na wersel."))

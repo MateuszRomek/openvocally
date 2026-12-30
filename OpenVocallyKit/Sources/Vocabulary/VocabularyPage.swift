@@ -13,7 +13,13 @@ import VocabularyCore
   public let store: VocabularyStore
   public var query = ""
   public var newWord = ""
-  public var openWord: VocabularyStore.Word.ID?
+  /// Closing a word keeps the term typed in it.
+  public var openWord: VocabularyStore.Word.ID? {
+    willSet { keepTypedTerm() }
+    didSet { showTerm() }
+  }
+  /// The term of the open word as it is being typed.
+  public var typedTerm = ""
   public private(set) var note: Note?
 
   public init(store: VocabularyStore) {
@@ -21,6 +27,12 @@ import VocabularyCore
   }
 
   public func clearNote() { note = nil }
+
+  /// Keeps what is typed and waits until it is on disk.
+  public func finish() async {
+    keepTypedTerm()
+    await store.finish()
+  }
 
   public func close() {
     query = ""
@@ -39,19 +51,44 @@ import VocabularyCore
     }
   }
 
-  /// A word that exists opens instead.
-  public func add() {
-    let typed = newWord
-    switch store.add(typed) {
+  /// Returns the new word. One that exists opens instead. Either way the search ends, so the list shows the word.
+  @discardableResult public func add() -> VocabularyStore.Word.ID? {
+    let naming = store.add(newWord)
+    if naming != nil { query = "" }
+    switch naming {
     case .done(let id):
       note = store.words.first { $0.id == id }.map { .added($0.term) }
       newWord = ""
+      return id
     case .taken(let id):
       note = store.words.first { $0.id == id }.map { .exists($0.term) }
       openWord = id
       newWord = ""
     case nil: note = nil
     }
+    return nil
+  }
+
+  /// Gives the open word its typed term. A word that has that term opens instead.
+  public func rename() {
+    guard let openWord else { return }
+    if case .taken(let id) = store.rename(openWord, to: typedTerm) {
+      note = store.words.first { $0.id == id }.map { .exists($0.term) }
+      showTerm()
+      query = ""
+      self.openWord = id
+    } else {
+      showTerm()
+    }
+  }
+
+  /// Puts back the open word's term.
+  public func showTerm() {
+    typedTerm = store.words.first { $0.id == openWord }?.term ?? ""
+  }
+
+  private func keepTypedTerm() {
+    if let openWord { store.rename(openWord, to: typedTerm) }
   }
 
   @discardableResult public func delete(_ id: VocabularyStore.Word.ID) -> VocabularyStore.Word? {

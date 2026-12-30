@@ -4,76 +4,130 @@
   import Vocabulary
 
   struct WordRow: View {
-    let page: VocabularyPage
+    @Bindable var page: VocabularyPage
     let word: VocabularyStore.Word
     @FocusState.Binding var focus: VocabularyFocus?
     let delete: () -> Void
+    @State private var isHovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isOpen: Bool { page.openWord == word.id }
+    private var isFocused: Bool { focus == .word(word.id) }
 
     var body: some View {
-      header
-      if isOpen {
-        WordDetail(store: page.store, word: word, focus: $focus, delete: delete)
-          .id(WordDetail.ID(word: word.id))
+      VStack(alignment: .leading, spacing: 0) {
+        line
+        if isOpen {
+          Divider()
+          WordDetail(store: page.store, word: word)
+            .id(WordDetail.ID(word: word.id))
+        }
       }
+      .padding(isOpen ? .horizontal : [], .s)
+      .background {
+        if isOpen {
+          Radius.small.shape
+            .fill(.token(.contentBackground))
+            .strokeBorder(isFocused ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.token(.separator)))
+        }
+      }
+      .padding(isOpen ? .horizontal : [], -Space.xs.points)
+      .padding(isOpen ? .vertical : [], .xs)
+      .onExitCommand(perform: close)
     }
 
-    private var header: some View {
-      HStack(spacing: Space.s.points) {
-        Text(word.term).fontWeight(isOpen ? .semibold : .regular)
-        Spacer(minLength: Space.l.points)
-        if !isOpen {
-          Text(word.soundsLike.joined(separator: ", "))
+    private var line: some View {
+      HStack(spacing: Space.l.points) {
+        if isOpen {
+          termField
+          Spacer(minLength: 0)
+          Button("Delete", action: delete)
+            .appButton(.quiet)
             .foregroundStyle(.secondary)
-            .lineLimit(1)
-          if word.always { Tag("Always") }
+            .accessibilityLabel("Delete “\(word.term)”")
+        } else {
+          Text(word.term).lineLimit(1).layoutPriority(1)
+          Spacer(minLength: 0)
+          if let fixes { Text(fixes).foregroundStyle(.secondary).lineLimit(1) }
         }
-        Image(systemName: "chevron.right")
-          .imageScale(.small)
-          .foregroundStyle(.tertiary)
-          .rotationEffect(.degrees(isOpen ? 90 : 0))
       }
+      .allowsHitTesting(isOpen)
+      .accessibilityHidden(!isOpen)
       .padding(.vertical, Space.s.points + Space.xxs.points)
-      .contentShape(.rect)
-      .background {
-        if focus == .word(word.id) {
-          Radius.small.shape.fill(.token(.selection))
-            .padding(.horizontal, -Space.xs.points)
-            .padding(.vertical, .xxs)
+      .background { target }
+    }
+
+    /// As wide as its text, so a click beside it closes the word.
+    private var termField: some View {
+      Text(page.typedTerm.isEmpty ? "Word" : page.typedTerm)
+        .lineLimit(1)
+        .padding(.trailing, .s)
+        .hidden()
+        .overlay {
+          TextField("Word", text: $page.typedTerm)
+            .labelsHidden()
+            .textFieldStyle(.plain)
+            .focused($focus, equals: .term(word.id))
+            .onSubmit { focus = .word(word.id) }
         }
-      }
-      .onTapGesture {
-        focus = .word(word.id)
-        toggle()
-      }
-      .focusable()
-      .focusEffectDisabled()
-      .focused($focus, equals: .word(word.id))
-      .onKeyPress(keys: [.return, .space]) { _ in
-        toggle()
-        return .handled
-      }
-      .onMoveCommand(perform: move)
-      .onDeleteCommand(perform: delete)
-      .onExitCommand { if isOpen { toggle() } }
-      .contextMenu {
-        Button(isOpen ? "Close" : "Edit", action: toggle)
-        Divider()
-        Button("Delete Word", role: .destructive, action: delete)
-      }
-      .accessibilityElement(children: .combine)
-      .accessibilityAddTraits(.isButton)
-      .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
-      .accessibilityAction(.default, toggle)
-      .accessibilityAction(named: "Delete Word", delete)
+        .fontWeight(.semibold)
+    }
+
+    private var fixes: String? {
+      word.soundsLike.isEmpty
+        ? nil : "fixes " + word.soundsLike.map { "“\($0)”" }.joined(separator: ", ")
+    }
+
+    /// Takes the clicks and keys of the row. It lies behind the text, because a key typed in the
+    /// term's field would also reach a view around that field.
+    private var target: some View {
+      Radius.small.shape
+        .fill(!isOpen && (isFocused || isHovered) ? .token(.selection) : Color.clear)
+        .padding(.horizontal, -Space.xs.points)
+        .padding(.vertical, .xxs)
+        .contentShape(.rect)
+        .onHover { isHovered = $0 }
+        .onTapGesture {
+          focus = .word(word.id)
+          toggle()
+        }
+        .focusable()
+        .focusEffectDisabled()
+        .focused($focus, equals: .word(word.id))
+        .onKeyPress(keys: [.return, .space]) { _ in
+          toggle()
+          return .handled
+        }
+        .onMoveCommand(perform: move)
+        .onDeleteCommand(perform: delete)
+        .contextMenu {
+          Button(isOpen ? "Close" : "Edit", action: toggle)
+          Divider()
+          Button("Delete", role: .destructive, action: delete)
+        }
+        .accessibilityElement()
+        .accessibilityLabel([word.term, fixes].compactMap(\.self).joined(separator: ", "))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
+        .accessibilityAction(.default, toggle)
+        .accessibilityAction(named: "Delete", delete)
     }
 
     private func toggle() {
       withAnimation(Motion.windowUnfold.resolved(reduceMotion: reduceMotion)) {
         page.openWord = isOpen ? nil : word.id
       }
+    }
+
+    /// Escape in the term's field first puts the term back.
+    private func close() {
+      guard isOpen else { return }
+      if focus == .term(word.id) {
+        page.showTerm()
+      } else {
+        toggle()
+      }
+      focus = .word(word.id)
     }
 
     private func move(_ direction: MoveCommandDirection) {
@@ -91,62 +145,58 @@
 
     let store: VocabularyStore
     let word: VocabularyStore.Word
-    @FocusState.Binding var focus: VocabularyFocus?
-    let delete: () -> Void
-    @State private var term = ""
     @State private var spelling = ""
-    @State private var problem: String?
+    @State private var isTooShort = false
+    @State private var ordinary: [String] = []
     @FocusState private var spellingFocused: Bool
 
     var body: some View {
-      VStack(alignment: .leading, spacing: Space.l.points) {
-        LabeledContent("Word") {
-          TextField("Word", text: $term)
-            .labelsHidden()
-            .textFieldStyle(.roundedBorder)
-            .frame(maxWidth: 240)
-            .focused($focus, equals: .term(word.id))
-            .onSubmit(rename)
-        }
-        VStack(alignment: .leading, spacing: Space.s.points) {
-          SectionHeader(title: "Sounds like", detail: "What you get when it comes out wrong.")
-          if !word.soundsLike.isEmpty { spellings }
-          TextField("Add a spelling", text: $spelling, prompt: Text("Add a spelling, then press Return"))
-            .labelsHidden()
-            .textFieldStyle(.roundedBorder)
-            .focused($spellingFocused)
-            .onSubmit(addSpelling)
-        }
-        if let problem {
+      VStack(alignment: .leading, spacing: Space.s.points) {
+        Text("If it still comes out wrong, add what you got").textStyle(.callout).foregroundStyle(.secondary)
+        if !word.soundsLike.isEmpty { spellings }
+        TextField("Wrong spelling", text: $spelling, prompt: Text("Wrong spelling"))
+          .labelsHidden()
+          .textFieldStyle(.roundedBorder)
+          .focused($spellingFocused)
+          .addsOnReturn(action: addSpelling)
+        if isTooShort {
           Label {
-            Text(problem).textStyle(.callout).foregroundStyle(.secondary)
+            Text("A wrong spelling needs at least three letters.")
+              .textStyle(.callout)
+              .foregroundStyle(.secondary)
           } icon: {
             StatusIcon(.attention)
           }
           .transition(.opacity)
         }
-        SettingRow(
-          "Always replace",
-          subtitle: "Also replaces an ordinary word that sounds the same, even when you mean it."
-        ) {
-          Toggle("Always replace", isOn: always).labelsHidden().switchStyle()
-        }
-        HStack {
-          Spacer()
-          Button("Delete Word", role: .destructive, action: delete).appButton(size: .small)
+        if word.always || !ordinary.isEmpty {
+          SettingRow("Always replace", subtitle: alwaysExplained) {
+            Toggle("Always replace", isOn: always).labelsHidden().switchStyle()
+          }
+          .padding(.top, .xs)
+          .transition(.opacity)
         }
       }
-      .padding(.top, .s)
-      .padding(.bottom, .m)
-      .motion(.windowReveal, value: problem)
-      .onAppear { term = word.term }
-      .onDisappear { store.rename(word.id, to: term) }
-      .onChange(of: word.term) { term = word.term }
-      .onChange(of: focus) { old, _ in if old == .term(word.id) { rename() } }
-      .onExitCommand {
-        term = word.term
-        focus = .word(word.id)
+      .padding(.vertical, .m)
+      .motion(.windowReveal, value: isTooShort)
+      .motion(.windowReveal, value: ordinary)
+      .task(id: word) {
+        let ordinary = await store.ordinaryForms(of: word)
+        if !Task.isCancelled { self.ordinary = ordinary }
       }
+      .onChange(of: spelling) { isTooShort = false }
+    }
+
+    private var alwaysExplained: String {
+      let named = ordinary.prefix(2).map { "“\($0)”" }.joined(separator: " and ")
+      guard word.always else {
+        return ordinary.count == 1
+          ? "\(named) is also an ordinary word, so OpenVocally leaves it alone."
+          : "\(named) are also ordinary words, so OpenVocally leaves them alone."
+      }
+      return ordinary.isEmpty
+        ? "Writes “\(word.term)” even when you mean an ordinary word."
+        : "Turns \(named) into “\(word.term)” even when you mean the ordinary word."
     }
 
     private var spellings: some View {
@@ -172,22 +222,11 @@
       Binding(get: { word.always }, set: { store.setAlways($0, for: word.id) })
     }
 
-    private func rename() {
-      switch store.rename(word.id, to: term) {
-      case .done: problem = nil
-      case .taken:
-        problem = "“\(term)” is already in your words."
-        term = word.term
-      case nil: term = word.term
-      }
-    }
-
     private func addSpelling() {
       if store.addSpelling(spelling, to: word.id) {
         spelling = ""
-        problem = nil
-      } else if !spelling.isEmpty {
-        problem = "A spelling needs at least three letters."
+      } else {
+        isTooShort = !spelling.isEmpty
       }
       spellingFocused = true
     }

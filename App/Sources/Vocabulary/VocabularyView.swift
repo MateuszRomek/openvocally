@@ -13,11 +13,14 @@
   /// A field for a new word, and the words.
   struct VocabularyView: View {
     @Bindable var page: VocabularyPage
+    @State private var added: VocabularyStore.Word.ID?
     @FocusState private var focus: VocabularyFocus?
     @Environment(\.undoManager) private var undoManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let noteTime = Duration.seconds(5)
+    /// Where a grouped form starts the text of its rows.
+    private static let rowInset: CGFloat = 10
 
     private var store: VocabularyStore { page.store }
 
@@ -33,16 +36,21 @@
         UnreadableFile(store: store, error: error)
       } else {
         ScrollViewReader { proxy in
-          Form {
-            if !page.isSearching { top }
-            wordsSection
+          VStack(spacing: 0) {
+            // Above the list, so a word can be added wherever the list is.
+            header
+            Form { Section { words } }
+              .formStyle(.grouped)
+              .scrollContentBackground(.hidden)
+              .contentMargins(.top, 0, for: .scrollContent)
           }
-          .formStyle(.grouped)
           .safeAreaInset(edge: .bottom, spacing: 0) { if !store.isSaved { unsaved } }
-          .onChange(of: focus) { _, focus in
+          .onChange(of: focus) { old, focus in
+            if case .term = old { rename() }
             guard case .word(let id) = focus else { return }
             proxy.scrollTo(id)
           }
+          .onChange(of: added) { _, id in withAnimation(unfold) { proxy.scrollTo(id) } }
           .onChange(of: page.openWord) { _, id in
             guard let id else { return }
             Task { await reveal(id, proxy) }
@@ -74,69 +82,91 @@
 
     private var unfold: Animation? { Motion.windowUnfold.resolved(reduceMotion: reduceMotion) }
 
-    @ViewBuilder private var top: some View {
-      Section {
-        HStack(spacing: Space.s.points) {
-          TextField("Add a word", text: $page.newWord, prompt: Text("Add a word, then press Return"))
-            .labelsHidden()
-            .focused($focus, equals: .newWord)
-            .onSubmit(add)
-            .onKeyPress(.downArrow) {
-              guard let first = page.word(after: nil) else { return .ignored }
-              focus = .word(first)
-              return .handled
-            }
-            .disabled(store.state != .ready)
-          // Beside the field, so nothing below moves.
-          if let note = page.note {
-            Text(note.text).textStyle(.callout).foregroundStyle(.secondary).lineLimit(1).transition(.opacity)
+    private var header: some View {
+      VStack(alignment: .leading, spacing: Space.m.points) {
+        Text("Names and terms OpenVocally should spell your way.")
+          .foregroundStyle(.secondary)
+          .padding(.horizontal, Self.rowInset)
+        TextField("Add a word", text: $page.newWord, prompt: Text("Add a word, such as Supabase"))
+          .labelsHidden()
+          .textFieldStyle(.plain)
+          .focused($focus, equals: .newWord)
+          .onKeyPress(.downArrow) {
+            guard let first = page.word(after: nil) else { return .ignored }
+            focus = .word(first)
+            return .handled
           }
-        }
-        .motion(.windowReveal, value: page.note)
+          .disabled(store.state != .ready)
+          .accessibilityLabel("Add a word")
+          // Taller than a system text field, because adding a word is what the page is for.
+          .padding(.horizontal, Self.rowInset)
+          .padding(.vertical, Self.rowInset)
+          .contentShape(.rect)
+          .onTapGesture { focus = .newWord }
+          .background {
+            Radius.small.shape
+              .fill(.token(.contentBackground))
+              .strokeBorder(.token(.separator))
+          }
+          .overlay {
+            if focus == .newWord {
+              Radius.small.shape
+                .stroke(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3)  // allowed: focus ring
+            }
+          }
+          .addsOnReturn(note: exists, action: add)
       }
+      .padding(.horizontal, .xl)
+      .padding(.top, .m)
+      .padding(.bottom, .s)
       .task(id: page.note) {
         guard page.note != nil, (try? await Task.sleep(for: Self.noteTime)) != nil else { return }
         page.clearNote()
       }
     }
 
-    private var wordsSection: some View {
+    /// A new word needs no note, because its row shows.
+    private var exists: String? {
+      if case .exists = page.note { page.note?.text } else { nil }
+    }
+
+    @ViewBuilder private var words: some View {
       let words = page.words
-      return Section {
-        if words.isEmpty {
-          Text(
-            page.isSearching
-              ? "No word matches “\(page.query)”."
-              : "No words yet. Add names and terms that come out wrong."
-          )
-          .foregroundStyle(.secondary)
-        } else {
-          // One row of the form for all words, because a form builds every row at once: 500 took two seconds.
-          LazyVStack(spacing: 0) {
-            ForEach(words) { word in
-              VStack(spacing: 0) {
-                if word.id != words.first?.id { Divider() }
-                WordRow(page: page, word: word, focus: $focus, delete: { delete(word.id) })
+      if !words.isEmpty {
+        let afterOpen = page.openWord.flatMap { page.word(after: $0) }
+        // One row of the form for all words, because a form builds every row at once: 500 took two seconds.
+        LazyVStack(spacing: 0) {
+          ForEach(words) { word in
+            VStack(spacing: 0) {
+              if word.id != words.first?.id {
+                Divider().opacity([page.openWord, afterOpen].contains(word.id) ? 0 : 1)
               }
-              .id(word.id)
+              WordRow(page: page, word: word, focus: $focus, delete: { delete(word.id) })
             }
-          }
-          .padding(.vertical, -Space.s.points)
-        }
-      } header: {
-        HStack(spacing: Space.s.points) {
-          Text("Words")
-          if !store.words.isEmpty {
-            Text(words.count, format: .number).foregroundStyle(.secondary).monospacedDigit()
+            .id(word.id)
           }
         }
-        .accessibilityElement(children: .combine)
+        .padding(.vertical, -Space.s.points)
+      } else if page.isSearching {
+        Text("No word matches “\(page.query)”.").foregroundStyle(.secondary)
       }
     }
 
     private func add() {
-      withAnimation(unfold) { page.add() }
+      withAnimation(unfold) { added = page.add() }
       focus = .newWord
+      announce()
+    }
+
+    private func rename() {
+      let renamed = page.openWord
+      withAnimation(unfold) { page.rename() }
+      guard let open = page.openWord, open != renamed else { return }
+      focus = .word(open)
+      announce()
+    }
+
+    private func announce() {
       if let note = page.note { AccessibilityNotification.Announcement(note.text).post() }
     }
 
@@ -159,6 +189,31 @@
     }
   }
 
+  extension View {
+    /// A text field that adds what is typed when Return is pressed, or its sign is clicked. The note
+    /// says what became of it, inside the field, so nothing below moves.
+    func addsOnReturn(note: String? = nil, action: @escaping () -> Void) -> some View {
+      onSubmit(action)
+        .overlay(alignment: .trailing) {
+          HStack(spacing: Space.s.points) {
+            if let note {
+              Text(note)
+                .textStyle(.callout)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .allowsHitTesting(false)
+                .transition(.opacity)
+            }
+            IconButton("Add", systemImage: "return", action: action)
+              .imageScale(.small)
+              .accessibilityHidden(true)
+          }
+          .padding(.trailing, .s)
+        }
+        .motion(.windowReveal, value: note)
+    }
+  }
+
   /// Shown in place of everything else, because a change would overwrite the file.
   private struct UnreadableFile: View {
     let store: VocabularyStore
@@ -169,6 +224,10 @@
         Label("Your words can't be read", systemImage: "exclamationmark.triangle")
       } description: {
         Text(message)
+        if !store.isSaved {
+          Text(
+            "OpenVocally couldn't rename the old file. Move it out of its folder in Finder, then try again.")
+        }
       } actions: {
         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([store.fileURL]) }
           .appButton()

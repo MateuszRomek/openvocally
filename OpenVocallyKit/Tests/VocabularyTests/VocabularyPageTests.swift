@@ -49,4 +49,53 @@ import VocabularyCore
     #expect(bench.page.word(after: first) == (try bench.id("GitHub")))
     #expect(bench.page.word(after: first, by: -1) == nil)
   }
+
+  @Test func addingAWordEndsTheSearch() async throws {
+    let bench = try await bench([.init(term: "Figma")])
+    defer { bench.remove() }
+    bench.page.query = "fig"
+    bench.page.newWord = "!"
+    bench.page.add()
+    #expect(bench.page.query == "fig")
+    bench.page.newWord = "Vercel"
+    bench.page.add()
+    #expect(bench.page.words.map(\.term) == ["Figma", "Vercel"])
+  }
+
+  @Test func renamesTheOpenWord() async throws {
+    let bench = try await bench([.init(term: "Figma")])
+    defer { bench.remove() }
+    bench.page.openWord = try bench.id("Figma")
+    #expect(bench.page.typedTerm == "Figma")
+    bench.page.typedTerm = " FigJam "
+    bench.page.rename()
+    #expect(bench.page.typedTerm == "FigJam")
+    #expect(bench.store.words.map(\.term) == ["FigJam"])
+    bench.page.typedTerm = " "
+    bench.page.rename()
+    #expect(bench.page.typedTerm == "FigJam")
+  }
+
+  @Test func renamingToAWordThatExistsOpensIt() async throws {
+    let bench = try await bench([.init(term: "Figma"), .init(term: "Vercel")])
+    defer { bench.remove() }
+    bench.page.openWord = try bench.id("Figma")
+    bench.page.typedTerm = "vercel"
+    bench.page.rename()
+    #expect(bench.page.openWord == (try bench.id("Vercel")))
+    #expect(bench.page.typedTerm == "Vercel")
+    #expect(bench.page.note == .exists("Vercel"))
+    #expect(bench.store.words.map(\.term) == ["Figma", "Vercel"])
+  }
+
+  @Test func keepsATypedTermWhenTheWordClosesOrTheAppQuits() async throws {
+    let bench = try await bench([.init(term: "Figma"), .init(term: "Vercel")])
+    defer { bench.remove() }
+    bench.page.openWord = try bench.id("Figma")
+    bench.page.typedTerm = "FigJam"
+    bench.page.openWord = try bench.id("Vercel")
+    bench.page.typedTerm = "Vercel AI"
+    await bench.page.finish()
+    #expect(await bench.relaunched().store.words.map(\.term) == ["FigJam", "Vercel AI"])
+  }
 }

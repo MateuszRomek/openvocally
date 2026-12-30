@@ -127,6 +127,11 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
     apply()
   }
 
+  /// What the user says for `word` that is also an ordinary word. A dictation keeps it unless `always` is on.
+  public func ordinaryForms(of word: Word) async -> [String] {
+    await step.ordinaryForms(of: word.entry)
+  }
+
   /// Returns the word, for `restore`.
   @discardableResult public func delete(_ id: Word.ID) -> Word? {
     guard let index = index(of: id) else { return nil }

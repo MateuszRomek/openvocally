@@ -1,4 +1,5 @@
 import DictationCore
+import Foundation
 import VocabularyCore
 import os
 
@@ -10,6 +11,8 @@ public actor VocabularyStep {
   private let limit: Duration
   /// How long a dictation waits for the spelling dictionaries.
   private static let patience = Duration.milliseconds(60)
+  /// How long the Vocabulary page waits for them. No paste depends on it.
+  private static let pagePatience = Duration.seconds(2)
 
   private let dictionary: any WordDictionary
   private var index = VocabularyIndex(Vocabulary())
@@ -33,16 +36,35 @@ public actor VocabularyStep {
   public func corrected(_ text: String) async -> String {
     guard !index.isEmpty else { return text }
     let corrected = await withDeadline(limit) { [index, dictionary] in
-      await Self.correct(text, with: index, asking: dictionary)
+      await Self.correct(text, with: index, asking: dictionary, patience: Self.patience)
     }
     if let corrected { return corrected }
     logger.notice("The vocabulary took too long for a text of \(text.utf8.count) bytes")
     return text
   }
 
+  /// The spellings and the term of `entry` that are ordinary words, so only `always` replaces them.
+  func ordinaryForms(of entry: Vocabulary.Entry) async -> [String] {
+    var entry = entry
+    entry.always = false
+    let index = VocabularyIndex(Vocabulary(entries: [entry]))
+    entry.always = true
+    let always = VocabularyIndex(Vocabulary(entries: [entry]))
+    // A term is heard without its capitals, and `.env` without its dot.
+    let term = entry.term.lowercased().trimmingCharacters(in: .alphanumerics.inverted)
+    var ordinary: [String] = []
+    for form in entry.soundsLike + [term] where !ordinary.contains(form) {
+      func written(with index: VocabularyIndex) async -> String {
+        await Self.correct(form, with: index, asking: dictionary, patience: Self.pagePatience)
+      }
+      if await written(with: index) != written(with: always) { ordinary.append(form) }
+    }
+    return ordinary
+  }
+
   /// Off this actor, which must stay free to end the wait.
   @concurrent private static func correct(
-    _ text: String, with index: VocabularyIndex, asking dictionary: any WordDictionary
+    _ text: String, with index: VocabularyIndex, asking dictionary: any WordDictionary, patience: Duration
   ) async -> String {
     let correction = index.correction(of: text)
     let ordinary = await dictionary.ordinaryWords(
