@@ -14,28 +14,44 @@ public struct VocabularyFile: Sendable {
     let version: Int
   }
 
-  enum ReadError: Error, Equatable {
+  public enum ReadError: Error, Equatable {
+    case damaged
     /// Written by a later app version.
     case unknownVersion(Int)
   }
 
-  private let url: URL
+  public let url: URL
 
   public init(folder: URL) {
     url = folder.appending(path: "vocabulary.json", directoryHint: .notDirectory)
   }
 
   /// Empty when there is no file.
-  public func load() throws -> Vocabulary {
+  func load() throws(ReadError) -> Vocabulary {
+    let version: Int
     let data: Data
     do {
       data = try Data(contentsOf: url)
+      version = try JSONDecoder().decode(Header.self, from: data).version
     } catch CocoaError.fileReadNoSuchFile {
       return Vocabulary()
+    } catch {
+      throw .damaged
     }
-    let version = try JSONDecoder().decode(Header.self, from: data).version
-    guard version == Self.version else { throw ReadError.unknownVersion(version) }
-    return try JSONDecoder().decode(Contents.self, from: data).vocabulary
+    guard version == Self.version else { throw .unknownVersion(version) }
+    do {
+      return try JSONDecoder().decode(Contents.self, from: data).vocabulary
+    } catch {
+      throw .damaged
+    }
+  }
+
+  /// Renames the file, so a new one can take its place and this one is kept.
+  func setAside(at date: Date = .now) throws {
+    let time = date.formatted(.iso8601.timeSeparator(.omitted).dateTimeSeparator(.standard))
+    let name = "vocabulary-\(time)-\(UUID().uuidString.prefix(4)).json"
+    try FileManager.default.moveItem(
+      at: url, to: url.deletingLastPathComponent().appending(path: name, directoryHint: .notDirectory))
   }
 
   public func save(_ vocabulary: Vocabulary) throws {

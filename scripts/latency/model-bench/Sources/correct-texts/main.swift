@@ -62,7 +62,7 @@ func correct(_ input: URL, into output: URL, with vocabulary: Vocabulary) async 
       let text = row["text"] as? String
     else { throw CocoaError(.fileReadCorruptFile) }
     var corrected = text
-    times.append(await ContinuousClock().measure { corrected = await step.corrected(text) })
+    times.append(await ContinuousClock().measure { corrected = await step.corrected(text).text })
     row["text"] = corrected
     let data = try JSONSerialization.data(
       withJSONObject: row, options: [.sortedKeys, .withoutEscapingSlashes])

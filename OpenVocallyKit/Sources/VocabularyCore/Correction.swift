@@ -1,9 +1,10 @@
 /// The terms a transcript may contain, before the dictionary has said which of the words heard are
-/// ordinary. Look up `questions`, then ask for the `text`.
+/// ordinary. Look up `questions`, then ask for the corrected text.
 public struct Correction: Sendable {
   struct Candidate: Sendable {
     let words: Range<Int>
     let range: Range<String.Index>
+    let term: String
     /// Nil when the text already has the term.
     let replacement: String?
     /// 0 when the letters are the term's own or a spoken form's, else the distance in sound.
@@ -49,7 +50,7 @@ public struct Correction: Sendable {
   }
 
   /// The corrected text, given which of the `questions` are ordinary words.
-  public func text(ordinary: Set<String>) -> String {
+  public func corrected(ordinary: Set<String>) -> CorrectedText {
     var taken: Set<Int> = []
     var chosen: [Candidate] = []
     for candidate in candidates
@@ -59,15 +60,20 @@ public struct Correction: Sendable {
       taken.formUnion(candidate.words)
       chosen.append(candidate)
     }
-    var text = ""
+    var parts: [CorrectedText.Part] = []
     var end = original.startIndex
+    func keep(upTo next: String.Index) {
+      if end < next { parts.append(.kept(String(original[end..<next]))) }
+    }
     for candidate in chosen.sorted(by: { $0.range.lowerBound < $1.range.lowerBound }) {
       // Two terms can claim one symbol: `Kahoot!` and `!important` in "kahoot!important".
       guard let replacement = candidate.replacement, candidate.range.lowerBound >= end else { continue }
-      text += original[end..<candidate.range.lowerBound]
-      text += replacement
+      keep(upTo: candidate.range.lowerBound)
+      let heard = String(original[candidate.range])
+      parts.append(.changed(text: replacement, heard: heard, term: candidate.term))
       end = candidate.range.upperBound
     }
-    return text + original[end...]
+    keep(upTo: original.endIndex)
+    return CorrectedText(parts: parts)
   }
 }

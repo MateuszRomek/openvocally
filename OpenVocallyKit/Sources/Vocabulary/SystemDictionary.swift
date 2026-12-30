@@ -8,9 +8,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
 
 /// The macOS spelling dictionaries. Apple does not say that `NSSpellChecker` is safe off the main
 /// thread, and the app's text fields share its one instance, so each word is looked up on the main
-/// actor. This actor keeps the answers, asks only for new words and waits at most `patience`.
+/// actor. This actor keeps the answers and asks only for new words.
 actor SystemDictionary: WordDictionary {
-  private static let patience = Duration.milliseconds(60)
   /// A dictation mixes Polish and English.
   private static let usual = ["pl", "en", "en_GB"]
   /// In a shorter text the guess of a third language is chance.
@@ -22,10 +21,12 @@ actor SystemDictionary: WordDictionary {
   private var answers: [String: [String: Bool]] = [:]
   private var installed: Set<String>?
 
-  func ordinaryWords(among words: Set<String>, in text: String) async -> Set<String> {
+  func ordinaryWords(
+    among words: Set<String>, in text: String, patience: Duration
+  ) async -> Set<String> {
     guard !words.isEmpty else { return [] }
     let guesses = Self.otherLanguages(of: text)
-    let answer = await withDeadline(Self.patience) { await self.lookUp(words, guesses: guesses) }
+    let answer = await withDeadline(patience) { await self.lookUp(words, guesses: guesses) }
     if let answer { return answer }
     logger.notice("The spelling dictionary did not answer in time")
     return words.filter { isOrdinary($0, in: Self.usual + guesses) ?? true }

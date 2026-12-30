@@ -2,11 +2,11 @@
 public struct Vocabulary: Sendable, Equatable {
   public struct Entry: Sendable, Equatable {
     /// Exactly as it must be written, such as `GitHub`.
-    let term: String
+    public var term: String
     /// How the term sounds, spelled as a model may write it, such as `githab`.
-    let soundsLike: [String]
+    public var soundsLike: [String]
     /// Replaces an ordinary word that sounds like the term too, such as `kursor` for Cursor.
-    let always: Bool
+    public var always: Bool
 
     public init(term: String, soundsLike: [String] = [], always: Bool = false) {
       self.term = term
@@ -15,7 +15,7 @@ public struct Vocabulary: Sendable, Equatable {
     }
   }
 
-  let entries: [Entry]
+  public let entries: [Entry]
 
   public init(entries: [Entry] = []) {
     self.entries = entries

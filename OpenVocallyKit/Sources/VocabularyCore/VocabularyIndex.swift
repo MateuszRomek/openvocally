@@ -64,15 +64,15 @@ public struct VocabularyIndex: Sendable {
 
   public init(_ vocabulary: Vocabulary) {
     for entry in vocabulary.entries {
+      guard Self.canUse(term: entry.term) else { continue }
       let letters = Self.letters(of: entry.term)
-      guard !letters.isEmpty else { continue }
       let term = Term(entry)
       terms.append(term)
       hasContractions = hasContractions || term.isContraction
       add(entry.term, isSpokenForm: false)
       for spoken in entry.soundsLike {
         let spokenLetters = Self.letters(of: spoken)
-        guard spokenLetters.count >= Self.shortestSpokenForm else { continue }
+        guard Self.canUse(spokenForm: spoken) else { continue }
         // "propsy" for props is the term with an ending. As a spoken form it would lose the ending.
         if spokenLetters.hasPrefix(letters),
           Ending.masculine.contains(String(spokenLetters.dropFirst(letters.count)))
@@ -85,6 +85,14 @@ public struct VocabularyIndex: Sendable {
   }
 
   public var isEmpty: Bool { terms.isEmpty }
+
+  /// Whether a term has a letter or a digit to find it by.
+  public static func canUse(term: String) -> Bool { !letters(of: term).isEmpty }
+
+  /// Whether a spoken form is long enough to replace. A shorter one has no effect.
+  public static func canUse(spokenForm: String) -> Bool {
+    letters(of: spokenForm).count >= shortestSpokenForm
+  }
 
   private static func letters(of text: String) -> String {
     text.lowercased().filter { $0.isLetter || $0.isNumber }
