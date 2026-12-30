@@ -31,6 +31,15 @@ struct RetentionTests {
     #expect(try await database.transcriptCount() == 2)
   }
 
+  @Test func countsWhatTheRetentionWouldDelete() async throws {
+    let database = try AppDatabase.inMemory()
+    try await saveAged(database, days: [40, 31, 29, 1])
+    let cutoff = try #require(TranscriptRetention.days30.cutoff(now: now))
+    #expect(try await database.transcriptCount(olderThan: cutoff) == 2)
+    try await database.deleteTranscripts(olderThan: cutoff)
+    #expect(try await database.transcriptCount(olderThan: cutoff) == 0)
+  }
+
   @Test func deleteAllEmptiesHistoryAndKeepsShortcuts() async throws {
     let database = try AppDatabase.inMemory()
     try await saveAged(database, days: [3, 2, 1])
