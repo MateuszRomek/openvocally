@@ -21,13 +21,11 @@ import VocabularyCore
     }
   }
 
-  /// What the page says for a moment.
+  /// What became of the new word.
   public enum Note: Equatable {
     case added(String)
     /// The word was there already.
     case exists(String)
-    /// An edit left out a wrong spelling.
-    case refused(VocabularyStore.Refusal)
   }
 
   public let store: VocabularyStore
@@ -35,7 +33,6 @@ import VocabularyCore
   public var newTerm = "" {
     didSet { if !newTerm.isEmpty { clearNotes() } }
   }
-  /// What became of the new word.
   public private(set) var note: Note?
   /// The new word, until the next one.
   public private(set) var lastAdded: VocabularyStore.Word.ID?
@@ -48,9 +45,6 @@ import VocabularyCore
   public init(store: VocabularyStore) {
     self.store = store
   }
-
-  /// What the page says for a moment. A note beside an open field stays with it.
-  public var passingNote: Note? { note ?? (edit == nil ? refused.map { .refused($0.refusal) } : nil) }
 
   public func clearNotes() {
     note = nil

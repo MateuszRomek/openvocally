@@ -133,10 +133,15 @@ struct VocabularyView: View {
     .padding(.horizontal, .xl)
     .padding(.top, .m)
     .padding(.bottom, .s)
-    .task(id: page.passingNote) {
-      guard page.passingNote != nil, (try? await Task.sleep(for: Self.noteTime)) != nil else { return }
-      page.clearNotes()
-    }
+    .task(id: page.note) { if page.note != nil { await clearNotesLater() } }
+    .task(id: closedRefusal) { if closedRefusal != nil { await clearNotesLater() } }
+  }
+
+  /// The note in a row after its field closed. A note beside an open field stays with it.
+  private var closedRefusal: VocabularyStore.Refusal? { page.edit == nil ? page.refused?.refusal : nil }
+
+  private func clearNotesLater() async {
+    if (try? await Task.sleep(for: Self.noteTime)) != nil { page.clearNotes() }
   }
 
   private var newWord: some View {
@@ -216,7 +221,6 @@ extension VocabularyPage.Note {
     switch self {
     case .added(let term): "Added “\(term)”."
     case .exists(let term): "“\(term)” is already in Vocabulary."
-    case .refused(let refusal): refusal.text
     }
   }
 }

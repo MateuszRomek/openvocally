@@ -147,7 +147,7 @@ import VocabularyCore
     bench.page.typed = "wersel, ej"
     bench.page.close()
     #expect(bench.page.edit == nil)
-    #expect(bench.page.passingNote == nil)
+    #expect(bench.page.refused == nil)
     #expect(bench.store.words.map(\.entry) == [.init(term: "Vercel", soundsLike: ["wersel"])])
   }
 
