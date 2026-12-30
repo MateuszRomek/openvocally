@@ -6,7 +6,7 @@ import VocabularyCore
 
 @MainActor @Suite struct VocabularyPageTests {
   private func bench(_ entries: [Vocabulary.Entry] = []) async throws -> Bench {
-    let bench = try Bench()
+    let bench = Bench()
     try VocabularyFile(folder: bench.folder).save(Vocabulary(entries: entries))
     await bench.store.load()
     return bench

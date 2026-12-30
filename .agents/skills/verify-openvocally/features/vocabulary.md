@@ -5,7 +5,6 @@ The Vocabulary page holds the words that dictation must write the user's way. A 
 ## Sub-features
 
 - `vocabulary-words` add, edit, find, delete and undo with the mouse and the keyboard.
-- `vocabulary-switch` off leaves a dictation as it was heard.
 - `vocabulary-file` words survive a relaunch. A file that can't be read is kept, and a failed save shows with a retry.
 - `vocabulary-dictation` a word added through the store corrects the next dictation.
 

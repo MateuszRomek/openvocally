@@ -123,7 +123,7 @@ All data lives under `~/Library/Application Support/<bundle ID>`. Debug and Rele
 - `local-models/` holds the downloaded models.
 - `Captures/` holds the screenshots and videos taken while dictating, named `<UTC time>-<random>.png|mp4` when taken and never renamed. The database stores each file name with its transcript. Deleting a transcript, by hand or through retention, queues its files in `capture_trash`, and `CaptureStore` deletes them.
 
-Preferences, such as the theme, the sound volume and whether the vocabulary is on, live in `UserDefaults`. Secrets would go in the Keychain. The app stores none today.
+Preferences, such as the theme and the sound volume, live in `UserDefaults`. Secrets would go in the Keychain. The app stores none today.
 
 ## Updates
 

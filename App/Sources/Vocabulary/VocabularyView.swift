@@ -10,7 +10,7 @@
     case term(VocabularyStore.Word.ID)
   }
 
-  /// The switch, a field for a new word, and the words.
+  /// A field for a new word, and the words.
   struct VocabularyView: View {
     @Bindable var page: VocabularyPage
     @FocusState private var focus: VocabularyFocus?
@@ -75,12 +75,6 @@
     private var unfold: Animation? { Motion.windowUnfold.resolved(reduceMotion: reduceMotion) }
 
     @ViewBuilder private var top: some View {
-      @Bindable var store = store
-      Section {
-        SettingRow("Use vocabulary", subtitle: "Writes your words your way in every dictation.") {
-          Toggle("Use vocabulary", isOn: $store.isOn).labelsHidden().switchStyle()
-        }
-      }
       Section {
         HStack(spacing: Space.s.points) {
           TextField("Add a word", text: $page.newWord, prompt: Text("Add a word, then press Return"))

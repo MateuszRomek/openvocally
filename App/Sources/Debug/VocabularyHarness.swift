@@ -85,15 +85,6 @@
       check("search finds a word", page.words.map(\.term) == ["Vercel"])
       await shot("search", window, folder)
       page.query = ""
-
-      store.isOn = false
-      await store.finish()
-      check("off, a dictation stays as it was heard", await dictate(heard, model) == heard)
-      await settle()
-      await shot("off", window, folder)
-      store.isOn = true
-      await store.finish()
-      check("on again, it is corrected", await dictate("na wersel", model) == "na Vercel")
     }
 
     /// Many words: how long the page takes to open, and what it looks like in the narrowest window.

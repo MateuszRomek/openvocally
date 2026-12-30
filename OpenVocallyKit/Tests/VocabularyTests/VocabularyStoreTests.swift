@@ -5,31 +5,30 @@ import VocabularyCore
 @testable import Vocabulary
 
 @MainActor @Suite struct VocabularyStoreTests {
-  @Test func isOnAndEmptyAtFirstAndWritesNoFile() async throws {
-    let bench = try Bench()
+  @Test func isEmptyAtFirstAndWritesNoFile() async throws {
+    let bench = Bench()
     defer { bench.remove() }
     await bench.store.load()
-    #expect(bench.store.isOn)
     #expect(bench.store.words.isEmpty)
     #expect(try await bench.dictate("Wrzuć to na wersel.") == "Wrzuć to na wersel.")
     #expect(!FileManager.default.fileExists(atPath: bench.fileURL.path))
   }
 
   @Test func anAddedWordCorrectsTheNextDictationAndSurvivesARelaunch() async throws {
-    let bench = try Bench()
+    let bench = Bench()
     defer { bench.remove() }
     await bench.store.load()
     bench.store.add("  Vercel ")
     bench.store.addSpelling("wersel", to: try bench.id("Vercel"))
     #expect(try await bench.dictate("Wrzuć to na wersel.") == "Wrzuć to na Vercel.")
 
-    let next = try await bench.relaunched()
+    let next = await bench.relaunched()
     #expect(next.store.words.map(\.entry) == [.init(term: "Vercel", soundsLike: ["wersel"])])
     #expect(try await next.dictate("Wrzuć to na wersel.") == "Wrzuć to na Vercel.")
   }
 
   @Test func eachEditChangesTheNextDictation() async throws {
-    let bench = try Bench()
+    let bench = Bench()
     defer { bench.remove() }
     await bench.store.load()
     bench.store.add("Vercel")
@@ -44,29 +43,13 @@ import VocabularyCore
     bench.store.setAlways(false, for: id)
     #expect(try await bench.dictate("otwórz kursor") == "otwórz kursor")
     let deleted = try #require(bench.store.delete(id))
-    #expect(try await bench.relaunched().store.words.isEmpty)
+    #expect(await bench.relaunched().store.words.isEmpty)
     bench.store.restore(deleted)
-    #expect(try await bench.relaunched().store.words.map(\.term) == ["Cursor"])
-  }
-
-  @Test func turningItOffLeavesDictationsAloneAndKeepsTheWords() async throws {
-    let bench = try Bench()
-    defer { bench.remove() }
-    await bench.store.load()
-    bench.store.add("Vercel")
-    bench.store.addSpelling("wersel", to: try bench.id("Vercel"))
-    bench.store.isOn = false
-    #expect(try await bench.dictate("na wersel") == "na wersel")
-
-    let next = try await bench.relaunched()
-    #expect(!next.store.isOn)
-    #expect(try await next.dictate("na wersel") == "na wersel")
-    next.store.isOn = true
-    #expect(try await next.dictate("na wersel") == "na Vercel")
+    #expect(await bench.relaunched().store.words.map(\.term) == ["Cursor"])
   }
 
   @Test func teachesANewWordFromWhatWasHeard() async throws {
-    let bench = try Bench()
+    let bench = Bench()
     defer { bench.remove() }
     await bench.store.load()
     #expect(bench.store.teach("use state", as: " useState ") == (try bench.id("useState")))
@@ -75,7 +58,7 @@ import VocabularyCore
   }
 
   @Test func teachesTheWordThatHasTheTermOneMoreSpelling() async throws {
-    let bench = try Bench()
+    let bench = Bench()
     defer { bench.remove() }
     await bench.store.load()
     bench.store.teach("versal", as: "Vercel")
@@ -84,7 +67,7 @@ import VocabularyCore
   }
 
   @Test func teachesOnlyTheWordWhenWhatWasHeardIsTooShort() async throws {
-    let bench = try Bench()
+    let bench = Bench()
     defer { bench.remove() }
     await bench.store.load()
     bench.store.teach("ej", as: "AI")
@@ -93,16 +76,16 @@ import VocabularyCore
   }
 
   @Test func manyQuickChangesEndWithTheLastOneOnDisk() async throws {
-    let bench = try Bench()
+    let bench = Bench()
     defer { bench.remove() }
     await bench.store.load()
     for number in 0..<50 { bench.store.add("Term\(number)") }
     bench.store.delete(try bench.id("Term7"))
-    #expect(try await bench.relaunched().store.words.count == 49)
+    #expect(await bench.relaunched().store.words.count == 49)
   }
 
   @Test func aTermOrARenameThatExistsInAnotherCaseIsTaken() async throws {
-    let bench = try Bench()
+    let bench = Bench()
     defer { bench.remove() }
     await bench.store.load()
     bench.store.add("GitHub")
@@ -115,7 +98,7 @@ import VocabularyCore
   }
 
   @Test func refusesWhatHasNoEffect() async throws {
-    let bench = try Bench()
+    let bench = Bench()
     defer { bench.remove() }
     await bench.store.load()
     #expect(bench.store.add(" ") == nil)
@@ -133,27 +116,26 @@ import VocabularyCore
     (#"{"version": 2, "terms": ["Vercel"]}"#, .unknownVersion(2)),
   ])
   func neverOverwritesAFileItCannotRead(contents: String, reason: VocabularyFile.ReadError) async throws {
-    let bench = try Bench()
+    let bench = Bench()
     defer { bench.remove() }
     try bench.write(contents)
     await bench.store.load()
     #expect(bench.store.state == .unreadable(reason))
     #expect(bench.store.add("Vercel") == nil)
-    bench.store.isOn = false
-    bench.store.isOn = true
+    bench.store.save()
     await bench.store.finish()
     #expect(try String(contentsOf: bench.fileURL, encoding: .utf8) == contents)
 
     await bench.store.startOver()
     bench.store.add("Vercel")
-    #expect(try await bench.relaunched().store.words.map(\.term) == ["Vercel"])
+    #expect(await bench.relaunched().store.words.map(\.term) == ["Vercel"])
     let kept = try FileManager.default.contentsOfDirectory(at: bench.folder, includingPropertiesForKeys: nil)
       .filter { $0.lastPathComponent != "vocabulary.json" }
     #expect(try kept.map { try String(contentsOf: $0, encoding: .utf8) } == [contents])
   }
 
   @Test func readsAFileThatWasRepaired() async throws {
-    let bench = try Bench()
+    let bench = Bench()
     defer { bench.remove() }
     try bench.write("not json")
     await bench.store.load()
@@ -164,7 +146,7 @@ import VocabularyCore
   }
 
   @Test func saysWhenAChangeIsNotSavedAndSavesItLater() async throws {
-    let bench = try Bench()
+    let bench = Bench()
     defer { bench.remove() }
     await bench.store.load()
     // A file where the folder must be.
@@ -174,7 +156,7 @@ import VocabularyCore
     #expect(!bench.store.isSaved)
     try FileManager.default.removeItem(at: bench.folder)
     bench.store.save()
-    #expect(try await bench.relaunched().store.words.map(\.term) == ["Vercel"])
+    #expect(await bench.relaunched().store.words.map(\.term) == ["Vercel"])
     #expect(bench.store.isSaved)
   }
 }

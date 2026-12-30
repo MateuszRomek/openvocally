@@ -20,36 +20,31 @@ func temporaryFolder() -> URL {
   FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
 }
 
-/// A store on its own folder and preferences, as the app has at one launch. `relaunched()` is the next.
+/// A store on its own folder, as the app has at one launch. `relaunched()` is the next.
 @MainActor final class Bench {
   let folder: URL
   let store: VocabularyStore
   let page: VocabularyPage
-  private let suite: String
   private let misheard: Set<String>
 
-  init(misheard: Set<String> = ["wersel", "reykast"], folder: URL = temporaryFolder(), suite: String? = nil)
-    throws
-  {
+  init(misheard: Set<String> = ["wersel", "reykast"], folder: URL = temporaryFolder()) {
     self.folder = folder
-    self.suite = suite ?? "vocabulary-tests-\(UUID().uuidString)"
     self.misheard = misheard
     store = VocabularyStore(
-      file: VocabularyFile(folder: folder), defaults: try #require(UserDefaults(suiteName: self.suite)),
+      file: VocabularyFile(folder: folder),
       // A busy CI machine can need more than a dictation waits.
       step: VocabularyStep(dictionary: FakeDictionary(misheard: misheard), limit: .seconds(60)))
     page = VocabularyPage(store: store)
   }
 
-  func relaunched() async throws -> Bench {
+  func relaunched() async -> Bench {
     await store.finish()
-    let next = try Bench(misheard: misheard, folder: folder, suite: suite)
+    let next = Bench(misheard: misheard, folder: folder)
     await next.store.load()
     return next
   }
 
   func remove() {
-    UserDefaults.standard.removePersistentDomain(forName: suite)
     try? FileManager.default.removeItem(at: folder)
   }
 

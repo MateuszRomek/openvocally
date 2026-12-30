@@ -30,8 +30,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
   let captureFeature = CaptureFeature()
   #if FEATURE_VOCABULARY
     let vocabulary = VocabularyPage(
-      store: VocabularyStore(
-        file: VocabularyFile(folder: AppData.directory), defaults: AppData.vocabularyDefaults))
+      store: VocabularyStore(file: VocabularyFile(folder: AppData.directory)))
   #endif
   /// The add-ons this build ships.
   let extensions: AppExtensions

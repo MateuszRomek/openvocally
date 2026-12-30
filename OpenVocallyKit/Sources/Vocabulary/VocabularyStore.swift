@@ -37,40 +37,27 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
     case taken(Word.ID)
   }
 
-  static let enabledKey = "vocabulary.enabled"
-
   public private(set) var state = State.loading
   /// Sorted by term.
   public private(set) var words: [Word] = []
   /// The last change is on disk.
   public private(set) var isSaved = true
 
-  public var isOn: Bool {
-    didSet {
-      guard isOn != oldValue else { return }
-      defaults.set(isOn, forKey: Self.enabledKey)
-      apply()
-    }
-  }
-
   public var fileURL: URL { file.url }
 
   @ObservationIgnored private let file: VocabularyFile
-  @ObservationIgnored private let defaults: UserDefaults
   @ObservationIgnored private let step: VocabularyStep
   @ObservationIgnored private var onDisk = Vocabulary()
   @ObservationIgnored private var needsApplying = false
   @ObservationIgnored private var applying: Task<Void, Never>?
 
-  public convenience init(file: VocabularyFile, defaults: UserDefaults) {
-    self.init(file: file, defaults: defaults, step: VocabularyStep())
+  public convenience init(file: VocabularyFile) {
+    self.init(file: file, step: VocabularyStep())
   }
 
-  init(file: VocabularyFile, defaults: UserDefaults, step: VocabularyStep) {
+  init(file: VocabularyFile, step: VocabularyStep) {
     self.file = file
-    self.defaults = defaults
     self.step = step
-    isOn = defaults.object(forKey: Self.enabledKey) == nil || defaults.bool(forKey: Self.enabledKey)
   }
 
   public nonisolated var processor: TextProcessor { step.processor }
@@ -90,7 +77,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
       logger.error("Reading the vocabulary failed: \(String(describing: error), privacy: .public)")
       state = .unreadable(error)
     }
-    await use()
+    await step.use(vocabulary)
   }
 
   /// Waits until every change made so far is on disk.
@@ -190,7 +177,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
     applying = Task {
       while needsApplying {
         needsApplying = false
-        await use()
+        await step.use(vocabulary)
         await write()
       }
       applying = nil
@@ -198,10 +185,6 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   }
 
   private var vocabulary: Vocabulary { Vocabulary(entries: words.map(\.entry)) }
-
-  private func use() async {
-    await step.use(isOn ? vocabulary : Vocabulary())
-  }
 
   private func write() async {
     let vocabulary = vocabulary

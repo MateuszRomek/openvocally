@@ -21,16 +21,6 @@ enum AppData {
     #endif
     return URL.applicationSupportDirectory.appending(path: bundleIdentifier, directoryHint: .isDirectory)
   }()
-
-  #if FEATURE_VOCABULARY
-    /// With `-dataFolder` a file in that folder, so a harness never turns the user's vocabulary on or off.
-    static var vocabularyDefaults: UserDefaults {
-      guard UserDefaults.standard.string(forKey: "dataFolder")?.hasPrefix("/") == true else {
-        return .standard
-      }
-      return UserDefaults(suiteName: directory.appending(path: "preferences").path) ?? .standard
-    }
-  #endif
 }
 
 /// The transcript database and what depends on it being open: the screen cache, retention and
