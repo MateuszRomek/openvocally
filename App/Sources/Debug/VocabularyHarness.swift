@@ -36,6 +36,7 @@
       await model.history.open()
       model.screen = .vocabulary
       if let window = await TranscriptsHarness.mainWindow(model) {
+        find(NSSplitView.self, in: window) { _ in true }?.autosaveName = nil
         looksActive(window)
         await walk(model, page, window, folder)
         window.close()
@@ -45,8 +46,8 @@
       await page.store.finish()
       try? (checks.joined(separator: "\n") + "\n").write(
         to: folder.appending(path: "checks.txt"), atomically: true, encoding: .utf8)
-      for (key, value) in layout {
-        UserDefaults.standard.set(value, forKey: key)
+      for (setting, frame) in layout {
+        UserDefaults.standard.set(frame, forKey: setting)
       }
       logger.notice("Vocabulary harness finished")
       NSApplication.shared.perform(#selector(NSApplication.terminate(_:)), with: nil, afterDelay: 0)
