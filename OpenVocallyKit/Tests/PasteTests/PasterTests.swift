@@ -156,7 +156,7 @@ struct PasterTests {
     #expect(board.items != [previous])
     _ = await paster.paste(try #require(Transcript("again")))
     #expect(board.writes.count == 3)
-    #expect(board.writes[1].items == [previous])
+    #expect(board.writes[1] == [previous])
     await paster.flushPendingRestore()
     #expect(board.items == [previous])
   }
@@ -186,7 +186,7 @@ struct PasterTests {
     )
     .paste(try hello())
     #expect(outcome == .needsManualPaste)
-    #expect(board.items == board.writes.first?.items)
+    #expect(board.items == board.writes.first)
   }
 
   @Test func `outside a text field a dictation waits for the user's paste without a keystroke`() async throws
@@ -197,7 +197,7 @@ struct PasterTests {
     let paster = paster(board, keys, sleep: log.instant, now: log.now, focus: FakeFocus(.noTextField))
     #expect(await paster.paste(try hello()) == .needsManualPaste)
     #expect(keys.attempts == 0)
-    #expect(board.items == board.writes.first?.items)
+    #expect(board.items == board.writes.first)
   }
 
   @Test func `outside a text field a paste-last still posts the keystroke`() async throws {
@@ -231,7 +231,7 @@ struct PasterTests {
     let paster = paster(board, FakeKeystroke(results: []), sleep: log.instant, now: log.now, focus: focus)
     _ = await paster.paste(try hello())
     #expect(await paster.completeManualPaste() == .notInTextField)
-    #expect(board.items == board.writes.first?.items)
+    #expect(board.items == board.writes.first)
     focus.field = .unknown
     #expect(await paster.completeManualPaste() == .pasted(target: notes))
   }
@@ -269,7 +269,7 @@ struct PasterTests {
     focus.field = .unknown
     _ = await paster.completeManualPaste()
     await paster.abandonManualPaste()
-    #expect(board.items == board.writes.first?.items)
+    #expect(board.items == board.writes.first)
     await paster.flushPendingRestore()
     #expect(board.items == [previous])
   }

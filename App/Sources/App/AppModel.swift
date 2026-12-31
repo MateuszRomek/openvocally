@@ -10,11 +10,8 @@ import SoundCues
 import Storage
 import SwiftUI
 import Transcription
+import Vocabulary
 import os
-
-#if FEATURE_VOCABULARY
-  import Vocabulary
-#endif
 
 private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
 
@@ -28,10 +25,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
   let feedback = DictationFeedback()
   let updates = Updates()
   let captureFeature = CaptureFeature()
-  #if FEATURE_VOCABULARY
-    let vocabulary = VocabularyPage(
-      store: VocabularyStore(file: VocabularyFile(folder: AppData.directory)))
-  #endif
+  let vocabulary = VocabularyPage(
+    store: VocabularyStore(file: VocabularyFile(folder: AppData.directory)))
   /// The add-ons this build ships.
   let extensions: AppExtensions
 
@@ -65,6 +60,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
   @ObservationIgnored private var pipelineRun: Task<Void, Never>?
   @ObservationIgnored private var systemWatch: Task<Void, Never>?
   @ObservationIgnored private var grantWatch: Task<Void, Never>?
+  @ObservationIgnored private var recordingRetention: Task<Void, Never>?
   @ObservationIgnored private var shutdown: Task<Void, Never>?
 
   @ObservationIgnored private let transcription: TranscriptionRuntime
@@ -113,12 +109,10 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
   /// wait, and only for Accessibility.
   private func launch() async {
     #if DEBUG
-      #if FEATURE_VOCABULARY
-        if VocabularyHarness.isRequested {
-          await VocabularyHarness.run(self)
-          return
-        }
-      #endif
+      if VocabularyHarness.isRequested {
+        await VocabularyHarness.run(self)
+        return
+      }
       if TranscriptsHarness.isRequested {
         await TranscriptsHarness.run(self, database: await history.open())
         return
@@ -171,6 +165,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     #endif
     let archive = RecordingArchive(root: AppData.directory.appending(path: "recordings"))
     async let archiveReady: Void = archive.prepare()
+    recordingRetention = Task { await archive.pruneDaily() }
     async let processor = textProcessor()
     await history.open()
     // Starts before the hotkeys, which wait for Accessibility, so a Screen Recording grant
@@ -211,22 +206,13 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
 
   #if DEBUG
     private func add(_ word: DictationScenario.Word) {
-      #if FEATURE_VOCABULARY
-        vocabulary.newWord = word.term
-        vocabulary.add()
-        guard let id = vocabulary.store.words.first(where: { $0.term == word.term })?.id else { return }
-        for spelling in word.soundsLike ?? [] { vocabulary.store.addSpelling(spelling, to: id) }
-      #endif
+      vocabulary.store.add(word.term, wrongSpellings: word.soundsLike ?? [])
     }
   #endif
 
   private func textProcessor() async -> TextProcessor {
-    #if FEATURE_VOCABULARY
-      await vocabulary.store.load()
-      return vocabulary.store.processor
-    #else
-      return .passThrough
-    #endif
+    await vocabulary.store.load()
+    return vocabulary.store.processor
   }
 
   /// The Transcripts and Home Try Again when the database failed to open.
@@ -302,7 +288,8 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     await shutdown?.value
   }
 
-  /// Shutdown order: pipeline, recording, transcription, shortcuts, vocabulary, retention, database.
+  /// Shutdown order: vocabulary, pipeline, recording, transcription, shortcuts, retention, database.
+  /// The vocabulary is first, because a word that was just typed must not wait for a hung transcription.
   /// Cancelling the pipeline run aborts an in-flight transcription; a history save still queued is dropped.
   /// An inference that ignores cancellation gets 1.5 s and transcription shutdown 0.8 s, so the
   /// later stages still run.
@@ -311,15 +298,14 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     systemWatch?.cancel()
     pipelineRun?.cancel()
     grantWatch?.cancel()
+    recordingRetention?.cancel()
     captureFeature.stop()
+    await vocabulary.finish()
     if let pipelineRun { _ = await withDeadline(.seconds(1.5)) { await pipelineRun.value } }
     await input.capture.cancel()
     let transcription = transcription
     _ = await withDeadline(.seconds(0.8)) { await transcription.shutDown() }
     shortcuts.stop()
-    #if FEATURE_VOCABULARY
-      await vocabulary.finish()
-    #endif
     await history.close()
   }
 

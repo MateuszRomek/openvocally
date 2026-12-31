@@ -1,4 +1,4 @@
-#if FEATURE_VOCABULARY
+#if DEBUG
   import AppKit
   import DictationCore
   import Vocabulary
@@ -59,19 +59,15 @@
         typing?.string == "wersel" && typing?.selectedRange == NSRange(location: 0, length: 6))
       await shot("field", window, folder)
       await pressReturn(window)
-      check("Return without a change closes it", popover(of: window) == nil && store.words.isEmpty)
+      check("Return without a change closes it", popover(of: window) == nil)
       await select("wersel", in: view)
       await clickFix(window)
       await type("Vercel", window)
-      check("a word that is not ordinary shows no checkbox", checkbox(in: window) == nil)
-      check("the vocabulary is the same until Return", store.words.isEmpty)
+      check("a word that is not ordinary shows no line", !hasLine(in: window))
       await pressReturn(window)
-      check("Return closes it", popover(of: window) == nil)
-      check("the vocabulary has the word", store.words.map(\.term) == ["Vercel"])
-      check("with the wrong spelling", store.words.first?.soundsLike == ["wersel"])
+      check("Return adds the word", store.words.map(\.term) == ["Vercel"])
+      check("and closes it", popover(of: window) == nil)
       check("the transcript stays as it was", view.string == transcripts.last)
-      let next = await dictate("Move it to wersel today.", model)
-      check("the next dictation has the word", next == "Move it to Vercel today.")
 
       var shownInDrag = true
       await select("pull request", in: view, drag: true) { shownInDrag = popover(of: window) != nil }
@@ -91,13 +87,13 @@
       check("a word offers Fix before another transcript opens", popover(of: window) != nil)
       guard let view = await open(1, window) else { return }
       check("another transcript closes it", popover(of: window) == nil)
-      await fixAnOrdinaryWord(view, window, folder, model)
+      await fixAnOrdinaryWord(view, window, folder)
 
       guard let view = await open(3, window) else { return }
-      await fixSeveralOrdinaryWords(view, window, folder, model)
+      await fixSeveralOrdinaryWords(view, window, folder)
 
       guard let view = await open(4, window) else { return }
-      await fixEnglishWordsInPolish(view, window, folder, model)
+      await fixEnglishWordsInPolish(view, window, folder)
 
       guard let view = await open(2, window) else { return }
       await select("list", in: view)
@@ -156,24 +152,14 @@
     }
 
     private static func fixSeveralOrdinaryWords(
-      _ view: NSTextView, _ window: NSWindow, _ folder: URL, _ model: AppModel
+      _ view: NSTextView, _ window: NSWindow, _ folder: URL
     ) async {
-      let store = model.vocabulary.store
       await select("To nie", in: view, drag: true)
       await clickFix(window)
       await type("Tony", window)
-      check("several ordinary words show the checkbox", checkbox(in: window) != nil)
-      await shot("ordinary-words", window, folder)
-      if let popover = popover(of: window), let checkbox = checkbox(in: window) {
-        await mouse(in: popover, at: checkbox)
-      }
-      await shot("ordinary-words-off", window, folder)
+      check("several ordinary words show the line", hasLine(in: window))
+      await shot("fix-ordinary-words", window, folder)
       await pressReturn(window)
-      let tony = store.words.first { $0.term == "Tony" }
-      check(
-        "Return with it off adds the word alone", tony?.soundsLike == [] && tony?.isAlways("to nie") == false)
-      let sentence = "To nie jest dobry pomysł."
-      check("the next dictation keeps the ordinary words", await dictate(sentence, model) == sentence)
 
       await select("Vercel", in: view)
       await clickFix(window)
@@ -181,48 +167,29 @@
       await shot("in-vocabulary", window, folder)
       await pressReturn(window)
       check("a word of the vocabulary can't be a wrong spelling", popover(of: window) != nil)
-      check("and nothing is added", !store.words.contains { $0.term == "Versel" })
       if let popover = popover(of: window) { await press(.escape, in: popover) }
       looksActive(window)
     }
 
-    private static func fixAnOrdinaryWord(
-      _ view: NSTextView, _ window: NSWindow, _ folder: URL, _ model: AppModel
-    ) async {
-      let store = model.vocabulary.store
+    private static func fixAnOrdinaryWord(_ view: NSTextView, _ window: NSWindow, _ folder: URL) async {
       await select("kursor", in: view)
       await clickFix(window)
       await type("Cursor", window)
-      await shot("ordinary", window, folder)
-      check("an ordinary word shows the checkbox", checkbox(in: window) != nil)
-      check("and the vocabulary has not changed", !store.words.contains { $0.term == "Cursor" })
+      await shot("fix-ordinary", window, folder)
+      check("an ordinary word shows the line", hasLine(in: window))
       await pressReturn(window)
-      let word = store.words.first { $0.term == "Cursor" }
-      check(
-        "Return saves it, on",
-        word?.isAlways("kursor") == true && word?.isAlways("cursor") == false
-          && word?.soundsLike == ["kursor"])
-      check("the next dictation has it", await dictate("Open kursor.", model) == "Open Cursor.")
+      check("Return closes that too", popover(of: window) == nil)
     }
 
     private static func fixEnglishWordsInPolish(
-      _ view: NSTextView, _ window: NSWindow, _ folder: URL, _ model: AppModel
+      _ view: NSTextView, _ window: NSWindow, _ folder: URL
     ) async {
       await select("use state", in: view, drag: true)
       await clickFix(window)
       await type("useState", window)
-      check("English words in a Polish sentence show no checkbox", checkbox(in: window) == nil)
+      check("words that the term alone writes show no line", !hasLine(in: window))
       await shot("english-in-polish", window, folder)
       await pressReturn(window)
-      let word = model.vocabulary.store.words.first { $0.term == "useState" }
-      check(
-        "Return saves them, not always",
-        word?.isAlways("use state") == false && word?.soundsLike == ["use state"])
-      check(
-        "the next dictation has the term",
-        await dictate("Przenieś to do use state.", model) == "Przenieś to do useState.")
-      let english = "We use state funds."
-      check("and English keeps the words", await dictate(english, model) == english)
     }
 
     private static func fixFromTheMenu(_ view: NSTextView, _ window: NSWindow, _ store: VocabularyStore) async
@@ -319,12 +286,11 @@
       popover(of: window).flatMap { find(NSTextField.self, in: $0) { $0.isEditable } }
     }
 
-    /// SwiftUI draws the checkbox without a view of its own, so this is the place below the field.
-    private static func checkbox(in window: NSWindow) -> NSPoint? {
-      guard let field = field(in: window), let popover = popover(of: window) else { return nil }
+    /// SwiftUI draws the line without a view of its own, so this is whether there is room for it.
+    private static func hasLine(in window: NSWindow) -> Bool {
+      guard let field = field(in: window), let popover = popover(of: window) else { return false }
       let place = field.convert(field.bounds, to: nil)
-      let hasRoom = place.minY > popover.frame.height - place.maxY + 10
-      return hasRoom ? NSPoint(x: place.minX + 8, y: place.minY - 16) : nil
+      return place.minY > popover.frame.height - place.maxY + 10
     }
 
     private static func clickFix(_ window: NSWindow) async {
@@ -335,6 +301,7 @@
       await mouse(in: popover, at: content.convert(content.bounds.center, to: nil))
       if let popover = self.popover(of: window) { looksActive(popover) }
       await settle()
+      _ = await wait(for: { field(in: window)?.currentEditor() != nil })
     }
 
     private static func type(_ text: String, _ window: NSWindow) async {

@@ -51,6 +51,10 @@ final class Gate: Sendable {
   func open() { continuation.finish() }
 }
 
+extension TextProcessor {
+  static let passThrough = TextProcessor { $0 }
+}
+
 private func fakeServices(
   commands: AsyncStream<StampedCommand>,
   startCapture:

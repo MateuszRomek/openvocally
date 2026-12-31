@@ -50,7 +50,6 @@ public struct CaptureDropList: View {
   let reduceMotion: Bool
   let holdsHover: Bool
   let remove: (String) -> Void
-  @State private var edges: ScrollEdges
 
   /// `remove` gets the trashed item's id. `hoveredRow` pins a row's hover, for the Design Gallery.
   /// `holdsHover` keeps the lit row as it is, wherever the pointer goes.
@@ -63,7 +62,6 @@ public struct CaptureDropList: View {
     self.reduceMotion = reduceMotion
     self.holdsHover = holdsHover
     self.remove = remove
-    _edges = State(initialValue: ScrollEdges(trailing: items.count > CaptureDropListStyle.maxRows))
   }
 
   public var body: some View {
@@ -84,29 +82,11 @@ public struct CaptureDropList: View {
     }
     .scrollIndicators(.never)
     .scrollBounceBehavior(.basedOnSize)
-    .mask { fadeMask }
-    .onScrollGeometryChange(for: ScrollEdges.self) { geometry in
-      ScrollEdges(
-        offset: geometry.contentOffset.y, visible: geometry.containerSize.height,
-        content: geometry.contentSize.height)
-    } action: { _, new in
-      edges = new
-    }
+    .fadesHiddenEnds(
+      .vertical, over: CaptureDropListStyle.fade,
+      initially: ScrollEdges(trailing: items.count > CaptureDropListStyle.maxRows)
+    )
     .frame(width: size.width, height: size.height)
-  }
-
-  private var fadeMask: some View {
-    VStack(spacing: 0) {
-      LinearGradient(
-        colors: [edges.leading ? .clear : .black, .black], startPoint: .top, endPoint: .bottom
-      )
-      .frame(height: CaptureDropListStyle.fade)
-      Color.black
-      LinearGradient(
-        colors: [.black, edges.trailing ? .clear : .black], startPoint: .top, endPoint: .bottom
-      )
-      .frame(height: CaptureDropListStyle.fade)
-    }
   }
 
   /// Up to four rows. Past that it scrolls, and the start of the next row says so.

@@ -6,7 +6,6 @@ import Foundation
 struct Options {
   var device: String?
   var runs = 20
-  var warm = false
   var idleMilliseconds = 1_500
   var holdMilliseconds = 500
   var pressLeadMilliseconds = 0
@@ -25,9 +24,6 @@ struct Options {
       switch flag {
       case "--device": device = value == "default" ? nil : value
       case "--runs": runs = try Self.integer(value, flag)
-      case "--mode":
-        guard ["cold", "warm"].contains(value) else { throw ProbeError.usage("--mode is cold or warm") }
-        warm = value == "warm"
       case "--idle": idleMilliseconds = try Self.integer(value, flag)
       case "--hold": holdMilliseconds = try Self.integer(value, flag)
       case "--press-lead": pressLeadMilliseconds = try Self.integer(value, flag)
@@ -52,8 +48,6 @@ enum ProbeError: Error {
 
 struct Run: Encodable {
   let run: Int
-  let mode: String
-  let wasWarm: Bool
   let pressToEngineRunningMs: Double
   let pressToFirstSampleMs: Double?
   let samples: Int
@@ -140,7 +134,7 @@ if !options.deviceChange.isEmpty {
   exit(passed ? 0 : 1)
 }
 
-let capture = AudioCapture(warmDuration: options.warm ? .seconds(15) : .zero)
+let capture = AudioCapture()
 var failed = false
 do {
   try await capture.prepare(deviceUID: options.device)
@@ -179,8 +173,6 @@ for index in 0..<options.runs {
     emit(
       Run(
         run: index,
-        mode: options.warm ? "warm" : "cold",
-        wasWarm: started.wasWarm,
         pressToEngineRunningMs: started.micRunningAt.milliseconds(since: press),
         pressToFirstSampleMs: recording.firstSampleOffset.map { $0 / .milliseconds(1) },
         samples: recording.samples.count,

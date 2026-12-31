@@ -1,6 +1,5 @@
-#if FEATURE_VOCABULARY
+#if DEBUG
   import AppKit
-  import DictationCore
   import ObjectiveC
   import Vocabulary
   import os
@@ -14,13 +13,13 @@
   @MainActor enum VocabularyHarness {
     static var isRequested: Bool { UserDefaults.standard.string(forKey: "vocabularyHarness") != nil }
 
-    private static let words: [(term: String, soundsLike: [String], always: [String])] = [
-      ("Claude", ["klod"], []), ("Cursor", ["kursor"], ["kursor"]), ("Figma", [], []),
-      ("GitHub", ["githab"], []), ("Kubernetes", [], []), ("Notion", [], []),
-      ("PostgreSQL", ["post gres"], []), ("Supabase", ["super base"], []), ("Tailwind", [], []),
-      ("TypeScript", [], []), ("useState", [], []), ("Vercel", ["wersel", "versel"], []),
+    private static let words: [(term: String, wrongSpellings: [String])] = [
+      ("Claude", ["klod"]), ("Cursor", ["kursor", "cursor"]), ("Figma", []),
+      ("GitHub", ["githab", "git hab"]),
+      ("Kubernetes", []), ("Notion", []), ("PostgreSQL", ["post gres"]),
+      ("Supabase", ["super base", "supa bejz", "superbase", "supabejs", "zupa base", "super bejs"]),
+      ("Tailwind", []), ("TypeScript", []), ("useState", []), ("Vercel", ["wersel", "versel"]),
     ]
-    private static let heard = "Deploy it to wersel and fix the use state bug."
 
     static var checks: [String] = []
     private static var keyWindow: NSWindow?
@@ -66,11 +65,9 @@
         let path = store.fileURL.path(percentEncoded: false)
         try? FileManager.default.setAttributes([.immutable: true], ofItemAtPath: path)
         await store.startOver()
-        check("a file that can't be renamed stays", store.state != .ready && !store.isSaved)
         await shot("unreadable-locked", window, folder)
         try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: path)
         await store.startOver()
-        check("a new list starts", store.state == .ready && store.isSaved)
         await shot("started-over", window, folder)
         return
       }
@@ -82,35 +79,45 @@
         await shot("empty", window, folder)
         await addAsAPerson(page, window, folder)
       } else {
-        check("the words survived the relaunch", store.words.count == words.count)
         await shot("relaunched", window, folder)
         return
       }
 
-      check(
-        "a dictation has the words",
-        await dictate(heard, model) == "Deploy it to Vercel and fix the useState bug.")
       await walkTheWords(page, window, folder)
 
-      // A toolbar field keeps the text color of the appearance it was filled in.
-      NSApplication.shared.appearance = NSAppearance(named: .aqua)
+      await search(page, window, folder)
+    }
+
+    private static func search(_ page: VocabularyPage, _ window: NSWindow, _ folder: URL) async {
+      // The toolbar is beside the content, in the frame of the window.
+      func field(below view: NSView?) -> NSSearchField? {
+        view.flatMap { view in
+          view as? NSSearchField ?? view.subviews.lazy.compactMap { field(below: $0) }.first
+        }
+      }
+      _ = await wait(for: { field(below: window.contentView?.superview) != nil })
+      guard let search = field(below: window.contentView?.superview) else {
+        checks.append("FAIL no search field")
+        return
+      }
+      let place = search.convert(search.bounds, to: nil)
+      await mouse(in: window, at: NSPoint(x: place.midX, y: place.midY))
+      write("ver", in: window)
       await settle()
-      page.query = "ver"
-      await settle()
-      check("search finds a word", page.words.map(\.term) == ["Vercel"])
+      check("typing in the search finds a word", page.words.map(\.term) == ["Vercel"])
+      check("the search is 180 to 200 points wide", (180...200).contains(place.width))
+      check("and lower than the toolbar's own glass", place.height <= 30)
+      check("and does not move with the keyboard in it", search.convert(search.bounds, to: nil) == place)
       await shot("search", window, folder)
-      page.query = ""
+      (window.firstResponder as? NSTextView)?.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
+      await settle()
+      check("Escape clears it", page.query.isEmpty && search.stringValue.isEmpty)
     }
 
     /// Many words: how long the page takes to open, and what it looks like in the narrowest window.
     private static func crowd(
       _ model: AppModel, _ page: VocabularyPage, _ window: NSWindow, _ folder: URL
     ) async {
-      let opened = ContinuousClock.now
-      await page.checkFixes()
-      let checked = Int((ContinuousClock.now - opened) / .milliseconds(1))
-      checks.append("what \(page.store.words.count) words fix is known after \(checked) ms")
-      check("each of them fixes its spelling", page.store.words.count { !page.fixes(of: $0).isEmpty } > 490)
       for _ in 0..<5 {
         model.screen = .home
         await settle()
@@ -122,7 +129,7 @@
         checks.append("\(page.store.words.count) words open in \(Int(time)) ms")
         await settle()
       }
-      if let field = field("Add a word", in: window),
+      if let field = newWordField(window),
         let list = find(
           NSScrollView.self, in: window, where: { $0.documentView.map { $0.bounds.height > 1000 } ?? false })
       {
@@ -132,18 +139,47 @@
         key(.enter, in: window.firstResponder)
         await settle()
         check("a new word scrolls into view", abs(list.documentVisibleRect.minY - top) > 1000)
-        check("and the field keeps the keyboard", field.currentEditor() != nil)
+        check("and its field has the keyboard", newWordField(window)?.currentEditor() != nil)
         await shot("added", window, folder)
+        let place = list.documentVisibleRect.minY
+        page.query = "Term 495"
+        await settle()
+        page.query = ""
+        await settle()
+        check("a search takes the list away from it", abs(list.documentVisibleRect.minY - place) > 1000)
+        write("zed", in: window)
+        key(.enter, in: window.firstResponder)
+        await settle()
+        check("the same word again scrolls there again", abs(list.documentVisibleRect.minY - place) < 100)
       } else {
         checks.append("FAIL no long list")
       }
-      page.openWord = page.store.words.last?.id
-      await settle()
-      await shot("last-word", window, folder)
-      page.openWord = nil
+      await tooltipRow(page, window, folder)
       await loseAndRetry(page, window, folder)
       window.setContentSize(NSSize(width: 768, height: 550))
       await shot("crowd", window, folder)
+      page.query = "wrong spelling 7"
+      await settle()
+      await shot("narrow-search", window, folder)
+      await edit("Term 495", .wrongSpellings, page)
+      await shot("narrow-editing", window, folder)
+      write(", ej", in: window)
+      key(.enter, in: window.firstResponder)
+      await settle()
+      await shot("narrow-too-short", window, folder)
+      page.endEdit()
+      await settle()
+      check("the note stays when the field closes", page.refused != nil)
+      try? await Task.sleep(for: .seconds(6))
+      check("and goes away by itself", page.refused == nil)
+      page.query = ""
+    }
+
+    private static func tooltipRow(_ page: VocabularyPage, _ window: NSWindow, _ folder: URL) async {
+      await edit("Term 495", .term, page)
+      check("the keyboard is in a row far down the list", typing(in: window)?.string == "Term 495")
+      await shot("many-spellings", window, folder)
+      page.cancelEdit()
     }
 
     /// A locked file stands in for a disk that refuses the write.
@@ -152,160 +188,192 @@
       try? FileManager.default.setAttributes([.immutable: true], ofItemAtPath: path)
       page.store.add("Linear")
       await page.store.finish()
-      check("a change that can't be written says so", !page.store.isSaved)
       await shot("unsaved", window, folder)
       try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: path)
       page.store.save()
       await page.store.finish()
-      check("a retry saves it", page.store.isSaved)
     }
 
     private static func walkTheWords(_ page: VocabularyPage, _ window: NSWindow, _ folder: URL) async {
-      func open() -> String? { page.store.words.first { $0.id == page.openWord }?.term }
+      func word(_ term: String) -> VocabularyStore.Word? { page.store.words.first { $0.term == term } }
       func press(_ key: Key) async { await Self.press(key, in: window) }
-      guard let content = window.contentView else { return }
-      // Down the middle of the page, the first word is the first thing that opens.
-      for y in stride(from: 120, to: content.bounds.height, by: 20) where page.openWord == nil {
-        let point = NSPoint(x: 550, y: content.isFlipped ? y : content.bounds.height - y)
-        await mouse(in: window, at: content.convert(point, to: nil))
-        await settle()
+      func enter(_ text: String) async {
+        (window.firstResponder as? NSTextView)?.selectAll(nil)
+        write(text, in: window)
+        await press(.enter)
       }
-      check("a click opens a word", open() == "Claude")
-      if let field = field("Add a wrong spelling", in: window) {
-        await click(field, at: NSPoint(x: 20, y: field.bounds.midY))
-        write("cloud", in: window)
-        key(.enter, in: window.firstResponder)
-        await settle()
-      }
+
+      guard await click("Claude", .wrongSpellings, page, window) else { return }
+      check("a click on the left side edits it", typing(in: window)?.string == "klod")
       check(
-        "Return adds a wrong spelling",
-        page.store.words.first { $0.term == "Claude" }?.soundsLike == ["klod", "cloud"])
-      await shot("ordinary", window, folder)
-      check(
-        "its row does not claim a spelling that is left alone",
-        page.store.words.first { $0.term == "Claude" }.map(page.fixes) == ["klod"])
-      if let id = page.openWord { page.store.removeSpelling("cloud", from: id) }
-      await rename(to: "vercel", page, window)
-      check("a word renamed to one that exists opens that one", open() == "Vercel")
-      check("and keeps its own name", page.store.words.contains { $0.term == "Claude" })
-      page.openWord = page.store.words.first?.id
-      await rename(to: "Claude Code", page, window)
-      check("a click on the word and Return rename it", open() == "Claude Code")
-      await rename(to: "Claude", page, window)
-      await press(.escape)
-      check("Escape closes it", open() == nil)
-      await press(.down)
+        "with the insertion point at the end",
+        typing(in: window)?.selectedRange() == NSRange(location: 4, length: 0))
+      await shot("editing-spellings", window, folder)
+      write(", cloud", in: window)
       await press(.enter)
-      check("Down and Return open the next word", open() == "Cursor")
-      await shot("always", window, folder)
-      let cursor = { page.store.words.first { $0.term == "Cursor" } }
-      check("it has a switch for each ordinary form", switches(in: window).map(\.state) == [.on, .off])
-      if let own = switches(in: window).last { await click(own, at: own.bounds.center) }
-      await settle()
-      check("a click on the second one turns on that form", cursor()?.isAlways("cursor") == true)
-      if let first = switches(in: window).first { await click(first, at: first.bounds.center) }
-      await settle()
-      check(
-        "a click on the first one turns off only that form",
-        cursor()?.isAlways("kursor") == false && cursor()?.isAlways("cursor") == true)
-      await shot("always-own", window, folder)
-      if let field = termField(page, in: window) {
-        await click(field, at: NSPoint(x: field.bounds.maxX + 100, y: field.bounds.midY))
-        await settle()
+      check("Return closes the field", page.edit == nil)
+      await press(.enter)
+      await enter("klod, ej")
+      check("one that is too short keeps the field", page.edit != nil)
+      await shot("too-short", window, folder)
+      await enter("kursor, klod")
+      await press(.enter)
+      write("nonsense", in: window)
+      await press(.escape)
+      check("Escape closes it", page.edit == nil)
+      await press(.enter)
+      (window.firstResponder as? NSTextView)?.selectAll(nil)
+      key(.delete, in: window.firstResponder)
+      await press(.enter)
+      await shot("focused-add", window, folder)
+
+      guard await click("Claude", .term, page, window) else { return }
+      check("a click on the right side edits the word", typing(in: window)?.string == "Claude")
+      await shot("editing-word", window, folder)
+      await enter("Claude Code")
+      await press(.enter)
+      (window.firstResponder as? NSTextView)?.selectAll(nil)
+      write("Claude", in: window)
+      guard await click("Figma", .wrongSpellings, page, window, keepsEdit: true) else { return }
+      check("a click on another side keeps what was typed", word("Claude") != nil)
+      check("and edits that one", typing(in: window)?.string == "")
+      write("figmar", in: window)
+      if let content = window.contentView {
+        let header = NSPoint(x: content.bounds.maxX - 60, y: 70)
+        await mouse(in: window, at: content.convert(header, to: nil))
       }
-      check("a click beside the open word closes it", open() == nil)
+      check("a click elsewhere keeps it too", word("Figma")?.wrongSpellings == ["figmar"] && page.edit == nil)
+
+      guard await click("Figma", .term, page, window) else { return }
+      await enter("claude")
       await press(.down)
       await press(.delete)
-      check("Delete deletes the word", !page.store.words.contains { $0.term == "Figma" })
+      check("Down and Delete delete the next word", word("Cursor") == nil)
       window.undoManager?.undo()
       await settle()
-      check("Undo brings it back", page.store.words.contains { $0.term == "Figma" })
-      if let field = field("Add a word", in: window) {
+      check("Undo brings it back", word("Cursor") != nil)
+
+      if let field = newWordField(window) {
         await click(field, at: NSPoint(x: 20, y: field.bounds.midY))
       }
-      await settle()
       await press(.down)
       await press(.enter)
-      check("Down from the new word goes to the first word", open() == "Claude")
-      page.openWord = page.store.words.first { $0.term == "GitHub" }?.id
-      await shot("open", window, folder)
-      page.openWord = page.store.words.first { $0.term == "Supabase" }?.id
-      await shot("ordinary-words-page", window, folder)
+      check("Down from the new word goes to the first word", typing(in: window)?.string == "Claude")
+      await press(.escape)
+      await hover("Kubernetes", page, window, folder)
+
+      guard await click("Kubernetes", .term, page, window), let content = window.contentView,
+        let editor = typing(in: window)
+      else { return }
+      editor.selectAll(nil)
+      write("K8s", in: window)
+      let row = editor.convert(NSPoint(x: 0, y: editor.bounds.midY), to: nil)
+      await mouse(in: window, at: NSPoint(x: content.bounds.maxX - 40, y: row.y))
       check(
-        "a row does not claim several ordinary words",
-        page.store.words.first { $0.term == "Supabase" }.map(page.fixes) == [])
-      page.openWord = nil
+        "a click on Delete during an edit deletes the word",
+        word("K8s") == nil && word("Kubernetes") == nil)
     }
 
-    /// From the top down.
-    private static func switches(in window: NSWindow) -> [NSSwitch] {
-      var found: [NSSwitch] = []
-      _ = find(NSSwitch.self, in: window) {
-        found.append($0)
+    // MARK: Rows
+
+    /// Where a side of a row is, which its field shows. SwiftUI draws the row without views of its own.
+    private static func place(
+      of term: String, _ side: VocabularyPage.Side, _ page: VocabularyPage, _ window: NSWindow
+    ) async -> NSPoint? {
+      await edit(term, side, page)
+      defer { page.cancelEdit() }
+      guard let editor = typing(in: window) else {
+        checks.append("FAIL no field for \(term)")
+        return nil
+      }
+      return editor.convert(NSPoint(x: 12, y: editor.bounds.midY), to: nil)
+    }
+
+    private static func edit(_ term: String, _ side: VocabularyPage.Side, _ page: VocabularyPage) async {
+      guard let id = page.store.words.first(where: { $0.term == term })?.id else { return }
+      page.begin(.init(word: id, side: side))
+      await settle()
+    }
+
+    /// With `keepsEdit`, `term` is found from the side that is being edited, in the same column width.
+    private static func click(
+      _ term: String, _ side: VocabularyPage.Side, _ page: VocabularyPage, _ window: NSWindow,
+      keepsEdit: Bool = false
+    ) async -> Bool {
+      var target: NSPoint?
+      if keepsEdit, let open = page.edit, let typed = typing(in: window)?.string {
+        target = await place(of: term, side, page, window)
+        page.begin(open)
+        page.typed = typed
+        await settle()
+      } else {
+        target = await place(of: term, side, page, window)
+        await settle()
+      }
+      guard let target else { return false }
+      await mouse(in: window, at: target)
+      await settle()
+      return true
+    }
+
+    /// Moves the pointer over a row, for the app only: the user's stays where it is.
+    private static func hover(
+      _ term: String, _ page: VocabularyPage, _ window: NSWindow, _ folder: URL
+    ) async {
+      guard let place = await place(of: term, .term, page, window) else { return }
+      looksActive(window)
+      // SwiftUI looks up the row under the pointer when the pointer enters one of its views.
+      _ = find(NSView.self, in: window) { view in
+        for area in view.trackingAreas where area.owner === view && area.options.contains(.mouseMoved) {
+          let event = NSEvent.enterExitEvent(
+            with: .mouseEntered, location: place, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+            eventNumber: 0, trackingNumber: Int(bitPattern: Unmanaged.passUnretained(area).toOpaque()),
+            userData: nil)
+          if let event { view.mouseEntered(with: event) }
+        }
         return false
       }
-      return found.sorted {
-        $0.convert($0.bounds, to: nil).maxY > $1.convert($1.bounds, to: nil).maxY
-      }
-    }
-
-    private static func field(_ placeholder: String, in window: NSWindow) -> NSTextField? {
-      find(NSTextField.self, in: window) { $0.placeholderString?.hasPrefix(placeholder) == true }
-    }
-
-    private static func termField(_ page: VocabularyPage, in window: NSWindow) -> NSTextField? {
-      find(NSTextField.self, in: window) { $0.stringValue == page.typedTerm }
-    }
-
-    private static func rename(to term: String, _ page: VocabularyPage, _ window: NSWindow) async {
       await settle()
-      guard let field = termField(page, in: window) else {
-        checks.append("FAIL no field for the open word")
-        return
-      }
-      await click(field, at: NSPoint(x: 10, y: field.bounds.midY))
-      (window.firstResponder as? NSTextView)?.selectAll(nil)
-      write(term, in: window)
-      key(.enter, in: window.firstResponder)
-      await settle()
+      await shot("hover", window, folder)
+    }
+
+    private static func typing(in window: NSWindow) -> NSTextView? { window.firstResponder as? NSTextView }
+
+    private static func newWordField(_ window: NSWindow) -> NSTextField? {
+      find(NSTextField.self, in: window) { $0.placeholderString == "Add a word, such as Supabase" }
     }
 
     private static func addAsAPerson(_ page: VocabularyPage, _ window: NSWindow, _ folder: URL) async {
-      guard let field = field("Add a word", in: window) else {
+      guard let field = newWordField(window) else {
         checks.append("FAIL no field for a new word")
         return
       }
       await click(field, at: NSPoint(x: 20, y: field.bounds.midY))
       await settle()
-      for term in ["Vercel", "Figma"] {
-        write(term, in: window)
-        key(.enter, in: window.firstResponder)
-        await settle()
-      }
+      write("Vercel", in: window)
+      await shot("adding", window, folder)
+      await press(.enter, in: window)
+      check("Return adds the word", page.store.words.map(\.term) == ["Vercel"])
       check(
-        "Return adds a word and the field keeps the keyboard",
-        page.store.words.map(\.term) == ["Figma", "Vercel"])
-      for word in words {
-        page.store.add(word.term)
-        guard let id = page.store.words.first(where: { $0.term == word.term })?.id else { continue }
-        for spelling in word.soundsLike { page.store.addSpelling(spelling, to: id) }
-        for form in word.always { page.store.setAlways(true, form, for: id) }
-      }
+        "and the field is empty and has the keyboard", await wait(for: { typing(in: window)?.string == "" }))
+      await shot("added-first", window, folder)
+      write("vercel", in: window)
+      await press(.enter, in: window)
+      await shot("adding-exists", window, folder)
+      for word in words { page.store.add(word.term, wrongSpellings: word.wrongSpellings) }
       await page.store.finish()
+      page.clearNotes()
       await shot("words", window, folder)
-    }
-
-    /// Runs the text step, as a dictation does after its transcription.
-    static func dictate(_ text: String, _ model: AppModel) async -> String {
-      guard let transcript = Transcript(text) else { return "" }
-      return await model.vocabulary.store.processor.process(transcript).text
     }
 
     // MARK: Captures
 
-    /// Names the state in `state.txt` and waits until the script has captured it in light and dark.
+    /// Names the state in `state.txt` and waits until the script has captured it in light and dark, or in
+    /// the one appearance of `-vocabularyAppearance`.
     static func shot(_ name: String, _ window: NSWindow, _ folder: URL) async {
-      for appearance in ["light", "dark"] {
+      let only = UserDefaults.standard.string(forKey: "vocabularyAppearance")
+      for appearance in only.map({ [$0] }) ?? ["light", "dark"] {
         NSApplication.shared.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
         await settle()
         let request = folder.appending(path: "state.txt")
@@ -340,6 +408,12 @@
         type(of: NSApplication.shared), #selector(getter: NSApplication.isActive),
         imp_implementationWithBlock(yes), "B@:")
       if window.canBecomeMain { window.becomeKey() }
+    }
+
+    /// A busy Mac can need longer than `settle()`.
+    static func wait(for condition: () -> Bool) async -> Bool {
+      for _ in 0..<10 where !condition() { await settle() }
+      return condition()
     }
 
     static func settle() async { try? await Task.sleep(for: .milliseconds(500)) }

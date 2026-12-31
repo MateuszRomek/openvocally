@@ -29,17 +29,22 @@ actor SystemDictionary: WordDictionary {
     let answer = await withDeadline(patience) { await self.lookUp(questions, guesses: guesses) }
     if let answer { return answer }
     logger.notice("The spelling dictionary did not answer in time")
-    return questions.filter { isOrdinary($0, orIn: guesses) ?? true }
+    guard let others = others(for: guesses) else { return questions }
+    return questions.filter { isOrdinary($0, orIn: others) ?? true }
+  }
+
+  /// The dictionaries for the languages in `guesses`. Nil when they are not known yet, or when there are
+  /// none for a guess: then nothing tells the language's words from misheard terms.
+  private func others(for guesses: [String]) -> [String]? {
+    guard let installed else { return nil }
+    let others = Self.dictionaries(for: guesses, among: installed)
+    return others.isEmpty && !guesses.isEmpty ? nil : others
   }
 
   /// One main actor job per lookup, so a long list never holds up a frame.
   private func lookUp(_ questions: Set<WordQuestion>, guesses: [String]) async -> Set<WordQuestion> {
-    let installed =
-      if let known = self.installed { known } else { await Self.installedLanguages() }
-    self.installed = installed
-    let others = guesses.filter(installed.contains)
-    // Without a dictionary nothing tells the language's words from misheard terms.
-    if others.isEmpty, !guesses.isEmpty { return questions }
+    if installed == nil { installed = await Self.installedLanguages() }
+    guard let others = others(for: guesses) else { return questions }
     for question in questions {
       for language in Self.languages(of: question) + others
       where isOrdinary(question, orIn: others) == nil && answers[language]?[question.word] == nil {
@@ -55,7 +60,7 @@ actor SystemDictionary: WordDictionary {
     // A dictation mixes the two.
     case .any: polish + english
     case .polish: polish
-    case .notPolish, .notEnglish: english
+    case .notEnglish: english
     }
   }
 
@@ -69,6 +74,16 @@ actor SystemDictionary: WordDictionary {
   private func isKnown(_ word: String, in languages: [String]) -> Bool? {
     let known = languages.map { answers[$0]?[word] }
     return known.contains(true) ? true : known.contains(nil) ? nil : false
+  }
+
+  /// macOS has some languages only by region: a guess of `pt` means `pt_BR` and `pt_PT`.
+  static func dictionaries(for languages: [String], among installed: Set<String>) -> [String] {
+    let codes = Set(languages.map(code(of:)))
+    return installed.filter { codes.contains(code(of: $0)) }.sorted()
+  }
+
+  private static func code(of language: String) -> Locale.LanguageCode? {
+    Locale.Language(identifier: language).languageCode
   }
 
   @MainActor private static func installedLanguages() -> Set<String> {

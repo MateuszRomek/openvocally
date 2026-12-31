@@ -231,33 +231,44 @@ private struct SoundFeedbackRows: View {
 }
 
 private struct HistoryRows: View {
+  private enum Deletion {
+    case all(Int)
+    case past(TranscriptRetention, Int)
+  }
+
   let history: History
   @AppStorage(TranscriptRetention.defaultsKey) private var retention = TranscriptRetention.never
-  @State private var pendingCount: Int?
+  @State private var pending: Deletion?
   @State private var hasTranscripts = false
 
   var body: some View {
     SettingRow("Delete transcripts", subtitle: "Checked when the app opens and once a day.") {
-      Picker("Delete transcripts", selection: $retention) {
+      Picker("Delete transcripts", selection: chosenRetention) {
         ForEach(TranscriptRetention.allCases) { option in
           Text(option.title).tag(option)
         }
       }
       .labelsHidden()
+      .disabled(readyDatabase == nil)
     }
     .onChange(of: retention) { history.applyRetention() }
     SettingRow("Delete all transcripts", subtitle: "Removes your whole history. This can't be undone.") {
       Button("Delete All…", role: .destructive) {
-        Task { pendingCount = try? await readyDatabase?.transcriptCount() }
+        Task { pending = (try? await readyDatabase?.transcriptCount()).map(Deletion.all) }
       }
       .appButton(.destructive, size: .small)
       .disabled(!hasTranscripts)
     }
     .task(id: readyDatabase.map(ObjectIdentifier.init)) { await watchHistory() }
     .confirmationDialog(
-      dialogTitle, isPresented: isConfirming, titleVisibility: .visible, presenting: pendingCount
-    ) { _ in
-      Button("Delete All", role: .destructive) { Task { await history.deleteAll() } }
+      dialogTitle, isPresented: isConfirming, titleVisibility: .visible, presenting: pending
+    ) { deletion in
+      switch deletion {
+      case .all:
+        Button("Delete All", role: .destructive) { Task { await history.deleteAll() } }
+      case .past(let choice, _):
+        Button("Delete", role: .destructive) { retention = choice }
+      }
       Button("Cancel", role: .cancel) {}
     } message: { _ in
       Text("This can't be undone.")
@@ -265,6 +276,21 @@ private struct HistoryRows: View {
   }
 
   private var readyDatabase: AppDatabase? { history.database }
+
+  /// The menu keeps the saved choice until a new one is safe to save.
+  private var chosenRetention: Binding<TranscriptRetention> {
+    Binding(get: { retention }, set: { choice in Task { await choose(choice) } })
+  }
+
+  /// Saving a retention deletes at once, so it asks first, but only when something would go.
+  private func choose(_ choice: TranscriptRetention) async {
+    guard let cutoff = choice.cutoff(now: .now) else {
+      retention = choice
+      return
+    }
+    guard let count = try? await readyDatabase?.transcriptCount(olderThan: cutoff) else { return }
+    if count == 0 { retention = choice } else { pending = .past(choice, count) }
+  }
 
   /// With nothing saved there is nothing to delete, so the button is off instead of offering to
   /// delete 0 transcripts.
@@ -281,11 +307,19 @@ private struct HistoryRows: View {
   }
 
   private var dialogTitle: String {
-    pendingCount == 1 ? "Delete 1 transcript?" : "Delete \(pendingCount ?? 0) transcripts?"
+    switch pending {
+    case .all(let count): "Delete \(transcripts(count))?"
+    case .past(let choice, let count): "Delete \(transcripts(count)) older than \(choice.days ?? 0) days?"
+    case nil: ""
+    }
+  }
+
+  private func transcripts(_ count: Int) -> String {
+    count == 1 ? "1 transcript" : "\(count) transcripts"
   }
 
   private var isConfirming: Binding<Bool> {
-    Binding(get: { pendingCount != nil }, set: { if !$0 { pendingCount = nil } })
+    Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })
   }
 }
 

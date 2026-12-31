@@ -16,16 +16,17 @@ import Testing
     /// As drawn now.
     @ObservationIgnored fileprivate(set) var shapes: [PillStage: PillShapes] = [:]
     private var core = PillCore()
+    private let display: CGDirectDisplayID = 0
     /// The pill's own time, which stands still until `wait`.
     private var now = HostTime.now()
 
     init() {
-      _ = core.send(.displays(withMenuBar: [DisplayID(rawValue: 0)]), at: now)
-      _ = core.send(.pointer(movedOnto: DisplayID(rawValue: 0)), at: now)
+      _ = core.send(.displays(withMenuBar: [display]), at: now)
+      _ = core.send(.pointer(movedOnto: display), at: now)
     }
 
     func send(_ event: PillEvent) {
-      guard let frame = core.send(event, at: now).frames[DisplayID(rawValue: 0)] else { return }
+      guard let frame = core.send(event, at: now)[display] else { return }
       drawing = PillDrawing(frame, after: drawing)
     }
 

@@ -5,14 +5,20 @@ import Testing
 
 @testable import Transcription
 
-/// Answers with the input length and counts the calls. The first `failures` calls fail.
+/// Answers with the input length and counts the calls. The first `failures` calls fail, and the
+/// first call waits for `held` when there is one.
 final class CountingTranscriber: Sendable, Transcriber {
   private let calls = Mutex<[Int]>([])
   private let failures: Int
+  private let held: GatedTranscriber?
   let lookahead: Lookahead
 
-  init(failures: Int = 0, lookahead: Lookahead = .wholeRecording(window: 15 * second)) {
+  init(
+    failures: Int = 0, held: GatedTranscriber? = nil,
+    lookahead: Lookahead = .wholeRecording(window: 15 * second)
+  ) {
     self.failures = failures
+    self.held = held
     self.lookahead = lookahead
   }
 
@@ -23,6 +29,7 @@ final class CountingTranscriber: Sendable, Transcriber {
       calls.append(samples.count)
       return calls.count
     }
+    if call == 1, let held { _ = try await held.transcribe(samples) }
     guard call > failures else { throw .engineFailed }
     return "\(samples.count)"
   }
@@ -208,6 +215,29 @@ struct ListeningTests {
 
     #expect(try await runtime.transcribe(changed) == "44000 20000")
     #expect(engine.inputs == [44_000, 44_000, 20_000])
+  }
+
+  @Test mutating func `a cancelled transcription that ends late keeps the next recording's pieces`()
+    async throws
+  {
+    let held = GatedTranscriber()
+    engine = CountingTranscriber(
+      held: held, lookahead: .pieces(shortest: 2 * second, longest: 4 * second))
+    let runtime = await runtime(listening: false)
+    let cancelled = Task { try await runtime.transcribe(speech(1)) }
+    await held.arrived.wait()
+    await runtime.coolDown()
+
+    let recording = recording
+    await runtime.warm(listening: { recording.soFar })
+    await clock.sleepers(atLeast: 2)
+    recording.append(speech(2.5) + quiet(0.5) + speech(1))
+    await listen()
+    held.open()
+    _ = try await cancelled.value
+
+    #expect(try await runtime.transcribe(recording.soFar) == "44000 20000")
+    #expect(engine.inputs.dropFirst() == [44_000, 20_000])
   }
 
   @Test func `cancelling the dictation aborts the call in flight`() async {

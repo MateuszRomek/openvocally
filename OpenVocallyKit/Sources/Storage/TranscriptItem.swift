@@ -79,23 +79,3 @@ public struct TranscriptDetail: Identifiable, Sendable, Equatable {
     return Double(words) / (effectiveDuration / .seconds(60))
   }
 }
-
-struct TranscriptDay: Identifiable, Sendable, Equatable {
-  /// The start of the day.
-  let id: Date
-  private(set) var items: [TranscriptItem]
-
-  /// Groups consecutive items by day, keeping their order.
-  static func group(_ items: [TranscriptItem], calendar: Calendar) -> [TranscriptDay] {
-    var days: [TranscriptDay] = []
-    for item in items {
-      let start = calendar.startOfDay(for: item.createdAt)
-      if days.last?.id == start {
-        days[days.count - 1].items.append(item)
-      } else {
-        days.append(TranscriptDay(id: start, items: [item]))
-      }
-    }
-    return days
-  }
-}

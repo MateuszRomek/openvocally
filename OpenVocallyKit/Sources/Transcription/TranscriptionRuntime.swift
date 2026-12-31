@@ -11,7 +11,7 @@ public enum RuntimeState: Sendable, Equatable {
 }
 
 /// Keeps the active model loaded. It loads at launch and after a model change, unloads
-/// after 20 idle minutes, and loads again when the next dictation starts.
+/// 20 minutes after the last press or transcription, and loads again when the next dictation starts.
 public actor TranscriptionRuntime {
   public typealias Loader = @Sendable (ResolvedModel) async throws(TranscriptionError) -> any Transcriber
   public typealias Load = Task<Result<any Transcriber, TranscriptionError>, Never>
@@ -123,6 +123,7 @@ public actor TranscriptionRuntime {
   public func warm(listening listen: Listen? = nil) {
     guard !isShutDown, model != nil else { return }
     let load = loaded ?? startLoad()
+    scheduleUnload()
     let previous = warming
     previous?.cancel()
     let interval = warmInterval
@@ -340,7 +341,6 @@ public actor TranscriptionRuntime {
     // A ping still running finishes beside this call, since waiting for it cost up to 95 ms.
     warming?.cancel()
     defer {
-      early = []
       inUse -= 1
       if inUse == 0 {
         for waiter in drained { waiter.resume() }

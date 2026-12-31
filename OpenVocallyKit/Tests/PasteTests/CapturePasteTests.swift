@@ -47,22 +47,6 @@ struct PastePlanTests {
       ])
   }
 
-  @Test func `an app that rejects a video gets its path as text and keeps screenshots as files`() {
-    let items = PastePlan([shot, clip, clip], then: "hi", for: .guiVideoPath, read: { _ in png }).items
-    #expect(items[0].representations.map(\.type).prefix(2) == ["public.png", "public.file-url"])
-    #expect(items.dropFirst().compactMap(text) == ["/c/2.mov", " /c/2.mov", " hi"])
-  }
-
-  @Test func `the reject-video list picks the video-path target and terminals stay path targets`() {
-    let rejecting: Set<String> = ["com.example.NoVideo", "com.apple.Terminal"]
-    #expect(
-      PasteTarget(bundleIdentifier: "com.example.NoVideo", rejectingVideo: rejecting) == .guiVideoPath)
-    #expect(PasteTarget(bundleIdentifier: "com.apple.Terminal", rejectingVideo: rejecting) == .path)
-    #expect(PasteTarget(bundleIdentifier: "com.apple.Safari", rejectingVideo: rejecting) == .gui)
-    #expect(PasteTarget(bundleIdentifier: nil, rejectingVideo: rejecting) == .gui)
-    #expect(PasteTarget.rejectsVideoBundleIdentifiers.isDisjoint(with: PasteTarget.pathBundleIdentifiers))
-  }
-
   @Test func `an unreadable image is left out`() {
     #expect(PastePlan([shot], then: "hi", for: .gui, read: { _ in nil }).items.count == 1)
   }
@@ -136,7 +120,7 @@ struct CapturePasteTests {
     }
     await paster.waitForPendingRestore()
     #expect(keys.attempts == 4)
-    let writes = board.writes.map(\.items)
+    let writes = board.writes
     #expect(writes.count == 5)
     #expect(writes.prefix(3).allSatisfy { $0.count == 1 && $0[0].representations[0].type == "public.png" })
     #expect(writes[0][0].representations[0].data == Data([1]))
@@ -215,7 +199,7 @@ struct CapturePasteTests {
     #expect(keys.attempts == 1)
     let paths = attachments.map { PastePlan.shellEscaped($0.file.path) }
     #expect(
-      board.writes.map(\.items).dropLast().last == [
+      board.writes.dropLast().last == [
         ClipboardTransaction.ownedItem(paths.joined(separator: " ") + " hello")
       ])
     #expect(board.items == [previous])
@@ -255,6 +239,18 @@ struct CapturePasteTests {
         await log.instant(duration)
         if log.elapsed == Paster.readTimeout + .seconds(1) { event() }
       }, environment: Paster.Environment(frontmostProcess: process, now: log.now))
+  }
+
+  @Test func `another app coming to the front during the clipboard snapshot posts no Cmd+V`() async throws {
+    let front = Mutex<pid_t>(7)
+    let board = FakePasteboard(items: [previous], onReadItems: { front.withLock { $0 = 8 } })
+    let keys = FakeKeystroke(results: [], onPost: { board.targetReads() })
+    let paster = paster(
+      board, keys, bundle: "com.apple.Safari", log: SleepLog(), process: { front.withLock { $0 } })
+    let outcome = await paster.paste(try files(1), then: try #require(Transcript("hello")))
+    #expect(outcome == .failed(.targetChanged))
+    #expect(keys.attempts == 0)
+    #expect(board.writes.isEmpty)
   }
 
   @Test func `another app coming to the front during the late wait posts no Cmd+V`() async throws {
@@ -404,7 +400,7 @@ struct CapturePasteTests {
       Issue.record("expected a paste, got \(outcome)")
       return
     }
-    let writes = board.writes.map(\.items).prefix(4)
+    let writes = board.writes.prefix(4)
     #expect(
       writes.map { $0[0].representations[0].type } == [
         "public.png", "public.file-url", "public.png", PasteboardMarker.plainText,
@@ -419,7 +415,7 @@ struct CapturePasteTests {
     _ = await terminal.paste([shots[0], video, shots[1]], then: try #require(Transcript("hello")))
     await terminal.waitForPendingRestore()
     let texts = terminalBoard.writes.prefix(4).map {
-      String(decoding: $0.items[0].representations[0].data, as: UTF8.self)
+      String(decoding: $0[0].representations[0].data, as: UTF8.self)
     }
     #expect(texts.dropFirst().first == " " + PastePlan.shellEscaped(video.file.path))
     #expect(texts.last == " hello")
@@ -472,7 +468,7 @@ struct CapturePasteTests {
     let outcome = await paster.paste(shots, then: try #require(Transcript("hello")))
     #expect(outcome == .needsManualPaste)
     #expect(keys.attempts == 0)
-    #expect(board.writes.map(\.items) == [[ClipboardTransaction.ownedItem("hello")]])
+    #expect(board.writes == [[ClipboardTransaction.ownedItem("hello")]])
     #expect(shots.allSatisfy { FileManager.default.fileExists(atPath: $0.file.path) })
   }
 }

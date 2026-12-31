@@ -104,11 +104,10 @@ update-e2e:
 
 DEVICE ?= default
 RUNS ?= 20
-MODE ?= cold
-export DEVICE RUNS MODE
+export DEVICE RUNS
 
 capture-latency:
-	./scripts/latency/capture-latency.sh --device "$$DEVICE" --runs "$$RUNS" --mode "$$MODE"
+	./scripts/latency/capture-latency.sh --device "$$DEVICE" --runs "$$RUNS"
 
 device-change:
 	./scripts/latency/capture-latency.sh --device-change

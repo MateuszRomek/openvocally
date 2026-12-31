@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import Testing
 import VocabularyCore
 
@@ -18,12 +19,11 @@ import VocabularyCore
     let bench = Bench()
     defer { bench.remove() }
     await bench.store.load()
-    bench.store.add("  Vercel ")
-    bench.store.addSpelling("wersel", to: try bench.id("Vercel"))
+    bench.store.add("  Vercel ", wrongSpellings: ["wersel"])
     #expect(try await bench.dictate("Wrzuć to na wersel.") == "Wrzuć to na Vercel.")
 
     let next = await bench.relaunched()
-    #expect(next.store.words.map(\.entry) == [.init(term: "Vercel", soundsLike: ["wersel"])])
+    #expect(next.store.words.map(\.entry) == [.init(term: "Vercel", wrongSpellings: ["wersel"])])
     #expect(try await next.dictate("Wrzuć to na wersel.") == "Wrzuć to na Vercel.")
   }
 
@@ -31,74 +31,45 @@ import VocabularyCore
     let bench = Bench()
     defer { bench.remove() }
     await bench.store.load()
-    bench.store.add("Vercel")
-    let id = try bench.id("Vercel")
-    bench.store.addSpelling("kursor", to: id)
-    #expect(try await bench.dictate("otwórz kursor") == "otwórz kursor")
-    bench.store.setAlways(true, "kursor", for: id)
+    let id = try #require(bench.store.add("Vercel", wrongSpellings: ["kursor"]))
     #expect(try await bench.dictate("otwórz kursor") == "otwórz Vercel")
     bench.store.rename(id, to: "Cursor")
-    #expect(try await bench.dictate("otwórz kursor") == "otwórz Cursor")
-    bench.store.removeSpelling("kursor", from: id)
-    #expect(try await bench.dictate("otwórz kursor") == "otwórz kursor")
+    #expect(try await bench.dictate("otwórz kursor, cursor") == "otwórz Cursor, cursor")
+    bench.store.setWrongSpellings(["cursor"], of: id)
+    #expect(try await bench.dictate("otwórz kursor, cursor") == "otwórz kursor, Cursor")
+    bench.store.setWrongSpellings([], of: id)
+    #expect(try await bench.dictate("otwórz kursor, cursor") == "otwórz kursor, cursor")
     let deleted = try #require(bench.store.delete(id))
     #expect(await bench.relaunched().store.words.isEmpty)
     bench.store.restore(deleted)
     #expect(await bench.relaunched().store.words.map(\.term) == ["Cursor"])
   }
 
-  @Test func alwaysBelongsToOneForm() async throws {
+  @Test func addsANewWordFromWhatWasHeard() async throws {
     let bench = Bench()
     defer { bench.remove() }
     await bench.store.load()
-    bench.store.add("Cursor")
-    let id = try bench.id("Cursor")
-    bench.store.addSpelling("kursor", to: id)
-    bench.store.addSpelling("korsarz", to: id)
-    func always() -> [String]? { bench.store.word(named: bench.store.words[0].term)?.entry.always }
-    bench.store.setAlways(true, "kursor", for: id)
-    #expect(try await bench.dictate("kursor, korsarz, cursor") == "Cursor, korsarz, cursor")
-    bench.store.setAlways(true, "cursor", for: id)
-    #expect(try await bench.dictate("kursor, korsarz, cursor") == "Cursor, korsarz, Cursor")
-    #expect(await bench.relaunched().store.words.map(\.entry.always) == [["kursor", "cursor"]])
-    bench.store.rename(id, to: "CURSOR")
-    #expect(always() == ["kursor", "cursor"])
-    bench.store.rename(id, to: "Cursor AI")
-    #expect(always() == ["kursor"])
-    let deleted = try #require(bench.store.delete(id))
-    bench.store.restore(deleted)
-    #expect(always() == ["kursor"])
-    bench.store.removeSpelling("kursor", from: id)
-    #expect(always() == [])
-    bench.store.addSpelling("kursor", to: id)
-    #expect(try await bench.dictate("kursor") == "kursor")
-  }
-
-  @Test func teachesANewWordFromWhatWasHeard() async throws {
-    let bench = Bench()
-    defer { bench.remove() }
-    await bench.store.load()
-    #expect(bench.store.teach("use state", as: " useState ") == (try bench.id("useState")))
-    #expect(bench.store.words.map(\.entry) == [.init(term: "useState", soundsLike: ["use state"])])
+    #expect(bench.store.add(" useState ", wrongSpellings: ["use state"]) == (try bench.id("useState")))
+    #expect(bench.store.words.map(\.entry) == [.init(term: "useState", wrongSpellings: ["use state"])])
     #expect(try await bench.dictate("Tutaj jest use state do poprawy.") == "Tutaj jest useState do poprawy.")
   }
 
-  @Test func teachesTheWordThatHasTheTermOneMoreSpelling() async throws {
+  @Test func givesTheWordThatHasTheTermOneMoreSpelling() async throws {
     let bench = Bench()
     defer { bench.remove() }
     await bench.store.load()
-    bench.store.teach("versal", as: "Vercel")
-    bench.store.teach("reykast", as: "vercel")
-    #expect(bench.store.words.map(\.entry) == [.init(term: "Vercel", soundsLike: ["versal", "reykast"])])
+    bench.store.add("Vercel", wrongSpellings: ["versal"])
+    bench.store.add("vercel", wrongSpellings: ["reykast"])
+    #expect(bench.store.words.map(\.entry) == [.init(term: "Vercel", wrongSpellings: ["versal", "reykast"])])
   }
 
-  @Test func teachesOnlyTheWordWhenWhatWasHeardIsTooShort() async throws {
+  @Test func addsOnlyTheWordWhenWhatWasHeardIsTooShort() async throws {
     let bench = Bench()
     defer { bench.remove() }
     await bench.store.load()
-    bench.store.teach("ej", as: "AI")
+    bench.store.add("AI", wrongSpellings: ["ej"])
     #expect(bench.store.words.map(\.entry) == [.init(term: "AI")])
-    #expect(bench.store.teach("ej aj", as: "!") == nil)
+    #expect(bench.store.add("!", wrongSpellings: ["ej aj"]) == nil)
   }
 
   @Test func manyQuickChangesEndWithTheLastOneOnDisk() async throws {
@@ -110,31 +81,63 @@ import VocabularyCore
     #expect(await bench.relaunched().store.words.count == 49)
   }
 
-  @Test func aTermOrARenameThatExistsInAnotherCaseIsTaken() async throws {
+  @Test func aTermInAnotherCaseIsTheSameWord() async throws {
     let bench = Bench()
     defer { bench.remove() }
     await bench.store.load()
-    bench.store.add("GitHub")
-    bench.store.add("Vercel")
-    let github = try bench.id("GitHub")
-    #expect(bench.store.add("github") == .taken(github))
-    #expect(bench.store.rename(try bench.id("Vercel"), to: "GITHUB") == .taken(github))
-    #expect(bench.store.rename(github, to: "Github") == .done(github))
-    #expect(bench.store.words.map(\.term) == ["Github", "Vercel"])
+    let github = try #require(bench.store.add("GitHub", wrongSpellings: ["githab"]))
+    #expect(bench.store.add("github") == github)
+    #expect(bench.store.rename(github, to: "Github") == github)
+    #expect(bench.store.words.map(\.entry) == [.init(term: "Github", wrongSpellings: ["githab"])])
   }
 
-  @Test func refusesWhatHasNoEffect() async throws {
+  @Test func aRenameToAWordThatExistsMergesThem() async throws {
+    let bench = Bench()
+    defer { bench.remove() }
+    await bench.store.load()
+    let cursor = try #require(bench.store.add("Cursor", wrongSpellings: ["kursor"]))
+    let typo = try #require(bench.store.add("Cursro", wrongSpellings: ["kerser"]))
+    // Saved as two words first, so that only the merge can change the file.
+    await bench.store.finish()
+    #expect(bench.store.rename(typo, to: "cursor") == cursor)
+    let merged = [Vocabulary.Entry(term: "Cursor", wrongSpellings: ["kursor", "kerser"])]
+    #expect(bench.store.words.map(\.entry) == merged)
+    #expect(try await bench.dictate("otwórz kerser") == "otwórz Cursor")
+    #expect(await bench.relaunched().store.words.map(\.entry) == merged)
+  }
+
+  @Test func aSpellingBelongsToTheLatestWord() async throws {
+    let bench = Bench()
+    defer { bench.remove() }
+    await bench.store.load()
+    let versal = try #require(bench.store.add("Versal", wrongSpellings: ["wersel", "wersal"]))
+    let vercel = try #require(bench.store.add("Vercel"))
+    bench.store.setWrongSpellings(["Wersel"], of: vercel)
+    #expect(bench.store.words.map(\.wrongSpellings) == [["Wersel"], ["wersal"]])
+    let deleted = try #require(bench.store.delete(versal))
+    bench.store.add("Wersal")
+    bench.store.restore(deleted)
+    #expect(bench.store.words.map(\.wrongSpellings) == [["Wersel"], [], []])
+    bench.store.rename(vercel, to: "Wersel")
+    #expect(bench.store.words.map(\.wrongSpellings) == [[], [], []])
+  }
+
+  @Test func leavesOutWhatHasNoEffect() async throws {
     let bench = Bench()
     defer { bench.remove() }
     await bench.store.load()
     #expect(bench.store.add(" ") == nil)
     #expect(bench.store.add("++") == nil)
-    bench.store.add("AI")
-    let id = try bench.id("AI")
-    #expect(!bench.store.addSpelling("ej", to: id))
-    #expect(bench.store.addSpelling("ej aj", to: id))
-    #expect(bench.store.addSpelling("Ej aj", to: id))
-    #expect(bench.store.words.map(\.soundsLike) == [["ej aj"]])
+    bench.store.add("Figma")
+    let id = try #require(bench.store.add("AI"))
+    bench.store.setWrongSpellings(
+      ["ej", "ej  aj", "Ej aj", "AI", "figma", "one two three four five"], of: id)
+    #expect(bench.store.word(named: "AI")?.wrongSpellings == ["ej aj"])
+    #expect(bench.store.refusal(of: "ej", for: "AI") == .tooShort("ej"))
+    #expect(
+      bench.store.refusal(of: "one two three four five", for: "AI") == .tooLong("one two three four five"))
+    #expect(bench.store.refusal(of: "figma", for: "AI") == .isWord("Figma"))
+    #expect(bench.store.refusal(of: "figma", for: "Figma") == nil)
   }
 
   @Test(arguments: [
@@ -169,17 +172,21 @@ import VocabularyCore
     #expect(bench.store.words.map(\.term) == ["Vercel"])
   }
 
-  /// The damaged file is large, so its read is still running when the next one is asked for and waits.
+  /// Both reads are asked for at once, and the file is repaired when the first one has failed.
   @Test func aSlowFailedReadDoesNotTakeAwayAReadyVocabulary() async throws {
     let bench = Bench()
     defer { bench.remove() }
-    try bench.write("[" + String(repeating: "0,", count: 10_000_000))
+    try bench.write("not json")
+    let file = VocabularyFile(folder: bench.folder)
+    withObservationTracking {
+      _ = bench.store.state
+    } onChange: {
+      try? file.save(Vocabulary(entries: [.init(term: "Vercel")]))
+    }
     let slow = Task { await bench.store.load() }
-    try await Task.sleep(for: .milliseconds(50))
-    try VocabularyFile(folder: bench.folder).save(Vocabulary(entries: [.init(term: "Vercel")]))
-    await bench.store.load()
-    #expect(bench.store.state == .ready)
+    let next = Task { await bench.store.load() }
     await slow.value
+    await next.value
     #expect(bench.store.state == .ready)
     #expect(bench.store.add("Figma") != nil)
     #expect(bench.store.words.map(\.term) == ["Figma", "Vercel"])
@@ -191,11 +198,11 @@ import VocabularyCore
     try bench.write("not json")
     await bench.store.load()
     try bench.write(#"{"version": 1, "vocabulary": {"entries": [{"term": "Vercel"}]}}"#)
+    // The main actor runs these in order, so starting over is asked for before the read ends.
     let read = Task { await bench.store.load() }
-    await Task.yield()
-    #expect(bench.store.state != .ready)
-    await bench.store.startOver()
+    let startOver = Task { await bench.store.startOver() }
     await read.value
+    await startOver.value
     #expect(bench.store.words.map(\.term) == ["Vercel"])
     #expect(try bench.keptFiles().isEmpty)
     #expect(await bench.relaunched().store.words.map(\.term) == ["Vercel"])
@@ -216,20 +223,41 @@ import VocabularyCore
     #expect(bench.store.isSaved)
   }
 
+  /// `isSaved` turns true inside the save of "Vercel", so "Figma" always comes before that save ends.
+  @Test func aChangeMadeDuringASaveIsSavedToo() async throws {
+    let bench = Bench()
+    defer { bench.remove() }
+    await bench.store.load()
+    try Data().write(to: bench.folder)
+    bench.store.add("Vercel")
+    await bench.store.finish()
+    #expect(!bench.store.isSaved)
+    try FileManager.default.removeItem(at: bench.folder)
+
+    let store = bench.store
+    withObservationTracking {
+      _ = store.isSaved
+    } onChange: {
+      MainActor.assumeIsolated { _ = store.add("Figma", wrongSpellings: ["figmo"]) }
+    }
+    store.save()
+    await store.finish()
+    #expect(store.words.map(\.term) == ["Figma", "Vercel"])
+    #expect(try await bench.dictate("otwórz figmo") == "otwórz Figma")
+    #expect(await bench.relaunched().store.words.map(\.term) == ["Figma", "Vercel"])
+  }
+
   @Test func undoOfADeleteMergesIntoAWordThatWasAddedAgain() async throws {
     let bench = Bench()
     defer { bench.remove() }
     await bench.store.load()
-    let id = try #require(bench.store.teach("kursor", as: "Cursor"))
-    bench.store.addSpelling("kerser", to: id)
-    bench.store.setAlways(true, "kursor", for: id)
-    bench.store.setAlways(true, "cursor", for: id)
+    let id = try #require(bench.store.add("Cursor", wrongSpellings: ["kursor", "kerser"]))
     let deleted = try #require(bench.store.delete(id))
-    bench.store.teach("Kerser", as: "cursor")
+    bench.store.add("cursor", wrongSpellings: ["Kerser"])
     bench.store.restore(deleted)
     #expect(
       await bench.relaunched().store.words.map(\.entry)
-        == [.init(term: "cursor", soundsLike: ["Kerser", "kursor"], always: ["kursor", "cursor"])])
+        == [.init(term: "cursor", wrongSpellings: ["Kerser", "kursor"])])
   }
 
   @Test func startsOverWhenTheUnreadableFileIsGone() async throws {

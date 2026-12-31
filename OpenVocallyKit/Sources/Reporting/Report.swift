@@ -304,9 +304,6 @@ public struct HomeReport: Sendable, Equatable {
     public let current: Range<Date>
     public let previous: Range<Date>
     public let months: Range<Date>
-
-    /// The earliest start of the three windows.
-    var earliest: Date { min(previous.lowerBound, months.lowerBound) }
   }
 
   /// The current window ends now; the previous one is the same length just before it.
@@ -319,7 +316,7 @@ public struct HomeReport: Sendable, Equatable {
       current: currentStart..<now, previous: previousStart..<currentStart, months: monthsStart..<now)
   }
 
-  /// Builds the report from every session since `windows(...).earliest`. The calendar sets the
+  /// Builds the report from the sessions in `windows(...)`. The calendar sets the
   /// time zone; weeks start on Monday whatever its `firstWeekday`.
   public init(
     range: ReportRange, metrics: [SessionMetric], lifetime: Lifetime, now: Date, calendar: Calendar

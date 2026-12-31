@@ -17,7 +17,7 @@ struct FrameRig {
   private(set) var frames: [RecordedFrame] = []
 
   init() {
-    deliver(.displays(withMenuBar: [DisplayID(rawValue: 1), DisplayID(rawValue: 2)]))
+    deliver(.displays(withMenuBar: [1, 2]))
   }
 
   mutating func send(_ event: PillEvent, after delay: Duration = .zero) {
@@ -31,10 +31,9 @@ struct FrameRig {
   }
 
   private mutating func deliver(_ event: PillEvent) {
-    let outcome = core.send(event, at: now)
-    for (display, frame) in outcome.frames.sorted(by: { $0.key.rawValue < $1.key.rawValue }) {
+    for (display, frame) in core.send(event, at: now).sorted(by: { $0.key < $1.key }) {
       frames.append(
-        RecordedFrame(display: display.rawValue, isInstant: frame.isInstant, lead: frame.scene.lead))
+        RecordedFrame(display: display, isInstant: frame.isInstant, lead: frame.scene.lead))
     }
   }
 }

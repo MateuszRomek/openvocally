@@ -62,7 +62,7 @@ public struct DictationServices: Sendable {
   public static func live(
     commands: AsyncStream<StampedCommand>, phaseDidChange: @escaping @Sendable (DictationPhase) -> Void,
     capture: AudioCapture, runtime: TranscriptionRuntime, paster: Paster,
-    processor: TextProcessor = .passThrough, playCue: @escaping @Sendable (SoundCue) -> Void,
+    processor: TextProcessor, playCue: @escaping @Sendable (SoundCue) -> Void,
     save: @escaping @Sendable (DictationEntry) async -> Void = { _ in }, recordings: RecordingSink = .none
   ) -> DictationServices {
     DictationServices(

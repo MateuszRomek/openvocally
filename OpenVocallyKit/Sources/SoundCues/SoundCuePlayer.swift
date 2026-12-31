@@ -126,19 +126,19 @@ private actor CueOutput {
     logger.notice("Sound output configuration changed")
     buildEngine(playing: players.mapValues(\.buffer))
     guard let last = lastScheduled,
-      CueGate.shouldReplay(last.cue, scheduledAt: last.at, changedAt: .now),
-      let player = players[last.cue]
+      CueGate.shouldReplay(last.cue, scheduledAt: last.at, changedAt: .now)
     else { return }
     lastScheduled = nil
     logger.notice("Replaying the start cue after an output change")
-    guard await startEngine() else { return }
+    // A cue that played while the engine started makes the replay too late.
+    guard await startEngine(), lastScheduled == nil, let player = players[last.cue] else { return }
     restart(player.node, with: player.buffer, gain: last.gain)
   }
 
   fileprivate func play(_ request: CueRequest) async {
     prime()
-    guard let player = players[request.cue] else { return }
-    guard await startEngine() else { return }
+    guard players[request.cue] != nil else { return }
+    guard await startEngine(), let player = players[request.cue] else { return }
     guard !CueGate.isStale(request.cue, enqueuedAt: request.enqueuedAt, now: .now) else {
       logger.notice("Start cue waited too long; skipping it")
       return
@@ -174,6 +174,9 @@ private actor CueOutput {
     engine.prepare()
   }
 
+  /// While this waits to retry, a configuration change can replace the engine and its nodes, and
+  /// play() on a node of the old engine raises an exception Swift cannot catch. Look the player
+  /// up after this returns.
   private func startEngine() async -> Bool {
     for attempt in 1...Self.startAttempts {
       if engine.isRunning { return true }

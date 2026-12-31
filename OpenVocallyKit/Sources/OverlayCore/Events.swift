@@ -1,21 +1,13 @@
+import CoreGraphics
 import DictationCore
 import Foundation
-
-/// A display the pill can appear on, keyed by its Core Graphics display ID.
-package struct DisplayID: Hashable, Sendable {
-  package let rawValue: UInt32
-
-  package init(rawValue: UInt32) {
-    self.rawValue = rawValue
-  }
-}
 
 /// Everything the pill reacts to.
 package enum PillEvent: Sendable, Equatable {
   case dictation(DictationPhase)
-  case pointer(movedOnto: DisplayID)
+  case pointer(movedOnto: CGDirectDisplayID)
   /// The displays that have a menu bar, the only ones the pill may show on.
-  case displays(withMenuBar: Set<DisplayID>)
+  case displays(withMenuBar: Set<CGDirectDisplayID>)
   /// The dictation's saved captures in pick order, after a pick, a finished video or a removal.
   case captures([CaptureItem])
   case video(VideoEvent)

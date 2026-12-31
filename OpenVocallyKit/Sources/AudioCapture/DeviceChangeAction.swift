@@ -3,7 +3,7 @@ enum DeviceChangeAction: Equatable, Sendable {
   case none
   /// The recording's device is gone: end the recording now.
   case interrupt
-  /// Not recording: drop the warm mic and prepare the newly selected device.
+  /// Not recording: drop the recorder and prepare the newly selected device.
   case reselect
 
   /// While recording only a vanished device matters; a changed selection waits for the

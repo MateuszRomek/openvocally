@@ -25,13 +25,4 @@ struct MenuBarPlacementTests {
     #expect(Self.display(width: 1920, height: 1080, menuBar: 30).menuBarHeight(fallback: 24) == 30)
     #expect(Self.display(width: 1920, height: 1080, menuBar: 0).menuBarHeight(fallback: 24) == 24)
   }
-
-  @Test func `with separate Spaces every display has a menu bar`() {
-    #expect(MenuBarPresence.displays([3, 1, 2], separateSpaces: true) == [3, 1, 2])
-  }
-
-  @Test func `without separate Spaces only the primary display has a menu bar`() {
-    #expect(MenuBarPresence.displays([3, 1, 2], separateSpaces: false) == [3])
-    #expect(MenuBarPresence.displays([Int](), separateSpaces: false) == [])
-  }
 }

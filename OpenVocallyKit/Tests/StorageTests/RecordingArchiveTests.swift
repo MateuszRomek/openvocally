@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import DictationCore
@@ -16,7 +17,7 @@ private func writeFailed(_ id: String, failedAt: Date, in root: URL) throws {
   try FileManager.default.createDirectory(at: failed, withIntermediateDirectories: true)
   try Data().write(to: failed.appending(path: "\(id).wav"))
   let metadata = RecordingArchive.FailureMetadata(
-    failedAt: unixMilliseconds(failedAt), reason: "noSpeech", startedAt: nil, sampleRate: 16_000)
+    failedAt: unixMilliseconds(failedAt), reason: "noSpeech", sampleRate: 16_000)
   try JSONEncoder().encode(metadata).write(to: failed.appending(path: "\(id).json"))
 }
 
@@ -76,6 +77,40 @@ struct RecordingArchiveTests {
     try writeFailed("recent", failedAt: start.addingTimeInterval(-6 * day), in: root)
     await RecordingArchive(root: root, now: { start }).prepare()
     #expect(try files(root.appending(path: "failed")) == ["recent.json", "recent.wav"])
+  }
+
+  @Test func pruneWhileRunningDeletesExpiredAudioAndKeepsTheRecordingInProgress() async throws {
+    let root = try temporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let clock = Mutex(start)
+    let archive = RecordingArchive(root: root, now: { clock.withLock { $0 } })
+    await archive.prepare()
+    await archive.keep(SessionID(raw: 1), [0.5])
+    await archive.fail(SessionID(raw: 1), .noSpeech)
+    await archive.keep(SessionID(raw: 2), [0.5])
+    let recording = try files(root.appending(path: "active"))
+    clock.withLock { $0 = start.addingTimeInterval(6 * day) }
+    await archive.pruneFailed()
+    #expect(try files(root.appending(path: "failed")).count == 2)
+    clock.withLock { $0 = start.addingTimeInterval(8 * day) }
+    await archive.pruneFailed()
+    #expect(try files(root.appending(path: "failed")).isEmpty)
+    #expect(recording.count == 1)
+    #expect(try files(root.appending(path: "active")) == recording)
+  }
+
+  @Test func pruneReadsMetadataOfOlderVersions() async throws {
+    let root = try temporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let failed = root.appending(path: "failed")
+    try FileManager.default.createDirectory(at: failed, withIntermediateDirectories: true)
+    // The audio file is new, so only the date in the metadata can make it expire.
+    try Data().write(to: failed.appending(path: "old.wav"))
+    let failedAt = unixMilliseconds(start.addingTimeInterval(-8 * day))
+    let json = #"{"failedAt":\#(failedAt),"reason":"noSpeech","startedAt":1,"sampleRate":16000}"#
+    try Data(json.utf8).write(to: failed.appending(path: "old.json"))
+    await RecordingArchive(root: root, now: { start }).prepare()
+    #expect(try files(failed).isEmpty)
   }
 
   @Test func pruneFallsBackToModificationDateWithoutMetadata() async throws {
