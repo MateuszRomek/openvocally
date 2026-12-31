@@ -6,6 +6,39 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>OpenVocally</title>
         <item>
+            <title>1.5</title>
+            <pubDate>Thu, 31 Dec 2026 13:23:41 +0100</pubDate>
+            <sparkle:version>11</sparkle:version>
+            <sparkle:shortVersionString>1.5</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description sparkle:format="markdown"><![CDATA[## OpenVocally 1.5
+
+**Your own vocabulary.** Add names and terms on the new **Vocabulary** page, and your next dictation spells them your way. If a word still comes out wrong, add the wrong spelling to the left of the arrow, such as `super base → Supabase`. From then on, that spelling always changes. The list stays on your Mac.
+
+**Fix a word in Transcripts.** Select a misheard word in a transcript, click **Fix** and type the right one. It goes into your vocabulary for the next dictation. The transcript itself does not change.
+
+**Two new models from Cohere.** Both detect the language on their own across 14 languages and add punctuation and capitals. They run on your Mac like the others. Download them on the **Models** page.
+- Cohere Transcribe 2.0 Nano is a 454 MB download. On an M1 Pro, short dictations take under half a second.
+- Cohere Transcribe 2.0 is a 4.26 GB download and needs about 8.5 GB of free space. It is the slowest model in the app: on an M1 Pro, the text takes about a second.
+
+**Improvements**
+- The Models page shows how fast each downloadable model is.
+- The app checks for free disk space before a model download starts.
+- Settings asks before a shorter history time deletes transcripts, and says how many would go.
+
+**Fixes**
+- The app no longer quits in a rare case when the sound output changes, for example while headphones connect.
+- A dictation that starts after a long break no longer loses its model while you speak.
+- Screenshots are no longer pasted into another app when you switch apps at the last moment.
+- **Try Again** in Transcripts no longer shortens the list.
+- Audio of failed dictations is now deleted after 7 days even when the app stays open.
+- Long dictations in Japanese and Chinese no longer get a stray space where two parts of the recording meet.
+- Deleting a model now also removes the compiled copy that macOS kept in the app's cache.
+]]></description>
+            <enclosure url="https://github.com/MateuszRomek/openvocally/releases/download/v1.5/OpenVocally-1.5.zip" length="10315345" type="application/octet-stream" sparkle:edSignature="I3anrSVJjQOxQmojJhLR28Ei0Gcwfxn0ZKuNQgpplQe9C4UfShHw/S5+L+HidU97uOb/+KcrIzDSciR2WUK+Dw=="/>
+        </item>
+        <item>
             <title>1.4</title>
             <pubDate>Thu, 24 Dec 2026 11:07:04 +0100</pubDate>
             <sparkle:version>10</sparkle:version>
@@ -157,6 +190,6 @@ Requires a Mac with Apple Silicon and macOS 15 or newer.
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: hBmo3LZfE6XFiO5V7hJQ51Z9sgqY7dkTVuQykmTxKsROJQi5NcNwZJa33BC3ELU7m+93Bb4CKBi+suvY47vbBQ==
-length: 11743
+edSignature: fTTyCDywL5JEcGNivWcUBal/Nw9IXGlOBSTw8qphfrf87eQfA4MCZia1ThmpXLk+JDk4KiC3u5FPsiM+YLjNBA==
+length: 14404
 -->
