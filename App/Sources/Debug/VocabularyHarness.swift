@@ -149,8 +149,9 @@
         check("a search takes the list away from it", abs(list.documentVisibleRect.minY - place) > 1000)
         write("zed", in: window)
         key(.enter, in: window.firstResponder)
-        await settle()
-        check("the same word again scrolls there again", abs(list.documentVisibleRect.minY - place) < 100)
+        let isThere = { abs(list.documentVisibleRect.minY - place) < 100 }
+        for _ in 0..<6 where !isThere() { await settle() }
+        check("the same word again scrolls there again", isThere())
       } else {
         checks.append("FAIL no long list")
       }

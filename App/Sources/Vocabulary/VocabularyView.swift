@@ -246,28 +246,41 @@ private struct UnreadableFile: View {
   let store: VocabularyStore
   let error: VocabularyFile.ReadError
 
+  /// The old file could not be renamed, so the user has to move it.
+  private var isStuck: Bool { !store.isSaved }
+
   var body: some View {
     ContentUnavailableView {
-      Label("Your words can't be read", systemImage: "exclamationmark.triangle")
+      Label {
+        Text("Can't open your vocabulary").foregroundStyle(.primary)
+      } icon: {
+        Image(systemName: "character.book.closed").foregroundStyle(.tertiary)
+      }
     } description: {
       Text(message)
-      if !store.isSaved {
-        Text(
-          "OpenVocally couldn't rename the old file. Move it out of its folder in Finder, then try again.")
-      }
     } actions: {
-      Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([store.fileURL]) }
-        .appButton()
-      Button("Start a New List") { Task { await store.startOver() } }.appButton()
+      VStack(spacing: Space.s.points) {
+        if isStuck {
+          Button("Show in Finder", action: showFile).appButton(.primary, size: .large)
+          Button("Try Again", action: startOver).appButton(.quiet)
+        } else {
+          Button("Start a New List", action: startOver).appButton(.primary, size: .large)
+          Button("Show in Finder", action: showFile).appButton(.quiet)
+        }
+      }
+      .padding(.top, .s)
     }
   }
 
   private var message: String {
-    let reason =
-      switch error {
-      case .damaged: "The vocabulary file is damaged."
-      case .unknownVersion: "A newer version of OpenVocally wrote the vocabulary file."
-      }
-    return "\(reason) Dictation works without it. If you start a new list, OpenVocally keeps the old file."
+    if isStuck { return "Move the old file in Finder, then try again." }
+    return switch error {
+    case .damaged: "The file is damaged. A new list keeps it as a backup."
+    case .unknownVersion: "It's from a newer OpenVocally. Update the app, or start a new list."
+    }
   }
+
+  private func showFile() { NSWorkspace.shared.activateFileViewerSelecting([store.fileURL]) }
+
+  private func startOver() { Task { await store.startOver() } }
 }
