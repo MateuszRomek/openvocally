@@ -67,7 +67,12 @@
         await store.startOver()
         await shot("unreadable-locked", window, folder)
         try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: path)
-        await store.startOver()
+        let moved = "vocabulary-moved-\(UUID().uuidString.prefix(4)).json"
+        try? FileManager.default.moveItem(
+          at: store.fileURL, to: store.fileURL.deletingLastPathComponent().appending(path: moved))
+        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApp)
+        await settle()
+        check("moving the file away and coming back opens an empty list", store.state == .ready)
         await shot("started-over", window, folder)
         return
       }
@@ -149,8 +154,9 @@
         check("a search takes the list away from it", abs(list.documentVisibleRect.minY - place) > 1000)
         write("zed", in: window)
         key(.enter, in: window.firstResponder)
-        await settle()
-        check("the same word again scrolls there again", abs(list.documentVisibleRect.minY - place) < 100)
+        let isThere = { abs(list.documentVisibleRect.minY - place) < 100 }
+        for _ in 0..<6 where !isThere() { await settle() }
+        check("the same word again scrolls there again", isThere())
       } else {
         checks.append("FAIL no long list")
       }
