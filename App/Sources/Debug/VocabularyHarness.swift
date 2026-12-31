@@ -67,7 +67,12 @@
         await store.startOver()
         await shot("unreadable-locked", window, folder)
         try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: path)
-        await store.startOver()
+        let moved = "vocabulary-moved-\(UUID().uuidString.prefix(4)).json"
+        try? FileManager.default.moveItem(
+          at: store.fileURL, to: store.fileURL.deletingLastPathComponent().appending(path: moved))
+        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApp)
+        await settle()
+        check("moving the file away and coming back opens an empty list", store.state == .ready)
         await shot("started-over", window, folder)
         return
       }

@@ -259,28 +259,26 @@ private struct UnreadableFile: View {
     } description: {
       Text(message)
     } actions: {
-      VStack(spacing: Space.s.points) {
-        if isStuck {
-          Button("Show in Finder", action: showFile).appButton(.primary, size: .large)
-          Button("Try Again", action: startOver).appButton(.quiet)
-        } else {
-          Button("Start a New List", action: startOver).appButton(.primary, size: .large)
-          Button("Show in Finder", action: showFile).appButton(.quiet)
-        }
+      if isStuck {
+        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([store.fileURL]) }
+          .appButton(.primary)
+      } else {
+        Button("Start a New List") { Task { await store.startOver() } }.appButton(.primary)
       }
-      .padding(.top, .s)
+    }
+    .task {
+      // Back from Finder, where the file may have been moved or repaired.
+      for await _ in NotificationCenter.default.notifications(
+        named: NSApplication.didBecomeActiveNotification)
+      { await store.load() }
     }
   }
 
   private var message: String {
-    if isStuck { return "Move the old file in Finder, then try again." }
+    if isStuck { return "Move the old file out of its folder to start a new list." }
     return switch error {
     case .damaged: "The file is damaged. A new list keeps it as a backup."
     case .unknownVersion: "It's from a newer OpenVocally. Update the app, or start a new list."
     }
   }
-
-  private func showFile() { NSWorkspace.shared.activateFileViewerSelecting([store.fileURL]) }
-
-  private func startOver() { Task { await store.startOver() } }
 }
