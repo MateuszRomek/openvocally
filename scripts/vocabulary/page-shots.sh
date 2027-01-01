@@ -6,15 +6,16 @@ if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
 Usage: scripts/vocabulary/page-shots.sh [--fix] [--appearance light|dark] [output folder]
 
 Holds the Debug app lock, builds the Debug app and walks the Vocabulary page through its states:
-empty, a word being added, twelve words, each side of a row being edited, a wrong spelling that is
-too short, the pointer on a row, search, after a relaunch, with a file that cannot be read or renamed,
-with 500 words, with a file that cannot be written, and in the narrowest window. Then it fixes misheard words in the detail of a transcript: Fix at a selected
-word, the field, an ordinary word, a long selection, the menu, and what closes the popover.
---fix does only that. Captures only its windows, in light and dark or in the one of --appearance, to
-.build/vocabulary-page,
-copies the fixed words there as fixed-vocabulary.json, and prints what each click and key did. The
-app makes those events for its own windows, never takes focus, and keeps its words and transcripts
-in a scratch folder.
+empty, a word being added, twelve words, a wide window with and without the pointer on a row, each
+side of a row being edited, a wrong spelling that is too short, the pointer on a row, search, after a
+relaunch, with a file that cannot be read or renamed, with 500 words, with a file that cannot be
+written, and in the narrowest window. Then it fixes misheard words in the detail of a transcript: Fix
+at a selected word, the field, an ordinary word, a long selection, the menu, and what closes the
+popover. --fix does only that. Captures only its windows, in light and dark or in the one of
+--appearance, to .build/vocabulary-page, copies the fixed words there as fixed-vocabulary.json, and
+prints what each click and key did. It also measures the field, the card, the dividers, the wash and
+the fields of a row, in a wide window and in the narrowest one. The app makes those events for its
+own windows, never takes focus, and keeps its words and transcripts in a scratch folder.
 Exits 1 when a check fails. Needs Screen Recording for the terminal.
 HELP
   exit 0

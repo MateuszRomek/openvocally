@@ -21,7 +21,7 @@ Preconditions:
 
 - Screen Recording for the screenshots. `vocabulary-dictation` also needs an installed speech model.
 
-- **The page.** Run `scripts/vocabulary/page-shots.sh`. It walks the page four times: from an empty list, after a relaunch, with a damaged file, and with 500 words and a file that can't be written. Then it fixes words in Transcripts, which `--fix` does alone. `--appearance dark` keeps bright windows off the screen. It prints a `PASS` or `FAIL` line per check and exits 1 on a `FAIL`.
+- **The page.** Run `scripts/vocabulary/page-shots.sh`. It walks the page four times: from an empty list, after a relaunch, with a damaged file, and with 500 words and a file that can't be written. Then it fixes words in Transcripts, which `--fix` does alone. In the first walk it measures the page at 1400 and 768 pt: the field and the card have the same edges, and the wash and the fields of a row are 4 pt inside the card. `--appearance dark` keeps bright windows off the screen. It prints a `PASS` or `FAIL` line per check and exits 1 on a `FAIL`.
 - **A real dictation.** Write a scenario for `-dictationHarness` with two runs of one WAV file, the second with `"addWord": {"term": "Vercel", "soundsLike": ["wersel"]}`. Launch it as `scripts/latency/dictation-harness.sh` does, with a scratch `-dataFolder`. The two texts in the results must differ in that word only.
 - **A fixed word in a dictation.** Give `.build/vocabulary-page/fixed-vocabulary.json`, which the walk leaves, to `scripts/latency/dictation-harness.sh --vocabulary`, or put it as `vocabulary.json` in the scratch `-dataFolder` of a scenario with a WAV file in which the model hears "wersel".
 - **Latency.** Run `scripts/latency/dictation-harness.sh --vocabulary FILE` and read LB-11.

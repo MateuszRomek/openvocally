@@ -2,17 +2,57 @@ import DesignSystem
 import SwiftUI
 import Vocabulary
 
+/// The list and the field above it share these, so their text and edges line up.
+enum RowMetrics {
+  static let height: CGFloat = 44
+  /// From the edge of the card to the text and the dividers.
+  static let textInset: CGFloat = 14
+  /// From the edge of the row to its wash and its fields.
+  static let washInset = Space.xs.points
+  /// Where a grouped form puts the content of its rows, inside the card.
+  static let formInset: CGFloat = 10
+}
+
+/// What `VocabularyHarness` measures.
+enum VocabularyPart: Hashable {
+  /// The field above the list.
+  case newWord
+  case row(VocabularyStore.Word.ID)
+  case wash(VocabularyStore.Word.ID)
+  /// The line above a row.
+  case divider(VocabularyStore.Word.ID)
+  /// The box of a side.
+  case side(VocabularyPage.Side, VocabularyStore.Word.ID)
+}
+
+/// Where the pointer is. Each row has an object of its own, so a move redraws only the rows beside it.
+@MainActor final class RowHovers {
+  @MainActor @Observable final class Row { var isHovered = false }
+
+  private var rows: [VocabularyStore.Word.ID: Row] = [:]
+
+  subscript(word: VocabularyStore.Word.ID) -> Row {
+    if let row = rows[word] { return row }
+    let row = Row()
+    rows[word] = row
+    return row
+  }
+}
+
 /// The wrong spellings of a word, an arrow and the word. A click on either side edits it in place.
 struct WordRow: View {
   @Bindable var page: VocabularyPage
   let word: VocabularyStore.Word
+  let previous: VocabularyStore.Word.ID?
+  let hovers: RowHovers
   @FocusState.Binding var focus: VocabularyFocus?
   let delete: () -> Void
-  @State private var isHovered = false
 
   var body: some View {
     ArrowColumns {
       side(.wrongSpellings)
+        .fieldBox(Radius.row, isField: isEditing, isFocused: hasRing(.wrongSpellings))
+        .reportsFrame(.side(.wrongSpellings, word.id))
       ArrowColumns.arrow.opacity(hasArrow ? 1 : 0)
       HStack(spacing: Space.m.points) {
         side(.term)
@@ -22,15 +62,31 @@ struct WordRow: View {
           .opacity(isActive ? 1 : 0)
       }
       .motion(.windowReveal, value: refusal)
+      .padding(.trailing, RowMetrics.textInset - RowMetrics.washInset)
+      .fieldBox(Radius.row, isField: isEditing, isFocused: hasRing(.term))
+      .reportsFrame(.side(.term, word.id))
     }
+    .padding(RowMetrics.washInset)
+    .frame(height: RowMetrics.height)
     .background {
-      Radius.small.shape
-        .fill(isActive ? .token(.selection) : Color.clear)
-        .padding(.horizontal, -Space.s.points)
-        .padding(.vertical, .xxs)
+      if isActive, !isEditing {
+        Radius.row.shape
+          .fill(.token(.selection))
+          .reportsFrame(.wash(word.id))
+          .padding(RowMetrics.washInset)
+      }
     }
+    .overlay(alignment: .top) {
+      // The wash stands alone, without a line above or below it.
+      if let previous, !isActive, !isActive(previous) {
+        Divider().reportsFrame(.divider(word.id)).padding(.horizontal, RowMetrics.textInset)
+      }
+    }
+    .reportsFrame(.row(word.id))
     .contentShape(.rect)
-    .onHover { isHovered = $0 }
+    .onHover { hovers[word.id].isHovered = $0 }
+    // Undo brings back a word with the same id, and the pointer may be elsewhere by then.
+    .onDisappear { hovers[word.id].isHovered = false }
     .contextMenu {
       Button("Edit Word") { edit(.term) }
       Button("Edit Wrong Spellings") { edit(.wrongSpellings) }
@@ -39,7 +95,18 @@ struct WordRow: View {
     }
   }
 
-  private var isActive: Bool { isHovered || focus?.word == word.id }
+  private var isActive: Bool { isActive(word.id) }
+
+  private func isActive(_ word: VocabularyStore.Word.ID) -> Bool {
+    hovers[word].isHovered || focus?.word == word || page.edit?.word == word
+  }
+
+  private var isEditing: Bool { page.edit?.word == word.id }
+
+  private func hasRing(_ side: VocabularyPage.Side) -> Bool {
+    let place = VocabularyPage.Edit(word: word.id, side: side)
+    return page.edit == place || focus == .side(place)
+  }
 
   /// Shows where a wrong spelling goes, also in the row of a new word.
   private var showsAdd: Bool { isActive || page.lastAdded == word.id }
@@ -59,8 +126,7 @@ struct WordRow: View {
     let place = VocabularyPage.Edit(word: word.id, side: side)
     let isEditing = page.edit == place
     return SideText(
-      text: side == .term ? word.term : spellings, isTerm: side == .term, showsAdd: showsAdd,
-      isFocused: focus == .side(place)
+      text: side == .term ? word.term : spellings, isTerm: side == .term, showsAdd: showsAdd
     )
     .contentShape(.rect)
     .onTapGesture { edit(side) }
@@ -114,20 +180,35 @@ struct WordRow: View {
 }
 
 extension View {
-  /// The height of a row, whether its side is a text or a field.
-  fileprivate func sidePadding() -> some View { padding(.vertical, Space.s.points + Space.xxs.points) }
-
-  /// A box around a side that leaves its text where it was.
-  fileprivate func sideBox(isEditing: Bool, isFocused: Bool) -> some View {
+  /// The box of a text field, with the focus ring inside its edge so that it keeps its distance from the
+  /// card's. Without `isField` only the ring shows.
+  func fieldBox(_ radius: Radius, isField: Bool = true, isFocused: Bool) -> some View {
     background {
-      if isEditing || isFocused {
-        Radius.small.shape
-          .fill(isEditing ? .token(.contentBackground) : Color.clear)
-          .stroke(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3)  // allowed: focus ring
-          .padding(.horizontal, -Space.s.points)
-          .padding(.vertical, .xs)
+      if isField { radius.shape.fill(.token(.contentBackground)).strokeBorder(.token(.separator)) }
+      if isFocused {
+        radius.shape
+          .strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3)  // allowed: focus ring
       }
     }
+  }
+
+  @ViewBuilder func reportsFrame(_ part: VocabularyPart) -> some View {
+    #if DEBUG
+      onGeometryChange(for: CGRect.self) {
+        $0.frame(in: .global)
+      } action: {
+        VocabularyHarness.frames[part] = $0
+      }
+      .onDisappear { VocabularyHarness.frames[part] = nil }
+    #else
+      self
+    #endif
+  }
+
+  /// Fills its side's box, with the text where the field above the list has it.
+  fileprivate func sideText() -> some View {
+    padding(.horizontal, RowMetrics.textInset - RowMetrics.washInset)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
   }
 }
 
@@ -135,7 +216,6 @@ private struct SideText: View {
   let text: String
   let isTerm: Bool
   let showsAdd: Bool
-  let isFocused: Bool
 
   var body: some View {
     ViewThatFits(in: .horizontal) {
@@ -145,9 +225,7 @@ private struct SideText: View {
     .opacity(text.isEmpty && !showsAdd ? 0 : 1)
     .lineLimit(1)
     .foregroundStyle(isTerm ? .primary : .secondary)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .sidePadding()
-    .sideBox(isEditing: false, isFocused: isFocused)
+    .sideText()
   }
 }
 
@@ -179,8 +257,9 @@ private struct SideField: View {
       // The next wrong spelling goes after the others. A term is selected, as in a rename in Finder.
       if focus == .field(place), !isTerm { selection = TextSelection(insertionPoint: page.typed.endIndex) }
     }
-    .sidePadding()
-    .sideBox(isEditing: true, isFocused: true)
+    .sideText()
+    .contentShape(.rect)
+    .onTapGesture { focus = .field(place) }
   }
 
   private func submit() {
@@ -235,24 +314,20 @@ private struct ArrowColumns: Layout {
   }
 
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    let width = proposal.replacingUnspecifiedDimensions().width
-    let height = zip(subviews, columns(in: width, subviews)).map { subview, column in
-      subview.sizeThatFits(ProposedViewSize(width: column.width, height: nil)).height
-    }
-    return CGSize(width: width, height: height.max() ?? 0)
+    proposal.replacingUnspecifiedDimensions()
   }
 
   func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
     for (subview, column) in zip(subviews, columns(in: bounds.width, subviews)) {
       subview.place(
         at: CGPoint(x: bounds.minX + column.x, y: bounds.midY), anchor: .leading,
-        proposal: ProposedViewSize(width: column.width, height: nil))
+        proposal: ProposedViewSize(width: column.width, height: bounds.height))
     }
   }
 
   private func columns(in width: CGFloat, _ subviews: Subviews) -> [(x: CGFloat, width: CGFloat)] {
     guard subviews.count == 3 else { return [] }
-    let gap = Space.l.points
+    let gap = Space.m.points
     let left = width * Self.share
     let arrow = subviews[1].sizeThatFits(.unspecified).width
     let right = left + arrow + 2 * gap

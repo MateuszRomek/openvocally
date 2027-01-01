@@ -22,6 +22,8 @@
     ]
 
     static var checks: [String] = []
+    /// Where the page drew its parts, from the top left of the window.
+    static var frames: [VocabularyPart: CGRect] = [:]
     private static var keyWindow: NSWindow?
 
     static func run(_ model: AppModel) async {
@@ -82,7 +84,11 @@
       }
       if store.words.isEmpty {
         await shot("empty", window, folder)
+        let empty = await columns(window)
         await addAsAPerson(page, window, folder)
+        check(
+          "the field stays where it was in the empty list",
+          await columns(window) == empty && !empty.contains(nil))
       } else {
         await shot("relaunched", window, folder)
         return
@@ -162,7 +168,7 @@
       }
       await tooltipRow(page, window, folder)
       await loseAndRetry(page, window, folder)
-      window.setContentSize(NSSize(width: 768, height: 550))
+      window.setContentSize(narrow)
       await shot("crowd", window, folder)
       page.query = "wrong spelling 7"
       await settle()
@@ -208,6 +214,8 @@
         write(text, in: window)
         await press(.enter)
       }
+
+      await geometry(page, window, folder)
 
       guard await click("Claude", .wrongSpellings, page, window) else { return }
       check("a click on the left side edits it", typing(in: window)?.string == "klod")
@@ -266,18 +274,134 @@
       await press(.enter)
       check("Down from the new word goes to the first word", typing(in: window)?.string == "Claude")
       await press(.escape)
-      await hover("Kubernetes", page, window, folder)
+      await hover("Kubernetes", page, window)
+      await shot("hover", window, folder)
 
       guard await click("Kubernetes", .term, page, window), let content = window.contentView,
-        let editor = typing(in: window)
+        let editor = typing(in: window), let id = word("Kubernetes")?.id, let field = frames[.side(.term, id)]
       else { return }
       editor.selectAll(nil)
       write("K8s", in: window)
-      let row = editor.convert(NSPoint(x: 0, y: editor.bounds.midY), to: nil)
-      await mouse(in: window, at: NSPoint(x: content.bounds.maxX - 40, y: row.y))
+      await mouse(in: window, at: NSPoint(x: field.maxX - 20, y: content.bounds.height - field.midY))
       check(
         "a click on Delete during an edit deletes the word",
         word("K8s") == nil && word("Kubernetes") == nil)
+    }
+
+    // MARK: Geometry
+
+    private static let wide = NSSize(width: 1400, height: 670)
+    private static let narrow = NSSize(width: 768, height: 550)
+
+    /// The field above the list, in the widest and the narrowest window.
+    private static func columns(_ window: NSWindow) async -> [CGRect?] {
+      var found: [CGRect?] = []
+      await resized(window, to: [wide, narrow]) { _ in found.append(frames[.newWord]) }
+      return found
+    }
+
+    private static func resized(
+      _ window: NSWindow, to sizes: [NSSize], _ action: (NSSize) async -> Void
+    ) async {
+      let size = window.contentView?.frame.size ?? window.frame.size
+      for size in sizes {
+        window.setContentSize(size)
+        await settle()
+        await action(size)
+      }
+      window.setContentSize(size)
+      await settle()
+    }
+
+    /// The form draws its card itself, as a layer in the list with a card's corners.
+    private static func card(_ window: NSWindow) -> CGRect? {
+      guard let root = window.contentView?.layer else { return nil }
+      var found: CGRect?
+      _ = find(NSScrollView.self, in: window) { scroll in
+        var layers = [scroll.documentView?.layer].compactMap(\.self)
+        while let layer = layers.popLast() {
+          if layer.cornerRadius == 12 {
+            let frame = layer.convert(layer.bounds, to: root)
+            found =
+              root.contentsAreFlipped()
+              ? frame
+              : frame.offsetBy(
+                dx: 0, dy: root.bounds.height - frame.maxY - frame.minY)
+          }
+          layers += layer.sublayers ?? []
+        }
+        return found != nil
+      }
+      return found
+    }
+
+    private static func geometry(_ page: VocabularyPage, _ window: NSWindow, _ folder: URL) async {
+      func isNear(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a - b) < 0.5 }
+      func describe(_ frame: CGRect?) -> String {
+        frame.map { "x \($0.minX) to \($0.maxX), y \($0.minY) to \($0.maxY)" } ?? "nothing"
+      }
+      guard let id = page.store.words.first(where: { $0.term == "Kubernetes" })?.id,
+        let next = page.word(after: id), let calm = page.words.dropFirst().first?.id
+      else { return }
+      await resized(window, to: [wide, narrow]) { size in
+        let name = "at \(Int(size.width)) pt"
+        guard let field = frames[.newWord], let card = card(window), let row = frames[.row(id)] else {
+          checks.append(
+            "FAIL no frames \(name): field \(describe(frames[.newWord])), card \(describe(card(window))), "
+              + "row \(describe(frames[.row(id)]))")
+          return
+        }
+        check(
+          "\(name) the field and the card have the same edges (\(describe(field)); \(describe(card)))",
+          isNear(field.minX, card.minX) && isNear(field.maxX, card.maxX))
+        check("\(name) the field and a row are 44 high", isNear(field.height, 44) && isNear(row.height, 44))
+        if let line = frames[.divider(calm)] {
+          check(
+            "\(name) a divider ends 14 from the card (\(describe(line)))",
+            isNear(line.minX - card.minX, 14) && isNear(card.maxX - line.maxX, 14))
+        } else {
+          checks.append("FAIL no divider \(name)")
+        }
+        if size == wide { await shot("wide", window, folder) }
+
+        await hover("Kubernetes", page, window)
+        let wash = frames[.wash(id)]
+        check(
+          "\(name) the wash is 4 inside the card and the row (\(describe(wash)))",
+          wash.map {
+            isNear($0.minX - card.minX, 4) && isNear(card.maxX - $0.maxX, 4)
+              && isNear($0.minY - row.minY, 4) && isNear(row.maxY - $0.maxY, 4) && card.contains($0)
+          } ?? false)
+        check(
+          "\(name) no divider touches the wash",
+          wash != nil && frames[.divider(id)] == nil && frames[.divider(next)] == nil)
+        if size == wide { await shot("wide-hover", window, folder) }
+        await stopHover(window)
+        check("\(name) the wash goes with the pointer", frames[.wash(id)] == nil)
+
+        for side in [VocabularyPage.Side.wrongSpellings, .term] {
+          await edit("Kubernetes", side, page)
+          let name = "\(name), with the \(side == .term ? "word" : "wrong spellings") in a field,"
+          let left = frames[.side(.wrongSpellings, id)]
+          let right = frames[.side(.term, id)]
+          check(
+            "\(name) both fields are 36 high and 4 inside the card (\(describe(left)); \(describe(right)))",
+            [left, right].allSatisfy { $0.map { isNear($0.height, 36) } ?? false }
+              && left.map { isNear($0.minX - card.minX, 4) } ?? false
+              && right.map { isNear(card.maxX - $0.maxX, 4) } ?? false)
+          check(
+            "\(name) the row is as high as before",
+            frames[.row(id)] == row)
+          check("\(name) there is no wash", frames[.wash(id)] == nil)
+          if side == .wrongSpellings, let editor = typing(in: window) {
+            let text =
+              editor.convert(editor.bounds, to: nil).minX + (editor.textContainer?.lineFragmentPadding ?? 0)
+            check("\(name) the text starts 14 from the card (\(text))", isNear(text - card.minX, 14))
+          }
+          page.cancelEdit()
+          await settle()
+        }
+      }
     }
 
     // MARK: Rows
@@ -324,24 +448,30 @@
 
     /// Moves the pointer over a row, for the app only: the user's stays where it is.
     private static func hover(
-      _ term: String, _ page: VocabularyPage, _ window: NSWindow, _ folder: URL
+      _ term: String, _ page: VocabularyPage, _ window: NSWindow
     ) async {
       guard let place = await place(of: term, .term, page, window) else { return }
       looksActive(window)
-      // SwiftUI looks up the row under the pointer when the pointer enters one of its views.
+      await pointer(.mouseEntered, at: place, window)
+    }
+
+    private static func stopHover(_ window: NSWindow) async { await pointer(.mouseExited, at: .zero, window) }
+
+    /// SwiftUI looks up the row under the pointer when the pointer enters or leaves one of its views.
+    private static func pointer(_ type: NSEvent.EventType, at place: NSPoint, _ window: NSWindow) async {
       _ = find(NSView.self, in: window) { view in
         for area in view.trackingAreas where area.owner === view && area.options.contains(.mouseMoved) {
           let event = NSEvent.enterExitEvent(
-            with: .mouseEntered, location: place, modifierFlags: [],
+            with: type, location: place, modifierFlags: [],
             timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
             eventNumber: 0, trackingNumber: Int(bitPattern: Unmanaged.passUnretained(area).toOpaque()),
             userData: nil)
-          if let event { view.mouseEntered(with: event) }
+          guard let event else { continue }
+          if type == .mouseEntered { view.mouseEntered(with: event) } else { view.mouseExited(with: event) }
         }
         return false
       }
       await settle()
-      await shot("hover", window, folder)
     }
 
     private static func typing(in window: NSWindow) -> NSTextView? { window.firstResponder as? NSTextView }
