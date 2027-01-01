@@ -65,6 +65,54 @@ enum Ending {
     }
     return bases
   }
+
+  /// The end of a name and what it is before the ending `e`: Playwright, Playwrighcie.
+  private static let softenings = [
+    ("t", "ci"), ("st", "ści"), ("d", "dzi"), ("r", "rz"), ("ł", "l"), ("k", "c"), ("g", "dz"),
+  ]
+  /// The end of a name and what it is before every ending: Wojtek, Wojtka.
+  private static let shortenings = [
+    ("ek", "k"), ("ciek", "ćk"), ("siek", "śk"), ("ziek", "źk"), ("niek", "ńk"), ("ec", "c"), ("iec", "c"),
+    ("niec", "ńc"), ("eł", "ł"), ("ieł", "ł"), ("ń", "ni"),
+  ]
+  /// A name can lose one of these before an ending: Zalando, Zalandem.
+  private static let finalVowels: Set<Character> = ["a", "e", "o", "é"]
+
+  /// The name with each ending that it can take, and with an apostrophe before the ending.
+  static func inflections(of name: String) -> Set<String> {
+    var forms: Set = [name]
+    // Figma always loses its `a`.
+    for length in (name.last == "a" ? 1 : 0)...2 {
+      let endings = all.map { String(name.dropLast(length)) + $0 }
+      forms.formUnion(endings.filter { bases(of: $0).contains(name) })
+    }
+    // "Postgress" is no plural.
+    if let last = name.last, !"sxz".contains(last) { forms.insert(name + "s") }
+
+    let losesVowel = name.last.map(finalVowels.contains) ?? false
+    let stem = losesVowel ? String(name.dropLast()) : name
+    // Kielce, Kielc and Nvidia, Nvidii.
+    if isPlural(name) { forms.insert(stem) }
+    if name.hasSuffix("ia") { forms.insert(stem + "i") }
+    var stems = [changed(stem, by: shortenings)].compactMap(\.self)
+    // Riga, Rydze, but PostHog, PostHogu.
+    if name.last == "a" || !fits("i", after: stem[...]) {
+      forms.formUnion((stems + [stem]).compactMap { changed($0, by: softenings) }.map { $0 + "e" })
+    }
+    // `bases` has the other endings of Figma and Supabase.
+    if name.last != "a", name.last != "e" { stems.append(stem) }
+    for stem in stems {
+      let endings = masculine.subtracting(["", "s"]).filter { fits($0, after: stem[...]) }
+      forms.formUnion(endings.map { stem + $0 })
+    }
+    return forms.union(forms.filter { $0.hasPrefix(name) }.map { name + "'" + $0.dropFirst(name.count) })
+  }
+
+  /// `name` with its end changed, or nil when it has none of the ends.
+  private static func changed(_ name: String, by changes: [(String, String)]) -> String? {
+    changes.filter { name.hasSuffix($0.0) }.max { $0.0.count < $1.0.count }
+      .map { name.dropLast($0.0.count) + $0.1 }
+  }
 }
 
 #if FEATURE_LEARN_FROM_EDITS
@@ -100,9 +148,9 @@ enum Ending {
 
     /// Whether a name that ends with `end` can end with `changed` instead.
     private static func isForm(_ changed: String, of end: String) -> Bool {
-      ["a", "e", "o", "é"].contains(end) && all.contains(changed)
-        || stemChanges.contains { stem, soft in
-          (end == stem || end == stem + "a") && changed.hasPrefix(soft)
+      end.count == 1 && finalVowels.contains(Character(end)) && all.contains(changed)
+        || (softenings + shortenings).contains { stem, other in
+          (end == stem || end == stem + "a") && changed.hasPrefix(other)
         }
     }
 
@@ -111,11 +159,5 @@ enum Ending {
       if let base = certainBase(of: word) { forms.insert(base) }
       return forms
     }
-
-    /// The end of a name and what it is before an ending.
-    private static let stemChanges = [
-      ("t", "ci"), ("st", "ści"), ("d", "dzi"), ("r", "rz"), ("ł", "l"), ("k", "c"), ("g", "dz"),
-      ("ek", "k"), ("ec", "c"), ("iec", "c"), ("ń", "ni"),
-    ]
   }
 #endif

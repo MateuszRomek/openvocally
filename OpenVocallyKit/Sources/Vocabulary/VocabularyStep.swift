@@ -78,7 +78,8 @@ public actor VocabularyStep {
   }
 
   /// What to list as a wrong spelling of the entry at `position`, so that a dictation writes the words at
-  /// `range` of `text` as the person did. Nil when the term alone does that, and when no spelling does.
+  /// `range` of `text` as the person did, and still writes every form of the name right. Nil when the term
+  /// alone does that, and when no spelling does.
   @concurrent nonisolated func spelling(
     for range: Range<String.Index>, in text: String, writtenAs written: String, on vocabulary: Vocabulary,
     at position: Int
@@ -86,19 +87,24 @@ public actor VocabularyStep {
     let heard = String(text[range])
     var entries = vocabulary.entries
     let entry = entries[position].removing(heard)
-    func writes(_ spellings: [String]) async -> Bool {
-      entries[position] = entry
-      entries[position].wrongSpellings += spellings
-      let result = await self.written(range, in: text, with: Vocabulary(entries: entries))
+    entries[position] = entry
+    let alone = VocabularyIndex(Vocabulary(entries: entries))
+    func writes(_ index: VocabularyIndex) async -> Bool {
+      let result = await correct(range, in: text, with: index)
       return result != heard && Self.isWritten(result, as: written)
     }
-    if await writes([]) { return nil }
+    if await writes(alone) { return nil }
+    let forms = VocabularyIndex.forms(of: entry).joined(separator: ", ")
+    let formsAlone = await correct(in: forms, from: text, with: alone)
     for spelling in VocabularyIndex.wrongSpellings(heard: heard, writtenAs: written, for: entry.term) {
       let isTaken = vocabulary.entries.contains {
         $0.term != entry.term
           && (VocabularyIndex.isSame($0.term, as: spelling) || $0 != $0.removing(spelling))
       }
-      guard !isTaken, !VocabularyIndex.isOtherForm(spelling, of: entry.term), await writes([spelling]) else {
+      guard !isTaken else { continue }
+      entries[position].wrongSpellings = entry.wrongSpellings + [spelling]
+      let index = VocabularyIndex(Vocabulary(entries: entries))
+      guard await writes(index), await correct(in: forms, from: text, with: index) == formsAlone else {
         continue
       }
       // "git hub" is GitHub, whatever its words are.
@@ -146,11 +152,11 @@ public actor VocabularyStep {
         }
         if word.isBaseCertain { entries[position].mayHaveEnding = false }
       }
+      let new = Vocabulary(entries: entries)
       let spelling = await spelling(
-        for: word.range, in: field, writtenAs: word.written, on: Vocabulary(entries: entries), at: position)
-      if let spelling { entries[position].wrongSpellings.append(spelling) }
-      let result = await written(word.range, in: field, with: Vocabulary(entries: entries))
-      return Self.isWritten(result, as: word.written)
+        for: word.range, in: field, writtenAs: word.written, on: new, at: position)
+      if spelling != nil { return true }
+      return Self.isWritten(await written(word.range, in: field, with: new), as: word.written)
     }
   #endif
 
@@ -158,18 +164,26 @@ public actor VocabularyStep {
   private nonisolated func written(
     _ range: Range<String.Index>, in text: String, with vocabulary: Vocabulary
   ) async -> String {
+    await correct(range, in: text, with: VocabularyIndex(vocabulary))
+  }
+
+  private nonisolated func correct(
+    _ range: Range<String.Index>? = nil, in text: String, from context: String? = nil,
+    with index: VocabularyIndex
+  ) async -> String {
     await Self.correct(
-      range, in: text, with: VocabularyIndex(vocabulary), asking: dictionary, patience: Self.fixPatience)
+      range, in: text, from: context, with: index, asking: dictionary, patience: Self.fixPatience)
   }
 
   /// Off this actor, which must stay free to end the wait. Returns the part for `range`, or all of `text`.
+  /// The language is that of `context`, or of `text` itself.
   @concurrent private static func correct(
-    _ range: Range<String.Index>? = nil, in text: String, with index: VocabularyIndex,
-    asking dictionary: any WordDictionary, patience: Duration
+    _ range: Range<String.Index>? = nil, in text: String, from context: String? = nil,
+    with index: VocabularyIndex, asking dictionary: any WordDictionary, patience: Duration
   ) async -> String {
     let correction = index.correction(of: text)
     let ordinary = await dictionary.ordinary(
-      among: correction.questions, in: text, patience: patience)
+      among: correction.questions, in: context ?? text, patience: patience)
     return correction.text(of: range ?? text.startIndex..<text.endIndex, ordinary: ordinary)
   }
 

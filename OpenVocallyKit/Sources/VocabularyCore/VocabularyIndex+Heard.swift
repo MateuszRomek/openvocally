@@ -35,12 +35,10 @@ extension VocabularyIndex {
     } + [heard]
   }
 
-  /// Whether `spelling` is `term` with another ending, such as `git hubie` for GitHub. As a wrong spelling it
-  /// would change that form wherever it is right.
-  public static func isOtherForm(_ spelling: String, of term: String) -> Bool {
-    let spelling = letters(of: spelling)
-    let term = letters(of: term)
-    return spelling != term
-      && !Ending.bases(of: spelling).union([spelling]).isDisjoint(with: Ending.bases(of: term).union([term]))
+  /// The name that `entry` has with each ending that it can take. When its base form is not known, also each
+  /// name that the term may be a form of, with its endings.
+  public static func forms(of entry: Vocabulary.Entry) -> Set<String> {
+    let names = entry.mayHaveEnding ? Ending.bases(of: entry.term).union([entry.term]) : [entry.term]
+    return names.reduce(into: []) { $0.formUnion(Ending.inflections(of: $1)) }
   }
 }

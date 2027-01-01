@@ -129,18 +129,42 @@ private struct TwoLanguages: WordDictionary {
     }
 
     @Test(arguments: [
-      ("Napisz do mnie na slak, proszę.", "slak", "Slack"),
-      ("Kupiłem nowe buty nik wczoraj.", "nik", "Nike"),
-      ("Spotkałem wojtk na dworcu.", "wojtk", "Wojtek"),
+      ("slak", "Slack"), ("nik", "Nike"), ("figm", "Figma"), ("ubunta", "Ubuntu"), ("ubunty", "Ubuntu"),
+      ("ubunt", "Ubuntu"), ("sentra", "Sentry"), ("shopif", "Shopify"), ("herok", "Heroku"),
+      ("kafk", "Kafka"), ("ollam", "Ollama"), ("nvidi", "Nvidia"), ("postgress", "Postgres"),
+      ("macik", "Maciek"), ("webpaca", "Webpack"),
     ])
-    func listsAMishearingThatDiffersInsideTheStem(text: String, heard: String, name: String) async throws {
+    func listsAMishearingThatLeavesEveryFormRight(heard: String, name: String) async throws {
+      #expect(try await spellings(afterSaving: heard, as: name, leaving: []) == [heard])
+    }
+
+    /// As a wrong spelling each would change the form beside it, such as "Wojtka" to "Wojteka".
+    @Test(arguments: [
+      ("play wrighcie", "Playwright", "Playwrighcie"), ("git hubem", "GitHub", "GitHubem"),
+      ("wojtk", "Wojtek", "Wojtka"), ("maćk", "Maciek", "Maćka"), ("bartk", "Bartek", "Bartkiem"),
+      ("tomk", "Tomek", "Tomka"), ("szczygł", "Szczygieł", "Szczygła"), ("toruni", "Toruń", "Torunia"),
+      ("nvi dii", "Nvidia", "Nvidii"),
+    ])
+    func listsNothingThatChangesARightForm(heard: String, name: String, form: String) async throws {
+      #expect(try await spellings(afterSaving: heard, as: name, leaving: [form]) == [])
+    }
+
+    /// Saves `heard` as `name` and dictates the same words, the name and `forms`.
+    private func spellings(
+      afterSaving heard: String, as name: String, leaving forms: [String]
+    ) async throws -> [String]? {
+      var spellings: [String]?
       try await withStore(SystemDictionary()) { store in
+        let text = "Mamy to w \(heard) od dawna."
         await store.save(try #require(text.range(of: heard)), in: text, as: name, written: name)
         await store.finish()
-        #expect(store.words.map(\.entry) == [.init(term: name, wrongSpellings: [heard])])
-        let result = await store.processor.process(try #require(.init(text)))
-        #expect(result.text == text.replacing(heard, with: name))
+        spellings = store.word(named: name)?.wrongSpellings
+        for said in [name] + forms + (spellings ?? []) {
+          let result = await store.processor.process(try #require(.init("Mamy to w \(said) od dawna.")))
+          #expect(result.text == "Mamy to w \(said == heard ? name : said) od dawna.")
+        }
       }
+      return spellings
     }
 
     /// The corrector writes Cloudflare'em, so as a wrong spelling "cloud flarem" would lose its ending.
