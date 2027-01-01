@@ -12,7 +12,7 @@ Contrast columns. Posts no clicks or keys and never takes focus. Captures the wi
 so other windows on top don't matter. Sections default to type spacing radius color
 surface pill pill-video pill-captures pill-notices pill-reduce-motion pill-offer word-offer
 components sidebar panels motion language. The pill
-sections open the window over the visible area of the display the window opens on
+sections and word-offer open the window over the visible area of the display the window opens on
 (scripts/lib/dev-display.sh) and shrink to fit it. Needs
 Screen Recording for the terminal.
 HELP
@@ -37,7 +37,7 @@ swiftc -O scripts/lib/screens.swift -o "$screens"
 display=()
 chosen="$(scripts/lib/dev-display.sh)"
 [[ -n "$chosen" ]] && display=(-devDisplay "$chosen")
-# The pill sections shrink to fit the window, so they open it over the visible area of the
+# The pill sections and word-offer shrink to fit the window, so they open it over the visible area of the
 # display it opens on to stay legible. The argument domain is read before the saved frame.
 read -r _ _ _ _ _ vx vy vw vh _ < <("$screens" | awk -v chosen="$chosen" '
   NR == 1 { first = $0 }
@@ -74,7 +74,7 @@ open_section() {
 
 for section in "${sections[@]}"; do
   frame_args=()
-  [[ "$section" == pill* ]] && frame_args=(-"NSWindow Frame design-gallery" "$vx $vy $vw $vh")
+  [[ "$section" == pill* || "$section" == word-offer ]] && frame_args=(-"NSWindow Frame design-gallery" "$vx $vy $vw $vh")
   if [[ "$section" == "${sections[0]}" ]]; then
     RUN_DEBUG_BACKGROUND=1 scripts/run-debug.sh ${display[@]+"${display[@]}"} -designGallery YES -designGallerySection "$section" \
       -ApplePersistenceIgnoreState YES ${frame_args[@]+"${frame_args[@]}"}

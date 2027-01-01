@@ -286,7 +286,8 @@ struct PillShots {
         frames += try await Self.record(player, in: capsule, count: 16)
       }
       capsule.close()
-      try Self.write(Self.sheet(frames, columns: 4, width: 340), "offer-word\(suffix)")
+      let sheet = try Self.sheet(frames, columns: 4, width: WordCapsuleView.canvas.width)
+      try Self.write(sheet, "offer-word\(suffix)")
     }
   }
 #endif

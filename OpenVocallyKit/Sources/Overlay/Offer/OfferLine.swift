@@ -8,20 +8,19 @@
   struct OfferForm: Equatable {
     let height: CGFloat
     let lead: CGFloat
+    /// Around Add, also above and below it.
     let trail: CGFloat
-    let addHeight: CGFloat
-    /// nil leaves the old word out.
-    let heardLimit: CGFloat?
-    let wordLimit: CGFloat
 
-    static let capsule = OfferForm(
-      height: 28, lead: 6, trail: 4, addHeight: 20, heardLimit: nil, wordLimit: 190)
+    static let capsule = OfferForm(height: 28, lead: 12, trail: 4)
     static let pill = OfferForm(
       height: OverlayMetrics.pillHeight, lead: OverlayMetrics.pillInset,
-      trail: OverlayMetrics.pillAnswerInset,
-      addHeight: OverlayMetrics.pillHeight - 2 * OverlayMetrics.pillAnswerInset, heardLimit: 130,
-      wordLimit: 170)
+      trail: OverlayMetrics.pillAnswerInset)
 
+    var addHeight: CGFloat { height - 2 * trail }
+
+    static let heardLimit: CGFloat = 100
+    /// More than the old word gets, because this one is saved.
+    static let wordLimit: CGFloat = 140
     /// Around the word, so its highlight and its text field have room.
     static let wordInset: CGFloat = 6
     static let wordHeight: CGFloat = 20
@@ -33,8 +32,8 @@
     static let addInset: CGFloat = 10
   }
 
-  /// One offer on one line: the old word and an arrow in the pill, the word, and Add. The widths are
-  /// fixed here, so a long word truncates and Add always fits.
+  /// One offer on one line: the old word, an arrow, the word and Add. The widths are fixed here, so
+  /// a long word truncates and Add always fits.
   struct OfferLine: Equatable {
     let form: OfferForm
     let offer: WordOffer
@@ -49,16 +48,15 @@
     init(_ offer: WordOffer, in form: OfferForm) {
       self.form = form
       self.offer = offer
-      heardWidth = form.heardLimit.map { min($0, Self.measure(offer.heard, Self.wordFont)) } ?? 0
+      heardWidth = min(OfferForm.heardLimit, Self.measure(offer.heard, Self.wordFont))
       let typing = offer.step == .editing ? OfferForm.typingWidth : 0
-      wordWidth = min(form.wordLimit, max(typing, Self.measure(offer.word, Self.wordFont)))
+      wordWidth = min(OfferForm.wordLimit, max(typing, Self.measure(offer.word, Self.wordFont)))
     }
 
     var width: CGFloat { beforeWord + wordWidth + 2 * OfferForm.wordInset + afterWord }
 
     private var beforeWord: CGFloat {
-      guard form.heardLimit != nil else { return form.lead }
-      return form.lead + heardWidth + OfferForm.gap + OfferForm.arrowWidth + OfferForm.arrowGap
+      form.lead + heardWidth + OfferForm.gap + OfferForm.arrowWidth + OfferForm.arrowGap
     }
 
     private var afterWord: CGFloat { OfferForm.gap + Self.addWidth + form.trail }
@@ -101,17 +99,15 @@
     var body: some View {
       let offer = line.offer
       HStack(spacing: 0) {
-        if line.form.heardLimit != nil {
-          Text(offer.heard).opacity(OverlayMetrics.offerHeard)
-            .frame(width: line.heardWidth, alignment: .leading)
-            .accessibilityLabel("Heard \(offer.heard)")
-          Image(systemName: "arrow.right").textStyle(.footnote).fontWeight(.semibold)
-            .opacity(OverlayMetrics.offerArrow)
-            .frame(width: OfferForm.arrowWidth)
-            .padding(.leading, OfferForm.gap)
-            .padding(.trailing, OfferForm.arrowGap)
-            .accessibilityHidden(true)
-        }
+        Text(offer.heard).opacity(OverlayMetrics.offerHeard)
+          .frame(width: line.heardWidth, alignment: .leading)
+          .accessibilityLabel("Heard \(offer.heard)")
+        Image(systemName: "arrow.right").textStyle(.footnote).fontWeight(.semibold)
+          .opacity(OverlayMetrics.offerArrow)
+          .frame(width: OfferForm.arrowWidth)
+          .padding(.leading, OfferForm.gap)
+          .padding(.trailing, OfferForm.arrowGap)
+          .accessibilityHidden(true)
         // The capsule and the pill widen on the same spring.
         Sprung(line.wordWidth, on: isStill ? nil : Motion.pillResize.animation) { width in
           OfferedWord(line: line, width: width, isStill: isStill, edit: actions.edit)
