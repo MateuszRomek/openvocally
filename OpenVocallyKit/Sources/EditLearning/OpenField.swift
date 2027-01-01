@@ -44,7 +44,8 @@
 
     /// Nil when the app does not say where exactly this word is, or the word is out of sight.
     func spot(of word: Range<String.Index>, in text: FieldText) -> WordSpot? {
-      guard let sight, let place = rect(of: word, in: text), sight.contains(place) else { return nil }
+      guard (try? admit()) != nil, let sight, let place = rect(of: word, in: text), sight.contains(place)
+      else { return nil }
       let typed = text.selection.flatMap { text.word(before: $0.lowerBound) }
       let caret = typed == word ? place : typed.flatMap { rect(of: $0, in: text) }
       return WordSpot(word: Self.onScreen(place), caret: caret.map(Self.onScreen))

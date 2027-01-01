@@ -127,6 +127,15 @@
       #expect(rig.apps.observers == 0)
     }
 
+    @Test func `the place of a word is not asked for in what is a password field now`() async {
+      let rig = await LearnerRig.offering()
+      await rig.wait(EditLearner.follow)
+      let reads = rig.apps.textReads()
+      rig.apps[1].subrole = kAXSecureTextFieldSubrole
+      await rig.wait(.seconds(1))
+      #expect(rig.apps.textReads() == reads)
+    }
+
     @Test(arguments: ["com.apple.Terminal", "com.microsoft.VSCode"])
     func `a terminal or an editor is neither woken nor read`(bundleIdentifier: String) async {
       let rig = await LearnerRig()

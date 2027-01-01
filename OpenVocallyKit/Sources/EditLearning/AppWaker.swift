@@ -43,7 +43,7 @@
     private mutating func putBack(in apps: any OtherApps, where isDue: (HostTime) -> Bool) {
       for (process, last) in woken where isDue(last) {
         woken[process] = nil
-        // VoiceOver needs it on, and turns it off itself.
+        // VoiceOver needs it on.
         if !apps.isVoiceOverOn {
           apps.set(Self.attribute, to: false, of: AXUIElementCreateApplication(process))
         }
