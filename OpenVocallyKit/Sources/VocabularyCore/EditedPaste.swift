@@ -12,22 +12,24 @@
       /// The words that fix those heard, without the person's own beside them.
       fileprivate var fix: Replacement? {
         guard 1...VocabularyIndex.longestSpan ~= heard.count else { return nil }
-        if written.count <= VocabularyIndex.longestSpan, Likeness.isOneTerm(heard, as: written) {
-          return self
-        }
         // With no more words than those heard, it may be another message in their place.
-        guard written.count > heard.count else { return nil }
-        return [heard.count, 1].lazy.flatMap { [written.prefix($0), written.suffix($0)] }
-          .first { !isCut($0) && Likeness.isOneTerm(heard, as: $0) }
+        let parts = written.count > heard.count ? [heard.count, 1] : []
+        return (parts.flatMap { [written.prefix($0), written.suffix($0)] } + [written])
+          .first {
+            $0.count <= VocabularyIndex.longestSpan && !isCut($0) && Likeness.isOneTerm(heard, as: $0)
+          }
           .map { Replacement(heard: heard, written: $0) }
       }
 
       /// Whether `part` of the words written may be half of a name: Open in Open Sea, Node in Node.js.
       private func isCut(_ part: ArraySlice<Word>) -> Bool {
-        guard part.endIndex < written.endIndex, let gap = part.last?.gap, gap != .barrier else {
-          return false
+        let (start, end) = (part.startIndex, part.endIndex)
+        return [(start - 1, start - 1), (end - 1, end)].contains { left, other in
+          guard left >= written.startIndex, other < written.endIndex else { return false }
+          let (gap, word) = (written[left].gap, written[other])
+          return gap == .space
+            ? word.original.first?.isUppercase == true && !word.startsSentence : gap != .barrier
         }
-        return gap != .space || written[part.endIndex].original.first?.isUppercase == true
       }
     }
 

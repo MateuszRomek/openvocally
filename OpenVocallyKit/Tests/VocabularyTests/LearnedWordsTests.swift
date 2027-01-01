@@ -379,6 +379,31 @@ private struct TwoLanguages: WordDictionary {
       #expect(
         try await offers("Wrzuć to na wersel.", "Wrzuć to na Vercel.", knowing: [entry]) == [])
     }
+
+    /// Without their own words, and with every word of a name.
+    @Test(arguments: [
+      ("wersel", "Vercel now", "Vercel"), ("wersel", "Vercel już", "Vercel"),
+      ("wersel", "now Vercel", "Vercel"), ("wersel", "na Vercel", "Vercel"),
+      ("wersel", "Vercel dziś rano", "Vercel"), ("wersel", "the new Vercel", "Vercel"),
+      ("grafauna", "Grafana again", "Grafana"), ("grafauna", "nasza Grafana", "Grafana"),
+      ("promethius", "Prometheus right away", "Prometheus"), ("supabejs", "Supabase już dziś", "Supabase"),
+      ("opensi", "Open Sea", "Open Sea"), ("klodkod", "Claude Code", "Claude Code"),
+      ("klodkod", "Claude code", "Claude code"), ("nekstdżejes", "Next.js", "Next.js"),
+      ("nekstdżejes", "Next js", "Next js"), ("lapawoni", "La Pavoni", "La Pavoni"),
+      ("wizualstudiokod", "Visual Studio Code", "Visual Studio Code"),
+      ("wizualstudiokod", "Visual studio code", "Visual studio code"),
+      ("sanfrancisko", "San Francisco", "San Francisco"),
+      // No word has the capital that a name needs.
+      ("wizualstudiokod", "visual studio code", nil),
+    ])
+    func tellsANameFromOwnWordsBesideIt(heard: String, written: String, term: String?) async throws {
+      try await withStore(SystemDictionary()) { store in
+        let pasted = "Mamy to w \(heard)"
+        let offers = await store.learnedWords(
+          field: pasted, paste: pasted.startIndex..<pasted.endIndex, edited: "Mamy to w \(written)")
+        #expect(offers.map(\.term) == (term.map { [$0] } ?? []))
+      }
+    }
   }
 
   /// A text in `language`, whose words are `ordinary`, `names` and `nouns`.
