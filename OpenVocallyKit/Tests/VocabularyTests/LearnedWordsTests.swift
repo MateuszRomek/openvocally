@@ -329,4 +329,229 @@ private struct TwoLanguages: WordDictionary {
         try await offers("Wrzuć to na wersel.", "Wrzuć to na Vercel.", knowing: [entry]) == [])
     }
   }
+
+  /// A text in `language`, whose words are `ordinary`, `names` and `nouns`.
+  private struct ForeignLanguage: WordDictionary {
+    let language: OtherLanguage
+    /// In the dictionary of `language`.
+    var words: Set<String> = []
+    /// In every dictionary.
+    var names: Set<String> = []
+
+    init(_ code: String, hasDictionary: Bool = true, words: Set<String> = [], names: Set<String> = []) {
+      language = OtherLanguage(code: code, dictionaries: hasDictionary ? [code] : [])
+      self.words = words
+      self.names = names
+    }
+
+    /// The corrector's answers, as `SystemDictionary` gives them without a dictionary.
+    func ordinary(
+      among questions: Set<WordQuestion>, in text: String, patience: Duration
+    ) async -> Set<WordQuestion> {
+      language.dictionaries.isEmpty ? questions : questions.filter { words.contains($0.word) }
+    }
+
+    func answers(
+      to questions: Set<WordQuestion>, in text: String, patience: Duration
+    ) async -> (ordinary: Set<WordQuestion>, language: OtherLanguage?) {
+      let ordinary = questions.filter { question in
+        question.language == .notEnglish
+          ? !names.contains(question.word) : words.union(names).contains(question.word)
+      }
+      return (ordinary, language)
+    }
+  }
+
+  @MainActor @Suite struct OtherLanguageTests {
+    private func learn(
+      _ heard: String, _ written: String, in text: String, knowing dictionary: any WordDictionary,
+      _ body: (VocabularyStore, LearnedWord?) async throws -> Void = { _, _ in }
+    ) async throws -> LearnedWord? {
+      var offer: LearnedWord?
+      try await withStore(dictionary) { store in
+        let pasted = text.replacing("_", with: heard)
+        let paste = pasted.startIndex..<pasted.endIndex
+        let offers = await store.learnedWords(
+          field: pasted, paste: paste, edited: text.replacing("_", with: written))
+        #expect(offers.count < 2)
+        offer = offers.first
+        if let offer {
+          await store.save(
+            offer.range, in: pasted, as: offer.term, written: offer.written,
+            isBaseCertain: offer.isBaseCertain)
+          await store.finish()
+        }
+        try await body(store, offer)
+      }
+      return offer
+    }
+
+    /// The word is saved, and the next dictation of the same text writes it as the person did.
+    @Test(arguments: [
+      ("es", "He subido la web a _ hoy.", "Bersel", "Vercel", "Vercel", true),
+      ("fr", "Tu peux le voir sur _ demain.", "Doctolibre", "Doctolib", "Doctolib", true),
+      ("de", "Ich finde _ Preise zu hoch.", "Wersels", "Vercels", "Vercels", false),
+      ("de", "Wir fahren morgen nach _ ans Meer.", "Norderne", "Norderney", "Norderney", true),
+      ("cs", "Jedeme zítra do města _ vlakem.", "Vyškof", "Vyškov", "Vyškov", false),
+      ("cs", "Ten návrh najdeš ve _ dnes.", "figmje", "Figmě", "Figmě", false),
+    ])
+    func offersANameInALanguageWithADictionary(
+      code: String, text: String, heard: String, written: String, term: String, isBaseCertain: Bool
+    ) async throws {
+      let dictionary = ForeignLanguage(code, names: ["Vercel", "Figma"])
+      let offer = try await learn(heard, written, in: text, knowing: dictionary) { store, _ in
+        let pasted = text.replacing("_", with: heard)
+        let result = await store.processor.process(try #require(.init(pasted)))
+        #expect(result.text == text.replacing("_", with: written))
+      }
+      #expect(offer?.term == term)
+      #expect(offer?.isBaseCertain == isBaseCertain)
+    }
+
+    @Test(arguments: [
+      ("ro", "Am urcat site-ul pe _ aseară.", "Versăl", "Vercel", "Vercel", true),
+      ("ro", "Am instalat _ pe laptop ieri.", "Bitdifender", "Bitdefender", "Bitdefender", false),
+      ("hu", "A terv ott van a _ már.", "Fikmában", "Figmában", "Figmában", false),
+      ("hr", "Nova stranica je na _ danas.", "Verselu", "Vercelu", "Vercelu", false),
+      ("uk", "Ми виклали сайт на _ вчора.", "Версель", "Vercel", "Vercel", true),
+      ("bg", "Качихме сайта на _ вчера.", "Върсел", "Vercel", "Vercel", true),
+      ("el", "Ανεβάσαμε τη σελίδα στο _ χθες.", "Βερσέλ", "Vercel", "Vercel", true),
+      ("sr", "Код је већ на _ данас.", "Гитхабу", "GitHub-у", "GitHub-у", false),
+    ])
+    func offersANameInALanguageWithoutADictionary(
+      code: String, text: String, heard: String, written: String, term: String, isBaseCertain: Bool
+    ) async throws {
+      let dictionary = ForeignLanguage(code, hasDictionary: false, names: ["Vercel", "Figma"])
+      let offer = try await learn(heard, written, in: text, knowing: dictionary) { store, _ in
+        let pasted = text.replacing("_", with: heard)
+        let result = await store.processor.process(try #require(.init(pasted)))
+        #expect(result.text == text.replacing("_", with: written))
+      }
+      #expect(offer?.term == term)
+      #expect(offer?.isBaseCertain == isBaseCertain)
+    }
+
+    @Test(arguments: [
+      // Another ordinary word, a typo in one, and a name in place of one
+      ("de", "Der _ dauert eine Stunde.", "Vertrag", "Vortrag"),
+      ("de", "Ich habe einen _ um drei.", "Temin", "Termin"),
+      ("es", "Pedimos por _ esta noche.", "globo", "Glovo"),
+      // Another person
+      ("sv", "Jag ringer _ i morgon.", "Karin", "Carina"),
+      // The same name in another form or case
+      ("fi", "Sivusto on _ jo.", "Wercelissä", "Wercelillä"),
+      ("ru", "Вчера я звонил _ после обеда.", "Гребеня", "Гребеню"),
+    ])
+    func staysSilentInALanguageWithADictionary(
+      code: String, text: String, heard: String, written: String
+    ) async throws {
+      let dictionary = ForeignLanguage(
+        code, words: ["globo", "Vertrag", "Hauptvortrag", "Haupttermin"], names: ["Karin", "Carina"])
+      #expect(try await learn(heard, written, in: text, knowing: dictionary) == nil)
+    }
+
+    @Test(arguments: [
+      // Ordinary words have no capital inside a sentence, and every word has one at its start.
+      ("hu", "Ma a _ járata késik.", "vizer", "Vizir"),
+      ("ro", "_ este prea mică acum.", "Versela", "Vercela"),
+      // Nothing tells a name without a capital from an ordinary word.
+      ("uk", "Ми виклали сайт на _ вчора.", "Версель", "vercel"),
+      // Names that differ in a sound are two people.
+      ("ro", "M-am văzut ieri cu _ acasă.", "Ioana", "Oana"),
+      ("ro", "Am vorbit cu _ despre asta.", "Dumitrescu", "Dumitrașcu"),
+      ("hu", "Ma ebédelni megyek _ délben.", "Annával", "Hannával"),
+      ("uk", "Я говорила з _ про це.", "Марією", "Мариною"),
+      ("hu", "Holnap _ jön hozzánk ebédre.", "Kis", "Kiss"),
+      // Német is a German too, and saved it would change "német autót" as well.
+      ("hu", "Felhívtam _ urat tegnap.", "Német", "Németh"),
+      ("hu", "Felhívtam _ urat tegnap.", "Horvát", "Horváth"),
+      ("hu", "Beszéltem _ úrral erről.", "Balogról", "Baloghról"),
+      // The same name in another form
+      ("hr", "Vidimo se u _ sutra.", "Zagrebu", "Zagreba"),
+      ("uk", "Я подзвонив _ після обіду.", "Коваля", "Ковалю"),
+      ("uk", "Ми довго говорили з _ про це.", "Ткачем", "Ткачам"),
+      ("bg", "Говорих с _ след обяда.", "Учителю", "Учителя"),
+      ("hu", "Tegnap beszéltem _ erről.", "Kováccsal", "Kovácsnak"),
+      ("ro", "Am vorbit despre _ după prânz.", "Ciobanului", "Ciobanilor"),
+    ])
+    func staysSilentInALanguageWithoutADictionary(
+      code: String, text: String, heard: String, written: String
+    ) async throws {
+      let dictionary = ForeignLanguage(
+        code, hasDictionary: false, names: ["Anna", "Hanna", "Maria", "Marina", "Vercela"])
+      #expect(try await learn(heard, written, in: text, knowing: dictionary) == nil)
+    }
+  }
+
+  /// With the macOS dictionaries. Some of them have no words on most Macs, as the Romanian one.
+  @MainActor @Suite struct ForeignTextTests {
+    private func offers(_ pasted: String, _ edited: String) async throws -> [String] {
+      var offers: [String] = []
+      try await withStore(PatientDictionary()) { store in
+        let paste = pasted.startIndex..<pasted.endIndex
+        offers = await store.learnedWords(field: pasted, paste: paste, edited: edited).map(\.term)
+      }
+      return offers
+    }
+
+    @Test(arguments: [
+      ("Am urcat site-ul nou pe Versăl aseară.", "Am urcat site-ul nou pe Vercel aseară."),
+      ("Ми вчора виклали сайт на Версель.", "Ми вчора виклали сайт на Vercel."),
+    ])
+    func offersAMisheardName(pasted: String, edited: String) async throws {
+      #expect(try await offers(pasted, edited) == ["Vercel"])
+    }
+
+    /// macOS takes this for another language, with little certainty.
+    @Test func marksAPolishNameInAMixedText() async throws {
+      let text = "Landing page hostujemy na netlifaju."
+      try await withStore(PatientDictionary()) { store in
+        let offers = await store.learnedWords(
+          field: text, paste: text.startIndex..<text.endIndex, edited: "Landing page hostujemy na Netlify.")
+        #expect(offers.map(\.term) == ["Netlify"])
+        #expect(offers.map(\.isBaseCertain) == [false])
+      }
+    }
+
+    @Test(arguments: [
+      ("Ich habe einen Temin um drei.", "Ich habe einen Termin um drei."),
+      ("Der Vertrag fehlt.", "Der Vortrag fehlt."),
+      ("Neuer Temin morgen", "Neuer Termin morgen"),
+      ("V Brně večer", "V Brno večer"),
+      ("Hívd fel Annát", "Hívd fel Hannát"),
+      // macOS takes Latvian for Dutch.
+      ("Vakar bijām Liepājā pie draugiem visi kopā.", "Vakar bijām Liepājas pie draugiem visi kopā."),
+      ("Ma ebédelni megyek Annával.", "Ma ebédelni megyek Hannával."),
+      ("機会が故障しました。", "機械が故障しました。"),
+    ])
+    func staysSilentWhenNothingWasMisheard(pasted: String, edited: String) async throws {
+      #expect(try await offers(pasted, edited) == [])
+    }
+  }
+
+  struct ForeignTextLimitTests {
+    /// The dictionaries are asked on the main actor.
+    @Test func makesNoOfferWhenTheDictionariesAreBusy() async {
+      let field = "Ich habe das Projekt auf Werssel gestellt."
+      let edit = EditedPaste(
+        field: field, paste: field.startIndex..<field.endIndex,
+        edited: "Ich habe das Projekt auf Vercel gestellt.")
+      let (started, start) = AsyncStream<Void>.makeStream()
+      let busy = Task { @MainActor in
+        start.finish()
+        blockThread(seconds: 0.5)
+      }
+      for await _ in started {}
+      var offers: [LearnedWord] = []
+      let wait = await ContinuousClock().measure {
+        offers = await edit.learnedWords(
+          knowing: Vocabulary(), asking: SystemDictionary(), patience: .milliseconds(60))
+      }
+      #expect(offers == [])
+      #expect(wait < .milliseconds(400))
+      await busy.value
+    }
+
+    private func blockThread(seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
+  }
 #endif

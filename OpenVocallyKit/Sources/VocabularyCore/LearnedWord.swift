@@ -20,7 +20,8 @@
       guard !replacements.isEmpty else { return [] }
       let questions = replacements.reduce(into: Set<WordQuestion>()) { questions, replacement in
         for word in replacement.heard + replacement.written {
-          for form in Ending.forms(of: word.original) {
+          let stems = Likeness.stems(of: word.original) + [Self.compound(with: word)]
+          for form in Ending.forms(of: word.original).union(stems) {
             questions.formUnion([
               WordQuestion(form), WordQuestion(form.lowercased()), WordQuestion(form, in: .notEnglish),
             ])
@@ -28,9 +29,10 @@
         }
       }
       let text = pastedWords.map(\.original).joined(separator: " ")
+      let (ordinary, language) = await dictionary.answers(to: questions, in: text, patience: patience)
       let rule = LearningRule(
-        paste: self, entries: vocabulary.entries, isPolish: FunctionWords.isPolish(pastedWords),
-        ordinary: await dictionary.ordinary(among: questions, in: text, patience: patience))
+        paste: self, entries: vocabulary.entries, language: language,
+        hasEndings: language?.hasEndings ?? FunctionWords.isPolish(pastedWords), ordinary: ordinary)
       return replacements.reduce(into: []) { words, replacement in
         guard let word = rule.word(for: replacement), !words.contains(where: { $0.term == word.term }) else {
           return
@@ -38,13 +40,18 @@
         words.append(word)
       }
     }
+
+    /// Every German noun has a capital as names do, and can end a compound: Haupttermin.
+    fileprivate static func compound(with word: Word) -> String { "Haupt" + word.lower }
   }
 
   private struct LearningRule {
     let paste: EditedPaste
     /// The user's words.
     let entries: [Vocabulary.Entry]
-    let isPolish: Bool
+    let language: OtherLanguage?
+    /// Names change at their end in the text's language.
+    let hasEndings: Bool
     let ordinary: Set<WordQuestion>
 
     func word(for replacement: EditedPaste.Replacement) -> LearnedWord? {
@@ -72,6 +79,8 @@
       ordinary.contains(WordQuestion(word)) || ordinary.contains(WordQuestion(word.lowercased()))
     }
 
+    private var hasDictionary: Bool { language?.dictionaries.isEmpty != true }
+
     private func isEnglish(_ word: String) -> Bool {
       !ordinary.contains(WordQuestion(word, in: .notEnglish))
     }
@@ -87,6 +96,9 @@
       // C++ is a name that the words alone are not.
       if let next = paste.edited[last.range.upperBound...].first, "+#".contains(next) { return false }
       if words.contains(where: { $0.original.dropFirst().contains(where: \.isUppercase) }) { return true }
+      if language?.code == "de", ordinary.contains(WordQuestion(EditedPaste.compound(with: first))) {
+        return false
+      }
       guard first.original.first?.isUppercase == true else { return false }
       return !first.startsSentence
         || words.allSatisfy { ordinary.contains(WordQuestion($0.original)) }
@@ -104,10 +116,15 @@
       let known = entries.first { !$0.mayHaveEnding && ($0.term == written || bases.contains($0.term)) }
       if let known { return (known.term, true) }
       if let base = Ending.certainBase(of: written) { return (base, true) }
-      guard isPolish, !isEnglish(written) else { return (written, true) }
+      // Both German and Hungarian can add to Trello: "Trellos", "Trello-ban".
+      if language != nil, written.hasSuffix("s") && !isEnglish(written) || written.contains("-") {
+        return (written, false)
+      }
+      guard hasEndings, !isEnglish(written) else { return (written, true) }
       let english = bases.filter(isEnglish)
       // Prismie may be a form of Prisma, and prism is an ordinary word.
-      guard english.count == 1, let base = english.first, !ordinary.contains(WordQuestion(base.lowercased()))
+      guard hasDictionary, english.count == 1, let base = english.first,
+        !ordinary.contains(WordQuestion(base.lowercased()))
       else { return (written, false) }
       return (base, true)
     }
@@ -120,6 +137,13 @@
       if heard.map(\.lower) == written.map(\.lower) { return true }
       // Vitest 2 and Vitest 3, Qwen and Qwen3
       if Self.digits(in: heard) != Self.digits(in: written) { return true }
+      // Without a dictionary nothing tells an ordinary word from a misheard name. So the speech model must
+      // have taken it for a name too, and for one that sounds almost the same.
+      if !hasDictionary {
+        guard heard.allSatisfy({ !$0.startsSentence && $0.original.first?.isUppercase == true }),
+          Likeness.isAlmostSame(heard.map(\.original).joined(), written.map(\.original).joined())
+        else { return true }
+      }
       guard heard.count == 1, let word = heard.first?.original else {
         // "em si pi" are words to the Polish dictionary.
         if heard.count > 2, Likeness.spells(heard, written) { return false }
@@ -129,13 +153,19 @@
             || VocabularyIndex.isSame(heard.map(\.original).joined(), as: term)
             || heard.contains { $0.lower.count < 3 || FunctionWords.contains($0.lower) })
       }
-      let forms = Ending.forms(of: word)
+      let forms =
+        language == nil ? Ending.forms(of: word) : Set(hasDictionary ? [word] : Likeness.stems(of: word))
       let other = written.map(\.original).joined(separator: " ")
+      let areForms =
+        if let language {
+          language.hasEndings && Likeness.areForms(word, other)
+        } else {
+          Ending.isSameName(word, as: other) || Ending.isSameName(word, as: term)
+            // Vitest and Vite
+            || word.lowercased().hasPrefix(other.lowercased())
+        }
       // The model writes a name that it knows with its inner capitals.
-      return word.dropFirst().contains(where: \.isUppercase) || forms.contains(where: isOrdinary)
-        || Ending.isSameName(word, as: other) || Ending.isSameName(word, as: term)
-        // Vitest and Vite
-        || word.lowercased().hasPrefix(other.lowercased())
+      return areForms || word.dropFirst().contains(where: \.isUppercase) || forms.contains(where: isOrdinary)
         || entries.contains { entry in
           entry.term != term && forms.contains { VocabularyIndex.isSame($0, as: entry.term) }
         }

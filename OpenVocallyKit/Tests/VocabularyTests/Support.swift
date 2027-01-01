@@ -19,6 +19,24 @@ struct FakeDictionary: WordDictionary {
   }
 }
 
+/// macOS's dictionaries without the hurry of a dictation, for a busy CI machine.
+struct PatientDictionary: WordDictionary {
+  private let dictionary = SystemDictionary()
+
+  func ordinary(
+    among questions: Set<WordQuestion>, in text: String, patience: Duration
+  ) async -> Set<WordQuestion> {
+    await dictionary.ordinary(among: questions, in: text, patience: .seconds(60))
+  }
+  #if FEATURE_LEARN_FROM_EDITS
+    func answers(
+      to questions: Set<WordQuestion>, in text: String, patience: Duration
+    ) async -> (ordinary: Set<WordQuestion>, language: OtherLanguage?) {
+      await dictionary.answers(to: questions, in: text, patience: .seconds(60))
+    }
+  #endif
+}
+
 func temporaryFolder() -> URL {
   FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
 }

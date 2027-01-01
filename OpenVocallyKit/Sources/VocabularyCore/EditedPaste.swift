@@ -1,4 +1,6 @@
 #if FEATURE_LEARN_FROM_EDITS
+  import Foundation
+
   /// A text field that got a paste, and the same field once the person stopped editing it. Finds the small
   /// replacements in the paste that sound like the words they replaced.
   public struct EditedPaste: Sendable {
@@ -111,10 +113,51 @@
         return false
       }
       if spells(heard, written) { return true }
-      let key = SoundKey(heard.map(\.lower).joined())
-      let other = SoundKey(written.map(withoutSilentE).joined())
+      let key = sound(heard.map(\.lower).joined())
+      let other = sound(written.map(withoutSilentE).joined())
       return min(key.count, other.count) >= shortest && isClose(key, other, share: share)
     }
+
+    /// Whether a name has almost the same sound as the word heard, or a Latin one was heard in Greek or
+    /// Cyrillic letters. There, a changed word is mostly the same one in another case. Not when letters were
+    /// only added: Német is an ordinary word, and Németh is a name.
+    static func isAlmostSame(_ heard: String, _ written: String) -> Bool {
+      guard isLatin(heard), isLatin(written) else { return isLatin(written) }
+      return !written.difference(from: heard).removals.isEmpty && written.count > 4
+        && isClose(sound(heard), sound(written), share: 1 / 6)
+    }
+
+    /// The word in plain Latin letters, without what may be its ending.
+    static func stems(of word: String) -> [String] {
+      let word = latin(word).folding(options: .diacriticInsensitive, locale: nil)
+      return (0...Ending.longest).map { String(word.dropLast($0)) }.filter { $0.count > 3 }
+    }
+
+    /// Whether the two differ in what may be their ending, and not only in its spelling or last consonant.
+    static func areForms(_ word: String, _ other: String) -> Bool {
+      let endsWithVowel = [word, other].contains { "aeiouy".contains(stems(of: $0).first?.last ?? "a") }
+      let stem = word.lowercased().commonPrefix(with: other.lowercased())
+      return stem.count * 5 >= max(word.count, other.count) * 3
+        && !isClose(sound(word), sound(other), share: endsWithVowel ? 0 : 1 / 5)
+    }
+
+    /// Whether the word starts in Latin letters, as GitHub-у does.
+    private static func isLatin(_ word: String) -> Bool { latin(String(word.prefix(1))) == word.prefix(1) }
+
+    /// Greek and Cyrillic words in Latin letters.
+    private static func latin(_ word: String) -> String {
+      guard word.unicodeScalars.contains(where: { "\u{370}"..."\u{52F}" ~= $0 }) else { return word }
+      return (word.applyingTransform(.toLatin, reverse: false) ?? word).filter { !"ʹʺ".contains($0) }
+    }
+
+    private static func sound(_ word: String) -> SoundKey {
+      SoundKey(latin(word).lowercased().map { respellings[$0] ?? String($0) }.joined())
+    }
+
+    /// Letters that have another sound than without their mark, in Polish letters.
+    private static let respellings: [Character: String] = [
+      "č": "ć", "š": "ś", "ș": "ś", "ş": "ś", "ž": "ż", "ř": "ż", "ě": "ie",
+    ]
 
     private static func isClose(_ key: SoundKey, _ other: SoundKey, share: Double) -> Bool {
       let length = max(key.count, other.count)

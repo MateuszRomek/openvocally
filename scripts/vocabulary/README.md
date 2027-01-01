@@ -87,6 +87,16 @@ form, those with the word as the person wrote it, the wrong ones and the missed 
 dictates the same text again, which must come out as the person wrote it. `ordinary.txt` has sentences that must
 not change with all the saved words in one vocabulary. The last line is the rule's time on a text of 2,000 words.
 
+| File | Edits |
+| --- | --- |
+| `dev.jsonl`, `held.jsonl`, `fresh.jsonl` | Polish, English and both in one sentence. |
+| `european.jsonl` | German, French, Spanish, Italian, Portuguese, Dutch, Czech, Swedish, Romanian and Hungarian, 21 each. |
+| `other-scripts.jsonl` | Ukrainian, Bulgarian, Greek and Serbian, and silent lines in Japanese, Chinese, Korean and Arabic. |
+
+Which languages have a dictionary depends on the Mac, so the results of the last two files do too. Four lines of
+`european.jsonl` are known misses: `eut-025`, `eut-027`, `eut-068` and `eut-069` have a name after an article, such as
+"dell'Enel", which the corrector reads as one word.
+
 Each line of a `.jsonl` file is one edit:
 
 | Field | Meaning |
