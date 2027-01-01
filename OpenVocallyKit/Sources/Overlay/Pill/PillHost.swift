@@ -80,6 +80,10 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
   var voiceLevel: Double { voice.level }
 
   var onCaptureRequest: (@MainActor (CaptureRequest) -> Void)?
+  /// Swappable, so a test can read what VoiceOver is told.
+  var announce: @MainActor (String, NSAccessibilityPriorityLevel) -> Void = {
+    NSAccessibility.announce($0, priority: $1)
+  }
 
   #if FEATURE_LEARN_FROM_EDITS
     var onOfferPress = OfferActions()
@@ -187,7 +191,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
       panel.model.drawing = PillDrawing(frame, after: panel.model.drawing, now: now, hostNow: hostNow)
       panel.draw()
     }
-    if !frames.isEmpty { announceIfNewNotice() }
+    if !frames.isEmpty { announceIfNew() }
   }
 
   private func track() {
@@ -303,16 +307,24 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
     }
   }
 
-  /// The panel never takes focus, so VoiceOver would miss a notice unless it is announced.
-  private func announceIfNewNotice() {
-    guard let lead = core.scene.lead, case .notice = lead else {
+  /// The panel never takes focus, so VoiceOver would miss a notice or an offer unless it is announced.
+  private func announceIfNew() {
+    let label: String
+    let priority: NSAccessibilityPriorityLevel
+    switch core.scene.lead {
+    case .notice(let notice)?: (label, priority) = (notice.alert().accessibilityLabel, .high)
+    #if FEATURE_LEARN_FROM_EDITS
+      case .offer(let offer)?:
+        guard offer.step == .offered else { return }
+        (label, priority) = (offer.question, .medium)
+    #endif
+    default:
       announced = nil
       return
     }
-    let label = lead.accessibilityLabel
     guard label != announced else { return }
     announced = label
-    NSAccessibility.announce(label, priority: .high)
+    announce(label, priority)
   }
 
   /// The display under the pointer, else the primary display, which always has a menu bar.

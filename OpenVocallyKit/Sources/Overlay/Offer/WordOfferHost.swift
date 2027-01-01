@@ -21,7 +21,10 @@
     public var onAnswer: (WordOfferAnswer) -> Void = { _ in }
 
     private let pill: PillHost
-    let field: WordFieldPanel
+    /// New for every word. It has to be ordered out to give the keys back, and macOS can then lose it to
+    /// full-screen Spaces, as `PillPanel.prewarm` says.
+    private(set) var field: WordFieldPanel
+    private let takesKeys: Bool
     private(set) lazy var capsule = CapsulePanel(reduceMotion: reduceMotion, actions: presses) {
       [weak self] in
       self?.pointerMoved()
@@ -49,16 +52,16 @@
       self.displays = displays
       self.pointer = pointer
       self.reduceMotion = reduceMotion
+      self.takesKeys = takesKeys
       field = WordFieldPanel(takesKeys: takesKeys)
-      field.onReturn = { [weak self] in self?.add() }
-      field.onCancel = { [weak self] in self?.cancelEdit() }
       capsule.model.onMove = { [weak self] in self?.placeField() }
       pill.onOfferPress = presses
       pill.onOfferChange = { [weak self] in self?.pillChanged() }
       pill.onOfferMove = { [weak self] in self?.placeField() }
     }
 
-    /// Takes the place of the offer before it. Without a `spot` it shows in the pill.
+    /// Takes the place of the offer before it. Without a `spot`, or without room there, it shows in the
+    /// pill.
     public func show(_ word: String, heardAs heard: String, at spot: WordSpot?) {
       if offer != nil, self.spot != nil || spot != nil { hide(atOnce: true) }
       field.end()
@@ -66,14 +69,15 @@
       offer = WordOffer(heard: heard, word: word)
       self.spot = spot
       draw()
-      NSAccessibility.announce("Add \(word)?", priority: .medium)
+      if self.spot != nil, let offer { pill.announce(offer.question, .medium) }
     }
 
-    /// The word moved in its app. Does nothing for an offer in the pill.
+    /// The word moved in its app. Does nothing for an offer in the pill. Without room there the offer goes
+    /// to the pill, but not while the word is being typed.
     public func move(to spot: WordSpot) {
-      guard offer != nil, self.spot != nil else { return }
+      guard let offer, self.spot != nil else { return }
       self.spot = spot
-      place()
+      if !place(), offer.step != .editing { draw() }
     }
 
     /// The word is saved.
@@ -90,6 +94,10 @@
       isHovered = false
       field.end()
       guard spot != nil else { return pill.show(nil) }
+      leaveWord(atOnce: atOnce)
+    }
+
+    private func leaveWord(atOnce: Bool) {
       spot = nil
       watch.stop()
       capsule.hide(atOnce: atOnce)
@@ -127,6 +135,9 @@
       offer?.step = .editing
       draw()
       guard let offer, let highlight else { return cancelEdit() }
+      field = WordFieldPanel(takesKeys: takesKeys)
+      field.onReturn = { [weak self] in self?.add() }
+      field.onCancel = { [weak self] in self?.cancelEdit() }
       field.open(offer.word, over: highlight)
       onAnswer(.edit)
     }
@@ -152,20 +163,23 @@
 
     private func draw() {
       guard let offer else { return }
+      if spot != nil, !place() { leaveWord(atOnce: true) }
       guard spot != nil else { return pill.show(offer) }
-      place()
       capsule.draw(offer)
       if !watch.isRunning { watch.start { [weak self] in self?.pointerMoved() } }
       pointerMoved()
     }
 
-    private func place() {
-      guard let offer, let spot else { return }
+    /// False leaves the capsule where it was, because there is no room at the word.
+    private func place() -> Bool {
+      guard let offer, let spot else { return false }
       let middle = CGPoint(x: spot.word.midX, y: spot.word.midY)
-      let screen = displays().first { $0.screen.frame.contains(middle) }?.screen.visibleFrame
-      capsule.move(
-        to: CapsulePlace(at: spot, width: OfferLine(offer, in: .capsule).width, on: screen ?? .infinite))
+      guard let display = displays().first(where: { $0.screen.frame.contains(middle) }),
+        let place = CapsulePlace(at: spot, width: OfferLine(offer, in: .capsule).width, on: display.screen)
+      else { return false }
+      capsule.move(to: place)
       placeField()
+      return true
     }
 
     /// The offered word's highlight as drawn now, in global screen points.

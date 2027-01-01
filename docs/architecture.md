@@ -23,7 +23,7 @@ The code is split into a Swift package and a thin app target.
 | `Vocabulary` | The user's words around `VocabularyCore`: the text step, the vocabulary file, the macOS spelling dictionaries, and the models of the Vocabulary page and of a fix in Transcripts. |
 | `Paste` | Writes the transcript to the clipboard, posts Command-V, and restores the clipboard. |
 | `Dictation` | `DictationPipeline`, which connects the state machine to capture, transcription, paste and storage. |
-| `Overlay` | The dictation pill, one panel per display, and the Capture key's selection overlay. |
+| `Overlay` | The dictation pill, one panel per display, the capsule that offers a corrected word at its place, and the Capture key's selection overlay. |
 | `SoundCues` | The start, cancel and error sounds. |
 | `Storage` | The SQLite database (GRDB) for transcripts, sessions and shortcuts, and the recording archive. |
 | `Reporting` | The statistics and charts data for Home. |

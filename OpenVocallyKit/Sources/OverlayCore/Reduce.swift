@@ -1,3 +1,4 @@
+import CoreGraphics
 import DictationCore
 
 extension PillInputs {
@@ -22,6 +23,17 @@ extension PillInputs {
     }
     // A shape with nothing to press, or one that goes away under the pointer, reports no exit.
     if let hover, !hears(hover.target) { self.hover = nil }
+    #if FEATURE_LEARN_FROM_EDITS
+      typingDisplay = scene.isTyping ? typingDisplay ?? pointerDisplay : nil
+    #endif
+  }
+
+  /// Where the pill shows if that display has a menu bar.
+  var display: CGDirectDisplayID? {
+    #if FEATURE_LEARN_FROM_EDITS
+      if let typingDisplay { return typingDisplay }
+    #endif
+    return pointerDisplay
   }
 
   private var isLive: Bool { dictation?.voice.isLive == true }

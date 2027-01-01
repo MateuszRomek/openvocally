@@ -101,6 +101,12 @@ package struct PillScene: Sendable, Equatable {
     if case .voice(let voice) = lead { voice.isLive } else { false }
   }
 
+  #if FEATURE_LEARN_FROM_EDITS
+    var isTyping: Bool {
+      if case .offer(let offer) = lead { offer.step == .editing } else { false }
+    }
+  #endif
+
   /// It can hold something to press, now or a click ago.
   package var isPressable: Bool {
     #if FEATURE_LEARN_FROM_EDITS

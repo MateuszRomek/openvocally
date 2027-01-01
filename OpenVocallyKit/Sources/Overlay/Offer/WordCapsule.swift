@@ -17,7 +17,8 @@
 
   @MainActor @Observable final class CapsuleModel {
     var drawing = CapsuleDrawing()
-    var isUnderWord = true
+    /// nil in a preview, which has no screen.
+    var place: CapsulePlace?
     var increasesContrast = false
     /// In the panel's view, nil while it is not on the capsule.
     var pointer: CGPoint?
@@ -31,9 +32,10 @@
     }
   }
 
-  /// The black capsule, in the middle of a canvas with room for its shadow.
+  /// The black capsule, on a canvas with room for its shadow. It is in the middle, except near the screen's
+  /// edge.
   struct WordCapsuleView: View {
-    static let canvas = CGSize(width: 340, height: 84)
+    nonisolated static let canvas = CGSize(width: 340, height: 84)
 
     let model: CapsuleModel
     var actions = OfferActions()
@@ -51,6 +53,7 @@
             if drawing.isShown {
               // Two sizes dissolve into each other. Their alphas add up, so what both cover stays black.
               capsule(drawing, width: drawing.width, isStill: true)
+                .offset(x: offset(drawing, width: drawing.width))
                 .blendMode(.plusLighter).id(drawing.width).transition(.opacity)
             }
           }
@@ -79,7 +82,8 @@
             ZStack {
               if isShown || opacity > 0 {
                 capsule(drawing, width: width, isStill: false)
-                  .scaleEffect(scale, anchor: model.isUnderWord ? .top : .bottom)
+                  .scaleEffect(scale, anchor: model.place?.isUnder ?? true ? .top : .bottom)
+                  .offset(x: offset(drawing, width: width))
                   .opacity(opacity)
                   .allowsHitTesting(isShown)
                   .transition(.identity)
@@ -91,6 +95,12 @@
       }
     }
 
+    /// The line shrinks to its check around its own middle, also at the screen's edge.
+    private func offset(_ drawing: CapsuleDrawing, width: CGFloat) -> CGFloat {
+      let width = drawing.isAdded ? max(width, drawing.line?.width ?? width) : width
+      return model.place?.offset(at: width) ?? 0
+    }
+
     /// The check keeps the place of the line before it: the second click of a double click on Add
     /// would otherwise land in the app below.
     private func shape(_ drawing: CapsuleDrawing, width: CGFloat) -> CGRect? {
@@ -98,8 +108,9 @@
       let width = drawing.isAdded ? drawing.line?.width ?? width : width
       let height = OfferForm.capsule.height
       return CGRect(
-        x: (Self.canvas.width - width) / 2, y: (Self.canvas.height - height) / 2, width: width, height: height
-      )
+        x: (Self.canvas.width - width) / 2 + offset(drawing, width: width),
+        y: (Self.canvas.height - height) / 2,
+        width: width, height: height)
     }
 
     private func capsule(_ drawing: CapsuleDrawing, width: CGFloat, isStill: Bool) -> some View {
@@ -172,14 +183,11 @@
       layOut()
     }
 
-    /// `rect` is the capsule's, in global screen points.
     func move(to place: CapsulePlace) {
-      let size = WordCapsuleView.canvas
-      if model.isUnderWord != place.isUnder { model.isUnderWord = place.isUnder }
-      panel.setFrame(
-        CGRect(
-          x: (place.rect.midX - size.width / 2).rounded(), y: (place.rect.midY - size.height / 2).rounded(),
-          width: size.width, height: size.height), display: false)
+      guard model.place != place else { return }
+      model.place = place
+      panel.setFrame(place.canvas, display: false)
+      layOut()
     }
 
     func hide(atOnce: Bool) {

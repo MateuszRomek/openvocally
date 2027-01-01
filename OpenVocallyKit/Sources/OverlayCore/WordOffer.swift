@@ -18,5 +18,8 @@
       self.heard = heard
       self.word = word
     }
+
+    /// What VoiceOver says when it shows.
+    package var question: String { "Add \(word)?" }
   }
 #endif
