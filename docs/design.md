@@ -52,7 +52,7 @@ The chrome is monochrome, like the app icon: black ink on white in light mode, w
 | `success` | system green | Done, granted, ready | Signal only (rule 9). |
 | `attention` | system orange | A missing permission, a recoverable failure | Signal only (rule 9). |
 | `destructive` | system red | Delete and other destructive actions | HIG convention. |
-| `selection` | quinary label color | Behind the selected sidebar row | A faint wash that keeps the row's text color reads calmer than a filled row. |
+| `selection` | quinary label color | Behind the selected sidebar row and the active row of a list | A faint wash that keeps the row's text color reads calmer than a filled row. |
 | `separator` | separator color | Hairlines and outlines | Adapts to Increase Contrast. |
 | `windowBackground` | window background color | Window and pane backgrounds | Things and Bear keep the content pane plain (rule 7). |
 | `contentBackground` | control background color | Behind lists and scrolling content | Quiet content layer (rule 7). |
@@ -126,6 +126,7 @@ Continuous (squircle) corners. Use `Radius.card.shape`. Capsules use `Capsule()`
 | Token | pt | Use it for |
 | --- | --- | --- |
 | `small` | 6 | Thumbnails, badges, inline code |
+| `row` | 8 | The wash and the fields of a row, 4 pt inside a `card`, so their corners are concentric |
 | `card` | 12 | Stat cards, chart panels, grouped lists |
 | `panel` | 18 | Floating panels and popovers. The dictation pill, its drop and the open list round their corners by half the pill's height, 18 pt. |
 
