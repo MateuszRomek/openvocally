@@ -35,9 +35,12 @@ extension VocabularyIndex {
     } + [heard]
   }
 
-  /// Whether `spelling` has the letters of another form of `term`, such as `git hubie` for GitHub. As a wrong
-  /// spelling it would change that form wherever it is right.
+  /// Whether `spelling` is `term` with another ending, such as `git hubie` for GitHub. As a wrong spelling it
+  /// would change that form wherever it is right.
   public static func isOtherForm(_ spelling: String, of term: String) -> Bool {
-    !isSame(spelling, as: term) && Ending.isSameName(letters(of: spelling), as: letters(of: term))
+    let spelling = letters(of: spelling)
+    let term = letters(of: term)
+    return spelling != term
+      && !Ending.bases(of: spelling).union([spelling]).isDisjoint(with: Ending.bases(of: term).union([term]))
   }
 }

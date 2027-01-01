@@ -128,6 +128,21 @@ private struct TwoLanguages: WordDictionary {
       }
     }
 
+    @Test(arguments: [
+      ("Napisz do mnie na slak, proszę.", "slak", "Slack"),
+      ("Kupiłem nowe buty nik wczoraj.", "nik", "Nike"),
+      ("Spotkałem wojtk na dworcu.", "wojtk", "Wojtek"),
+    ])
+    func listsAMishearingThatDiffersInsideTheStem(text: String, heard: String, name: String) async throws {
+      try await withStore(SystemDictionary()) { store in
+        await store.save(try #require(text.range(of: heard)), in: text, as: name, written: name)
+        await store.finish()
+        #expect(store.words.map(\.entry) == [.init(term: name, wrongSpellings: [heard])])
+        let result = await store.processor.process(try #require(.init(text)))
+        #expect(result.text == text.replacing(heard, with: name))
+      }
+    }
+
     /// The corrector writes Cloudflare'em, so as a wrong spelling "cloud flarem" would lose its ending.
     @Test func listsNothingThatWritesAnotherForm() async throws {
       try await withStore(SystemDictionary()) { store in
