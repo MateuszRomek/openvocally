@@ -30,10 +30,8 @@ enum FunctionWords {
     "inside", "via",
   ]
 
-  static func isPolish(_ sentence: some Sequence<Word>) -> Bool { polishLead(in: sentence) > 0 }
-
-  /// How many more Polish small words than English ones a sentence has. At 0 its language is unknown.
-  static func polishLead(in sentence: some Sequence<Word>) -> Int {
+  /// Whether a sentence has more Polish small words than English ones.
+  static func isPolish(_ sentence: some Sequence<Word>) -> Bool {
     var polishWords = 0
     var englishWords = 0
     for word in sentence {
@@ -43,7 +41,7 @@ enum FunctionWords {
         englishWords += 1
       }
     }
-    return polishWords - englishWords
+    return polishWords > englishWords
   }
 
   private static let polishLetters: Set<Character> = ["ą", "ć", "ę", "ł", "ń", "ó", "ś", "ź", "ż"]

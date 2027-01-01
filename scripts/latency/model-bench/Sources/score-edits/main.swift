@@ -87,9 +87,9 @@
         }
         let label = expected.remove(at: index)
         if offer.term == label.term {
-          right.append(line)
+          right.append(offer.isBaseCertain ? line : line + ", marked")
         } else if offer.term == offer.written {
-          asWritten.append("\(line), base \(label.term)")
+          asWritten.append("\(line), base \(label.term)\(offer.isBaseCertain ? ", UNMARKED" : "")")
         } else {
           wrong.append("\(line), base \(label.term)")
         }
@@ -100,8 +100,10 @@
       var wanted = field
       for offer in offers.reversed() { wanted.replaceSubrange(offer.range, with: offer.written) }
       for offer in offers {
-        await store.save(offer.range, in: field, as: offer.term, written: offer.written)
-        await everything.save(offer.range, in: field, as: offer.term, written: offer.written)
+        await store.save(
+          offer.range, in: field, as: offer.term, written: offer.written, isBaseCertain: offer.isBaseCertain)
+        await everything.save(
+          offer.range, in: field, as: offer.term, written: offer.written, isBaseCertain: offer.isBaseCertain)
       }
       await store.finish()
       replays += 1

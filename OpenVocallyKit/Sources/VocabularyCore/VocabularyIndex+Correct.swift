@@ -243,22 +243,7 @@ extension VocabularyIndex {
     if term.wordCount == 1, !term.isPlain { objections.append(Correction.Objection(term.text.lowercased())) }
     // The same sound in other letters still ranks after the same letters.
     return candidate(
-      span, form, match.ending, at: place, distance: max(0.001, match.distance), objections: objections,
-      isWritten: !span.isSplit && isOtherForm(span.last.original, of: term.text, match))
-  }
-
-  /// Whether `word` is right already: the person may have listed the name with an ending, and this is the name
-  /// with another one, such as Tailwindem for a listed Tailwinda.
-  private func isOtherForm(_ word: String, of term: String, _ match: Match) -> Bool {
-    let (word, term) = (word.lowercased(), term.lowercased())
-    guard !Ending.bases(of: word).union([word]).isDisjoint(with: Ending.bases(of: term).union([term]))
-    else { return false }
-    // "Netlifem" becomes Netlify'em, but Grafana must not become "Grafanie'a".
-    let end = term.dropFirst(term.commonPrefix(with: word).count)
-    guard match.ending.isEmpty || end.count > 1 && forms[match.form].cut == 0 else { return false }
-    // Endings one sound apart prove nothing: "Grafan" is a misheard Grafana.
-    var row = [Int](repeating: 0, count: SoundKey.longest + 1)
-    return SoundKey(word).distance(to: SoundKey(term), limit: 2, row: &row) == nil
+      span, form, match.ending, at: place, distance: max(0.001, match.distance), objections: objections)
   }
 
   private func closestMatch(_ span: Span) -> Match? {

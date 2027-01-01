@@ -103,12 +103,19 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   // MARK: Words
 
   /// Adds the word `text`, which may exist already, with more wrong spellings. A spelling with no effect
-  /// is left out. Nil when `text` has nothing to find a term by.
-  @discardableResult public func add(_ text: String, wrongSpellings: [String] = []) -> Word.ID? {
+  /// is left out. Nil when `text` has nothing to find a term by. A word that exists never starts to
+  /// have `mayHaveEnding`, and loses it without `mayHaveEnding` here.
+  @discardableResult public func add(
+    _ text: String, wrongSpellings: [String] = [], mayHaveEnding: Bool = false
+  ) -> Word.ID? {
     guard state == .ready, let term = Self.term(text) else { return nil }
-    let id = word(named: term)?.id ?? insert(Word(Vocabulary.Entry(term: term)))
-    if let index = index(of: id), !wrongSpellings.isEmpty {
-      setWrongSpellings(words[index].wrongSpellings + wrongSpellings, at: index)
+    let id =
+      word(named: term)?.id ?? insert(Word(Vocabulary.Entry(term: term, mayHaveEnding: mayHaveEnding)))
+    if let index = index(of: id) {
+      if !mayHaveEnding { words[index].entry.mayHaveEnding = false }
+      if !wrongSpellings.isEmpty {
+        setWrongSpellings(words[index].wrongSpellings + wrongSpellings, at: index)
+      }
     }
     apply()
     return id
@@ -125,6 +132,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
     }
     guard words[index].term != term else { return id }
     words[index].entry.term = term
+    words[index].entry.mayHaveEnding = false
     words[index].entry.wrongSpellings.removeAll { $0 == term }
     forget(term, exceptIn: term)
     sort()
@@ -136,13 +144,15 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   /// effect is left out.
   func setWrongSpellings(_ spellings: [String], of id: Word.ID) {
     guard let index = index(of: id) else { return }
+    words[index].entry.mayHaveEnding = false
     setWrongSpellings(spellings, at: index)
     apply()
   }
 
   private func setWrongSpellings(_ spellings: [String], at index: Int) {
     let term = words[index].term
-    var entry = Vocabulary.Entry(term: term)
+    var entry = words[index].entry
+    entry.wrongSpellings = []
     for spelling in spellings.map(Self.oneLine) where refusal(of: spelling, for: term) == nil {
       entry = entry.adding(spelling)
       forget(spelling, exceptIn: term)
@@ -177,7 +187,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   public func restore(_ word: Word) {
     guard state == .ready else { return }
     if !words.contains(where: { $0.isNamed(word.term) }) { insert(word) }
-    add(word.term, wrongSpellings: word.wrongSpellings)
+    add(word.term, wrongSpellings: word.wrongSpellings, mayHaveEnding: word.entry.mayHaveEnding)
   }
 
   /// Keeps the unreadable file under another name and starts an empty vocabulary.
@@ -229,12 +239,16 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   /// The words with `right` among them, and its position. The latest correction wins, so `heard` leaves
   /// another word that has it.
   private func vocabulary(
-    with right: String, insteadOf heard: String
+    with right: String, insteadOf heard: String, isBaseCertain: Bool = true
   ) -> (Vocabulary, position: Int)? {
     guard let right = Self.term(right) else { return nil }
     var entries = words.map { $0.isNamed(right) ? $0.entry : $0.entry.removing(heard) }
     let position = words.firstIndex { $0.isNamed(right) } ?? entries.endIndex
-    if position == entries.endIndex { entries.append(Vocabulary.Entry(term: right)) }
+    if position == entries.endIndex {
+      entries.append(Vocabulary.Entry(term: right, mayHaveEnding: !isBaseCertain))
+    } else if isBaseCertain {
+      entries[position].mayHaveEnding = false
+    }
     return (Vocabulary(entries: entries), position)
   }
 
@@ -242,14 +256,16 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   /// nothing was saved, because `right` is not usable or the words heard are another word.
   ///
   /// `written` is what the person wrote there, with its ending. Then the word gets a wrong spelling only when
-  /// it needs one, without the ending if that works. Nil when only the word is known.
+  /// it needs one, without the ending if that works. Nil when only the word is known. Without `isBaseCertain`
+  /// a new word is marked with `mayHaveEnding`.
   @discardableResult public func save(
-    _ range: Range<String.Index>, in text: String, as right: String, written: String? = nil
+    _ range: Range<String.Index>, in text: String, as right: String, written: String? = nil,
+    isBaseCertain: Bool = true
   ) async -> String? {
     let heard = String(text[range])
-    guard state == .ready, let (vocabulary, position) = vocabulary(with: right, insteadOf: heard) else {
-      return nil
-    }
+    guard state == .ready,
+      let (vocabulary, position) = vocabulary(with: right, insteadOf: heard, isBaseCertain: isBaseCertain)
+    else { return nil }
     let term = vocabulary.entries[position].term
     guard owner(of: heard, exceptFor: term) == nil else { return nil }
     let spelling: String?
@@ -261,7 +277,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
       spelling = effect == .isWritten ? nil : heard
     }
     forget(heard, exceptIn: term)
-    add(term, wrongSpellings: spelling.map { [$0] } ?? [])
+    add(term, wrongSpellings: spelling.map { [$0] } ?? [], mayHaveEnding: !isBaseCertain)
     return term
   }
 

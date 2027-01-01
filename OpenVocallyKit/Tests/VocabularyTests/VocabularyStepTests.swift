@@ -131,6 +131,15 @@ private struct SlowDictionary: WordDictionary {
     #expect(try String(contentsOf: file.url, encoding: .utf8) == json)
   }
 
+  @Test func keepsTheMarkOfAWordThatMayHaveAnEnding() throws {
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let file = VocabularyFile(folder: folder)
+    let vocabulary = Vocabulary(entries: [.init(term: "Zustanda", mayHaveEnding: true), .init(term: "BLIK")])
+    try file.save(vocabulary)
+    #expect(try file.load() == vocabulary)
+    #expect(try String(contentsOf: file.url, encoding: .utf8).split(separator: "mayHaveEnding").count == 2)
+  }
+
   @Test func ignoresAKeyItDoesNotKnow() throws {
     defer { try? FileManager.default.removeItem(at: folder) }
     try write(
@@ -156,6 +165,23 @@ private struct SlowDictionary: WordDictionary {
     #expect(throws: VocabularyFile.ReadError.unknownVersion(2)) { try VocabularyFile(folder: folder).load() }
   }
 }
+
+/// macOS's dictionaries without the hurry of a dictation, for a busy CI machine.
+private struct PatientDictionary: WordDictionary {
+  private let dictionary = SystemDictionary()
+
+  func ordinary(
+    among questions: Set<WordQuestion>, in text: String, patience: Duration
+  ) async -> Set<WordQuestion> {
+    await dictionary.ordinary(among: questions, in: text, patience: .seconds(60))
+  }
+}
+
+/// macOS can list a language and still accept every word in it.
+private let hasPolishDictionary =
+  NSSpellChecker.shared.checkSpelling(
+    of: "wersel", startingAt: 0, language: "pl", wrap: false, inSpellDocumentWithTag: 0, wordCount: nil
+  ).location != NSNotFound
 
 /// These ask macOS's own dictionaries.
 @Suite(.enabled(if: hasPolishDictionary, "needs the Polish dictionary"))

@@ -98,9 +98,8 @@ Each line of a `.jsonl` file is one edit:
 | `offers` | What the app should offer, in field order: `heard` as in `pasted`, and the base form as `term`. Empty when it must stay silent. |
 | `why` | The reason, in one sentence. |
 
-A missed offer is not always a fault: the rule stays silent when the words heard are ordinary ones, when the
-word written is an ordinary one in lowercase to the dictionary of the sentence's language, such as `terraform`,
-and when the vocabulary already writes them right.
+A missed offer is not always a fault: the rule stays silent when the words heard are ordinary ones, and when the
+vocabulary already writes them right.
 
 ## Read the report
 

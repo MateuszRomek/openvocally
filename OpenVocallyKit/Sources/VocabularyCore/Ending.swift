@@ -48,29 +48,27 @@ enum Ending {
   }
 }
 
-extension Ending {
-  /// The names that the corrector would write as `word` with one of these endings.
-  static func bases(of word: String) -> Set<String> {
-    var bases: Set<String> = []
-    let lower = word.lowercased()
-    for length in 1...longest where word.count > length + 2 {
-      let stem = String(word.dropLast(length))
-      let ending = String(lower.suffix(length))
-      guard fits(ending, after: lower.dropLast(length)) else { continue }
-      if ending != "s", masculine.contains(ending) { bases.insert(stem) }
-      if adjective.contains(ending), isAdjective(stem) { bases.insert(stem) }
-      if feminine.contains(ending) { bases.insert(stem + "a") }
-      if afterSilentE.contains(ending) { bases.insert(stem + "e") }
-      if afterK.contains(ending) { bases.insert(stem + "ka") }
-      if afterE.contains(ending) { bases.insert(stem + "ea") }
-      if plural.contains(ending), isPlural(stem + "e") { bases.insert(stem + "e") }
-    }
-    return bases
-  }
-}
-
 #if FEATURE_LEARN_FROM_EDITS
   extension Ending {
+    /// The names that the corrector would write as `word` with one of these endings.
+    static func bases(of word: String) -> Set<String> {
+      var bases: Set<String> = []
+      let lower = word.lowercased()
+      for length in 1...longest where word.count > length + 2 {
+        let stem = String(word.dropLast(length))
+        let ending = String(lower.suffix(length))
+        guard fits(ending, after: lower.dropLast(length)) else { continue }
+        if ending != "s", masculine.contains(ending) { bases.insert(stem) }
+        if adjective.contains(ending), isAdjective(stem) { bases.insert(stem) }
+        if feminine.contains(ending) { bases.insert(stem + "a") }
+        if afterSilentE.contains(ending) { bases.insert(stem + "e") }
+        if afterK.contains(ending) { bases.insert(stem + "ka") }
+        if afterE.contains(ending) { bases.insert(stem + "ea") }
+        if plural.contains(ending), isPlural(stem + "e") { bases.insert(stem + "e") }
+      }
+      return bases
+    }
+
     /// The base form of a word whose ending belongs to one kind of name only: Supabase'a, Jagielskiego and
     /// Jagielską.
     static func certainBase(of word: String) -> String? {
@@ -91,12 +89,6 @@ extension Ending {
       return nil
     }
 
-    static func forms(of word: String) -> Set<String> {
-      var forms = bases(of: word).union([word])
-      if let base = certainBase(of: word) { forms.insert(base) }
-      return forms
-    }
-
     /// Whether the two are forms of one name: Zustand and Zustanda, Playwright and Playwrighcie, Gołąbek and
     /// Gołąbka, Zalando and Zalandem.
     static func isSameName(_ word: String, as other: String) -> Bool {
@@ -112,6 +104,12 @@ extension Ending {
         || stemChanges.contains { stem, soft in
           (end == stem || end == stem + "a") && changed.hasPrefix(soft)
         }
+    }
+
+    static func forms(of word: String) -> Set<String> {
+      var forms = bases(of: word).union([word])
+      if let base = certainBase(of: word) { forms.insert(base) }
+      return forms
     }
 
     /// The end of a name and what it is before an ending.

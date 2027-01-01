@@ -106,6 +106,47 @@ import VocabularyCore
     #expect(await bench.relaunched().store.words.map(\.entry) == merged)
   }
 
+  /// Whether a word still has `mayHaveEnding` after `change` and a relaunch.
+  private func keepsMark(
+    _ change: (VocabularyStore, VocabularyStore.Word) async -> Void
+  ) async throws -> Bool {
+    let bench = Bench()
+    defer { bench.remove() }
+    await bench.store.load()
+    bench.store.add("Zustanda", mayHaveEnding: true)
+    await change(bench.store, try #require(bench.store.words.first))
+    return try #require(await bench.relaunched().store.words.first).entry.mayHaveEnding
+  }
+
+  @Test func aWordKeepsItsMarkWhenNobodySaysWhatItIs() async throws {
+    #expect(try await keepsMark { _, _ in })
+    #expect(
+      try await keepsMark { store, word in if let word = store.delete(word.id) { store.restore(word) } })
+    #expect(try await keepsMark { store, _ in await Self.teach(store, isBaseCertain: false) })
+  }
+
+  @Test func aPersonWhoChangesOrTypesAWordTakesItsMark() async throws {
+    #expect(try await !keepsMark { store, _ in await Self.teach(store, isBaseCertain: true) })
+    #expect(try await !keepsMark { store, word in _ = store.rename(word.id, to: "zustanda") })
+    #expect(try await !keepsMark { store, word in store.setWrongSpellings(["zustanta"], of: word.id) })
+    #expect(try await !keepsMark { store, _ in _ = store.add("Zustanda") })
+  }
+
+  private static func teach(_ store: VocabularyStore, isBaseCertain: Bool) async {
+    let text = "Mamy zustante od dawna."
+    guard let range = text.range(of: "zustante") else { return }
+    await store.save(range, in: text, as: "Zustanda", written: "Zustanda", isBaseCertain: isBaseCertain)
+  }
+
+  @Test func neverMarksAWordThatExists() async throws {
+    let bench = Bench()
+    defer { bench.remove() }
+    await bench.store.load()
+    bench.store.add("Zustanda")
+    await Self.teach(bench.store, isBaseCertain: false)
+    #expect(bench.store.words.map(\.entry.mayHaveEnding) == [false])
+  }
+
   @Test func aSpellingBelongsToTheLatestWord() async throws {
     let bench = Bench()
     defer { bench.remove() }

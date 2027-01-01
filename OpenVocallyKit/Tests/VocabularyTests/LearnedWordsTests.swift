@@ -23,7 +23,7 @@ private struct TwoLanguages: WordDictionary {
 }
 
 @MainActor private func withStore(
-  _ dictionary: some WordDictionary, _ entries: [Vocabulary.Entry] = [],
+  _ dictionary: TwoLanguages, _ entries: [Vocabulary.Entry] = [],
   _ body: (VocabularyStore) async throws -> Void
 ) async throws {
   let folder = temporaryFolder()
@@ -70,7 +70,7 @@ private struct TwoLanguages: WordDictionary {
 
   /// "kurs" listed for Codex would change every course.
   @Test func neverListsAnOrdinaryWordForItsEnding() async throws {
-    try await withStore(TwoLanguages(polish: ["kurs"])) { store in
+    try await withStore(.init(polish: ["kurs"])) { store in
       let text = "Mamy to w kursu od dawna."
       let range = try #require(text.range(of: "kursu"))
       await store.save(range, in: text, as: "Codex", written: "Codexu")
@@ -82,7 +82,7 @@ private struct TwoLanguages: WordDictionary {
     Vocabulary.Entry(term: "Strajp"), .init(term: "Strike", wrongSpellings: ["strajp"]),
   ])
   func leavesAnotherWordItsSpelling(other: Vocabulary.Entry) async throws {
-    try await withStore(TwoLanguages(), [other]) { store in
+    try await withStore(.init(), [other]) { store in
       let text = "Mamy to w strajpa od dawna."
       let range = try #require(text.range(of: "strajpa"))
       await store.save(range, in: text, as: "Stripe", written: "Stripe'a")
@@ -92,7 +92,7 @@ private struct TwoLanguages: WordDictionary {
   }
 
   @Test func savesNothingWhenWhatWasHeardIsAnotherWord() async throws {
-    try await withStore(TwoLanguages(), [.init(term: "Wersel")]) { store in
+    try await withStore(.init(), [.init(term: "Wersel")]) { store in
       let text = "Mamy wersel."
       let range = try #require(text.range(of: "wersel"))
       #expect(await store.save(range, in: text, as: "Vercel", written: "Vercel") == nil)
@@ -147,6 +147,48 @@ private struct TwoLanguages: WordDictionary {
           == ["Suałkach > Suwałkach"])
     }
 
+    /// A person adds the word of each offer, and dictates the same text and then other forms of the name.
+    @Test(arguments: [
+      (
+        "Zapytaj o to zustantę w pracy.", "Zapytaj o to Zustanda w pracy.",
+        ["Zustand", "Zustandem", "Zustandowi"]
+      ),
+      ("Mam problem z supabejzem od rana.", "Mam problem z Supabasem od rana.", ["Supabase", "Supabase'a"]),
+      ("Mamy to w grafenie od dawna.", "Mamy to w Grafanie od dawna.", ["Grafana", "Grafanę", "Grafaną"]),
+    ])
+    func aWordSavedWithAnEndingLeavesItsOtherFormsAlone(
+      pasted: String, edited: String, forms: [String]
+    ) async throws {
+      try await withStore(dictionary) { store in
+        let paste = pasted.startIndex..<pasted.endIndex
+        let offer = try #require(
+          await store.learnedWords(field: pasted, paste: paste, edited: edited).first)
+        #expect(!offer.isBaseCertain)
+        await store.save(
+          offer.range, in: pasted, as: offer.term, written: offer.written, isBaseCertain: offer.isBaseCertain)
+        await store.finish()
+        #expect(store.words.map(\.entry.mayHaveEnding) == [true])
+        for text in [edited] + forms.map({ "Mamy \($0) od dawna." }) {
+          #expect(await store.processor.process(try #require(.init(text))).text == text)
+        }
+        #expect(await store.processor.process(try #require(.init(pasted))).text == edited)
+      }
+    }
+
+    @Test(arguments: [
+      ("Wrzuć to na wersela.", "Wrzuć to na Vercela."),
+      ("We keep it in grafauna now.", "We keep it in Grafana now."),
+      ("Podłącz to do super bejsa.", "Podłącz to do Supabase'a."),
+    ])
+    func knowsTheBaseForm(pasted: String, edited: String) async throws {
+      try await withStore(dictionary) { store in
+        let paste = pasted.startIndex..<pasted.endIndex
+        #expect(
+          await store.learnedWords(field: pasted, paste: paste, edited: edited).map(\.isBaseCertain) == [true]
+        )
+      }
+    }
+
     @Test(arguments: [
       ("Otwórz kursor teraz.", "Otwórz Cursor teraz."),
       ("I asked cloud code about it.", "I asked Claude Code about it."),
@@ -163,7 +205,6 @@ private struct TwoLanguages: WordDictionary {
       ("Odpal userlist jeszcze raz.", "Odpal UserList2 jeszcze raz."),
       ("Mamy to w Supabase'em od dawna.", "Mamy to w Supabasem od dawna."),
       ("Nie ma tego w Gradle'a od dawna.", "Nie ma tego w Gradla od dawna."),
-      ("Mamy to w Airtablu od dawna.", "Mamy to w Airtable\u{2019}u od dawna."),
       ("Send it with Mailgun today.", "Send it with Postmark today."),
       ("Otwórz src/wersel teraz.", "Otwórz src/Vercel teraz."),
       ("Zróbmy to na wersel.", "Plan jest inny, więc jutro wszyscy wrzucamy poprawki na Vercel."),
@@ -184,47 +225,6 @@ private struct TwoLanguages: WordDictionary {
     func staysSilentWhenTheVocabularyHasTheWords(entry: Vocabulary.Entry) async throws {
       #expect(
         try await offers("Wrzuć to na wersel.", "Wrzuć to na Vercel.", knowing: [entry]) == [])
-    }
-  }
-
-  /// Which words are ordinary is for macOS's own dictionaries to say here.
-  @MainActor @Suite(.enabled(if: hasPolishDictionary, "needs the Polish dictionary"))
-  struct LearnedOrdinaryWordsTests {
-    private func terms(_ pasted: String, _ edited: String) async throws -> [String] {
-      var terms: [String] = []
-      try await withStore(PatientDictionary()) { store in
-        terms = await store.learnedWords(
-          field: pasted, paste: pasted.startIndex..<pasted.endIndex, edited: edited
-        ).map(\.term)
-      }
-      return terms
-    }
-
-    @Test(arguments: [
-      ("Pismo do pana prezydęta jest gotowe.", "Pismo do Pana Prezydenta jest gotowe."),
-      ("Wyślij to do klięta jeszcze dzisiaj.", "Wyślij to do Klienta jeszcze dzisiaj."),
-      ("Wyślemy to w paździeniku do klienta.", "Wyślemy to w Październiku do klienta."),
-      ("Spotkajmy się w poniedziałeg po południu.", "Spotkajmy się w Poniedziałek po południu."),
-      ("Please ask the presydent about it.", "Please ask the President about it."),
-      // No small word shows the language.
-      ("Witam serdecznie panie kierownyku", "Witam serdecznie Panie Kierowniku"),
-      (
-        "Is it in the docs and the review? Zapytaj o to pana prezydęta.",
-        "Is it in the docs and the review? Zapytaj o to Pana Prezydenta."
-      ),
-    ])
-    func staysSilentForAnOrdinaryWordWithACapital(pasted: String, edited: String) async throws {
-      #expect(try await terms(pasted, edited) == [])
-    }
-
-    @Test(arguments: [
-      ("Zapisz to w noszyn od razu.", "Zapisz to w Notion od razu.", "Notion"),
-      ("I bought it at Jabka and it is great.", "I bought it at Żabka and it is great.", "Żabka"),
-    ])
-    func offersANameThatIsAWordOfTheOtherLanguage(
-      pasted: String, edited: String, term: String
-    ) async throws {
-      #expect(try await terms(pasted, edited) == [term])
     }
   }
 #endif

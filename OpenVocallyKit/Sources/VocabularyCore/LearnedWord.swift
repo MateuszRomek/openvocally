@@ -7,6 +7,7 @@
     public let written: String
     /// The base form of `written`, or `written` itself when the base form is uncertain.
     public let term: String
+    public let isBaseCertain: Bool
   }
 
   extension EditedPaste {
@@ -20,14 +21,13 @@
           for form in Ending.forms(of: word.original) {
             questions.formUnion([
               WordQuestion(form), WordQuestion(form.lowercased()), WordQuestion(form, in: .notEnglish),
-              WordQuestion(form.lowercased(), in: .polish), WordQuestion(form.lowercased(), in: .notEnglish),
             ])
           }
         }
       }
       let text = pastedWords.map(\.original).joined(separator: " ")
       let rule = LearningRule(
-        paste: self, terms: vocabulary.entries.map(\.term), isPolish: FunctionWords.isPolish(pastedWords),
+        paste: self, entries: vocabulary.entries, isPolish: FunctionWords.isPolish(pastedWords),
         ordinary: await dictionary.ordinary(among: questions, in: text, patience: patience))
       return replacements.reduce(into: []) { words, replacement in
         guard let word = rule.word(for: replacement), !words.contains(where: { $0.term == word.term }) else {
@@ -40,8 +40,8 @@
 
   private struct LearningRule {
     let paste: EditedPaste
-    /// The user's terms.
-    let terms: [String]
+    /// The user's words.
+    let entries: [Vocabulary.Entry]
     let isPolish: Bool
     let ordinary: Set<WordQuestion>
 
@@ -52,13 +52,11 @@
       var written = paste.edited[place]
       // The `'s` after both stays in the text.
       if let end = Word.contraction(in: written) { written = written[..<end] }
-      let term = term(for: String(written))
-      let polishLead = FunctionWords.polishLead(in: sentence(at: heard.lowerBound))
-      guard isName(replacement.written),
-        ![String(written), term].contains(where: { isOrdinary($0, polishLead: polishLead) }),
-        !isRight(replacement.heard, as: term, written: replacement.written)
+      let (term, isBaseCertain) = term(for: String(written))
+      guard isName(replacement.written), !isRight(replacement.heard, as: term, written: replacement.written)
       else { return nil }
-      return LearnedWord(range: range, written: String(written), term: term)
+      return LearnedWord(
+        range: range, written: String(written), term: term, isBaseCertain: isBaseCertain)
     }
 
     private static func range(of words: ArraySlice<Word>) -> Range<String.Index>? {
@@ -91,38 +89,23 @@
           && !words.allSatisfy { ordinary.contains(WordQuestion($0.lower)) }
     }
 
-    /// Whether each word of `phrase` is ordinary in its sentence's language, such as "Pana Prezydenta". Saved,
-    /// it would get its capitals in every later dictation.
-    private func isOrdinary(_ phrase: String, polishLead: Int) -> Bool {
-      Word.words(in: phrase[...]).allSatisfy { word in
-        let word = word.original.lowercased()
-        if polishLead > 0 { return ordinary.contains(WordQuestion(word, in: .polish)) }
-        return polishLead < 0 ? isEnglish(word) : ordinary.contains(WordQuestion(word))
-      }
-    }
-
-    private func sentence(at place: String.Index) -> ArraySlice<Word> {
-      let words = paste.pastedWords
-      let next = words.firstIndex { $0.startsSentence && $0.range.lowerBound > place } ?? words.endIndex
-      return words[(words[..<next].lastIndex(where: \.startsSentence) ?? 0)..<next]
-    }
-
     /// The dictionaries know these with a capital only, as they do Figma.
     private static let calendar: Set<String> = [
       "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "january", "february",
       "april", "june", "july", "august", "september", "october", "november", "december",
     ]
 
-    private func term(for written: String) -> String {
+    private func term(for written: String) -> (String, isBaseCertain: Bool) {
       let bases = Ending.bases(of: written)
-      if let term = terms.first(where: { $0 == written || bases.contains($0) }) { return term }
-      if let base = Ending.certainBase(of: written) { return base }
-      guard isPolish, !isEnglish(written) else { return written }
-      let known = bases.filter(isEnglish)
+      let known = entries.first { !$0.mayHaveEnding && ($0.term == written || bases.contains($0.term)) }
+      if let known { return (known.term, true) }
+      if let base = Ending.certainBase(of: written) { return (base, true) }
+      guard isPolish, !isEnglish(written) else { return (written, true) }
+      let english = bases.filter(isEnglish)
       // Prismie may be a form of Prisma, and prism is an ordinary word.
-      guard known.count == 1, let base = known.first, !ordinary.contains(WordQuestion(base.lowercased()))
-      else { return written }
-      return base
+      guard english.count == 1, let base = english.first, !ordinary.contains(WordQuestion(base.lowercased()))
+      else { return (written, false) }
+      return (base, true)
     }
 
     // MARK: What was heard
@@ -149,8 +132,8 @@
         || Ending.isSameName(word, as: other) || Ending.isSameName(word, as: term)
         // Vitest and Vite
         || word.lowercased().hasPrefix(other.lowercased())
-        || terms.contains { name in
-          name != term && forms.contains { VocabularyIndex.isSame($0, as: name) }
+        || entries.contains { entry in
+          entry.term != term && forms.contains { VocabularyIndex.isSame($0, as: entry.term) }
         }
     }
 
