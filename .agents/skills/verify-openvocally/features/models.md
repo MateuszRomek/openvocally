@@ -8,7 +8,7 @@ The Models screen lists every speech model with its maker's logo, its languages,
 - `models-cancel` **Cancel** stops the download, the row offers **Download** again with no message, and no part of the model stays on disk.
 - `models-use` **Use** moves the **Active** tag to that row and loads the model.
 - `models-sections` a model stays in its section while it downloads and moves to **On this Mac** when it is installed. A delete moves it back. An empty section does not show. An active Apple model stays on this Mac while macOS gets a language for it.
-- `models-languages` **25 languages** opens the list of a model's languages, the user's own first. A long list, such as Whisper's, has a search field.
+- `models-languages` **25 languages** opens the list of a model's languages, with the preferred languages of macOS first under **Your Mac's Languages**. A long list, such as Whisper's, has a search field.
 - `models-speeds` **What the speeds mean** opens the three speeds. Up and Down or a click choose one. **Hold, then let go**, Space or Return shows a sentence after the wait of that speed.
 - `models-delete` **Delete…** asks first and says how much space it frees and, for the active model, which model replaces it. The only model left can't be deleted.
 
@@ -39,4 +39,4 @@ Preconditions:
 - Nothing isolates that Caches folder. Core ML picks it by bundle ID, so loading a model from a scratch folder can still add a compiled copy there. An unmarked copy goes with the next delete in a normal launch. Removing copies with a model can be driven only in a normal launch, so prove it with `CompiledCopiesTests`.
 - Nothing isolates the active model either. **Use**, a download that finishes while the active model is missing, and a launch or a delete that falls back to another model all store `transcription.modelID` in the Debug app's preferences. Read it before with `defaults read com.openvocally.app.debug transcription.modelID`, and have the user pick their model again if it changed.
 - The dictation harness never writes that preference. The page walk keeps its own in a separate preferences domain and checks that the stored one is the same at the end.
-- The page walk makes the window draw as the active one, and SwiftUI builds no accessibility tree without an accessibility client, so it proves neither the background look nor VoiceOver.
+- The page walk makes the window draw as the active one, and SwiftUI builds no accessibility tree without an accessibility client, so it proves neither the background look nor VoiceOver. Nor does it prove the keyboard focus ring: Tab doesn't leave the sidebar in a window without the real keyboard.

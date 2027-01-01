@@ -430,11 +430,12 @@
         SectionHeader(title: "Buttons", detail: "ButtonVariant × ControlScale")
         ForEach(ControlScale.allCases, id: \.self) { size in
           HStack(spacing: Space.s.points) {
-            ForEach(ButtonVariant.allCases, id: \.self) { variant in
+            ForEach(ButtonVariant.allCases.filter { $0 != .inline }, id: \.self) { variant in
               Button(variant.rawValue.capitalized) {}.appButton(variant, size: size)
             }
           }
         }
+        Button("Inline, with a wash under the pointer") {}.appButton(.inline)
         SectionHeader(title: "Status")
         VStack(alignment: .leading, spacing: Space.m.points) {
           ForEach(Status.allCases, id: \.self) { status in

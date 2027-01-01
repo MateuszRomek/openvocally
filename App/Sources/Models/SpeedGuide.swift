@@ -32,9 +32,8 @@ struct SpeedGuideButton: View {
       Label("What the speeds mean", systemImage: "info.circle")
         .textStyle(.callout)
         .fontWeight(.regular)
-        .foregroundStyle(.secondary)
     }
-    .appButton(.inline, size: .small)
+    .appButton(.inline)
     .popover(isPresented: $isOpen, arrowEdge: .bottom) { SpeedGuide() }
   }
 }
@@ -70,10 +69,6 @@ struct SpeedGuide: View {
           .frame(maxWidth: .infinity, alignment: .leading)
       }
       .frame(height: Space.xxxl.points)
-      Text("From letting go of the shortcut to the pasted text, on an M1 Pro.")
-        .textStyle(.subheadline)
-        .foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
     }
     .padding(Space.l)
     .frame(width: 344)

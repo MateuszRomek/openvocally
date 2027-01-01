@@ -16,11 +16,11 @@ struct ModelLanguagesButton: View {
     } label: {
       HStack(spacing: Space.xxs.points) {
         Text(count).harnessTarget("languages-text-\(name)")
-        Image(systemName: "chevron.down").imageScale(.small).foregroundStyle(.secondary)
+        Image(systemName: "chevron.down").imageScale(.small)
       }
       .textStyle(.callout)
     }
-    .appButton(.inline, size: .small)
+    .appButton(.inline)
     .fixedSize()
     .accessibilityLabel("\(count), show the list")
     .popover(isPresented: $isOpen, arrowEdge: .bottom) {
@@ -29,7 +29,7 @@ struct ModelLanguagesButton: View {
   }
 }
 
-/// Every language a model knows, the user's own first. It is only for reading: a model with a
+/// Every language a model knows, the preferred languages of macOS first. It is only for reading: a model with a
 /// language to choose has a `LanguagePicker` for that.
 struct ModelLanguagesPopover: View {
   let name: String
@@ -60,7 +60,7 @@ struct ModelLanguagesPopover: View {
       .frame(maxWidth: .infinity, alignment: .leading)
       .padding(Space.m)
       Divider()
-      LanguageSections(list: list, first: "Your Languages", rest: "Other Languages") { locale in
+      LanguageSections(list: list, first: "Your Mac's Languages", rest: "Other Languages") { locale in
         Text(LanguagePicker.name(of: locale))
       }
     }

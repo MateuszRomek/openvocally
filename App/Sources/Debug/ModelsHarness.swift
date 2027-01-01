@@ -3,6 +3,7 @@ import SwiftUI
 #if DEBUG
   import AppKit
   import Models
+  import ObjectiveC
   import Synchronization
   import Transcription
 
@@ -91,6 +92,7 @@ import SwiftUI
         })
       await hover("languages-\(ModelID.parakeetV3.rawValue)", in: window)
       await shot("hover")
+      pointsTo(nil, in: window)
       await languages(.parakeetV3, "languages", window, folder)
       await languages(.whisperTurbo, "languages-long", window, folder)
       await speeds(window, folder)
@@ -210,19 +212,37 @@ import SwiftUI
     /// Moves the pointer there for the app only: the user's stays where it is.
     private static func hover(_ target: String, in window: NSWindow) async {
       guard let place = place(of: target, in: window) else { return }
+      VocabularyHarness.looksActive(window)
+      pointsTo(place, in: window)
       _ = VocabularyHarness.find(NSView.self, in: window) { view in
         for area in view.trackingAreas where area.owner === view && area.options.contains(.mouseMoved) {
-          let event = NSEvent.enterExitEvent(
+          let entered = NSEvent.enterExitEvent(
             with: .mouseEntered, location: place, modifierFlags: [],
             timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
             eventNumber: 0, trackingNumber: Int(bitPattern: Unmanaged.passUnretained(area).toOpaque()),
             userData: nil)
-          if let event { view.mouseEntered(with: event) }
+          let moved = NSEvent.mouseEvent(
+            with: .mouseMoved, location: place, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+            eventNumber: 0, clickCount: 0, pressure: 0)
+          if let entered { view.mouseEntered(with: entered) }
+          if let moved { view.mouseMoved(with: moved) }
         }
         return false
       }
       await VocabularyHarness.settle()
     }
+
+    /// SwiftUI asks the window where the pointer is, so the user's own one must not answer.
+    private static func pointsTo(_ place: NSPoint?, in window: NSWindow) {
+      pointer = place ?? NSPoint(x: -1, y: -1)
+      let answer: @convention(block) (AnyObject) -> NSPoint = { _ in MainActor.assumeIsolated { pointer } }
+      class_replaceMethod(
+        type(of: window), #selector(getter: NSWindow.mouseLocationOutsideOfEventStream),
+        imp_implementationWithBlock(answer), "{CGPoint=dd}@:")
+    }
+
+    private static var pointer = NSPoint.zero
 
     /// The middle of a target, in window coordinates.
     private static func place(of target: String, in window: NSWindow) -> NSPoint? {

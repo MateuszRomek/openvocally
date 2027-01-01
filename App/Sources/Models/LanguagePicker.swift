@@ -99,7 +99,7 @@ struct LanguagePopover: View {
   }
 }
 
-/// A `LanguageList` in a popover: the user's languages under `first`, the others under `rest`.
+/// A `LanguageList` in a popover: the preferred languages of macOS under `first`, the others under `rest`.
 struct LanguageSections<Row: View>: View {
   let list: LanguageList
   let first: String

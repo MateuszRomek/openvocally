@@ -164,13 +164,12 @@ public enum ModelSpeed: CaseIterable, Sendable {
 }
 
 extension ModelID {
-  /// Measured on an M1 Pro, see docs/latency-budgets.md. Nil without a measured tier.
-  public var speed: ModelSpeed? {
+  /// Measured on an M1 Pro, see docs/latency-budgets.md.
+  public var speed: ModelSpeed {
     switch self {
-    case .parakeetV3, .parakeetUltra: .instant
+    case .parakeetV3, .parakeetUltra, .appleDictation, .appleSpeech: .instant
     case .whisperTurbo, .cohereNano: .fast
     case .cohereFull: .slow
-    case .appleDictation, .appleSpeech: nil
     }
   }
 }

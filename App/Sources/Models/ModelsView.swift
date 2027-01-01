@@ -111,7 +111,7 @@ private struct ModelRow: View {
   private var isLoading: Bool { isActive && isInstalled && library.runtime == .loading }
 
   /// Fixed, so the speeds line up in every row and stay in place while a row's controls change.
-  private static let speedWidth: CGFloat = 80
+  private static let speedWidth: CGFloat = 64
   private static let controlsWidth: CGFloat = 112
 
   var body: some View {
@@ -158,7 +158,7 @@ private struct ModelRow: View {
   /// The languages, then the download size or who installs it.
   private var facts: some View {
     let current = current
-    return HStack(alignment: .firstTextBaseline, spacing: Space.xs.points) {
+    return HStack(alignment: .firstTextBaseline, spacing: Space.s.points) {
       if !current.languages.isEmpty {
         ModelLanguagesButton(name: model.name, languages: current.languages)
           .harnessTarget("languages-\(model.rawValue)")
@@ -172,17 +172,13 @@ private struct ModelRow: View {
 
   private var speed: some View {
     VStack(alignment: .leading, spacing: Space.xs.points) {
-      if let speed = model.speed {
-        StepMeter(speed.level, of: ModelSpeed.allCases.count)
-        Text(speed.name)
-      } else {
-        Text("Not measured")
-      }
+      StepMeter(model.speed.level, of: ModelSpeed.allCases.count)
+      Text(model.speed.name)
     }
     .textStyle(.callout)
     .foregroundStyle(.secondary)
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel("Speed, \(model.speed?.name ?? "not measured")")
+    .accessibilityLabel("Speed, \(model.speed.name)")
   }
 
   /// The progress takes a line of its own, so the column stays narrow.
