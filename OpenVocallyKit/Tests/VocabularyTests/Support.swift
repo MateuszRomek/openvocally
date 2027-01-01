@@ -31,10 +31,10 @@ struct PatientDictionary: WordDictionary {
   #if FEATURE_LEARN_FROM_EDITS
     func otherLanguage(of text: String) async -> OtherLanguage? { await dictionary.otherLanguage(of: text) }
 
-    func knowledge(
-      of words: Set<String>, in language: OtherLanguage, patience: Duration
-    ) async -> WordKnowledge {
-      await dictionary.knowledge(of: words, in: language, patience: .seconds(60))
+    func ordinary(
+      among questions: Set<WordQuestion>, in language: OtherLanguage, patience: Duration
+    ) async -> Set<WordQuestion> {
+      await dictionary.ordinary(among: questions, in: language, patience: .seconds(60))
     }
   #endif
 }

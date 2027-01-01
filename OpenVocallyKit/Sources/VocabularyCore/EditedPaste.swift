@@ -8,8 +8,6 @@
     struct Replacement {
       let heard: ArraySlice<Word>
       let written: ArraySlice<Word>
-      /// Both words lost what stands before their apostrophe.
-      var isElided = false
 
       fileprivate var isSmall: Bool {
         1...VocabularyIndex.longestSpan ~= heard.count && 1...VocabularyIndex.longestSpan ~= written.count
@@ -30,8 +28,8 @@
     public init(field: String, paste: Range<String.Index>, edited: String) {
       self.field = field
       self.edited = edited
-      let old = Word.words(in: field[...])
-      let new = Word.words(in: edited[...])
+      let old = Word.words(in: field[...]).map { $0.withoutArticle(in: field) }
+      let new = Word.words(in: edited[...]).map { $0.withoutArticle(in: edited) }
       func isPasted(_ word: Word) -> Bool {
         word.range.lowerBound >= paste.lowerBound && word.range.upperBound <= paste.upperBound
       }
@@ -46,22 +44,6 @@
         }
       }
       replacements = otherWords > max(Self.mostOtherWords, pastedWords.count) ? [] : found
-    }
-
-    /// The replacement of Anza by Ansa for that of "dell'Anza" by "dell'Ansa".
-    func withoutElision(_ replacement: Replacement) -> Replacement {
-      guard replacement.heard.count == 1, replacement.written.count == 1,
-        let heard = replacement.heard.first, let written = replacement.written.first,
-        let apostrophe = written.original.firstIndex(where: { "'\u{2019}".contains($0) })
-      else { return replacement }
-      let article = written.original[...apostrophe]
-      guard written.original.dropFirst(article.count).first?.isUppercase == true,
-        heard.original.hasPrefix(article), heard.original.count > article.count,
-        written.startsSentence || article.first?.isLowercase == true
-      else { return replacement }
-      return Replacement(
-        heard: [heard.dropping(article.count, in: field)],
-        written: [written.dropping(article.count, in: edited)], isElided: true)
     }
 
     private static func changes(from old: [Word], to new: [Word]) -> [Replacement] {
@@ -131,69 +113,46 @@
         return false
       }
       if spells(heard, written) { return true }
-      let key = SoundKey(respelled(heard.map(\.lower).joined()))
-      let other = SoundKey(respelled(written.map(withoutSilentE).joined()))
+      let key = sound(heard.map(\.lower).joined())
+      let other = sound(written.map(withoutSilentE).joined())
       return min(key.count, other.count) >= shortest && isClose(key, other, share: share)
     }
 
-    /// How a written name may be said. In English, Jira starts with a Polish `dż` and Netlify ends with `aj`.
-    private static func readings(of word: String) -> [String] {
-      [word] + (word.hasPrefix("j") ? ["dż" + word.dropFirst()] : [])
-        + (word.hasSuffix("y") ? [word.dropLast() + "aj"] : [])
+    /// Whether a name was heard in other letters, or with almost the same sound.
+    static func isAlmostSame(_ heard: String, _ written: String) -> Bool {
+      isLatin(heard) != isLatin(written)
+        || written.count > 4 && isClose(sound(heard), sound(written), share: 1 / 6)
     }
 
-    /// How far apart the sounds of the word heard and the written one are, and the sounds of the longer one.
-    static func distance(_ heard: String, _ written: String) -> (halfSteps: Int, sounds: Int)? {
-      let key = SoundKey(respelled(heard.lowercased()))
-      var row = [Int](repeating: 0, count: SoundKey.longest + 1)
-      return readings(of: written.lowercased()).map { SoundKey(respelled($0)) }.compactMap { other in
-        guard key.isComplete, other.isComplete, max(key.count, other.count) < SoundKey.longest else {
-          return nil
-        }
-        return key.distance(to: other, limit: 2 * SoundKey.longest, row: &row)
-          .map { ($0, max(key.count, other.count)) }
-      }.min { $0.0 < $1.0 }
+    /// The word in plain Latin letters, without what may be its ending.
+    static func stems(of word: String) -> [String] {
+      let word = latin(word).folding(options: .diacriticInsensitive, locale: nil)
+      return (0...Ending.longest).map { String(word.dropLast($0)) }.filter { $0.count > 3 }
     }
 
-    /// Whether both have consonants and these are alike: `of` and `ov`, `ejs` and `ase`, but not `ban` and
-    /// `ra`. An ending that took the place of another rarely has the same ones.
-    static func haveLikeConsonants(_ word: String, _ other: String) -> Bool {
-      let consonants = [word, other].map { respelled($0).filter { !"aeiouyj".contains(plain(String($0))) } }
-      guard consonants.allSatisfy({ !$0.isEmpty }) else { return false }
-      let keys = consonants.map { SoundKey($0).sounds }
-      return distance(consonants[0], consonants[1]).map { $0.halfSteps < 2 } ?? false
-        || keys[0].contains(keys[1]) || keys[1].contains(keys[0])
+    /// Whether the two differ in what may be their ending, and not only in its spelling or last consonant.
+    static func areForms(_ word: String, _ other: String) -> Bool {
+      let endsWithVowel = [word, other].contains { "aeiouy".contains(latin($0).last ?? "a") }
+      let stem = word.lowercased().commonPrefix(with: other.lowercased())
+      return stem.count * 5 >= max(word.count, other.count) * 3
+        && !isClose(sound(word), sound(other), share: endsWithVowel ? 0 : 1 / 5)
     }
 
-    static func isLatin(_ word: String) -> Bool {
-      !word.unicodeScalars.contains { "\u{370}"..."\u{52F}" ~= $0 }
-    }
-
-    /// The word in letters that `SoundKey` knows, with č as the Polish ć.
-    private static func respelled(_ word: String) -> String {
-      latin(word).map { respellings[$0] ?? String($0) }.joined()
-    }
+    private static func isLatin(_ word: String) -> Bool { latin(word) == word }
 
     /// Greek and Cyrillic words in Latin letters.
-    static func latin(_ word: String) -> String {
-      guard !isLatin(word) else { return word.precomposedStringWithCanonicalMapping }
-      let plain = word.folding(options: .diacriticInsensitive, locale: nil)
-      let spoken = plain.map { sounds[$0] ?? String($0) }.joined()
-      return (spoken.applyingTransform(.toLatin, reverse: false) ?? spoken)
-        .precomposedStringWithCanonicalMapping
+    private static func latin(_ word: String) -> String {
+      guard word.unicodeScalars.contains(where: { "\u{370}"..."\u{52F}" ~= $0 }) else { return word }
+      return (word.applyingTransform(.toLatin, reverse: false) ?? word).filter { !"ʹʺ".contains($0) }
     }
 
-    /// Anna for Ánna and Анна.
-    static func plain(_ word: String) -> String {
-      latin(word).folding(options: .diacriticInsensitive, locale: nil)
+    private static func sound(_ word: String) -> SoundKey {
+      SoundKey(latin(word).lowercased().map { respellings[$0] ?? String($0) }.joined())
     }
 
-    /// Letters whose sound `toLatin` does not give.
-    private static let sounds: [Character: String] = [
-      "η": "ι", "ω": "ο", "ц": "тс", "ъ": "а", "ь": "", "џ": "дж",
-    ]
+    /// Letters that have another sound than without their mark, in Polish letters.
     private static let respellings: [Character: String] = [
-      "č": "ć", "š": "ś", "ș": "ś", "ş": "ś", "ž": "ż", "ř": "ż", "ě": "ie", "ț": "ts", "ţ": "ts",
+      "č": "ć", "š": "ś", "ș": "ś", "ş": "ś", "ž": "ż", "ř": "ż", "ě": "ie", "ē": "i",
     ]
 
     private static func isClose(_ key: SoundKey, _ other: SoundKey, share: Double) -> Bool {

@@ -9,19 +9,37 @@ public protocol WordDictionary: Sendable {
   #if FEATURE_LEARN_FROM_EDITS
     /// Nil for Polish and English, and when the language is not certain.
     func otherLanguage(of text: String) async -> OtherLanguage?
-    /// Without an answer within `patience` every word is ordinary.
-    func knowledge(
-      of words: Set<String>, in language: OtherLanguage, patience: Duration
-    ) async -> WordKnowledge
+    /// The questions whose word is an ordinary one in `language` or in English.
+    func ordinary(
+      among questions: Set<WordQuestion>, in language: OtherLanguage, patience: Duration
+    ) async -> Set<WordQuestion>
   #endif
 }
 
 #if FEATURE_LEARN_FROM_EDITS
   extension WordDictionary {
     public func otherLanguage(of text: String) async -> OtherLanguage? { nil }
-    public func knowledge(
-      of words: Set<String>, in language: OtherLanguage, patience: Duration
-    ) async -> WordKnowledge { WordKnowledge() }
+    public func ordinary(
+      among questions: Set<WordQuestion>, in language: OtherLanguage, patience: Duration
+    ) async -> Set<WordQuestion> { questions }
+  }
+
+  /// A language that is neither Polish nor English.
+  public struct OtherLanguage: Sendable {
+    /// The ISO 639 code.
+    let code: String
+    /// Without one nothing tells its ordinary words from misheard names.
+    public let dictionaries: [String]
+
+    public init(code: String, dictionaries: [String]) {
+      self.code = code
+      self.dictionaries = dictionaries
+    }
+
+    /// The Romance and Germanic languages have none for names but an `s`.
+    var hasEndings: Bool {
+      !["fr", "es", "it", "pt", "ca", "de", "nl", "sv", "da", "nb", "nn", "no"].contains(code)
+    }
   }
 #endif
 

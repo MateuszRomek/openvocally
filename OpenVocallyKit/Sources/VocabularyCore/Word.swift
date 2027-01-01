@@ -52,14 +52,13 @@ struct Word {
   }
 
   #if FEATURE_LEARN_FROM_EDITS
-    /// The word without its first characters, as a word inside a sentence.
-    func dropping(_ count: Int, in text: String) -> Word {
-      let range = text.index(range.lowerBound, offsetBy: count)..<range.upperBound
-      let original = String(text[range])
+    /// `Ansa` for the Italian `dell'Ansa`.
+    func withoutArticle(in text: String) -> Word {
+      let name = text[range].drop { !Self.apostrophes.contains($0) }.dropFirst()
+      guard original.first?.isLowercase == true, name.first?.isUppercase == true else { return self }
       return Word(
-        range: range, original: original,
-        lower: original.lowercased().filter { !Self.apostrophes.contains($0) }, startsSentence: false,
-        isGluedBefore: isGluedBefore, isGluedAfter: isGluedAfter, gap: gap)
+        range: name.startIndex..<name.endIndex, original: String(name), lower: name.lowercased(),
+        startsSentence: false, isGluedBefore: isGluedBefore, isGluedAfter: isGluedAfter, gap: gap)
     }
   #endif
 

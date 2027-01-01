@@ -333,33 +333,34 @@ private struct TwoLanguages: WordDictionary {
   /// A text in `language`, whose words are `ordinary`, `names` and `nouns`.
   private struct ForeignLanguage: WordDictionary {
     let language: OtherLanguage
-    var knowledge = WordKnowledge()
+    /// In the dictionary of `language`.
+    var words: Set<String> = []
+    /// In every dictionary.
+    var names: Set<String> = []
 
-    init(
-      _ code: String?, hasDictionary: Bool = true, ordinary: Set<String> = [], names: Set<String> = [],
-      nouns: Set<String> = []
-    ) {
-      language = OtherLanguage(code: code, hasDictionary: hasDictionary)
-      knowledge.ordinary = ordinary.union(nouns)
-      knowledge.names = names
-      knowledge.commonNames = names
-      knowledge.english = names
-      knowledge.nouns = nouns
+    init(_ code: String, hasDictionary: Bool = true, words: Set<String> = [], names: Set<String> = []) {
+      language = OtherLanguage(code: code, dictionaries: hasDictionary ? [code] : [])
+      self.words = words
+      self.names = names
     }
 
+    /// The corrector's answers, as `SystemDictionary` gives them without a dictionary.
     func ordinary(
       among questions: Set<WordQuestion>, in text: String, patience: Duration
     ) async -> Set<WordQuestion> {
-      // As `SystemDictionary` answers for a language without a dictionary.
-      language.hasDictionary || language.code == nil
-        ? questions.filter { knowledge.ordinary.contains($0.word) } : questions
+      language.dictionaries.isEmpty ? questions : questions.filter { words.contains($0.word) }
     }
 
     func otherLanguage(of text: String) async -> OtherLanguage? { language }
 
-    func knowledge(
-      of words: Set<String>, in language: OtherLanguage, patience: Duration
-    ) async -> WordKnowledge { knowledge }
+    func ordinary(
+      among questions: Set<WordQuestion>, in language: OtherLanguage, patience: Duration
+    ) async -> Set<WordQuestion> {
+      questions.filter { question in
+        question.language == .notEnglish
+          ? !names.contains(question.word) : words.union(names).contains(question.word)
+      }
+    }
   }
 
   @MainActor @Suite struct OtherLanguageTests {
@@ -390,12 +391,10 @@ private struct TwoLanguages: WordDictionary {
     @Test(arguments: [
       ("es", "He subido la web a _ hoy.", "Bersel", "Vercel", "Vercel", true),
       ("fr", "Tu peux le voir sur _ demain.", "Doctolibre", "Doctolib", "Doctolib", true),
-      ("fr", "Elle travaille chez _ depuis mars.", "Loréal", "L'Oréal", "L'Oréal", true),
-      ("de", "Ich finde _ Preise zu hoch.", "Wersels", "Vercels", "Vercel", true),
-      ("de", "Ich finde _ Pumpen zu laut.", "Viesmanns", "Viessmanns", "Viessmanns", false),
+      ("de", "Ich finde _ Preise zu hoch.", "Wersels", "Vercels", "Vercels", false),
+      ("de", "Wir fahren morgen nach _ ans Meer.", "Norderne", "Norderney", "Norderney", true),
       ("cs", "Jedeme zítra do města _ vlakem.", "Vyškof", "Vyškov", "Vyškov", false),
       ("cs", "Ten návrh najdeš ve _ dnes.", "figmje", "Figmě", "Figmě", false),
-      ("cs", "Náš blog běží na _ dnes.", "Netlifaj", "Netlify", "Netlify", false),
     ])
     func offersANameInALanguageWithADictionary(
       code: String, text: String, heard: String, written: String, term: String, isBaseCertain: Bool
@@ -412,9 +411,9 @@ private struct TwoLanguages: WordDictionary {
 
     @Test(arguments: [
       ("ro", "Am urcat site-ul pe _ aseară.", "Versăl", "Vercel", "Vercel", true),
-      ("ro", "Domnul _ a semnat oferta.", "Brâncovianu", "Brâncoveanu", "Brâncoveanu", false),
+      ("ro", "Am instalat _ pe laptop ieri.", "Bitdifender", "Bitdefender", "Bitdefender", false),
       ("hu", "A terv ott van a _ már.", "Fikmában", "Figmában", "Figmában", false),
-      ("hu", "Az adatok a _ vannak.", "Szupabézben", "Supabase-ben", "Supabase-ben", false),
+      ("hr", "Nova stranica je na _ danas.", "Verselu", "Vercelu", "Vercelu", false),
       ("uk", "Ми виклали сайт на _ вчора.", "Версель", "Vercel", "Vercel", true),
       ("uk", "Договір підписав пан _ вчора.", "Кравчюк", "Кравчук", "Кравчук", false),
       ("bg", "Качихме сайта на _ вчера.", "Върсел", "Vercel", "Vercel", true),
@@ -459,15 +458,13 @@ private struct TwoLanguages: WordDictionary {
       // Another person
       ("sv", "Jag ringer _ i morgon.", "Karin", "Carina"),
       // The same name in another form or case
-      ("de", "Ich finde _ Preise gut.", "Wercel", "Wercels"),
       ("fi", "Sivusto on _ jo.", "Wercelissä", "Wercelillä"),
-      ("fr", "Elle travaille chez _ ici.", "l'oréal", "L'Oréal"),
     ])
     func staysSilentInALanguageWithADictionary(
       code: String, text: String, heard: String, written: String
     ) async throws {
       let dictionary = ForeignLanguage(
-        code, ordinary: ["globo"], names: ["Karin", "Carina"], nouns: ["Vertrag", "Vortrag", "Termin"])
+        code, words: ["globo", "Vertrag", "Hauptvortrag", "Haupttermin"], names: ["Karin", "Carina"])
       #expect(try await learn(heard, written, in: text, knowing: dictionary) == nil)
     }
 
@@ -475,12 +472,12 @@ private struct TwoLanguages: WordDictionary {
       // Ordinary words have no capital inside a sentence, and every word has one at its start.
       ("hu", "Ma a _ járata késik.", "vizer", "Vizir"),
       ("ro", "_ este prea mică acum.", "Versela", "Vercela"),
-      ("de", "Der _ dauert eine Stunde.", "Vertrag", "Vortrag"),
       // Names that differ in a sound are two people.
       ("ro", "M-am văzut ieri cu _ acasă.", "Ioana", "Oana"),
       ("ro", "Am vorbit cu _ despre asta.", "Dumitrescu", "Dumitrașcu"),
       ("hu", "Ma ebédelni megyek _ délben.", "Annával", "Hannával"),
       ("uk", "Я говорила з _ про це.", "Марією", "Мариною"),
+      ("hu", "Holnap _ jön hozzánk ebédre.", "Kis", "Kiss"),
       // The same name in another form
       ("hr", "Vidimo se u _ sutra.", "Zagrebu", "Zagreba"),
     ])
@@ -490,13 +487,6 @@ private struct TwoLanguages: WordDictionary {
       let dictionary = ForeignLanguage(
         code, hasDictionary: false, names: ["Anna", "Hanna", "Maria", "Marina", "Vercela"])
       #expect(try await learn(heard, written, in: text, knowing: dictionary) == nil)
-    }
-
-    /// Too few words to tell the language.
-    @Test func aShortTextAsksEveryDictionary() async throws {
-      let dictionary = ForeignLanguage(nil, hasDictionary: false, ordinary: ["Kasse"])
-      #expect(try await learn("Kasse", "Klasse", in: "Die _ stimmt.", knowing: dictionary) == nil)
-      #expect(try await learn("wersel", "Vercel", in: "Otwórz _ teraz.", knowing: dictionary) != nil)
     }
   }
 
@@ -517,6 +507,17 @@ private struct TwoLanguages: WordDictionary {
     ])
     func offersAMisheardName(pasted: String, edited: String) async throws {
       #expect(try await offers(pasted, edited) == ["Vercel"])
+    }
+
+    /// macOS takes this for another language, with little certainty.
+    @Test func marksAPolishNameInAMixedText() async throws {
+      let text = "Landing page hostujemy na netlifaju."
+      try await withStore(PatientDictionary()) { store in
+        let offers = await store.learnedWords(
+          field: text, paste: text.startIndex..<text.endIndex, edited: "Landing page hostujemy na Netlify.")
+        #expect(offers.map(\.term) == ["Netlify"])
+        #expect(offers.map(\.isBaseCertain) == [false])
+      }
     }
 
     @Test(arguments: [

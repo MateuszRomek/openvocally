@@ -85,8 +85,8 @@ Without `-DFEATURE_LEARN_FROM_EDITS` a release build has no rule, and `score-edi
 It fails when a line that must stay silent gets an offer. For each file it lists the offers with the right base
 form, those with the word as the person wrote it, the wrong ones and the missed ones. It saves every offer and
 dictates the same text again, which must come out as the person wrote it. Names after a French or Italian
-article, such as "dell'Ennel", do not: the corrector reads the two as one word. `ordinary.txt` has sentences that must
-not change with all the saved words in one vocabulary. The last line is the rule's time on a text of 2,000 words.
+article do not: the corrector reads the two as one word. `ordinary.txt` has sentences that must not change with
+all the saved words in one vocabulary. The last line is the rule's time on a text of 2,000 words.
 
 | File | Edits |
 | --- | --- |
