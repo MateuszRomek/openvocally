@@ -54,9 +54,6 @@ import VocabularyCore
   /// word.
   public func save() async -> String? {
     await check()
-    guard let outcome, outcome.owner == nil else { return nil }
-    store.forget(heard, exceptIn: outcome.term)
-    store.add(outcome.term, wrongSpellings: outcome.effect == .isWritten ? [] : [heard])
-    return outcome.term
+    return isUnchanged ? nil : await store.save(words, in: transcript, as: right)
   }
 }

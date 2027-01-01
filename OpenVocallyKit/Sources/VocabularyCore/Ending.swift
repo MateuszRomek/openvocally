@@ -1,3 +1,5 @@
+import Foundation
+
 /// Polish case endings, and the English plural, that a term can take.
 enum Ending {
   static let longest = 3
@@ -45,3 +47,71 @@ enum Ending {
     }
   }
 }
+
+#if FEATURE_LEARN_FROM_EDITS
+  extension Ending {
+    /// The names that the corrector would write as `word` with one of these endings.
+    static func bases(of word: String) -> Set<String> {
+      var bases: Set<String> = []
+      let lower = word.lowercased()
+      for length in 1...longest where word.count > length + 2 {
+        let stem = String(word.dropLast(length))
+        let ending = String(lower.suffix(length))
+        guard fits(ending, after: lower.dropLast(length)) else { continue }
+        if ending != "s", masculine.contains(ending) { bases.insert(stem) }
+        if adjective.contains(ending), isAdjective(stem) { bases.insert(stem) }
+        if feminine.contains(ending) { bases.insert(stem + "a") }
+        if afterSilentE.contains(ending) { bases.insert(stem + "e") }
+        if afterK.contains(ending) { bases.insert(stem + "ka") }
+        if afterE.contains(ending) { bases.insert(stem + "ea") }
+        if plural.contains(ending), isPlural(stem + "e") { bases.insert(stem + "e") }
+      }
+      return bases
+    }
+
+    /// The base form of a word whose ending belongs to one kind of name only: Supabase'a, Jagielskiego and
+    /// Jagielską.
+    static func certainBase(of word: String) -> String? {
+      if let apostrophe = word.lastIndex(where: { "'\u{2019}".contains($0) }),
+        all.contains(word[word.index(after: apostrophe)...].lowercased())
+      {
+        return String(word[..<apostrophe])
+      }
+      guard !word.contains(" ") else { return nil }
+      for ending in adjective where word.hasSuffix(ending) && isAdjective(String(word.dropLast(ending.count)))
+      {
+        return String(word.dropLast(ending.count))
+      }
+      for ending in ["ą", "iej"]
+      where word.hasSuffix(ending) && isAdjective(word.dropLast(ending.count) + "i") {
+        return word.dropLast(ending.count) + "a"
+      }
+      return nil
+    }
+
+    /// Whether the two are forms of one name: Zustand and Zustanda, Playwright and Playwrighcie, Gołąbek and
+    /// Gołąbka, Zalando and Zalandem.
+    static func isSameName(_ word: String, as other: String) -> Bool {
+      if !forms(of: word).isDisjoint(with: forms(of: other)) { return true }
+      let prefix = word.commonPrefix(with: other).count
+      let ends = (String(word.dropFirst(prefix)), String(other.dropFirst(prefix)))
+      return isForm(ends.1, of: ends.0) || isForm(ends.0, of: ends.1)
+    }
+
+    /// Whether a name that ends with `end` can end with `changed` instead.
+    private static func isForm(_ changed: String, of end: String) -> Bool {
+      ["a", "e", "o", "é"].contains(end) && all.contains(changed)
+        || stemChanges.contains { stem, soft in
+          (end == stem || end == stem + "a") && changed.hasPrefix(soft)
+        }
+    }
+
+    static func forms(of word: String) -> Set<String> { bases(of: word).union([word]) }
+
+    /// The end of a name and what it is before an ending.
+    private static let stemChanges = [
+      ("t", "ci"), ("st", "ści"), ("d", "dzi"), ("r", "rz"), ("ł", "l"), ("k", "c"), ("g", "dz"),
+      ("ek", "k"), ("ec", "c"), ("iec", "c"), ("ń", "ni"),
+    ]
+  }
+#endif

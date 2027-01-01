@@ -121,9 +121,13 @@ A term's own words, such as `visual studio`, always get their capitals. Words th
 - A spelling of another word moves to this one. Words that are another word themselves can't be a spelling, and the popover says so.
 - When the word alone already writes what was heard, only the word is added. Vercel does that with "wersela", which as a wrong spelling would lose its ending, and useState with "use state" in a Polish sentence.
 
+`VocabularyStore.save(_:in:as:written:)` is the one way to save a correction. With `written`, what the person wrote in place of the words heard, it asks more: the word alone is enough when the corrector then writes that text. Otherwise it lists the words heard without the ending they share with `written`, such as `strajp` for "strajpa" and "Stripe'a", when the corrector then writes the right text and the shorter spelling is not an ordinary word. Otherwise it lists the words as they were heard. A fix in Transcripts knows only the word, so it passes no `written`.
+
+`VocabularyStore.learnedWords(field:paste:edited:)` finds the words to offer after a person edited a paste in another app. It is behind `FEATURE_LEARN_FROM_EDITS`, and nothing in the app calls it yet. `EditedPaste` compares the field before and after, and keeps the small replacements inside the paste that sound alike. `LearnedWord.swift` then drops those where the words heard are ordinary, another name, or the same name in another form or case. The term is the base form only when the ending or the English dictionary shows it. Otherwise it is the word as written. All of this runs off the main actor, except the dictionary lookups, and the field's text is never logged or saved.
+
 The transcript stays as it is. `FixableText` shows it in an `NSTextView`, because a SwiftUI `Text` does not say what is selected. When the text scrolls or changes width, the popover closes, or stays at its word while something is typed in it and the word is in sight.
 
-`scripts/vocabulary` measures the corrector and walks the page.
+`scripts/vocabulary` measures the corrector and the words learned from edits, and walks the page.
 
 ## Storage
 

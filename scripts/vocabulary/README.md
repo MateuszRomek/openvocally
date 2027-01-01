@@ -11,6 +11,7 @@ right, and whether a text corrector fixes the rest without touching ordinary wor
 - `corpus.py` checks a corpus and writes the audio it is missing.
 - `report.py` scores texts against a corpus.
 - `apple-texts.sh` gets texts from the Apple models. `model-bench` covers all the others.
+- `edits/` holds labelled edits of pasted texts, for the words that the app offers to learn from them.
 - `baseline/` holds the texts of every model (`texts.jsonl`) and the report made from them
   (`report.md`), so a corrector can be scored without running a model.
 
@@ -69,6 +70,34 @@ scripts/latency/dictation-harness.sh --vocabulary /tmp/vocabulary/vocabulary.jso
 
 The corrected file must have the same models and clips as the texts before it. If those are in
 several files, repeat `--before` for each.
+
+## Score the words learned from edits
+
+Run the rule on the labelled edits:
+
+```sh
+swift run -c release -Xswiftc -DFEATURE_LEARN_FROM_EDITS --package-path scripts/latency/model-bench \
+  score-edits --ordinary scripts/vocabulary/edits/ordinary.txt scripts/vocabulary/edits/*.jsonl
+```
+
+It fails when a line that must stay silent gets an offer. For each file it lists the offers with the right base
+form, those with the word as the person wrote it, the wrong ones and the missed ones. It saves every offer and
+dictates the same text again, which must come out as the person wrote it. `ordinary.txt` has sentences that must
+not change with all the saved words in one vocabulary. The last line is the rule's time on a text of 2,000 words.
+
+Each line of a `.jsonl` file is one edit:
+
+| Field | Meaning |
+| --- | --- |
+| `id`, `lang`, `kind` | The edit's name, the language of the sentence and the class of the edit. |
+| `vocabulary` | The words that the user has already. |
+| `before`, `pasted`, `after` | The field right after the paste. |
+| `edited` | The whole field when the person finished. |
+| `offers` | What the app should offer, in field order: `heard` as in `pasted`, and the base form as `term`. Empty when it must stay silent. |
+| `why` | The reason, in one sentence. |
+
+A missed offer is not always a fault: the rule stays silent when the words heard are ordinary ones, and when the
+vocabulary already writes them right.
 
 ## Read the report
 

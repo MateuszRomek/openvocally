@@ -77,6 +77,56 @@ public actor VocabularyStep {
     return isOrdinary ? .changesOrdinaryWords : .changesNoOrdinaryWord
   }
 
+  /// What to list as a wrong spelling of the entry at `position`, so that a dictation writes the words at
+  /// `range` of `text` as the person did. Nil when the term alone does that.
+  @concurrent nonisolated func spelling(
+    for range: Range<String.Index>, in text: String, writtenAs written: String, on vocabulary: Vocabulary,
+    at position: Int
+  ) async -> String? {
+    let heard = String(text[range])
+    var entries = vocabulary.entries
+    let entry = entries[position].removing(heard)
+    func writes(_ spellings: [String]) async -> Bool {
+      entries[position] = entry
+      entries[position].wrongSpellings += spellings
+      let result = await self.written(range, in: text, with: Vocabulary(entries: entries))
+      return result != heard && VocabularyIndex.isSame(result, as: written)
+    }
+    if await writes([]) { return nil }
+    for spelling in VocabularyIndex.wrongSpellings(heard: heard, writtenAs: written, for: entry.term) {
+      let isTaken = vocabulary.entries.contains {
+        $0.term != entry.term
+          && (VocabularyIndex.isSame($0.term, as: spelling) || $0 != $0.removing(spelling))
+      }
+      guard !isTaken, await writes([spelling]) else { continue }
+      if await !dictionary.knowsEveryWord(of: spelling, in: text, patience: Self.fixPatience) {
+        return spelling
+      }
+    }
+    return heard
+  }
+
+  #if FEATURE_LEARN_FROM_EDITS
+    /// The words that an edit teaches, without those that `vocabulary` has for the words heard already.
+    /// `paste` is where the pasted text stands in `field`, as the field was right after the paste.
+    @concurrent nonisolated func learnedWords(
+      field: String, paste: Range<String.Index>, edited: String, knowing vocabulary: Vocabulary
+    ) async -> [LearnedWord] {
+      let words = await EditedPaste(field: field, paste: paste, edited: edited)
+        .learnedWords(knowing: vocabulary, asking: dictionary, patience: Self.fixPatience)
+      var new: [LearnedWord] = []
+      for word in words {
+        if let entry = vocabulary.entries.first(where: { $0.term == word.term }) {
+          let isListed = entry != entry.removing(String(field[word.range]))
+          if isListed { continue }
+          if await written(word.range, in: field, with: vocabulary) == word.written { continue }
+        }
+        new.append(word)
+      }
+      return new
+    }
+  #endif
+
   /// What a correction with `vocabulary` has for `range` of `text`.
   private nonisolated func written(
     _ range: Range<String.Index>, in text: String, with vocabulary: Vocabulary

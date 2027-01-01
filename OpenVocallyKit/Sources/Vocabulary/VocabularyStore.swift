@@ -201,7 +201,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
 
   /// Takes the wrong spelling `heard` from every word that has it, except the word `term`. Part of another
   /// change, which applies both.
-  func forget(_ heard: String, exceptIn term: String) {
+  private func forget(_ heard: String, exceptIn term: String) {
     for index in words.indices where !words[index].isNamed(term) {
       words[index].entry = words[index].entry.removing(heard)
     }
@@ -218,18 +218,63 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   /// Judges the words at `range` where they stand in `transcript`. Changes nothing. Nil when `right` has
   /// nothing to find a term by.
   func outcome(of range: Range<String.Index>, in transcript: String, as right: String) async -> Outcome? {
-    guard let right = Self.term(right) else { return nil }
     let heard = String(transcript[range])
-    // The latest correction wins, so `heard` leaves another word that has it.
+    guard let (vocabulary, position) = vocabulary(with: right, insteadOf: heard) else { return nil }
+    let term = vocabulary.entries[position].term
+    let owner = owner(of: heard, exceptFor: term)
+    let effect = await step.effect(of: range, in: transcript, on: vocabulary, at: position)
+    return Outcome(term: term, owner: owner, effect: effect)
+  }
+
+  /// The words with `right` among them, and its position. The latest correction wins, so `heard` leaves
+  /// another word that has it.
+  private func vocabulary(
+    with right: String, insteadOf heard: String
+  ) -> (Vocabulary, position: Int)? {
+    guard let right = Self.term(right) else { return nil }
     var entries = words.map { $0.isNamed(right) ? $0.entry : $0.entry.removing(heard) }
     let position = words.firstIndex { $0.isNamed(right) } ?? entries.endIndex
     if position == entries.endIndex { entries.append(Vocabulary.Entry(term: right)) }
-    let term = entries[position].term
-    let owner = owner(of: heard, exceptFor: term)
-    let effect = await step.effect(
-      of: range, in: transcript, on: Vocabulary(entries: entries), at: position)
-    return Outcome(term: term, owner: owner, effect: effect)
+    return (Vocabulary(entries: entries), position)
   }
+
+  /// Saves a correction: the words at `range` of `text` should be the word `right`. Returns the word. Nil when
+  /// nothing was saved, because `right` is not usable or the words heard are another word.
+  ///
+  /// `written` is what the person wrote there, with its ending. Then the word gets a wrong spelling only when
+  /// it needs one, without the ending if that works. Nil when only the word is known.
+  @discardableResult public func save(
+    _ range: Range<String.Index>, in text: String, as right: String, written: String? = nil
+  ) async -> String? {
+    let heard = String(text[range])
+    guard state == .ready, let (vocabulary, position) = vocabulary(with: right, insteadOf: heard) else {
+      return nil
+    }
+    let term = vocabulary.entries[position].term
+    guard owner(of: heard, exceptFor: term) == nil else { return nil }
+    let spelling: String?
+    if let written {
+      spelling = await step.spelling(
+        for: range, in: text, writtenAs: written, on: vocabulary, at: position)
+    } else {
+      let effect = await step.effect(of: range, in: text, on: vocabulary, at: position)
+      spelling = effect == .isWritten ? nil : heard
+    }
+    forget(heard, exceptIn: term)
+    add(term, wrongSpellings: spelling.map { [$0] } ?? [])
+    return term
+  }
+
+  #if FEATURE_LEARN_FROM_EDITS
+    /// The words to offer after a person edited a paste, in field order. `paste` is where the pasted text
+    /// stands in `field`, as the field was right after the paste.
+    public func learnedWords(
+      field: String, paste: Range<String.Index>, edited: String
+    ) async -> [LearnedWord] {
+      guard state == .ready else { return [] }
+      return await step.learnedWords(field: field, paste: paste, edited: edited, knowing: vocabulary)
+    }
+  #endif
 
   func word(named term: String) -> Word? {
     words.first { $0.isNamed(term) }
