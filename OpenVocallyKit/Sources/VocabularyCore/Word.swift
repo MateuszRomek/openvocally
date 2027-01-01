@@ -51,6 +51,18 @@ struct Word {
       startsSentence: startsSentence, isGluedBefore: isGluedBefore, isGluedAfter: isGluedAfter, gap: gap)
   }
 
+  #if FEATURE_LEARN_FROM_EDITS
+    /// The word without its first characters, as a word inside a sentence.
+    func dropping(_ count: Int, in text: String) -> Word {
+      let range = text.index(range.lowerBound, offsetBy: count)..<range.upperBound
+      let original = String(text[range])
+      return Word(
+        range: range, original: original,
+        lower: original.lowercased().filter { !Self.apostrophes.contains($0) }, startsSentence: false,
+        isGluedBefore: isGluedBefore, isGluedAfter: isGluedAfter, gap: gap)
+    }
+  #endif
+
   /// Where the `'s` of `Vercel's` starts, or the end of another English contraction.
   static func contraction(in word: Substring) -> String.Index? {
     guard let apostrophe = word.lastIndex(where: apostrophes.contains) else { return nil }

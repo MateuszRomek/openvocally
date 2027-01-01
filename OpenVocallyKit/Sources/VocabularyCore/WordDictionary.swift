@@ -5,7 +5,25 @@ public protocol WordDictionary: Sendable {
   func ordinary(
     among questions: Set<WordQuestion>, in text: String, patience: Duration
   ) async -> Set<WordQuestion>
+
+  #if FEATURE_LEARN_FROM_EDITS
+    /// Nil for Polish and English, and when the language is not certain.
+    func otherLanguage(of text: String) async -> OtherLanguage?
+    /// Without an answer within `patience` every word is ordinary.
+    func knowledge(
+      of words: Set<String>, in language: OtherLanguage, patience: Duration
+    ) async -> WordKnowledge
+  #endif
 }
+
+#if FEATURE_LEARN_FROM_EDITS
+  extension WordDictionary {
+    public func otherLanguage(of text: String) async -> OtherLanguage? { nil }
+    public func knowledge(
+      of words: Set<String>, in language: OtherLanguage, patience: Duration
+    ) async -> WordKnowledge { WordKnowledge() }
+  }
+#endif
 
 extension WordDictionary {
   /// Whether each word of `phrase`, which stands in `text`, is an ordinary one.

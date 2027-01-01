@@ -89,8 +89,12 @@ public actor VocabularyStep {
     let entry = entries[position].removing(heard)
     entries[position] = entry
     let alone = VocabularyIndex(Vocabulary(entries: entries))
+    // The corrector reads "dell'Anza" as one word, so the name after the apostrophe is judged alone.
+    let isJoined = text[..<range.lowerBound].last.map { "'\u{2019}".contains($0) } ?? false
+    let rest = isJoined ? heard : text
+    let place = isJoined ? heard.startIndex..<heard.endIndex : range
     func writes(_ index: VocabularyIndex) async -> Bool {
-      let result = await correct(range, in: text, with: index)
+      let result = await correct(place, in: rest, from: text, with: index)
       return result != heard && Self.isWritten(result, as: written)
     }
     if await writes(alone) { return nil }
