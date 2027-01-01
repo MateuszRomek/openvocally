@@ -150,6 +150,10 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
         await feedback.runDemo()
         return
       }
+      if EditLearnerHarness.isRequested {
+        await EditLearnerHarness(feedback.pill)?.run()
+        return
+      }
       if OverlayProbe.isRequested {
         await feedback.runProbe()
         return

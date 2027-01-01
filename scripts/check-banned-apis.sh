@@ -11,7 +11,9 @@ UserDefaults. Fails on a concurrency escape hatch (@preconcurrency, nonisolated(
 script that resets permissions or matches processes by name unless the line ends with
 "# allowed: <reason>". Fails on MenuBarExtra(isInserted:) bound to a projected value.
 Fails on a log interpolation of a transcript, text, clipboard, pasteboard or audio samples
-marked privacy: .public. Fails on composedMessage, and on OSLogStore or import OSLog outside
+marked privacy: .public. Fails when OpenVocallyKit/Sources/EditLearning, which reads the text of other apps, uses a file,
+network, settings, clipboard, process or log API, unless the line ends with "// allowed: <reason>".
+Fails on composedMessage, and on OSLogStore or import OSLog outside
 OpenVocallyKit/Sources/Diagnostics/LogArchive.swift.
 EOF
   exit 0
@@ -72,6 +74,19 @@ if ! printf '%s\n' 'logger.error("Sealing \(partial.lastPathComponent, privacy: 
 fi
 if grep -rnE "$public_content" --include='*.swift' App/Sources OpenVocallyKit/Sources; then
   echo "User content logged as public. Drop privacy: .public (dynamic values are private by default), and log a count or length instead of the text." >&2
+  exit 1
+fi
+field_text='FileManager|FileHandle|OutputStream|InputStream|write\(to|contentsOf:|URLSession|URLRequest|NWConnection|CFSocket|CFStream|UserDefaults|CFPreferences|AppStorage|Pasteboard|Process\(|NSAppleScript|Logger|OSLog|os_log|syslog|Signpost|AXUIElementPostKeyboardEvent|CGEvent|import[[:space:]]+(os|OSLog|Network|SQLite3|GRDB|Storage|Diagnostics)\b|(^|[^A-Za-z_.])(f?print|f?puts|fopen|fwrite|socket)[a-z]*\('
+for planted in 'logger.debug("\(field)")' 'let logger = Logger(subsystem: "a", category: "b")' 'import os' \
+  'try text.write(to: url, atomically: true, encoding: .utf8)' 'URLSession.shared.dataTask(with: request)' \
+  'UserDefaults.standard.set(text, forKey: "last")' 'FileManager.default.createFile(atPath: path, contents: data)'; do
+  if ! printf '%s\n' "$planted" | grep -qiE "$field_text"; then
+    echo "check-banned-apis: the rule for EditLearning no longer catches: $planted" >&2
+    exit 1
+  fi
+done
+if grep -rnE "$field_text" --include='*.swift' OpenVocallyKit/Sources/EditLearning | grep -vE '// allowed: [^ ]'; then
+  echo "EditLearning reads the text of other apps, so it has no file, network, settings, clipboard, process or log API. Return a value to the caller instead, or end the line with // allowed: <why no text of a field gets there>." >&2
   exit 1
 fi
 if grep -rn 'composedMessage' --include='*.swift' App/Sources OpenVocallyKit/Sources OpenVocallyKit/Tests; then

@@ -19,8 +19,8 @@
 
   /// Follows the field that a dictation was pasted into, and offers the words that the person fixes there.
   ///
-  /// It reads nothing before `pasted`, and at most 60 s of typing after it. All of it runs on one thread,
-  /// which sleeps in between.
+  /// It reads nothing before `pasted`, and ends 2 minutes after the last change in the pasted text. All of it
+  /// runs on one thread, which sleeps in between.
   public actor EditLearner {
     /// An app that is being woken has no field yet.
     static let openRetry: Duration = .milliseconds(200)

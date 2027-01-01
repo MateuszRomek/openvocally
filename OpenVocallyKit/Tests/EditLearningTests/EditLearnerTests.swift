@@ -289,6 +289,27 @@
       await rig.eventually({ learner == nil }, "something still holds the learner")
     }
 
+    @Test func `what arrives while the learner stops is harmless, and an added word is still saved`()
+      async throws
+    {
+      for _ in 0..<50 {
+        let rig = await LearnerRig.offering()
+        let learner = try #require(rig.learner)
+        let answer = try #require(rig.answer)
+        answer(.add("Vercel"))
+        let stops = (0..<3).map { _ in Task.detached { await learner.stop() } }
+        for _ in 0..<50 {
+          learner.dictation(isActive: true)
+          learner.pasted(
+            LearnerRig.pasted, into: TargetApp(name: nil, bundleIdentifier: "com.example.chat"))
+          await Task.yield()
+        }
+        for stop in stops { await stop.value }
+        await rig.eventually { rig.vocabulary.words.map(\.term) == ["Vercel"] }
+        await expectNothingLeft(rig)
+      }
+    }
+
     @Test func `the thread ends, after the work that was asked for before`() async {
       weak var thread: FieldThread?
       do {

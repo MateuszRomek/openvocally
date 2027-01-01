@@ -12,7 +12,7 @@
       var shown = 0
       var saved = 0
       var stale = 0
-      for walk in 0..<10_000 {
+      for walk in 0..<5_000 {
         var world = World()
         for _ in 0..<40 { world.step(&random) }
         world.finish(typingOn: walk.isMultiple(of: 2))

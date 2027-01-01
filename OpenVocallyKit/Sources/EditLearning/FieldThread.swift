@@ -7,8 +7,12 @@
   final class FieldThread: SerialExecutor {
     static let name = "com.openvocally.edit-learning"
 
-    /// Nil once the thread has ended.
-    private let loop = Mutex<CFRunLoop?>(nil)
+    private struct State {
+      var loop: CFRunLoop?
+      var takesWork = true
+    }
+
+    private let state = Mutex(State())
     /// For work that comes back after the end, such as a judgement.
     private let late = DispatchQueue(label: "\(FieldThread.name).late")
 
@@ -17,10 +21,10 @@
       let thread = Thread { [self] in
         // A run loop without a source ends at once.
         RunLoop.current.add(Port(), forMode: .default)
-        loop.withLock { $0 = CFRunLoopGetCurrent() }
+        state.withLock { $0.loop = CFRunLoopGetCurrent() }
         started.signal()
         CFRunLoopRun()
-        // What was asked just before the end is still answered.
+        // What was given just before the end is still done.
         CFRunLoopRunInMode(.defaultMode, 0, false)
       }
       thread.name = Self.name
@@ -29,10 +33,10 @@
       started.wait()
     }
 
-    private var isCurrent: Bool { loop.withLock { $0 === CFRunLoopGetCurrent() } }
+    private var isCurrent: Bool { state.withLock { $0.loop === CFRunLoopGetCurrent() } }
 
     /// Does `work` at once on this thread, and in order from any other. False after the end, and then it
-    /// does nothing.
+    /// is not done.
     @discardableResult func perform(_ work: @escaping @Sendable () -> Void) -> Bool {
       if isCurrent {
         work()
@@ -42,19 +46,19 @@
     }
 
     private func add(_ work: @escaping @Sendable () -> Void) -> Bool {
-      loop.withLock { loop in
-        guard let loop else { return false }
+      state.withLock { state in
+        guard state.takesWork, let loop = state.loop else { return false }
         CFRunLoopPerformBlock(loop, CFRunLoopMode.defaultMode.rawValue, work)
         CFRunLoopWakeUp(loop)
         return true
       }
     }
 
-    /// Nothing may follow on this thread.
+    /// Ends the thread after the work that it was given before.
     func end() {
-      loop.withLock { loop in
-        loop.map(CFRunLoopStop)
-        loop = nil
+      state.withLock { state in
+        state.takesWork = false
+        state.loop.map(CFRunLoopStop)
       }
     }
 
