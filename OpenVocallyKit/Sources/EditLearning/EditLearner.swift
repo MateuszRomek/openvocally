@@ -68,6 +68,7 @@
     /// The app of the last paste.
     private var target: RunningApp?
     private var waker = AppWaker()
+    private var saving: Task<Void, Never>?
     private var events: [EditWatch.Event] = []
     private var isHandling = false
     private(set) var timer: (deadline: HostTime, task: Task<Void, Never>)?
@@ -120,14 +121,15 @@
       }
     }
 
-    /// Stops reading and puts the woken apps back. Every later call does nothing. An accepted word is still
-    /// saved. The thread ends with the learner.
-    func stop() {
+    /// Stops reading, puts the woken apps back and waits until the accepted words are saved. Every later call
+    /// does nothing. The thread ends with the learner.
+    func stop() async {
       send(.turnedOff)
       waker.putBackAll(in: apps)
       waker = AppWaker()
       schedule()
       drawing.finish()
+      await saving?.value
     }
 
     /// Terminals, and the editors that host them, show a whole session or file in their field.
@@ -180,7 +182,10 @@
           })
       case .move(let spot): drawing.yield(.move(to: spot))
       case .save(let offer, as: let word):
-        Task { send(.saved(offer.id, await words.save(offer, word))) }
+        saving = Task { [saving] in
+          send(.saved(offer.id, await words.save(offer, word)))
+          await saving?.value
+        }
       case .check:
         watched?.followAt = nil
         drawing.yield(.check)

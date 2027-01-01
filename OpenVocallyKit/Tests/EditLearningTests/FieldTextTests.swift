@@ -90,6 +90,19 @@
       #expect((try field(inField, caret: caret).place(of: "ok ") != nil) == isFound)
     }
 
+    @Test(arguments: [
+      ("na wersel jutro rano", "na wersel jutro rano", 0, true),
+      ("na wersel jutro rano", "na wersel jutro rano", 19, true),
+      ("na wersel jutro rano", "na wersel jutro rano i tak", 26, true),
+      ("na wersel jutro rano", "na wersel jutro rano, na wersel jutro rano", 0, false),
+      ("na wersel jutro", "na wersel jutro i tak", 21, false),
+    ])
+    func `a paste of four words is found once the caret is elsewhere, if it stands there once`(
+      pasted: String, inField: String, caret: Int, isFound: Bool
+    ) throws {
+      #expect((try field(inField, caret: caret).place(of: pasted) != nil) == isFound)
+    }
+
     @Test func `of two places the paste is the one that ends at the caret`() throws {
       let text = "na wersel i na wersel"
       #expect(try field(text).place(of: "na wersel") == nil)

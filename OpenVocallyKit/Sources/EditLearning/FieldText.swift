@@ -1,6 +1,7 @@
 #if FEATURE_LEARN_FROM_EDITS
   import DictationCore
   import Foundation
+  import VocabularyCore
 
   /// The text of a field in another app, as one reading found it. It prints only its length, so that it
   /// never ends up in a log.
@@ -37,16 +38,19 @@
           }))
     }
 
-    /// Where the pasted text stands as whole words, but for the spaces around it. It ends at the caret, or is
-    /// the only such place when the app does not say where the caret is.
+    /// Where the pasted text stands as whole words, but for the spaces around it. It ends at the caret. The
+    /// person may have moved on, so the only place of a longer text counts too. A short one, such as "ok", may
+    /// stand in another field by chance, so there the app must not say that the caret is elsewhere.
     func place(of pasted: String) -> Range<String.Index>? {
       let pasted = Self.plain(pasted).trimmingCharacters(in: .whitespacesAndNewlines)
       guard !pasted.isEmpty else { return nil }
       let places = string.ranges(of: pasted).filter(isWhole)
-      guard let caret = selection?.lowerBound else { return places.count == 1 ? places.first : nil }
-      return places.last {
-        $0.upperBound <= caret && string[$0.upperBound..<caret].allSatisfy(\.isWhitespace)
+      let atCaret = places.last { place in
+        guard let caret = selection?.lowerBound, place.upperBound <= caret else { return false }
+        return string[place.upperBound..<caret].allSatisfy(\.isWhitespace)
       }
+      let isLong = pasted.split { !$0.isPartOfWord }.count >= VocabularyIndex.longestSpan
+      return atCaret ?? (places.count == 1 && (selection == nil || isLong) ? places.first : nil)
     }
 
     /// Whether no word goes on past an end of `range`.

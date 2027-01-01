@@ -27,10 +27,11 @@ own, and turns the learning off and on again:
            nothing is saved, and the next fix gives nothing
   whole    the switch is clicked on again. A WAV file goes through the model, the word is fixed, Add is
            clicked, and the same WAV file comes out right
-  quit     an app that was woken is put back when OpenVocally quits
+  quit     Add is clicked while Safari is suspended, and OpenVocally quits at once: the word is on disk, and
+           an app that was woken is put back
 
 Observers and threads are counted from outside the app, with heap and sample. Evidence:
-events.jsonl (the harness), page.jsonl (the page), counts.txt, woken.txt, vocabulary.txt, app.log,
+events.jsonl (the harness), page.jsonl (the page), counts.txt, woken.txt, vocabulary.txt, quit.txt, app.log,
 offer.png, settings.png, off.png and woken.png.
 HELP
   exit 0
@@ -327,8 +328,18 @@ print(len(json.load(sys.stdin)["text"].partition("wersela")[2]))')" Vercela
 
   vm_ssh "open /tmp/ov/Sleeping.app; sleep 1"
   learn_dictate "say Tak"
+  learn_do "step quit"
+  learn_wait "step quit"
+  learn_page "rich?quit"
+  learn_dictate "say Wrzucam to na githab jutro"
+  learn_fix left 6 GitHub
+  learn_wait '"shown"'
+  control="$(learn_point add shown)"
+  vm_ssh "killall -STOP Safari com.apple.WebKit.WebContent"
+  vm_keys "{click:$control}"
   learn_do quit
   sleep 4
+  vm_ssh "cat /tmp/ov/data/vocabulary.json" >"$evidence/quit.txt"
   vm_ssh "pgrep -x OpenVocally >/dev/null || echo quit >>$learn/woken.txt"
 
   learn_collect

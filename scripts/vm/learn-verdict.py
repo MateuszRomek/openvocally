@@ -3,7 +3,7 @@
 
 Usage: scripts/vm/learn-verdict.py EVIDENCE_DIR
 
-Reads events.jsonl, page.jsonl, counts.txt, woken.txt, vocabulary.txt and app.log there. Prints PASS or FAIL
+Reads events.jsonl, page.jsonl, counts.txt, woken.txt, vocabulary.txt, quit.txt and app.log there. Prints PASS or FAIL
 first, then one line per check.
 """
 
@@ -97,6 +97,8 @@ def main(argv):
     check("Add saves it", "check" in [e["event"] for e in steps.get("whole", [])], last.get("whole"))
     right = last.get("right", "")
     check("the same WAV file comes out right", right and right == last.get("whole"), right)
+    kept = (folder / "quit.txt").read_text(encoding="utf-8")
+    check("a word added right before the quit is on disk", "GitHub" in kept and "quit" in woken, kept.split())
     log = (folder / "app.log").read_text(encoding="utf-8")
     leaked = [word for word in ["wersel", "Vercel", "strajp", "githab"] if word in log]
     phases = log.count("Phase ")

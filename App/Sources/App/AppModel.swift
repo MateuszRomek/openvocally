@@ -323,9 +323,11 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     recordingRetention?.cancel()
     captureFeature.stop()
     #if FEATURE_LEARN_FROM_EDITS
-      // Before the vocabulary, for a word just added. An app that hangs must not hold up the rest.
-      let learningStop = Task { await learning.stop() }
-      _ = await withDeadline(.seconds(0.2)) { await learningStop.value }
+      // Beside the rest, because an app that hangs can hold it up. A word just added is written after it.
+      let learningStop = Task {
+        await learning.stop()
+        await vocabulary.finish()
+      }
     #endif
     await vocabulary.finish()
     if let pipelineRun { _ = await withDeadline(.seconds(1.5)) { await pipelineRun.value } }

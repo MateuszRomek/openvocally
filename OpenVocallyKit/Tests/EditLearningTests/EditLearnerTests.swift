@@ -370,6 +370,17 @@
       await rig.eventually({ learner == nil }, "something still holds the learner")
     }
 
+    @Test func `stop waits for the word just added, also behind an app that hangs`() async throws {
+      let rig = await LearnerRig.offering(asking: AskedWords(delay: .milliseconds(50)))
+      let answer = try #require(rig.answer)
+      let hang = Task { await rig.onThread { _ in Thread.sleep(forTimeInterval: 0.3) } }
+      try await Task.sleep(for: .milliseconds(50))
+      answer(.add("Vercel"))
+      await rig.stop()
+      #expect(rig.vocabulary.words.map(\.term) == ["Vercel"])
+      await hang.value
+    }
+
     @Test(arguments: ["watching", "offering", "holding the offer"])
     func `a learner dropped without stop leaves nothing behind`(state: String) async throws {
       let rig = await LearnerRig.offering(inChromium: true)

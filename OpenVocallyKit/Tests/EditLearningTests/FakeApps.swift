@@ -343,12 +343,17 @@
   /// The dictionaries of the app. Keeps the texts that it is asked about, and knows no word.
   final class AskedWords: WordDictionary {
     private let asked = Mutex<[String]>([])
+    private let delay: Duration
+
+    init(delay: Duration = .zero) { self.delay = delay }
+
     var texts: [String] { asked.withLock { $0 } }
 
     func ordinary(
       among questions: Set<WordQuestion>, in text: String, patience: Duration
     ) async -> Set<WordQuestion> {
       asked.withLock { $0 += [text] + questions.map(\.word) }
+      try? await Task.sleep(for: delay)
       return []
     }
   }
