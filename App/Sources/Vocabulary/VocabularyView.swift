@@ -32,9 +32,15 @@ struct VocabularyView: View {
   @Environment(\.undoManager) private var undoManager
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+  /// The space beside the form's card. The system caps the card's width and centers it, so the form says.
+  @State private var margins = EdgeInsets(
+    top: 0, leading: Space.xl.points, bottom: 0, trailing: Space.xl.points)
+  @State private var hovers = RowHovers()
+
   private static let noteTime = Duration.seconds(5)
-  /// Where a grouped form starts the text of its rows.
-  private static let rowInset: CGFloat = 10
+  private nonisolated static let space = "vocabulary"
+  /// A grouped form adds more space above its card than there is between a field and its list.
+  private static let cardTop = -Space.m.points
 
   private var store: VocabularyStore { page.store }
 
@@ -53,11 +59,19 @@ struct VocabularyView: View {
         VStack(spacing: 0) {
           // Above the list, so a word can be added wherever the list is.
           header
-          Form { Section { words } }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
-            .contentMargins(.top, 0, for: .scrollContent)
+          Form {
+            // The footer is as wide as a row, and is there without one.
+            Section {
+              words
+            } footer: {
+              cardProbe
+            }
+          }
+          .formStyle(.grouped)
+          .scrollContentBackground(.hidden)
+          .contentMargins(.top, Self.cardTop, for: .scrollContent)
         }
+        .coordinateSpace(.named(Self.space))
         // A click beside a field ends the edit.
         .contentShape(.rect)
         .onTapGesture { focus = nil }
@@ -106,11 +120,26 @@ struct VocabularyView: View {
 
   private var unfold: Animation? { Motion.windowUnfold.resolved(reduceMotion: reduceMotion) }
 
+  private var cardProbe: some View {
+    Color.clear
+      .frame(maxWidth: .infinity)
+      .frame(height: 0)
+      .onGeometryChange(for: EdgeInsets?.self) { proxy in
+        proxy.bounds(of: .named(Self.space)).map {
+          EdgeInsets(
+            top: 0, leading: -$0.minX - RowMetrics.formInset, bottom: 0,
+            trailing: $0.maxX - proxy.size.width - RowMetrics.formInset)
+        }
+      } action: {
+        if let found = $0 { margins = found }
+      }
+  }
+
   private var header: some View {
     VStack(alignment: .leading, spacing: Space.m.points) {
       Text("Names and terms OpenVocally should spell your way.")
         .foregroundStyle(.secondary)
-        .padding(.horizontal, Self.rowInset)
+        .padding(.horizontal, RowMetrics.textInset)
       HStack(spacing: Space.s.points) {
         newWord
         if case .exists = page.note { existsNote }
@@ -118,21 +147,15 @@ struct VocabularyView: View {
       }
       .motion(.windowReveal, value: page.note)
       .disabled(store.state != .ready)
-      .padding(.horizontal, Self.rowInset)
-      .background {
-        Radius.small.shape
-          .fill(.token(.contentBackground))
-          .strokeBorder(.token(.separator))
-      }
-      .overlay {
-        if focus == .new {
-          Radius.small.shape
-            .stroke(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3)  // allowed: focus ring
-            .allowsHitTesting(false)
-        }
-      }
+      .padding(.horizontal, RowMetrics.textInset)
+      // Taller than a system text field, because adding a word is what the page is for.
+      .frame(height: RowMetrics.height)
+      .contentShape(.rect)
+      .onTapGesture { focus = .new }
+      .fieldBox(Radius.card, isFocused: focus == .new)
+      .reportsFrame(.newWord)
     }
-    .padding(.horizontal, .xl)
+    .padding(margins)
     .padding(.top, .m)
     .padding(.bottom, .s)
     .task(id: page.note) { if page.note != nil { await clearNotesLater() } }
@@ -159,10 +182,6 @@ struct VocabularyView: View {
         focus = .side(.init(word: first, side: .term))
         return .handled
       }
-      // Taller than a system text field, because adding a word is what the page is for.
-      .padding(.vertical, Self.rowInset)
-      .contentShape(.rect)
-      .onTapGesture { focus = .new }
   }
 
   /// A new word needs no note, because its row shows.
@@ -182,17 +201,19 @@ struct VocabularyView: View {
     if !words.isEmpty {
       // One row of the form for all words, because a form builds every row at once: 500 took two seconds.
       LazyVStack(spacing: 0) {
-        ForEach(words) { word in
-          VStack(spacing: 0) {
-            if word.id != words.first?.id { Divider() }
-            WordRow(page: page, word: word, focus: $focus, delete: { delete(word.id) })
-          }
+        ForEach(Array(zip(words, [nil] + words.map(\.id))), id: \.0.id) { word, previous in
+          WordRow(
+            page: page, word: word, previous: previous, hovers: hovers, focus: $focus,
+            delete: { delete(word.id) }
+          )
           .id(word.id)
         }
       }
-      .padding(.vertical, -Space.s.points)
+      .padding(-RowMetrics.formInset)
     } else if page.isSearching {
-      Text("No word matches “\(page.query)”.").foregroundStyle(.secondary)
+      Text("No word matches “\(page.query)”.")
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, RowMetrics.textInset - RowMetrics.formInset)
     }
   }
 
@@ -278,7 +299,7 @@ private struct UnreadableFile: View {
     if isStuck { return "Move the old file out of its folder to start a new list." }
     return switch error {
     case .damaged: "The file is damaged. A new list keeps it as a backup."
-    case .unknownVersion: "It's from a newer OpenVocally. Update the app, or start a new list."
+    case .unknownVersion: "It's from a newer version of OpenVocally. Update the app, or start a new list."
     }
   }
 }
