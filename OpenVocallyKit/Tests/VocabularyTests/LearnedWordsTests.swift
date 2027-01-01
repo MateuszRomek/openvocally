@@ -414,9 +414,8 @@ private struct TwoLanguages: WordDictionary {
       ("hu", "A terv ott van a _ már.", "Fikmában", "Figmában", "Figmában", false),
       ("hr", "Nova stranica je na _ danas.", "Verselu", "Vercelu", "Vercelu", false),
       ("uk", "Ми виклали сайт на _ вчора.", "Версель", "Vercel", "Vercel", true),
-      ("uk", "Договір підписав пан _ вчора.", "Кравчюк", "Кравчук", "Кравчук", false),
       ("bg", "Качихме сайта на _ вчера.", "Върсел", "Vercel", "Vercel", true),
-      ("el", "Αύριο πάμε στη _ μαζί.", "Θεσσαλονίκι", "Θεσσαλονίκη", "Θεσσαλονίκη", false),
+      ("el", "Ανεβάσαμε τη σελίδα στο _ χθες.", "Βερσέλ", "Vercel", "Vercel", true),
       ("sr", "Код је већ на _ данас.", "Гитхабу", "GitHub-у", "GitHub-у", false),
     ])
     func offersANameInALanguageWithoutADictionary(
@@ -441,6 +440,7 @@ private struct TwoLanguages: WordDictionary {
       ("sv", "Jag ringer _ i morgon.", "Karin", "Carina"),
       // The same name in another form or case
       ("fi", "Sivusto on _ jo.", "Wercelissä", "Wercelillä"),
+      ("ru", "Вчера я звонил _ после обеда.", "Гребеня", "Гребеню"),
     ])
     func staysSilentInALanguageWithADictionary(
       code: String, text: String, heard: String, written: String
@@ -466,6 +466,11 @@ private struct TwoLanguages: WordDictionary {
       ("hu", "Beszéltem _ úrral erről.", "Balogról", "Baloghról"),
       // The same name in another form
       ("hr", "Vidimo se u _ sutra.", "Zagrebu", "Zagreba"),
+      ("uk", "Я подзвонив _ після обіду.", "Коваля", "Ковалю"),
+      ("uk", "Ми довго говорили з _ про це.", "Ткачем", "Ткачам"),
+      ("bg", "Говорих с _ след обяда.", "Учителю", "Учителя"),
+      ("hu", "Tegnap beszéltem _ erről.", "Kováccsal", "Kovácsnak"),
+      ("ro", "Am vorbit despre _ după prânz.", "Ciobanului", "Ciobanilor"),
     ])
     func staysSilentInALanguageWithoutADictionary(
       code: String, text: String, heard: String, written: String

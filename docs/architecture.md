@@ -132,7 +132,7 @@ A word saved without `isBaseCertain` gets `mayHaveEnding` in `vocabulary.json`, 
 One rule judges every language. `WordDictionary` answers it, and for a text that is not Polish or English `SystemDictionary` says which answers count:
 
 - **With a dictionary**, such as German or Czech, a heard word that it or the English one has gives no offer. Every German noun has a capital, so a word that can end a compound ("Haupttermin") is never offered.
-- **Without one**, such as Romanian or Ukrainian, nothing tells an ordinary word from a misheard name. So the word heard needs a capital too, and almost the same sound, or other letters than the name ("Версель" and Vercel). A common name, alone or with an ending, gives no offer. Neither does a word that only got letters: "Német" is an ordinary word and may be right, though the person wrote Németh.
+- **Without one**, such as Romanian or Ukrainian, nothing tells an ordinary word from a misheard name. So the word heard needs a capital too, and almost the same sound. In Greek or Cyrillic text only a Latin name gives an offer ("Версель" and Vercel), because another word in the same letters is mostly the same name in another case. A common name, alone or with an ending, gives no offer. Neither does a word that only got letters: "Német" is an ordinary word and may be right, though the person wrote Németh.
 
 macOS lists dictionaries that have no words and call everything right, and takes Latvian for Dutch. So a dictionary counts only when it has half of the text's words, and a word only when the dictionary has all its letters.
 

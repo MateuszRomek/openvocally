@@ -118,12 +118,13 @@
       return min(key.count, other.count) >= shortest && isClose(key, other, share: share)
     }
 
-    /// Whether a name was heard in other letters, or with almost the same sound. Not when letters were only
-    /// added: Német is an ordinary word, and Németh is a name.
+    /// Whether a name has almost the same sound as the word heard, or a Latin one was heard in Greek or
+    /// Cyrillic letters. There, a changed word is mostly the same one in another case. Not when letters were
+    /// only added: Német is an ordinary word, and Németh is a name.
     static func isAlmostSame(_ heard: String, _ written: String) -> Bool {
-      isLatin(heard) != isLatin(written)
-        || !written.difference(from: heard).removals.isEmpty && written.count > 4
-          && isClose(sound(heard), sound(written), share: 1 / 6)
+      guard isLatin(heard), isLatin(written) else { return isLatin(written) }
+      return !written.difference(from: heard).removals.isEmpty && written.count > 4
+        && isClose(sound(heard), sound(written), share: 1 / 6)
     }
 
     /// The word in plain Latin letters, without what may be its ending.
@@ -134,13 +135,14 @@
 
     /// Whether the two differ in what may be their ending, and not only in its spelling or last consonant.
     static func areForms(_ word: String, _ other: String) -> Bool {
-      let endsWithVowel = [word, other].contains { "aeiouy".contains(latin($0).last ?? "a") }
+      let endsWithVowel = [word, other].contains { "aeiouy".contains(stems(of: $0).first?.last ?? "a") }
       let stem = word.lowercased().commonPrefix(with: other.lowercased())
       return stem.count * 5 >= max(word.count, other.count) * 3
         && !isClose(sound(word), sound(other), share: endsWithVowel ? 0 : 1 / 5)
     }
 
-    private static func isLatin(_ word: String) -> Bool { latin(word) == word }
+    /// Whether the word starts in Latin letters, as GitHub-у does.
+    private static func isLatin(_ word: String) -> Bool { latin(String(word.prefix(1))) == word.prefix(1) }
 
     /// Greek and Cyrillic words in Latin letters.
     private static func latin(_ word: String) -> String {
@@ -154,7 +156,7 @@
 
     /// Letters that have another sound than without their mark, in Polish letters.
     private static let respellings: [Character: String] = [
-      "č": "ć", "š": "ś", "ș": "ś", "ş": "ś", "ž": "ż", "ř": "ż", "ě": "ie", "ē": "i",
+      "č": "ć", "š": "ś", "ș": "ś", "ş": "ś", "ž": "ż", "ř": "ż", "ě": "ie",
     ]
 
     private static func isClose(_ key: SoundKey, _ other: SoundKey, share: Double) -> Bool {
