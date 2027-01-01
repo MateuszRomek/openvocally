@@ -270,22 +270,64 @@ struct SystemDictionaryTests {
     #expect(await dictate(heard, with: Self.own) == written)
   }
 
-  @Test(arguments: [
-    ("Restart post gress tonight please.", "Restart Postgres tonight please."),
-    ("Restart postgress tonight please.", "Restart Postgres tonight please."),
-    ("Restart Postgress tonight please.", "Restart Postgres tonight please."),
-    ("Przepisy EU nic.", "Przepisy EU nic."), ("Mr EU nic.", "Mr EU nic."),
-    ("The Pula skim milk", "The Pula skim milk"),
-    ("Jadę do Jaku szyc jutro.", "Jadę do Jakuszyc jutro."),
-    ("Mówię o Jagiel skim jutro.", "Mówię o Jagielskim jutro."),
-    ("Both Web Sockets dropped.", "Both WebSockets dropped."),
+  private static let names = Vocabulary(entries: [
+    .init(term: "Jagielski", wrongSpellings: ["Jagelski"]),
+    .init(term: "Jakuszyce", wrongSpellings: ["Jakuszice"]),
+    .init(term: "Nice", wrongSpellings: ["nice"]), .init(term: "Ikea", wrongSpellings: ["Ikkea"]),
+    .init(term: "Netlify", wrongSpellings: ["netlifaj"]), .init(term: "deploy", wrongSpellings: ["diploj"]),
+    .init(term: "device", wrongSpellings: ["dewajs"]), .init(term: "Eunice"),
+    .init(term: "Pulaski"), .init(term: "Da Nice"), .init(term: "Polański", wrongSpellings: ["polski"]),
   ])
-  func writesAnotherFormOfANameUnlessItIsOrdinaryWords(heard: String, written: String) async {
-    let names = Vocabulary(
-      entries: ["Postgres", "Eunice", "Pulaski", "Jakuszyce", "Jagielski", "WebSocket"].map {
-        .init(term: $0)
-      })
-    #expect(await dictate(heard, with: names) == written)
+
+  @Test(arguments: [
+    ("Zapytaj pana Jagelskiego o fakturę.", "Zapytaj pana Jagielskiego o fakturę."),
+    ("Daj to panu Jagelskiemu jutro.", "Daj to panu Jagielskiemu jutro."),
+    ("Rozmawiam z panem Jagelskim o fakturze.", "Rozmawiam z panem Jagielskim o fakturze."),
+    ("Jadę do państwa Jagelskich jutro.", "Jadę do państwa Jagielskich jutro."),
+    ("Jadę z państwem Jagelskimi jutro.", "Jadę z państwem Jagielskimi jutro."),
+    ("Mówię o Jagiel skim jutro.", "Mówię o Jagielskim jutro."),
+    ("Byłem w Jakuszicach w zimie.", "Byłem w Jakuszycach w zimie."),
+    ("Jadę do Jakuszic jutro.", "Jadę do Jakuszyc jutro."),
+    ("Jadę do Jaku szyc jutro.", "Jadę do Jakuszyc jutro."),
+    ("Jadę do ikei po szafę.", "Jadę do Ikei po szafę."), ("Jadę do Ikkei jutro.", "Jadę do Ikei jutro."),
+    ("Nie mam netlifaju w domu.", "Nie mam Netlify'u w domu."),
+    ("Wrzuć to do netlify'a teraz.", "Wrzuć to do Netlify'a teraz."),
+    ("Jest już po diploju.", "Jest już po deployu."),
+    ("Mówię o dewajsach jutro.", "Mówię o device'ach jutro."),
+  ])
+  func keepsTheEndingOfAName(heard: String, written: String) async {
+    #expect(await dictate(heard, with: Self.names) == written)
+  }
+
+  @Test(arguments: [
+    "Przepisy EU nic.", "Mr EU nic.", "The Pula skim milk", "To nie da nic dobrego.", "Już nic nie mam.",
+    "Uczę się polskiego od roku.", "We work with EUNIC in Brussels.",
+  ])
+  func replacesNoOrdinaryWordsWithAnotherFormOfAName(_ text: String) async {
+    #expect(await dictate(text, with: Self.names) == text)
+  }
+
+  @Test(arguments: [
+    ("Połącz się przez tail scale'a teraz.", "Połącz się przez Tailscale'a teraz."),
+    ("Our Tail Scales are broken.", "Our Tailscales are broken."),
+    ("Dane są w fire basie od wczoraj.", "Dane są w Firebase'ie od wczoraj."),
+    ("Wyślij to na snap chata teraz.", "Wyślij to na Snapchata teraz."),
+    ("I lost my Air Pods today.", "I lost my Airpods today."),
+  ])
+  func joinsATermHeardAsOrdinaryWordsWithAnEnding(heard: String, written: String) async {
+    let products = Vocabulary(
+      entries: ["Tailscale", "Firebase", "Snapchat", "Airpod"].map { .init(term: $0) })
+    #expect(await dictate(heard, with: products) == written)
+  }
+
+  @Test(arguments: [
+    (["OS"], "Our OSS license is MIT."), (["OS", "OSS"], "Our OSS license is MIT."),
+    (["JS", "JSS"], "We use JSS here."), (["IS", "ISS"], "The ISS is in orbit."),
+    (["Straus", "Strauss"], "We listened to Strauss."), (["Klos"], "Kapitan Kloss wrócił."),
+    (["Hugo Bos"], "We use Hugo Boss here."),
+  ])
+  func leavesADoubledLastLetterOfAnotherNameAlone(terms: [String], text: String) async {
+    #expect(await dictate(text, with: Vocabulary(entries: terms.map { .init(term: $0) })) == text)
   }
 
   @Test func leavesTheTermsOwnWordsAloneWithoutAnAnswer() async {

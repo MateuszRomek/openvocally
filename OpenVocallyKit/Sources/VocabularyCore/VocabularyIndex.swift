@@ -38,6 +38,9 @@ public struct VocabularyIndex: Sendable {
     /// Letter counts after which a new word starts in a wrong spelling. Nil for the term's own letters.
     /// Words heard with exactly these gaps change even when they are ordinary words.
     let wrongSpellingGaps: Set<Int>?
+    /// Matches only the same letters, and never ordinary words, not even as a wrong spelling: "Pula skim"
+    /// is not Pulaski, and "nic" is not Nice.
+    let sparesOrdinary: Bool
     /// Ends as an English possessive does, or its term does.
     let isContraction: Bool
   }
@@ -123,19 +126,17 @@ public struct VocabularyIndex: Sendable {
     let wordCount = max(term.wordCount, breaks.count)
     longestSpan = max(longestSpan, min(Self.longestSpan, breaks.count + 2))
 
-    /// A form that `mayBeOrdinary` changes only the same letters, and no ordinary word even when it is a
-    /// wrong spelling.
-    func put(_ stem: Substring, cut: Int, endings: Set<String>, mayBeOrdinary: Bool = false) {
+    func put(_ stem: Substring, cut: Int, endings: Set<String>, sparesOrdinary: Bool = false) {
       guard !stem.isEmpty else { return }
       let form = forms.count
       let stem = String(stem)
       forms.append(
         Form(
           term: terms.count - 1, cut: cut, endings: endings, breaks: breaks,
-          wrongSpellingGaps: mayBeOrdinary ? nil : wrongSpellingGaps,
+          wrongSpellingGaps: wrongSpellingGaps, sparesOrdinary: sparesOrdinary,
           isContraction: isContraction))
       formsByLetters[stem, default: []].append(form)
-      guard !mayBeOrdinary else { return }
+      guard !sparesOrdinary else { return }
       let key = SoundKey(stem)
       if key.isComplete, Closeness.isLongEnough(key), key.count < SoundKey.longest {
         for count in 1...min(wordCount + 1, Self.longestSpan) {
@@ -152,22 +153,16 @@ public struct VocabularyIndex: Sendable {
       if term.text.hasSuffix("ka"), letters.hasSuffix("ka") {
         put(letters.dropLast(2), cut: 2, endings: Ending.afterK)
       } else if term.text.hasSuffix("ea"), letters.hasSuffix("ea") {
-        put(letters.dropLast(2), cut: 2, endings: Ending.afterE)
+        put(letters.dropLast(2), cut: 2, endings: Ending.afterE, sparesOrdinary: true)
       }
-    } else if Ending.isAdjective(term.text), letters.hasSuffix("ki") {
-      put(letters[...], cut: 0, endings: Ending.adjective)
-    } else if Ending.hasFinalVowelY(term.text) {
-      put(letters[...], cut: 0, endings: Ending.afterY)
     } else {
       put(letters[...], cut: 0, endings: Ending.masculine)
-      if letters.hasSuffix("s") {
-        // "post gress" for Postgres. But "cross" for a listed "cros" is an ordinary word.
-        put(letters + "s", cut: 0, endings: [""], mayBeOrdinary: true)
-      }
-      if Ending.isPlural(term.text), letters.hasSuffix("ce") {
+      if Ending.isAdjective(term.text), letters.hasSuffix("ki") {
+        put(letters[...], cut: 0, endings: Ending.adjective, sparesOrdinary: true)
+      } else if Ending.isPlural(term.text), letters.hasSuffix("ce") {
+        // Before the silent `e`, which would give "Jakuszyce'ach".
         put(letters.dropLast(), cut: 1, endings: Ending.plural)
-        // "do Jakuszyc". But "nic" for Nice is an ordinary word.
-        put(letters.dropLast(), cut: 1, endings: [""], mayBeOrdinary: true)
+        put(letters.dropLast(), cut: 1, endings: [""], sparesOrdinary: true)
       }
       if term.text.hasSuffix("e"), letters.hasSuffix("e") {
         put(letters.dropLast(), cut: 0, endings: Ending.afterSilentE)

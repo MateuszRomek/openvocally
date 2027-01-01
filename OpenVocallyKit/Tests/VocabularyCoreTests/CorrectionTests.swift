@@ -134,68 +134,6 @@ private func corrected(
   @Test func keepsTheEnglishPlural() {
     #expect(corrected("Both websockets dropped.", misheard: ["websockets"]) == "Both WebSockets dropped.")
   }
-
-  private static let learned = Vocabulary(entries: [
-    .init(term: "Jagielski", wrongSpellings: ["Jagelski"]), .init(term: "Postgres"), .init(term: "Netlify"),
-    .init(term: "Jakuszyce", wrongSpellings: ["Jakuszice"]), .init(term: "Nice", wrongSpellings: ["nice"]),
-    .init(term: "Ikea"), .init(term: "deploy", wrongSpellings: ["diploj"]),
-    .init(term: "device", wrongSpellings: ["dewajs"]),
-  ])
-
-  @Test(arguments: [
-    ("Jagelskiego", "Jagielskiego"), ("Jagelskiemu", "Jagielskiemu"), ("Jagelskim", "Jagielskim"),
-    ("Jagelskich", "Jagielskich"), ("Jagelskimi", "Jagielskimi"),
-  ])
-  func keepsTheEndingOfANameLikeAnAdjective(heard: String, written: String) {
-    #expect(
-      corrected("To dla \(heard) jutro.", misheard: [heard.lowercased()], with: Self.learned)
-        == "To dla \(written) jutro.")
-  }
-
-  /// The Polish dictionary of macOS knows "postgres".
-  @Test(arguments: ["post gress", "Post gress", "postgress", "Postgress"])
-  func takesNoPluralFromADoubledLastLetter(heard: String) {
-    #expect(
-      corrected("Restart \(heard) tonight.", misheard: ["gress", "postgress"], with: Self.learned)
-        == "Restart Postgres tonight.")
-  }
-
-  @Test(arguments: [
-    "Mr EU nic.", "The Pula skim milk.", "It is a Tex ass thing.", "It was a cross word.",
-    "To nie da nic dobrego.",
-  ])
-  func joinsNoOrdinaryWordsIntoAnotherFormOfAName(_ text: String) {
-    let names = Vocabulary(entries: [
-      .init(term: "Eunice"), .init(term: "Pulaski"), .init(term: "Texas"), .init(term: "Da Nice"),
-      .init(term: "Kros", wrongSpellings: ["cros"]),
-    ])
-    #expect(corrected(text, with: names) == text)
-  }
-
-  @Test(arguments: [
-    ("netlifaju", "Netlify'u"), ("netlifaja", "Netlify'a"), ("netlifajem", "Netlify'em"),
-    ("diploju", "deployu"),
-  ])
-  func putsAnApostropheOnlyAfterAVowelY(heard: String, written: String) {
-    #expect(
-      corrected("Mówię o \(heard) jutro.", misheard: [heard, "netlify"], with: Self.learned)
-        == "Mówię o \(written) jutro.")
-  }
-
-  @Test(arguments: [
-    ("Jakuszicach", "Jakuszycach"), ("Jakuszicami", "Jakuszycami"), ("Jakuszicom", "Jakuszycom"),
-    ("Jakuszic", "Jakuszyc"), ("ikei", "Ikei"), ("dewajsach", "device'ach"),
-  ])
-  func keepsTheEndingOfAPluralNameAndOfOneInEa(heard: String, written: String) {
-    #expect(
-      corrected("Mówię o \(heard) jutro.", misheard: [heard.lowercased()], with: Self.learned)
-        == "Mówię o \(written) jutro.")
-  }
-
-  /// "nic" is what `nice` has left without its `e`.
-  @Test func leavesAnOrdinaryWordThatLooksLikeAPluralNameAlone() {
-    #expect(corrected("Już nic nie mam.", with: Self.learned) == "Już nic nie mam.")
-  }
 }
 
 @Suite struct ApostropheTests {
