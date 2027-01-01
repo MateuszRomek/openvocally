@@ -404,6 +404,32 @@ private struct TwoLanguages: WordDictionary {
         #expect(offers.map(\.term) == (term.map { [$0] } ?? []))
       }
     }
+
+    /// Every word has a capital at the start of a sentence, so some names get no offer there. None is halved.
+    @Test(arguments: [
+      ("sanfrancisko", "San Francisco", "San Francisco"), ("sanantonjo", "San Antonio", "San Antonio"),
+      ("annawiśnieska", "Anna Wiśniewska", "Anna Wiśniewska"), ("jankowalsky", "Jan Kowalski", nil),
+      ("maksferstapen", "Max Verstappen", nil), ("elpasso", "El Paso", nil),
+      ("san francisko", "San Francisco już dziś", "San Francisco"),
+      ("san antonjo", "San Antonio już dziś", "San Antonio"),
+      ("ana wiśnieska", "Anna Wiśniewska już dziś", "Anna Wiśniewska"),
+      ("sanfrancisko", "San Francisco już dziś", nil), ("sanantonjo", "San Antonio już dziś", nil),
+      ("annawiśnieska", "Anna Wiśniewska już dziś", nil), ("jankowalsky", "Jan Kowalski już dziś", nil),
+      ("maksferstapen", "Max Verstappen już dziś", nil), ("elpasso", "El Paso już dziś", nil),
+      ("wersel", "Vercel now", "Vercel"),
+      // Nothing tells this from San Francisco.
+      ("wersel", "Now Vercel", "Now Vercel"),
+    ])
+    func offersNoHalfOfANameThatStartsASentence(
+      heard: String, written: String, term: String?
+    ) async throws {
+      try await withStore(SystemDictionary()) { store in
+        let pasted = "\(heard) działa bez problemu"
+        let offers = await store.learnedWords(
+          field: pasted, paste: pasted.startIndex..<pasted.endIndex, edited: "\(written) działa bez problemu")
+        #expect(offers.map(\.term) == (term.map { [$0] } ?? []))
+      }
+    }
   }
 
   /// A text in `language`, whose words are `ordinary`, `names` and `nouns`.

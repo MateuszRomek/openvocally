@@ -28,7 +28,7 @@
           guard left >= written.startIndex, other < written.endIndex else { return false }
           let (gap, word) = (written[left].gap, written[other])
           return gap == .space
-            ? word.original.first?.isUppercase == true && !word.startsSentence : gap != .barrier
+            ? word.original.first?.isUppercase == true : gap != .barrier
         }
       }
     }
