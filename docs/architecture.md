@@ -134,9 +134,9 @@ One rule judges every language. `WordDictionary` answers it, and for a text that
 - **With a dictionary**, such as German or Czech, a heard word that it or the English one has gives no offer. Every German noun has a capital, so a word that can end a compound ("Haupttermin") is never offered.
 - **Without one**, such as Romanian or Ukrainian, nothing tells an ordinary word from a misheard name. So the word heard needs a capital too, and almost the same sound. In Greek or Cyrillic text only a Latin name gives an offer ("Версель" and Vercel), because another word in the same letters is mostly the same name in another case. A common name, alone or with an ending, gives no offer. Neither does a word that only got letters: "Német" is an ordinary word and may be right, though the person wrote Németh.
 
-macOS lists dictionaries that have no words and call everything right, and takes Latvian for Dutch. So a dictionary counts only when it has half of the text's words, and a word only when the dictionary has all its letters.
+macOS lists dictionaries that have no words and call everything right, and takes Latvian for Dutch. So a dictionary counts only when it has half of the text's words, and a word only when the dictionary has all its letters. A text under four words is Polish or English, unless it has a foreign letter or the dictionary of another language knows more of its words.
 
-A name that may have an ending is saved with `mayHaveEnding`. A name after an article, such as "dell'Ansa", gives no offer, because the corrector reads the two as one word.
+A name after an article, such as "dell'Ansa", gives no offer, because the corrector reads the two as one word.
 
 `EditWatch` in `EditLearning` decides when such an edit is finished. It is a value type like `DictationMachine`: `handle(_:at:)` takes an event, such as a reading of the field, a dictation or a click on the offer, and returns effects, and `nextDeadline` says when to send the next `.tick`. It follows these rules:
 

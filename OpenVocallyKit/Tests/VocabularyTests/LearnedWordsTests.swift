@@ -454,6 +454,8 @@ private struct TwoLanguages: WordDictionary {
       // Ordinary words have no capital inside a sentence, and every word has one at its start.
       ("hu", "Ma a _ járata késik.", "vizer", "Vizir"),
       ("ro", "_ este prea mică acum.", "Versela", "Vercela"),
+      // Nothing tells a name without a capital from an ordinary word.
+      ("uk", "Ми виклали сайт на _ вчора.", "Версель", "vercel"),
       // Names that differ in a sound are two people.
       ("ro", "M-am văzut ieri cu _ acasă.", "Ioana", "Oana"),
       ("ro", "Am vorbit cu _ despre asta.", "Dumitrescu", "Dumitrașcu"),
@@ -514,6 +516,9 @@ private struct TwoLanguages: WordDictionary {
     @Test(arguments: [
       ("Ich habe einen Temin um drei.", "Ich habe einen Termin um drei."),
       ("Der Vertrag fehlt.", "Der Vortrag fehlt."),
+      ("Neuer Temin morgen", "Neuer Termin morgen"),
+      ("V Brně večer", "V Brno večer"),
+      ("Hívd fel Annát", "Hívd fel Hannát"),
       // macOS takes Latvian for Dutch.
       ("Vakar bijām Liepājā pie draugiem visi kopā.", "Vakar bijām Liepājas pie draugiem visi kopā."),
       ("Ma ebédelni megyek Annával.", "Ma ebédelni megyek Hannával."),

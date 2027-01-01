@@ -130,16 +130,26 @@ actor SystemDictionary: WordDictionary {
       else { return nil }
       // A few words show whether a dictionary is the right one.
       let words = text.lowercased().split { !$0.isLetter }.prefix(12).map(String.init)
-      func hasMost(in languages: [String]) async -> Bool {
+      func known(in languages: [String]) async -> Int {
         var known = 0
         for word in words where await hasWord(word, in: languages) { known += 1 }
-        return known * 2 >= words.count
+        return known
       }
-      // A lower share is a guess: "Hostujemy to na Netlify" is Slovak for one half.
-      if share < 0.8, await hasMost(in: Self.polish + Self.english) { return nil }
       let dictionaries = Self.dictionaries(for: [guess.rawValue], among: await Self.installedLanguages())
+      let own = await known(in: dictionaries)
+      let polishOrEnglish = await known(in: Self.polish + Self.english)
+      if text.split(whereSeparator: \.isWhitespace).count < Self.fewestWordsToGuess {
+        // So few words are Polish or English unless they show that they are not.
+        let isForeign = text.lowercased().contains {
+          $0.isLetter && !$0.isASCII && !"ąćęłńóśźż".contains($0)
+        }
+        if own <= polishOrEnglish, !isForeign { return nil }
+      } else if share < 0.8, polishOrEnglish * 2 >= words.count {
+        // A lower share is a guess: "Hostujemy to na Netlify" is Slovak for one half.
+        return nil
+      }
       // macOS takes a language that it does not know for a similar one: Latvian for Dutch.
-      return await hasMost(in: dictionaries)
+      return own * 2 >= words.count
         ? OtherLanguage(code: guess.rawValue, dictionaries: dictionaries)
         : OtherLanguage(code: "und", dictionaries: [])
     }
