@@ -54,6 +54,9 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
   }
 
   @ObservationIgnored private(set) var paster: Paster?
+  #if FEATURE_LEARN_FROM_EDITS
+    @ObservationIgnored private(set) lazy var learning = makeLearning()
+  #endif
   @ObservationIgnored private let cues = SoundCuePlayer(sounds: AppModel.cueSounds())
   @ObservationIgnored private var launchTask: Task<Void, Never>?
   @ObservationIgnored private var pipeline: DictationPipeline?
@@ -122,14 +125,18 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
           .init(
             provisioner: provisioner, preferences: preferences, runtime: transcription, history: history,
             feedback: feedback, capture: input.capture, processor: await textProcessor(),
-            addWord: add))
+            addWord: add, learning: learning))
         return
       }
     #endif
     let models = models
     Task { await models.start() }
 
-    input.start(preparing: !onboarding || input.access == .granted)
+    var preparesInput = !onboarding || input.access == .granted
+    #if DEBUG
+      if LearnHarness.current != nil { preparesInput = false }
+    #endif
+    input.start(preparing: preparesInput)
 
     let cues = cues
     Task { await cues.prime() }
@@ -148,10 +155,6 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     #if DEBUG
       if OverlayDemo.isRequested {
         await feedback.runDemo()
-        return
-      }
-      if EditLearnerHarness.isRequested {
-        await EditLearnerHarness(feedback.pill)?.run()
         return
       }
       if OverlayProbe.isRequested {
@@ -187,24 +190,39 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     Task { await warmFocusProbe() }
     await archiveReady
 
-    let pipeline = DictationPipeline(
-      services: await withScreenCaptures(
-        .live(
-          commands: hotkeys.events, phaseDidChange: { hotkeys.phaseDidChange(to: $0) },
-          capture: capture, runtime: transcription, paster: paster, processor: await processor,
-          playCue: { cues.play($0) },
-          save: { [history] in await history.save($0) },
-          recordings: archive.sink)))
+    var services = await withScreenCaptures(
+      .live(
+        commands: hotkeys.events, phaseDidChange: { hotkeys.phaseDidChange(to: $0) },
+        capture: capture, runtime: transcription, paster: paster, processor: await processor,
+        playCue: { cues.play($0) },
+        save: { [history] in await history.save($0) },
+        recordings: archive.sink))
+    #if FEATURE_LEARN_FROM_EDITS
+      let learning = learning
+      learning.isAllowed = shortcuts.accessibilityGranted
+      shortcuts.onAccessibilityChange = { learning.isAllowed = $0 }
+      services.onPasted { learning.pasted($0, into: $1) }
+    #endif
+    #if DEBUG
+      LearnHarness.current?.takeVoice(in: &services)
+    #endif
+    let pipeline = DictationPipeline(services: services)
     self.pipeline = pipeline
     captureFeature.attach(hotkeys: hotkeys, pipeline: pipeline, pill: feedback.pill)
     // The user waits for it. At the default priority the model's many short CPU steps compete with
     // other apps' work, and on a busy Mac the text came 20 to 30 ms later. A child task cannot raise it.
     pipelineRun = Task.detached(priority: .userInitiated) { await pipeline.run() }
+    #if DEBUG
+      if let harness = LearnHarness.current { Task { await harness.run(self, pipeline) } }
+    #endif
 
     for await update in pipeline.updates {
       captureFeature.didUpdate(update)
       if shortcuts.absorb(update) { continue }
       feedback.show(update)
+      #if FEATURE_LEARN_FROM_EDITS
+        learning.dictation(feedback.phase)
+      #endif
     }
   }
 
@@ -304,6 +322,13 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     grantWatch?.cancel()
     recordingRetention?.cancel()
     captureFeature.stop()
+    #if FEATURE_LEARN_FROM_EDITS
+      // Beside the rest, because an app that hangs can hold it up. A word just added is written after it.
+      let learningStop = Task {
+        await learning.stop()
+        await vocabulary.finish()
+      }
+    #endif
     await vocabulary.finish()
     if let pipelineRun { _ = await withDeadline(.seconds(1.5)) { await pipelineRun.value } }
     await input.capture.cancel()
@@ -311,6 +336,9 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     _ = await withDeadline(.seconds(0.8)) { await transcription.shutDown() }
     shortcuts.stop()
     await history.close()
+    #if FEATURE_LEARN_FROM_EDITS
+      await learningStop.value
+    #endif
   }
 
   /// macOS can disable the tap while the app sleeps or loses focus, and the tap must go when

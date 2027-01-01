@@ -104,6 +104,9 @@ struct PillCanvas: View {
         ink
         PillContentView(drawing: drawing, isStill: isStill, actions: actions)
           .environment(\.pillWidth, isStill ? nil : pose.width)
+          #if FEATURE_LEARN_FROM_EDITS
+            .environment(\.increasesOfferContrast, isContrast)
+          #endif
           .opacity(isStill ? 1 : pose.contentOpacity(isShown: drawing.isShown, on: placement))
           // Without this the entrance's spring would fade a press in.
           .animation(drawing.isShown ? nil : placement.exit.animation, value: drawing.isShown)
@@ -140,10 +143,11 @@ struct PillCanvas: View {
     .clipShape(BelowLine(y: placement.clipTop))
   }
 
+  private var isContrast: Bool { increasedContrast ?? (contrast == .increased) }
+
   /// Black like the hardware. Under Reduce Motion one shape dissolves into the next: their alphas
   /// add up, so what both cover stays black.
   private var ink: some View {
-    let isContrast = increasedContrast ?? (contrast == .increased)
     let shape = PillShape(pose: pose)
     // A rim would cross the neck, so it comes as the neck goes.
     let parted = LiquidNeck(edgeOf: placement, pillWidth: pose.width)

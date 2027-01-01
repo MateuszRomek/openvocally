@@ -3,7 +3,7 @@
 
 Usage: scripts/vm/learn-verdict.py EVIDENCE_DIR
 
-Reads events.jsonl, page.jsonl, counts.txt, woken.txt and app.log there. Prints PASS or FAIL
+Reads events.jsonl, page.jsonl, counts.txt, woken.txt, vocabulary.txt, quit.txt and app.log there. Prints PASS or FAIL
 first, then one line per check.
 """
 
@@ -44,44 +44,65 @@ def main(argv):
     def shows(step):
         return [f"{e['heard']} > {e['word']}" for e in steps.get(step, []) if e["event"] == "show"]
 
-    def saved(step):
-        return [e.get("word", "") for e in steps.get(step, []) if e["event"] == "end"]
+    def typed(step, word="Vercel"):
+        return any(p["step"] == step and word in p["text"] for p in pages)
+
+    def gives_nothing(name, step):
+        check(name, typed(step) and not shows(step), f"typed {typed(step)}, offers {shows(step)}")
 
     fix = ["wersel > Vercel"]
-    check("fix is offered", shows("fix") == fix, shows("fix"))
+    check("fix is offered on a new install", shows("fix") == fix, shows("fix"))
     rect = next((e.get("rect") for e in steps.get("fix", []) if e["event"] == "show"), None)
     page = next((p["places"]["Vercel"] for p in pages if p["places"].get("Vercel")), None)
     off = [round(abs(a - b), 1) for a, b in zip(rect, page)] if rect and page else None
     check("fix is placed", off and max(off) <= SLACK, f"app {rect}, page {page}, off by {off}")
-    check("Add saves the word", saved("fix") == ["Vercel"], saved("fix"))
+    order = [e["event"] for e in steps.get("again", []) if e["event"] in ("show", "hide", "dictated")]
+    hidden = order[:5] == ["dictated", "show", "hide", "dictated", "show"]
+    hidden = hidden or order[:5] == ["dictated", "show", "hide", "show", "dictated"]
+    check("the offer hides for a dictation and comes back", hidden and shows("again") == fix * 2, order)
     several = shows("several")
     names = ["strajp > Stripe", "githab > GitHub", "wersel > Vercel"]
     # Each pause offers the word just fixed. Those that the next fix cut off come back.
     first = [show for i, show in enumerate(several) if show not in several[:i]]
     check("several fixes are all offered", first == names, several)
-    pill = [e["word"] for s, es in steps.items() for e in es if e["event"] == "show" and not e.get("rect")]
+    pill = [s for s, es in steps.items() for e in es if e["event"] == "show" and not e.get("rect") and s != "again"]
     check("every offer has its place", not pill, pill)
     check("fix before a send is offered", shows("sent") == fix, shows("sent"))
     sent = [p["text"] for p in pages if p["isSent"]]
     check("the field was emptied", sent == [""], sent)
     check("fix in a text input is offered", shows("control") == fix, shows("control"))
-    fixed = [p for p in pages if p["kind"] == "password" and "Vercel" in p["text"]]
-    check("password field had the same fix", fixed, len(fixed))
-    check("password field gives nothing", shows("password") == [], shows("password"))
-    check("another app ends the watch", shows("left") == [], shows("left"))
+    gives_nothing("password field gives nothing", "password")
+    front = [e["event"] for e in steps.get("front", [])]
+    gone = "TextEdit is in front" in front and "hide" in front[:front.index("TextEdit is in front")]
+    check("another app takes the offer away", shows("front") == fix and gone, front)
+    gives_nothing("another app ends the watch", "left")
     check("watching has observers and a thread", counts["watching"][0] and counts["watching"][1], counts["watching"])
     for name in ["left", "killed"]:
         check(f"no observer after {name}", counts[name][0] == 0 and counts[name][2] > 50, counts[name])
-    stopped = counts["stopped"]
-    check("no observer and no thread after stop", stopped[:2] == (0, 0) and stopped[2] > 50, stopped)
-    check("nothing after stop", shows("stopped") == [], shows("stopped"))
     times = {s: round(e["milliseconds"]) for s, es in steps.items() for e in es if e["event"] == "stopped"}
-    check("stop returns from a hung app", times.get("hung", 9_999) < 3_000, f"{times} ms")
+    check("it goes off beside a hung app", times.get("hung", 9_999) < 3_000, f"{times} ms")
     check("a sleeping app is woken and read", shows("woken") == fix, shows("woken"))
-    check("it is put back by stop and by quit", woken == ["on", "off", "stopped", "on", "off", "quit"], woken)
+    check("it is put back by off and by quit", woken == ["on", "off", "stopped", "on", "off", "quit"], woken)
+    switch = [e["event"] for e in steps.get("switch", [])]
+    click = switch.index("the switch is clicked") if "the switch is clicked" in switch else None
+    check(
+        "the switch in Settings takes the offer away",
+        click and "hide" not in switch[:click] and "hide" in switch[click:] and shows("switch") == fix, switch)
+    check("no observer and no thread once it is off", counts["off"][:2] == (0, 0) and counts["off"][2] > 50, counts["off"])
+    words, _, stored = (folder / "vocabulary.txt").read_text(encoding="utf-8").strip().rpartition("\n")
+    check("nothing is saved and the switch is", "Vercel" not in words and stored == "0", (words, stored))
+    check("a fix once it is off gives nothing", typed("off") and len(shows("switch")) == 1, f"typed {typed('off')}")
+    last = {p["step"]: p["text"] for p in pages}
+    check("the word of a WAV file is offered", shows("whole") in (["wersela > Vercel"], ["wersela > Vercela"]), shows("whole"))
+    check("Add saves it", "check" in [e["event"] for e in steps.get("whole", [])], last.get("whole"))
+    right = last.get("right", "")
+    check("the same WAV file comes out right", right and right == last.get("whole"), right)
+    kept = (folder / "quit.txt").read_text(encoding="utf-8")
+    check("a word added right before the quit is on disk", "GitHub" in kept and "quit" in woken, kept.split())
     log = (folder / "app.log").read_text(encoding="utf-8")
     leaked = [word for word in ["wersel", "Vercel", "strajp", "githab"] if word in log]
-    check("no word in the app's log", not leaked, leaked or f"{len(log.splitlines())} lines")
+    phases = log.count("Phase ")
+    check("no word in the app's log", phases > 20 and not leaked, leaked or f"{phases} phases logged")
     print("PASS" if all(ok for ok, _ in checks) else "FAIL")
     print("\n".join(line for _, line in checks))
     return 0

@@ -5,8 +5,8 @@ Usage: scripts/vm/vnc.py URL screenshot OUT.png
        scripts/vm/vnc.py URL keys STEP...
 
 URL is the vnc:// address tart run --vnc-experimental prints. A STEP is text to type, or a
-key chord in braces such as {return}, {cmd+space}, {wait:2} (seconds) or
-{click:640,400} (a left click at that framebuffer point). Keys go to the guest
+key chord in braces such as {return}, {cmd+space}, {wait:2} (seconds),
+{move:640,400} (the pointer to that framebuffer point) or {click:640,400} (a left click there). Keys go to the guest
 framebuffer only, never to the host session, and the screenshot reads the guest framebuffer,
 so the guest needs no Screen Recording grant for it.
 """
@@ -165,9 +165,10 @@ def keys(url, steps):
             body = step[1:-1]
             if body.startswith("wait:"):
                 time.sleep(float(body[5:]))
-            elif body.startswith("click:"):
-                x, y = (int(v) for v in body[6:].split(","))
-                for mask in (0, 1, 0):
+            elif body.startswith(("click:", "move:")):
+                kind, _, point = body.partition(":")
+                x, y = (int(v) for v in point.split(","))
+                for mask in (0, 1, 0) if kind == "click" else (0,):
                     sock.sendall(struct.pack(">BBHH", 5, mask, x, y))
                     time.sleep(0.1)
             else:

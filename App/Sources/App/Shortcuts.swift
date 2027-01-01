@@ -17,8 +17,14 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     didSet {
       guard accessibilityGranted != oldValue else { return }
       logger.notice("Accessibility granted: \(self.accessibilityGranted, privacy: .public)")
+      #if FEATURE_LEARN_FROM_EDITS
+        onAccessibilityChange(accessibilityGranted)
+      #endif
     }
   }
+  #if FEATURE_LEARN_FROM_EDITS
+    @ObservationIgnored var onAccessibilityChange: (Bool) -> Void = { _ in }
+  #endif
   /// What the push-to-talk card shows during Try it; nil outside it.
   private(set) var trial: HoldTrial?
 

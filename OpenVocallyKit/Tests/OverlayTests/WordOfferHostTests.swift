@@ -1,6 +1,7 @@
 #if FEATURE_LEARN_FROM_EDITS
   import AppKit
   import DictationCore
+  import SwiftUI
   import Testing
 
   @testable import Overlay
@@ -294,6 +295,44 @@
         let highlight = try #require(rig.host.highlight)
         #expect(rig.host.field.textFrame.minX == highlight.minX + OfferForm.wordInset - 2)
         #expect(rig.host.field.textFrame.width == highlight.width - 2 * (OfferForm.wordInset - 2))
+      }
+
+      @Test func `a host that goes takes its capsule off the screen`() async throws {
+        weak var panel: NSPanel?
+        autoreleasepool {
+          let desk = PillHostTests.Desk(reduceMotion: true)
+          let host = WordOfferHost(
+            pill: desk.host, displays: { desk.displays }, pointer: { desk.pointer }, takesKeys: false,
+            reduceMotion: true)
+          PillStageRig.atRest { host.show("Ikei", heardAs: "ikeji", at: Rig.spot) }
+          panel = host.capsule.panel
+          #expect(panel?.isVisible == true)
+          host.hide(atOnce: true)
+        }
+        for _ in 0..<100 where panel != nil { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(panel == nil)
+      }
+
+      /// The brightest pixel of the old word and of the arrow, as drawn on the black capsule.
+      @Test(arguments: [OfferForm.capsule, .pill])
+      func `Increase Contrast makes the old word and the arrow readable`(form: OfferForm) throws {
+        let line = OfferLine(WordOffer(heard: "ikeji", word: "Ikei"), in: form)
+        let view = OfferLineView(line: line, isStill: true, actions: OfferActions())
+          .environment(\.increasesOfferContrast, true).background(Color(nsColor: .black))
+        let window = PillStageRig.window(view, appearance: .darkAqua)
+        defer { window.close() }
+        let image = try PillStageRig.capture(window)
+        let arrow = form.lead + line.heardWidth + OfferForm.gap
+        for part in [form.lead..<arrow - OfferForm.gap, arrow..<arrow + OfferForm.arrowWidth] {
+          var light: CGFloat = 0
+          for x in Int(part.lowerBound * 2)..<Int(part.upperBound * 2) {
+            for y in 0..<image.pixelsHigh {
+              light = max(light, image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB)?.redComponent ?? 0)
+            }
+          }
+          // WCAG AAA is 7:1, which on black is an sRGB value of 0.59.
+          #expect(light > 0.59)
+        }
       }
 
       @Test func `the capsule reports the pointer and takes it only on its shape`() throws {

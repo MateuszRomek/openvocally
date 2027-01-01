@@ -1,28 +1,38 @@
 #!/usr/bin/env bash
-# Sourced by scripts/vm/check.sh: fixes words in Safari and checks what EditLearner makes of it.
+# Sourced by scripts/vm/check.sh: fixes words of dictations in Safari and checks what the app makes of it.
 
 if [[ "${1:-}" == "--help" ]]; then
   cat <<'HELP'
 Usage: source scripts/vm/scenarios/learn-edits.sh (from scripts/vm/check.sh)
 
-Runs the Debug app with -editLearner, which starts an EditLearner and pastes on command. The
-fixes are real keys from the VM's VNC server. The steps, each on a page or an app of its own:
+Runs the Debug app as a person does, with -learnHarness in place of the voice and the shortcut. The
+settings are those of a new install. The keys and the clicks are real, from the VM's VNC server. In the
+steps with "says", a given text stands in for what the model heard. Each step has a page or an app of its
+own, and turns the learning off and on again:
 
-  fix      a word fixed in a contenteditable is offered at its place, next to the page's own
-           getBoundingClientRect, and Add saves it
+  fix      says a text. A word fixed in a contenteditable is offered at its place, next to the page's own
+           getBoundingClientRect
+  again    a dictation hides the offer, and it comes back after it
   several  three words fixed one after the other are each offered at their pause, and the first two return
   sent     a fix followed at once by Return, which empties the field, is still offered
   control  the same fix in <input type=text> is offered
   password the same keys in <input type=password> give nothing
+  front    TextEdit in front takes the offer away
   left     a switch to TextEdit and back ends the watch: no offer, no AXObserver
-  stopped  after stop no AXObserver and no thread is left, and a fix gives nothing
   killed   Safari is killed while it is watched: no AXObserver is left
-  hung     Safari is suspended while it is watched: stop still returns
+  hung     Safari is suspended while it is watched: turning it off still returns
   woken    an app that names no focused field (scripts/vm/guest/sleeping-app.swift) is woken by a
-           dictation, read, and put back by stop, and the next time by quitting
+           dictation, read, and put back when the learning goes off
+  switch   a click on the switch in Settings takes the offer away. No AXObserver and no thread is left,
+           nothing is saved, and the next fix gives nothing
+  whole    the switch is clicked on again. A WAV file goes through the model, the word is fixed, Add is
+           clicked, and the same WAV file comes out right
+  quit     Add is clicked while Safari is suspended, and OpenVocally quits at once: the word is on disk, and
+           an app that was woken is put back
 
 Observers and threads are counted from outside the app, with heap and sample. Evidence:
-events.jsonl (the harness), page.jsonl (the page), counts.txt, woken.txt, offer.png and woken.png.
+events.jsonl (the harness), page.jsonl (the page), counts.txt, woken.txt, vocabulary.txt, quit.txt, app.log,
+offer.png, settings.png, off.png and woken.png.
 HELP
   exit 0
 fi
@@ -37,10 +47,10 @@ scenario_open() {
 use strict;
 use IO::Socket::INET;
 my $page = <<'HTML';
-<!doctype html><meta charset="utf-8"><title>learn target</title>
+<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>learn target</title>
 <style>#t { display: block; width: 80vw; min-height: 90px; margin: 40px; padding: 10px; font-size: 20px; border: 1px solid }</style>
 <body><script>
-const kind = location.pathname.slice(1);
+const kind = location.pathname.slice(1), step = location.search.slice(1);
 const t = document.createElement(kind == "rich" ? "div" : "input");
 t.id = "t";
 if (kind == "rich") t.contentEditable = "true"; else t.type = kind;
@@ -63,7 +73,7 @@ const place = word => {
 const say = isSent => {
   const places = {};
   for (const word of ["Vercel", "Stripe", "GitHub"]) places[word] = place(word);
-  fetch("/say", {method: "POST", body: JSON.stringify({kind, text: text(), isSent, places})});
+  fetch("/say", {method: "POST", body: JSON.stringify({kind, step, text: text(), isSent, places})});
 };
 t.addEventListener("input", () => say(false));
 t.addEventListener("keydown", event => {
@@ -108,35 +118,65 @@ learn_wait() {
   vm_ssh "for i in \$(seq 1 $((${2:-8} * 5))); do
     awk '/\"event\":\"step /{n=\"\"} {n=n \$0} END{print n}' $learn/events.jsonl | grep -q '$1' && exit 0
     sleep 0.2
-  done; exit 1" || echo "no $1 in time" >&2
+  done; exit 1" || {
+    echo "no $1 in time" >&2
+    vm_screenshot "$evidence/late.png"
+  }
 }
 
-# A new step on a fresh page of the kind $2, with an EditLearner of its own.
+# A new step on a fresh page of the kind $2, with a learner of its own.
 learn_step() {
   learn_do "step $1"
   learn_wait "step $1"
-  if [[ -n "${2:-}" ]]; then
-    vm_ssh "before=\$(wc -l <$learn/page.jsonl); open -a Safari $learn_url/$2
-      for i in \$(seq 1 40); do [ \$(wc -l <$learn/page.jsonl) -gt \$before ] && break; sleep 0.25; done; sleep 1"
-  fi
-  learn_do start
+  [[ -z "${2:-}" ]] || learn_page "$2?$1"
+  learn_do on
 }
 
-learn_paste() {
-  learn_do "paste $1"
-  sleep 2
+learn_page() {
+  vm_ssh "before=\$(wc -l <$learn/page.jsonl); open -a Safari '$learn_url/$1'
+    for i in \$(seq 1 40); do [ \$(wc -l <$learn/page.jsonl) -gt \$before ] && break; sleep 0.25; done; sleep 1"
 }
 
-# Moves the caret $2 times to the $1, selects the 6 letters before it and types $3, then the other steps.
+# Dictates with the command $1 and waits for the end.
+learn_dictate() {
+  local before
+  before="$(vm_ssh "grep -c dictated $learn/events.jsonl" || true)"
+  learn_do "$1"
+  vm_ssh "for i in \$(seq 1 300); do [ \$(grep -c dictated $learn/events.jsonl) -gt ${before:-0} ] && exit 0
+    sleep 0.1; done; exit 1" || echo "no end of: $1" >&2
+}
+
+learn_collect() {
+  local file
+  for file in events.jsonl page.jsonl woken.txt; do vm_ssh "cat $learn/$file" >"$evidence/$file"; done
+  vm_ssh "/usr/bin/log show --last 30m --info --debug --style compact \
+    --predicate 'subsystem == \"com.openvocally.app\"'" >"$evidence/app.log" || true
+}
+
+# The last value of the key $1 in events.jsonl, as "x,y" for vnc.py. Of a rectangle it is the middle.
+learn_point() {
+  vm_ssh "cat $learn/events.jsonl" | python3 -I -c '
+import json, sys
+found = [e[sys.argv[1]] for e in map(json.loads, sys.stdin) if e.get(sys.argv[1]) and e["event"] == sys.argv[2]][-1]
+x, y, w, h = (found + [0, 0])[:4]
+# The framebuffer has two pixels for a point.
+print("%d,%d" % (2 * x + w, 2 * y + h))' "$1" "$2" || {
+    learn_collect
+    vm_die "events.jsonl has no $2."
+  }
+}
+
+# Moves the caret $2 times to the $1, selects as many letters before it as $3 has and types $3, then the
+# other steps. Each word is heard with as many letters as it has.
 # Arrows alone: the VNC server of the guest swaps Option and Command.
 learn_fix() {
   local keys=() _
   for _ in $(seq 1 "$2"); do keys+=("{$1}"); done
-  for _ in 1 2 3 4 5 6; do keys+=("{shift+left}"); done
+  for _ in $(seq 1 ${#3}); do keys+=("{shift+left}"); done
   vm_keys "${keys[@]}" "${@:3}"
 }
 
-# What is there of EditLearner in the app, seen from outside.
+# What is there of the learning in the app, seen from outside.
 learn_count() {
   vm_ssh "pid=\$(pgrep -x OpenVocally | head -1)
     sudo heap \$pid >/tmp/ov/heap.txt 2>&1
@@ -147,7 +187,7 @@ learn_count() {
 }
 
 scenario_run() {
-  local text="Wdrażam to na wersel jutro" sleeping="/tmp/ov/Sleeping.app/Contents"
+  local text="Wdrażam to na wersel jutro" sleeping="/tmp/ov/Sleeping.app/Contents" kind control
   : >"$evidence/counts.txt"
   swiftc -swift-version 5 -suppress-warnings -o "$evidence/sleeping-app" scripts/vm/guest/sleeping-app.swift
   vm_ssh_in "mkdir -p '$sleeping/MacOS' '$sleeping/Frameworks/Sleeping Helper (Renderer).app' &&
@@ -156,96 +196,153 @@ scenario_run() {
     plutil -insert CFBundleIdentifier -string com.openvocally.sleeping '$sleeping/Info.plist' &&
     plutil -insert CFBundleExecutable -string Sleeping '$sleeping/Info.plist'" <"$evidence/sleeping-app"
   rm "$evidence/sleeping-app"
-  vm_ssh "open -n -g '/Applications/OpenVocally Dev.app' --args -editLearner $learn -dataFolder /tmp/ov/data \
+  # The model hears "na wersela" in it.
+  afconvert -f WAVE -d LEI16@16000 -c 1 scripts/vocabulary/corpus/audio/pl-term-vercel-1.flac "$evidence/voice.wav"
+  vm_ssh_in "cat >/tmp/ov/voice.wav" <"$evidence/voice.wav"
+  vm_ssh "open -n -g '/Applications/OpenVocally Dev.app' --args -learnHarness $learn -dataFolder /tmp/ov/data \
+    -modelFolder '/Volumes/My Shared Files/models' -transcription.modelID $model -onboarding.completed YES -appTheme dark \
     -ApplePersistenceIgnoreState YES"
-  for _ in $(seq 1 60); do
+  for _ in $(seq 1 180); do
     vm_ssh "grep -q ready $learn/events.jsonl 2>/dev/null" && break
     sleep 1
   done
 
   learn_step fix rich
-  learn_paste "$text"
+  learn_dictate "say $text"
   learn_fix left 6 Vercel
-  learn_wait '"show"'
-  sleep 1
+  learn_wait '"shown"'
   vm_screenshot "$evidence/offer.png"
-  learn_do add
-  learn_wait '"check"'
-  learn_do stop
+  learn_do off
+
+  learn_step again rich
+  learn_dictate "say $text"
+  learn_fix left 6 Vercel
+  learn_wait '"shown"'
+  # As its own word at the end of the text, or the app takes it for no dictation of its own.
+  vm_keys "{right}" "{right}" "{right}" "{right}" "{right}" "{right}"
+  learn_dictate "say , tak"
+  sleep 4
+  learn_do off
 
   learn_step several rich
-  learn_paste "Płacę przez strajp i githab oraz wersel jutro"
+  learn_dictate "say Płacę przez strajp i githab oraz wersel jutro"
   learn_fix left 27 Stripe "{wait:2}"
   learn_fix right 9 GitHub "{wait:2}"
   learn_fix right 12 Vercel
   sleep 18
-  learn_do stop
+  learn_do off
 
   learn_step sent rich
-  learn_paste "$text"
+  learn_dictate "say $text"
   learn_fix left 6 Vercel "{return}"
   sleep 3
-  learn_do stop
+  learn_do off
 
   for kind in text password; do
     learn_step "$([[ $kind == text ]] && echo control || echo password)" "$kind"
-    learn_paste "$text"
+    learn_dictate "say $text"
     learn_fix left 6 Vercel
     sleep 3
-    learn_do stop
+    learn_do off
   done
 
+  learn_step front rich
+  learn_dictate "say $text"
+  learn_fix left 6 Vercel
+  learn_wait '"shown"'
+  vm_ssh "open -a TextEdit; sleep 1"
+  learn_do "TextEdit is in front"
+  learn_do off
+
   learn_step left rich
-  learn_paste "$text"
+  learn_dictate "say $text"
   vm_ssh "open -a TextEdit; sleep 2; open -a Safari; sleep 1"
   learn_fix left 6 Vercel
   sleep 3
   learn_count left
-  learn_do stop
-
-  learn_step stopped rich
-  learn_paste "$text"
-  learn_count watching
-  learn_do stop
-  learn_wait '"stopped"'
-  learn_count stopped
-  learn_fix left 6 Vercel
-  sleep 3
+  learn_do off
 
   learn_step killed rich
-  learn_paste "$text"
+  learn_dictate "say $text"
+  learn_count watching
   vm_ssh "killall -9 Safari; sleep 3"
   learn_count killed
-  learn_do stop
+  learn_do off
 
   learn_step hung rich
-  learn_paste "$text"
+  learn_dictate "say $text"
   vm_ssh "killall -STOP Safari com.apple.WebKit.WebContent"
-  learn_do stop
+  learn_do off
   learn_wait '"stopped"' 20
   vm_ssh "killall -CONT Safari com.apple.WebKit.WebContent"
 
   vm_ssh "open /tmp/ov/Sleeping.app --args $learn/woken.txt; sleep 2"
   learn_step woken
-  learn_do dictate
-  learn_paste "$text"
+  learn_dictate "say $text"
   learn_fix left 6 Vercel
   sleep 2
   vm_screenshot "$evidence/woken.png"
-  learn_do stop
+  learn_do off
   learn_wait '"stopped"'
   vm_ssh "echo stopped >>$learn/woken.txt"
-  learn_step quit
-  learn_do dictate
+
+  learn_step switch rich
+  learn_dictate "say $text"
+  learn_fix left 6 Vercel
+  learn_wait '"shown"'
+  # The offer stays while the pointer is on it.
+  vm_keys "{move:$(learn_point add shown)}"
+  learn_do settings
+  learn_wait '"settings"'
+  control="$(learn_point rect settings)"
+  vm_screenshot "$evidence/settings.png"
+  learn_do "the switch is clicked"
+  vm_keys "{click:$control}"
   sleep 1
-  learn_do quit
+  vm_screenshot "$evidence/off.png"
+  learn_count off
+  vm_ssh "cat /tmp/ov/data/vocabulary.json 2>/dev/null; echo; defaults read com.openvocally.app.debug learnFromEdits" \
+    >"$evidence/vocabulary.txt" || true
+  learn_page "rich?off"
+  learn_dictate "say $text"
+  learn_fix left 6 Vercel
   sleep 3
+
+  learn_do "step whole"
+  learn_wait "step whole"
+  learn_do settings
+  learn_wait '"settings"'
+  vm_keys "{click:$(learn_point rect settings)}"
+  sleep 1
+  learn_page "rich?whole"
+  learn_dictate "dictate /tmp/ov/voice.wav"
+  learn_fix left "$(vm_ssh "tail -1 $learn/page.jsonl" | python3 -I -c '
+import json, sys
+print(len(json.load(sys.stdin)["text"].partition("wersela")[2]))')" Vercela
+  learn_wait '"shown"'
+  vm_keys "{click:$(learn_point add shown)}"
+  learn_wait '"check"'
+  learn_page "rich?right"
+  learn_dictate "dictate /tmp/ov/voice.wav"
+  sleep 1
+
+  vm_ssh "open /tmp/ov/Sleeping.app; sleep 1"
+  learn_dictate "say Tak"
+  learn_do "step quit"
+  learn_wait "step quit"
+  learn_page "rich?quit"
+  learn_dictate "say Wrzucam to na githab jutro"
+  learn_fix left 6 GitHub
+  learn_wait '"shown"'
+  control="$(learn_point add shown)"
+  vm_ssh "killall -STOP Safari com.apple.WebKit.WebContent"
+  vm_keys "{click:$control}"
+  learn_do quit
+  sleep 4
+  vm_ssh "cat /tmp/ov/data/vocabulary.json" >"$evidence/quit.txt"
   vm_ssh "pgrep -x OpenVocally >/dev/null || echo quit >>$learn/woken.txt"
 
-  local file
-  for file in events.jsonl page.jsonl woken.txt; do vm_ssh "cat $learn/$file" >"$evidence/$file"; done
-  vm_ssh "/usr/bin/log show --last 10m --style compact --predicate 'subsystem == \"com.openvocally.app\"'" \
-    >"$evidence/app.log" || true
+  learn_collect
 }
 
 scenario_verdict() { python3 -I scripts/vm/learn-verdict.py "$evidence"; }
