@@ -220,6 +220,57 @@ private struct TwoLanguages: WordDictionary {
       #expect(try await offers(pasted, edited) == expected)
     }
 
+    /// The person wrote on, with words that the paste has too, and then fixed the word.
+    @Test(
+      arguments: [5, 15, 60],
+      [
+        ("wersel", "Vercel", "wersel > Vercel"),
+        ("do super bejsa", "do Supabase'a", "super bejsa > Supabase"),
+        ("Wrzuć na wersela", "Wrzuć na Vercela", "wersela > Vercel"),
+        ("Wrzuć wersela jutro", "Wrzuć Vercela jutro", "wersela > Vercel"),
+        (
+          "Jak skończysz te poprawki to wrzuć to na wersela i daj znać",
+          "Jak skończysz te poprawki to wrzuć to na Vercela i daj znać", "wersela > Vercel"
+        ),
+      ])
+    func offersTheMisheardWordBesideOwnWords(
+      count: Int, fix: (pasted: String, edited: String, offer: String)
+    ) async throws {
+      let some =
+        "potem sprawdzimy to jeszcze raz i na spokojnie opiszemy wszystko dla reszty zespołu w notatce"
+        .split(separator: " ")
+      let own = (0..<count).map { some[$0 % some.count] }.joined(separator: " ")
+      let words = fix.edited.split(separator: " ")
+      for place in 0...words.count {
+        let edited = (words[..<place] + [own[...]] + words[place...]).joined(separator: " ")
+        #expect(try await offers(fix.pasted, edited) == [fix.offer], "\(edited)")
+      }
+      guard words.count > 1 else { return }
+      #expect(try await offers(fix.pasted, "\(own) \(fix.edited) \(own)") == [fix.offer])
+    }
+
+    @Test(arguments: [
+      ("Mamy to w wersela", "Mamy to w Vercela, Marek już wie", ["wersela > Vercel"]),
+      ("Mamy to w wersela", "Mamy to w Vercela. Potem opiszę resztę", ["wersela > Vercel"]),
+      (
+        "Zapytaj o to wiktorja kowalsko", "Zapytaj o to Wiktoria Kowalska jeszcze dzisiaj wieczorem",
+        ["wiktorja kowalsko > Wiktoria Kowalska"]
+      ),
+      // Only half of the name sounds like the word heard.
+      ("Mamy to w opensi", "Mamy to w Open Sea od dawna", []),
+      ("Mamy to w nołd", "Mamy to w Node.js od dawna", []),
+    ])
+    func offersTheWholeNameBesideOwnWords(pasted: String, edited: String, expected: [String]) async throws {
+      #expect(try await offers(pasted, edited) == expected)
+    }
+
+    @Test func staysSilentWhenMostOfThePasteIsGone() async throws {
+      #expect(
+        try await offers(
+          "Zróbmy to dzisiaj na wersela", "Jutro wszyscy razem wrzucamy poprawki na Vercela i idziemy dalej")
+          == [])
+    }
+
     /// As a wrong spelling "Nuwens" would lose the 's.
     @Test func listsNothingForAWordThatGetsItsPossessive() async throws {
       try await withStore(dictionary) { store in

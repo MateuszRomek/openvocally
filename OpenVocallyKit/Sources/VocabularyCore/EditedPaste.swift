@@ -9,8 +9,25 @@
       let heard: ArraySlice<Word>
       let written: ArraySlice<Word>
 
-      fileprivate var isSmall: Bool {
-        1...VocabularyIndex.longestSpan ~= heard.count && 1...VocabularyIndex.longestSpan ~= written.count
+      /// The words that fix those heard, without the person's own beside them.
+      fileprivate var fix: Replacement? {
+        guard 1...VocabularyIndex.longestSpan ~= heard.count else { return nil }
+        if written.count <= VocabularyIndex.longestSpan, Likeness.isOneTerm(heard, as: written) {
+          return self
+        }
+        // With no more words than those heard, it may be another message in their place.
+        guard written.count > heard.count else { return nil }
+        return [heard.count, 1].lazy.flatMap { [written.prefix($0), written.suffix($0)] }
+          .first { !isCut($0) && Likeness.isOneTerm(heard, as: $0) }
+          .map { Replacement(heard: heard, written: $0) }
+      }
+
+      /// Whether `part` of the words written may be half of a name: Open in Open Sea, Node in Node.js.
+      private func isCut(_ part: ArraySlice<Word>) -> Bool {
+        guard part.endIndex < written.endIndex, let gap = part.last?.gap, gap != .barrier else {
+          return false
+        }
+        return gap != .space || written[part.endIndex].original.first?.isUppercase == true
       }
     }
 
@@ -36,9 +53,11 @@
       pastedWords = old.filter(isPasted)
       var found: [Replacement] = []
       var otherWords = 0
-      for change in Self.changes(from: old, to: new) where change.heard.allSatisfy(isPasted) {
-        if change.isSmall, Likeness.isOneTerm(change.heard, as: change.written) {
-          found.append(change)
+      // Words that were only added are the person's own, however many.
+      for change in Self.changes(from: old, to: new)
+      where !change.heard.isEmpty && change.heard.allSatisfy(isPasted) {
+        if let fix = change.fix {
+          found.append(fix)
         } else {
           otherWords += change.heard.count + change.written.count
         }
