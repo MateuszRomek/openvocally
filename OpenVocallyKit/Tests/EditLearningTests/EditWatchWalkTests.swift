@@ -31,7 +31,7 @@
     }
   }
 
-  private struct SplitMix: RandomNumberGenerator {
+  struct SplitMix: RandomNumberGenerator {
     var state: UInt64
 
     mutating func next() -> UInt64 {
@@ -60,6 +60,8 @@
     private var text = ""
     private var pasted = pastes[0]
     private var openedAt: HostTime?
+    /// When the person last may have changed the pasted text.
+    private var changedAt: HostTime?
     private var field: RequestID?
     private var isOpen = false
     private var isDictating = false
@@ -88,9 +90,11 @@
         read()
       case 24..<44:
         let (heard, written) = Self.words.randomElement(using: &random) ?? ("", "")
+        changedAt = now
         type(text.replacing(heard, with: written))
       case 44..<47: type(text + " tak")
       case 47..<50:
+        changedAt = now
         text = ""
         read()
         type(Self.words.randomElement(using: &random)?.1 ?? "")
@@ -125,15 +129,18 @@
       }
     }
 
-    /// The person leaves every offer alone, and may type on for minutes. Every offer has to go, and the field
-    /// has to be left 60 s after its text was found, or after the last offers.
+    /// The person leaves every offer alone, and may write the rest of the message for minutes. Every offer has
+    /// to go, and the field has to be left 2 minutes after the last fix, or after the last offers.
     mutating func finish(typingOn: Bool) {
       isDictating = false
       send(.dictation(isActive: false))
       let offers: Duration = .seconds(40)
-      let limit = max(openedAt?.advanced(by: .seconds(63)) ?? now, now).advanced(by: offers)
-      for _ in 0..<36 {
-        if typingOn { type(text + " tak") }
+      // A short name that was cleared may take four more words until they count as the next message.
+      let last = (typingOn ? now.advanced(by: .seconds(12)) : max(openedAt ?? now, changedAt ?? now))
+        .advanced(by: EditWatch.limit + .seconds(3))
+      let limit = max(last, now).advanced(by: offers)
+      for word in 0..<60 {
+        if typingOn { type("\(text) \(word)") }
         for judgement in judgements.suffix(2) { send(.judged(judgement, Self.fixes(in: judgement))) }
         for id in locations.suffix(2) { send(.located(id, nil)) }
         if let onScreen {

@@ -52,8 +52,9 @@
       now = end
     }
 
-    mutating func read(_ text: String, caretAfter word: String? = nil) throws {
-      let caret = try word.map { NSRange(try #require(text.range(of: $0)).upperBound..., in: text).location }
+    mutating func read(_ text: String, caretAfter word: String? = nil, caret: Int? = nil) throws {
+      let caret =
+        try caret ?? word.map { NSRange(try #require(text.range(of: $0)).upperBound..., in: text).location }
       let reading = try #require(FieldText(text, selection: caret.map { NSRange(location: $0, length: 0) }))
       send(.read(try #require(field), reading))
     }
@@ -77,6 +78,11 @@
           isBaseCertain: false)
       }
       return .judged(judgement, words)
+    }
+
+    mutating func takeEffects() -> [EditWatch.Effect] {
+      defer { effects = [] }
+      return effects
     }
 
     /// The effects since the last call, in words.

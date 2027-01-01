@@ -7,8 +7,8 @@
     /// In UTF-16 units, as Accessibility counts them.
     static let longest = 100_000
 
-    /// With ordinary spaces in place of non-breaking ones, which web editors put in. Both are one UTF-16
-    /// unit, so a range converts to the same `NSRange` as in the app.
+    /// With ordinary spaces and straight quotes, because editors put in others. Each is one UTF-16 unit, so a
+    /// range converts to the same `NSRange` as in the app.
     let string: String
     /// Empty at a caret. Nil when the app does not say.
     let selection: Range<String.Index>?
@@ -22,11 +22,26 @@
       self.selection = selection.flatMap { Range($0, in: string) }
     }
 
-    private static func plain(_ text: String) -> String { text.replacing("\u{a0}", with: " ") }
+    static func plain(_ text: String) -> String {
+      String(
+        String.UnicodeScalarView(
+          text.unicodeScalars.map { scalar in
+            switch scalar {
+            case "\u{a0}", "\u{202f}": " "
+            case "\u{2018}", "\u{2019}": "'"
+            case "\u{201c}", "\u{201d}", "\u{201e}": "\""
+            case "\u{2028}", "\u{2029}", "\r": "\n"
+            default: scalar
+            }
+          }))
+    }
 
-    /// Where the pasted text stands word for word. Of several places it is the one that ends at the caret.
+    /// Where the pasted text stands word for word, but for the spaces around it. Of several places it is the
+    /// one that ends at the caret.
     func place(of pasted: String) -> Range<String.Index>? {
-      let places = string.ranges(of: Self.plain(pasted))
+      let pasted = Self.plain(pasted).trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !pasted.isEmpty else { return nil }
+      let places = string.ranges(of: pasted)
       return places.count == 1 ? places.first : places.first { $0.upperBound == selection?.lowerBound }
     }
 
@@ -36,6 +51,21 @@
       let end = string[range.upperBound...].firstIndex(where: \.isWhitespace)
       let word = (start ?? string.startIndex)..<(end ?? string.endIndex)
       return word.isEmpty ? nil : word
+    }
+
+    /// The last word that starts before `caret`.
+    func word(before caret: String.Index) -> Range<String.Index>? {
+      string[..<caret].lastIndex { !$0.isWhitespace }.flatMap {
+        word(around: $0..<string.index(after: $0))
+      }
+    }
+
+    /// The caret stands before the text, as in an empty field where the app shows what to write there.
+    var isPlaceholder: Bool { selection?.upperBound == string.startIndex }
+
+    /// Whether this is likely the same text, after an app put another field in place of the one it was in.
+    func holdsMost(of old: FieldText) -> Bool {
+      old.words.intersection(words).count * 2 > old.words.count
     }
 
     var words: Set<Substring> { Set(string.split { !$0.isPartOfWord }) }
@@ -83,21 +113,53 @@
 
     /// Where the word at `place` of the old text stands now. Nil when the change reached into it.
     func moved(_ place: Range<String.Index>) -> Range<String.Index>? {
-      let (old, new) = (before.utf8, after.utf8)
-      let length = old.distance(from: place.lowerBound, to: place.upperBound)
-      let start: String.Index
-      if place.upperBound <= removed.lowerBound {
-        start = new.index(new.startIndex, offsetBy: old.distance(from: old.startIndex, to: place.lowerBound))
-      } else if place.lowerBound >= removed.upperBound {
-        start = new.index(new.endIndex, offsetBy: old.distance(from: old.endIndex, to: place.lowerBound))
+      guard place.upperBound <= removed.lowerBound || place.lowerBound >= removed.upperBound else {
+        return nil
+      }
+      let word = shifted(place)
+      guard after[..<word.lowerBound].last?.isPartOfWord != true,
+        after[word.upperBound...].first?.isPartOfWord != true
+      else { return nil }
+      return word
+    }
+
+    /// Where `part` of the old text stands now, and whether the change is inside it. At an edge of the part,
+    /// new text is inside when it goes on with the last word, or with the last change inside, which ended at
+    /// `end`. So a word that is deleted and written again is inside, and the next word is not.
+    func followed(
+      _ part: Range<String.Index>, after end: String.Index?
+    ) -> (part: Range<String.Index>, isInside: Bool) {
+      let place = removed.lowerBound
+      let isInside: Bool
+      if !removed.isEmpty {
+        isInside = removed.overlaps(part)
+      } else if place == part.lowerBound || place == part.upperBound {
+        let first = after[inserted].first
+        isInside =
+          place == end && first?.isWhitespace == false
+          || place == part.upperBound && first?.isPartOfWord == true
       } else {
-        return nil
+        isInside = part.contains(place)
       }
-      let end = new.index(start, offsetBy: length)
-      guard after[..<start].last?.isPartOfWord != true, after[end...].first?.isPartOfWord != true else {
-        return nil
-      }
-      return start..<end
+      guard isInside else { return (shifted(part), false) }
+      let start = fromStart(min(part.lowerBound, removed.lowerBound))
+      return (start..<fromEnd(max(part.upperBound, removed.upperBound)), true)
+    }
+
+    /// For a place before or after the change.
+    private func shifted(_ place: Range<String.Index>) -> Range<String.Index> {
+      place.upperBound <= removed.lowerBound
+        ? fromStart(place.lowerBound)..<fromStart(place.upperBound)
+        : fromEnd(place.lowerBound)..<fromEnd(place.upperBound)
+    }
+
+    private func fromStart(_ index: String.Index) -> String.Index {
+      after.utf8.index(
+        after.startIndex, offsetBy: before.utf8.distance(from: before.startIndex, to: index))
+    }
+
+    private func fromEnd(_ index: String.Index) -> String.Index {
+      after.utf8.index(after.endIndex, offsetBy: before.utf8.distance(from: before.endIndex, to: index))
     }
   }
 

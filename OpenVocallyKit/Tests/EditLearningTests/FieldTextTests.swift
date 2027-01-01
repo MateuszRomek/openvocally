@@ -53,6 +53,22 @@
       #expect(text.place(of: "na\u{a0}wersel") == place)
     }
 
+    @Test(arguments: [
+      ("It's \"wersel\"", "It\u{2019}s \u{201c}wersel\u{201d}"), ("na wersel ", "na wersel"),
+      ("na\nwersel", "na\u{2029}wersel"),
+    ])
+    func `the paste is found when the app changed its quotes, line breaks or end`(
+      pasted: String, inField: String
+    ) throws {
+      let text = try field("👩‍💻 \(inField)")
+      let place = try #require(text.place(of: pasted))
+      #expect(NSRange(place, in: text.string) == NSRange(location: 6, length: inField.utf16.count))
+    }
+
+    @Test func `a paste of spaces alone is found nowhere`() throws {
+      #expect(try field("na wersel", caret: 0).place(of: " \n") == nil)
+    }
+
     @Test func `of two places the paste is the one that ends at the caret`() throws {
       let text = "na wersel i na wersel"
       #expect(try field(text).place(of: "na wersel") == nil)
@@ -74,6 +90,34 @@
       let (old, new) = (try field(old), try field(new))
       let word = try #require(old.string.range(of: "Vercel"))
       #expect(TextChange(from: old, to: new).moved(word).map { String(new.string[$0]) } == expected)
+    }
+
+    /// What the person does to the pasted `na wersel` in `Hej, na wersel.`, one change after the other.
+    @Test(arguments: [
+      // The whole last word goes, and another comes letter by letter.
+      (["Hej, na .", "Hej, na V.", "Hej, na Ve."], [true, true, true], "na Ve"),
+      (
+        ["Hej, na werselu.", "Hej, na werselu i.", "Hej, na werselu ij."], [true, false, false], "na werselu"
+      ),
+      (["Hej,  wersel.", "Hej, N wersel.", "Hej, Na wersel."], [true, true, true], "Na wersel"),
+      (["Hejka, na wersel.", "Hejka, na Vercel."], [false, true], "na Vercel"),
+      (["Hej, na, wersel.", "Hej, wersel.", "Hej, wersel. Tak"], [true, true, false], "wersel"),
+    ])
+    func `a change is in the pasted text or beside it`(
+      texts: [String], isInside: [Bool], left: String
+    ) throws {
+      var text = try field("Hej, na wersel.")
+      var part = try #require(text.place(of: "na wersel"))
+      var end: String.Index?
+      var found: [Bool] = []
+      for next in try texts.map({ try field($0) }) {
+        let change = TextChange(from: text, to: next)
+        let (moved, isInside) = change.followed(part, after: end)
+        (text, part, end) = (next, moved, isInside ? change.inserted.upperBound : nil)
+        found.append(isInside)
+      }
+      #expect(found == isInside)
+      #expect(text.string[part] == left)
     }
   }
 #endif

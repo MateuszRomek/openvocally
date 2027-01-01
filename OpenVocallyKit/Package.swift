@@ -28,6 +28,7 @@ let package = Package(
     .library(name: "Reporting", targets: ["Reporting"]),
     .library(name: "Diagnostics", targets: ["Diagnostics"]),
     .library(name: "Vocabulary", targets: ["Vocabulary", "VocabularyCore"]),
+    .library(name: "EditLearning", targets: ["EditLearning"]),
   ],
   dependencies: [
     // The app only transcribes, so no traits: they add FluidAudio's TTS, diarizer and NemoTextProcessing.
@@ -102,7 +103,7 @@ let package = Package(
       name: "VocabularyTests", dependencies: ["DictationCore", "Vocabulary", "VocabularyCore"],
       swiftSettings: strict + [learnFromEdits]),
     .target(
-      name: "EditLearning", dependencies: ["DictationCore", "VocabularyCore"],
+      name: "EditLearning", dependencies: ["DictationCore", "Paste", "Vocabulary", "VocabularyCore"],
       swiftSettings: strict + [learnFromEdits]),
     .testTarget(
       name: "EditLearningTests",
