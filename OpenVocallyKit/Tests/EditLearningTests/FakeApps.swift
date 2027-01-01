@@ -29,6 +29,8 @@
       var frame = CGRect(x: 100, y: 200, width: 600, height: 40)
       var failure: ReadFailure?
       var pieceFailure: ReadFailure?
+      /// How long each answer about a piece takes.
+      var pieceDelay: TimeInterval = 0
     }
 
     struct Question: Equatable {
@@ -256,6 +258,7 @@
         return state.fields[field]
       }
       guard let found else { throw .gone }
+      if piece != nil, found.pieceDelay > 0 { Thread.sleep(forTimeInterval: found.pieceDelay) }
       if let failure = piece == nil ? found.failure : found.pieceFailure { throw failure }
       return found
     }
@@ -364,26 +367,32 @@
     private(set) var answer: (@Sendable (WordOfferAnswer) -> Void)?
     private let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
 
-    init(asking dictionary: AskedWords = AskedWords()) async {
+    /// `learns` false leaves the learner to a `LearnerSwitch`.
+    init(asking dictionary: AskedWords = AskedWords(), learns: Bool = true) async {
       vocabulary = VocabularyStore(
         file: VocabularyFile(folder: folder), step: VocabularyStep(dictionary: dictionary))
       await vocabulary.load()
       apps[1] = FakeApps.Field()
       apps.focus(1)
-      let learner = EditLearner(
-        words: EditLearner.Words(vocabulary), apps: apps,
-        clock: EditLearner.Clock(
-          now: { [clock] in clock.now }, sleepUntil: { [clock] in await clock.sleep(until: $0) }))
-      self.learner = learner
-      Task { [weak self, changes = learner.changes] in
+      guard learns else { return }
+      Task { [weak self, changes = makeLearner().changes] in
         for await change in changes { self?.draw(change) }
         self?.drawn.append("the end")
       }
     }
 
+    func makeLearner() -> EditLearner {
+      let learner = EditLearner(
+        words: EditLearner.Words(vocabulary), apps: apps,
+        clock: EditLearner.Clock(
+          now: { [clock] in clock.now }, sleepUntil: { [clock] in await clock.sleep(until: $0) }))
+      self.learner = learner
+      return learner
+    }
+
     deinit { try? FileManager.default.removeItem(at: folder) }
 
-    private func draw(_ change: OfferChange) {
+    func draw(_ change: OfferChange) {
       switch change {
       case .show(let word, heardAs: let heard, at: let spot, let answer):
         self.answer = answer
@@ -429,17 +438,19 @@
       }
     }
 
-    func eventually(
+    /// Says whether it happened, so that a loop can end at the first time that it did not.
+    @discardableResult func eventually(
       _ isTrue: () async -> Bool, _ comment: Comment? = nil, sourceLocation: SourceLocation = #_sourceLocation
-    ) async {
+    ) async -> Bool {
       let end = ContinuousClock.now.advanced(by: .seconds(10))
       while await !isTrue() {
         guard ContinuousClock.now < end else {
           Issue.record(comment ?? "It never happened. Drawn: \(drawn)", sourceLocation: sourceLocation)
-          return
+          return false
         }
         try? await Task.sleep(for: .milliseconds(5))
       }
+      return true
     }
 
     /// The offer of Vercel shows at the word.

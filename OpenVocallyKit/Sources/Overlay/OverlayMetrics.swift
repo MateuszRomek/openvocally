@@ -50,6 +50,8 @@ enum OverlayMetrics {
   #if FEATURE_LEARN_FROM_EDITS
     static let offerHeard = 0.5
     static let offerArrow = 0.4
+    /// The old word and the arrow under Increase Contrast.
+    static let offerContrast = 0.8
     static let offerWordHovered = 0.12
     static let offerSelection = 0.3
     static let offerAdd = 0.18

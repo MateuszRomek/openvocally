@@ -277,11 +277,14 @@
 
     // MARK: What stays behind
 
-    private func expectNothingLeft(
+    @discardableResult private func expectNothingLeft(
       _ rig: LearnerRig, sourceLocation: SourceLocation = #_sourceLocation
-    ) async {
-      await rig.eventually({ rig.apps.observers == 0 }, "an observer is left", sourceLocation: sourceLocation)
-      await rig.eventually({ rig.clock.sleepers == 0 }, "a timer is left", sourceLocation: sourceLocation)
+    ) async -> Bool {
+      let hasNoObserver = await rig.eventually(
+        { rig.apps.observers == 0 }, "an observer is left", sourceLocation: sourceLocation)
+      guard hasNoObserver else { return false }
+      return await rig.eventually(
+        { rig.clock.sleepers == 0 }, "a timer is left", sourceLocation: sourceLocation)
     }
 
     @Test func `after 2 minutes no observer and no timer is left`() async {
@@ -381,9 +384,11 @@
       await rig.eventually({ learner == nil }, "something still holds the learner")
       await expectNothingLeft(rig)
       await rig.eventually { rig.apps.enhancedSets() == [true, false] }
+      await rig.eventually({ rig.drawn.last == "the end" }, "the changes never end")
     }
 
-    /// Half of the learners are stopped and half are dropped, while three threads call them.
+    /// Half of the learners are stopped and half are dropped, while three threads call them. It ends with the
+    /// first learner that fails, because each failure waits 10 s.
     @Test(.timeLimit(.minutes(5)))
     func `calls from several threads at the end leave nothing behind, and an added word is saved`()
       async throws
@@ -409,15 +414,16 @@
           for call in calls { await call.value }
           if round.isMultiple(of: 2) {
             await rig.settle()
-            await expectNothingLeft(rig)
-            #expect(rig.apps.enhancedSets() == [true, false])
+            guard await expectNothingLeft(rig) else { return }
+            try #require(rig.apps.enhancedSets() == [true, false])
           }
         }
         rig.release()
-        await rig.eventually({ weakLearner == nil }, "something still holds the learner")
-        await expectNothingLeft(rig)
-        await rig.eventually { rig.apps.enhancedSets() == [true, false] }
-        await rig.eventually { rig.vocabulary.words.map(\.term) == ["Vercel"] }
+        guard await rig.eventually({ weakLearner == nil }, "something still holds the learner"),
+          await expectNothingLeft(rig),
+          await rig.eventually({ rig.apps.enhancedSets() == [true, false] }),
+          await rig.eventually({ rig.vocabulary.words.map(\.term) == ["Vercel"] })
+        else { return }
       }
     }
 

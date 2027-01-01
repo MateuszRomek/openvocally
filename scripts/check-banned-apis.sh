@@ -76,12 +76,15 @@ if grep -rnE "$public_content" --include='*.swift' App/Sources OpenVocallyKit/So
   echo "User content logged as public. Drop privacy: .public (dynamic values are private by default), and log a count or length instead of the text." >&2
   exit 1
 fi
-field_text='FileManager|FileHandle|OutputStream|InputStream|write\(to|contentsOf:|contentsOfFile:|NSKeyedArchiver|URLSession|URLRequest|NWConnection|CFSocket|CFStream|UserDefaults|CFPreferences|NSUbiquitousKeyValueStore|AppStorage|Pasteboard|Process\(|NSAppleScript|NSWorkspace[.a-z]*\.open|NSXPCConnection|DistributedNotificationCenter|[Ll]ogger|OSLog|os_log|syslog|Signpost|AXUIElementPostKeyboardEvent|CGEvent|import[[:space:]]+(os|WebKit|OSLog|Network|SQLite3|GRDB|Storage|Diagnostics)\b|(assertion|precondition)Failure\([^)]|fatalError\([^)]|(assert|precondition)\(.*,|(^|[^A-Za-z_.])(f?print|f?puts|fopen|fwrite|socket)[a-z]*\('
+field_text='FileManager|FileHandle|OutputStream|InputStream|write\(to|contentsOf:|contentsOfFile:|NSKeyedArchiver|URLSession|URLRequest|NWConnection|CFSocket|CF(Read|Write)?Stream|CFNotificationCenter|UserDefaults|CFPreferences|NSUbiquitousKeyValueStore|AppStorage|Pasteboard|Process\(|NSAppleScript|[])A-Za-z0-9_?!]\.open(Application|URL)?\(|NSXPCConnection|DistributedNotificationCenter|[Ll]ogger|OSLog|os_log|syslog|Signpost|AXUIElementPostKeyboardEvent|CGEvent|import[[:space:]]+(os|WebKit|OSLog|Network|SQLite3|GRDB|Storage|Diagnostics)\b|(assertion|precondition)Failure\([^)]|fatalError\([^)]|(assert|precondition)\(.*,|(^|[^A-Za-z_.])(f?print|f?puts|fopen|fwrite|socket)[a-z]*\('
 for planted in 'logger.debug("\(field)")' 'let logger = Logger(subsystem: "a", category: "b")' 'import os' \
   'try text.write(to: url, atomically: true, encoding: .utf8)' 'URLSession.shared.dataTask(with: request)' \
   'UserDefaults.standard.set(text, forKey: "last")' 'FileManager.default.createFile(atPath: path, contents: data)' \
   'assertionFailure("\(text)")' 'preconditionFailure(text)' 'fatalError(text)' 'precondition(isOpen, "\(text)")' \
-  'assert(isOpen, text)' 'NSWorkspace.shared.open(url)' 'String(contentsOfFile: path, encoding: .utf8)' \
+  'assert(isOpen, text)' 'NSWorkspace.shared.open(url)' \
+  'workspace.open(url)' 'workspace?.openApplication(at: url, configuration: configuration)' \
+  'CFNotificationCenterPostNotification(center, name, nil, nil, true)' \
+  'CFWriteStreamCreateWithFile(nil, url)' 'CFReadStreamOpen(stream)' 'String(contentsOfFile: path, encoding: .utf8)' \
   'NSXPCConnection(serviceName: name)' 'DistributedNotificationCenter.default().post(name: name, object: text)' \
   'NSUbiquitousKeyValueStore.default.set(text, forKey: "last")' 'NSKeyedArchiver(requiringSecureCoding: true)' \
   'import WebKit'; do

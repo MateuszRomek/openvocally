@@ -80,6 +80,16 @@
       #expect(try field("na wersel", caret: 0).place(of: " \n") == nil)
     }
 
+    @Test(arguments: [
+      ("ok, see you", 11, false), ("ok, see you", 0, false), ("see you ok", 10, true),
+      ("see you ok \n", 12, true), ("ok now", 3, true),
+    ])
+    func `a paste that the caret does not follow is not this paste`(
+      inField: String, caret: Int, isFound: Bool
+    ) throws {
+      #expect((try field(inField, caret: caret).place(of: "ok ") != nil) == isFound)
+    }
+
     @Test func `of two places the paste is the one that ends at the caret`() throws {
       let text = "na wersel i na wersel"
       #expect(try field(text).place(of: "na wersel") == nil)

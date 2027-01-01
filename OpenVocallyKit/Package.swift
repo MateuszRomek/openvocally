@@ -70,12 +70,12 @@ let package = Package(
     .target(
       name: "Dictation",
       dependencies: ["DictationCore", "AudioCapture", "Transcription", "Paste"],
-      swiftSettings: strict
+      swiftSettings: strict + [learnFromEdits]
     ),
     .testTarget(
       name: "DictationTests",
       dependencies: ["AudioCapture", "Dictation", "DictationCore", "Hotkeys", "Paste", "Transcription"],
-      swiftSettings: strict),
+      swiftSettings: strict + [learnFromEdits]),
     .target(name: "SoundCues", dependencies: ["DictationCore"], swiftSettings: strict),
     .testTarget(name: "SoundCuesTests", dependencies: ["SoundCues", "DictationCore"], swiftSettings: strict),
     .target(

@@ -51,6 +51,22 @@
       #expect(apps.questions.last?.piece != nil)
     }
 
+    @Test func `a search of many slow pieces ends, and a few slow ones are found`() throws {
+      func search(after pieces: Int) throws -> WordSpot? {
+        let apps = FakeApps()
+        apps[1] = FakeApps.Field(
+          text: "Vercel", pieces: Array(repeating: "na", count: pieces) + ["Vercel"], saysPlaces: false,
+          frame: CGRect(x: 100, y: 200, width: 600, height: 4000), pieceDelay: 0.01)
+        let open = try OpenField(FakeApps.element(1), in: apps)
+        let text = try open.read()
+        return try open.spot(of: text.string.startIndex..<text.string.endIndex, in: text)
+      }
+      #expect(try search(after: 3) != nil)
+      let start = ContinuousClock.now
+      #expect(throws: ReadFailure.busy) { try search(after: 97) }
+      #expect(ContinuousClock.now - start < .seconds(1.5))
+    }
+
     @Test func `a non-breaking space and a curly quote in the app change nothing`() throws {
       let field = FakeApps.Field(text: "na\u{a0}Vercel\u{2019}s", caret: 0)
       #expect(try spot(of: "Vercel's", in: field)?.word.minX == 130)

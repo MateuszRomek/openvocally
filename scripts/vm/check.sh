@@ -19,9 +19,9 @@ Scenarios (scripts/vm/scenarios/<name>.sh):
   terminal-paste  pastes into a Terminal.app window and reads what the shell received
   safari-paste    pastes into a textarea on a local page in Safari
   composer-paste  pastes into a chat composer page in Safari that lists every clipboard item
-  learn-edits     fixes words in Safari with real keys and checks what EditLearner offers, what it
-                  refuses to read and what it leaves behind. No model and no dictation: it is a
-                  Debug harness of its own, with its own evidence (events.jsonl, page.jsonl).
+  learn-edits     fixes words of dictations in Safari with real keys and checks what the app offers and
+                  saves, what it refuses to read, what it leaves behind, and the switch in Settings. It
+                  has its own evidence (--help of the scenario lists it).
 
 Evidence goes to .build/vm-check/<timestamp>-<scenario>/: pasted.txt, results.jsonl,
 screen.png (the guest screen after the paste), app.log (the app's unified log in the guest) and verdict.txt.

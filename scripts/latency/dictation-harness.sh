@@ -8,6 +8,7 @@ Usage: scripts/latency/dictation-harness.sh [--runs N] [--fixture ID] [--mode pt
                                            [--paste-last all|drop-one|drop-all]
                                            [--video CAP] [--videos N] [--whole-display]
                                            [--cancel recording|transcribing] [--vocabulary FILE]
+                                           [--learn]
 
 Proves the real dictation pipeline, overlay and speech model without a human, a microphone,
 Accessibility or a real paste. Builds the Debug app and launches it with -dictationHarness:
@@ -60,6 +61,9 @@ the fixture's reference. The overlay shows briefly on screen; no key event is po
              next dictation works. It is not one of --runs and has no latency numbers.
   --vocabulary  a vocabulary.json for the text step (default: none, so it changes nothing).
              correct-texts --write-vocabulary makes one from a corpus (scripts/vocabulary/README.md).
+  --learn    with learning from edits on, as the app has it by default. At each press it wakes the app
+             in front when that is built on Chromium, and puts it back at the end. Needs Accessibility
+             for the Dev app.
   TIMEOUT    seconds to wait for the app to finish (default 300)
 
 The app writes history to a scratch data folder under TMPDIR, never the real one, and reads
@@ -91,6 +95,7 @@ paste_last=""
 whole_display=""
 cancel=""
 vocabulary=""
+learn=""
 while (($# > 0)); do
   case "$1" in
     --help | -h)
@@ -99,6 +104,10 @@ while (($# > 0)); do
       ;;
     --whole-display)
       whole_display=1
+      shift
+      ;;
+    --learn)
+      learn=1
       shift
       ;;
     --runs | --fixture | --mode | --model | --paste | --screenshots | --video | --videos | --paste-last | --cancel | --vocabulary)
@@ -324,6 +333,7 @@ json.dump(scenario, sys.stdout, ensure_ascii=False)
   if [[ -n "$paste_last" ]]; then
     receiver_args+=(-harnessPasteLast "$paste_last")
   fi
+  [[ -z "$learn" ]] || receiver_args+=(-harnessLearns YES)
   RUN_DEBUG_BACKGROUND=1 scripts/run-debug.sh ${receiver_args[@]+"${receiver_args[@]}"} \
     -dictationHarness "$scenario" -harnessOutput "$results" \
     -dataFolder "$scratch/data" -ApplePersistenceIgnoreState YES ${language[@]+"${language[@]}"} || {

@@ -37,13 +37,16 @@
           }))
     }
 
-    /// Where the pasted text stands as whole words, but for the spaces around it. Of several places it is the
-    /// one that ends at the caret.
+    /// Where the pasted text stands as whole words, but for the spaces around it. It ends at the caret, or is
+    /// the only such place when the app does not say where the caret is.
     func place(of pasted: String) -> Range<String.Index>? {
       let pasted = Self.plain(pasted).trimmingCharacters(in: .whitespacesAndNewlines)
       guard !pasted.isEmpty else { return nil }
       let places = string.ranges(of: pasted).filter(isWhole)
-      return places.count == 1 ? places.first : places.first { $0.upperBound == selection?.lowerBound }
+      guard let caret = selection?.lowerBound else { return places.count == 1 ? places.first : nil }
+      return places.last {
+        $0.upperBound <= caret && string[$0.upperBound..<caret].allSatisfy(\.isWhitespace)
+      }
     }
 
     /// Whether no word goes on past an end of `range`.

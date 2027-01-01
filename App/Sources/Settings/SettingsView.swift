@@ -21,6 +21,9 @@ struct SettingsView: View {
       Section("Shortcuts") { ShortcutsSection(shortcuts: model.shortcuts) }
       Section("Microphone") { MicrophonePicker(input: model.input) }
       Section("Screen capture") { ScreenCaptureRows(capture: model.captureFeature.screenCapture) }
+      #if FEATURE_LEARN_FROM_EDITS
+        Section("Vocabulary") { LearnFromEditsRow(learning: model.learning) }
+      #endif
       Section("Sound feedback") { SoundFeedbackRows(play: model.previewSoundCue) }
       Section("Appearance") { AppearanceRows() }
       Section("History") { HistoryRows(history: model.history) }

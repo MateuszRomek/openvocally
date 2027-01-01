@@ -21,7 +21,7 @@
   ///
   /// It reads nothing before `pasted`, and ends 2 minutes after the last change in the pasted text. All of it
   /// runs on one thread, which sleeps in between.
-  public actor EditLearner {
+  actor EditLearner {
     /// An app that is being woken has no field yet.
     static let openRetry: Duration = .milliseconds(200)
     static let readRetry: Duration = .milliseconds(100)
@@ -55,7 +55,7 @@
       var followAt: HostTime?
     }
 
-    public nonisolated let changes: AsyncStream<OfferChange>
+    nonisolated let changes: AsyncStream<OfferChange>
     private let drawing: AsyncStream<OfferChange>.Continuation
     private nonisolated let thread = FieldThread()
     private nonisolated let apps: any OtherApps
@@ -72,9 +72,9 @@
     private var isHandling = false
     private(set) var timer: (deadline: HostTime, task: Task<Void, Never>)?
 
-    public nonisolated var unownedExecutor: UnownedSerialExecutor { thread.asUnownedSerialExecutor() }
+    nonisolated var unownedExecutor: UnownedSerialExecutor { thread.asUnownedSerialExecutor() }
 
-    public init(vocabulary: VocabularyStore) {
+    init(vocabulary: VocabularyStore) {
       self.init(words: Words(vocabulary), apps: SystemApps(), clock: Clock())
     }
 
@@ -87,6 +87,7 @@
 
     /// A learner that was not stopped cleans up here.
     deinit {
+      drawing.finish()
       timer?.task.cancel()
       thread.perform { [waker, apps, fieldObservation, frontObservation] in
         fieldObservation?.end()
@@ -99,7 +100,7 @@
     // MARK: The app
 
     /// A dictation started or ended. The start also wakes the app in front.
-    public nonisolated func dictation(isActive: Bool) {
+    nonisolated func dictation(isActive: Bool) {
       onThread { learner in
         learner.send(.dictation(isActive: isActive))
         guard isActive, let app = learner.apps.front, Self.isRead(app) else { return }
@@ -109,7 +110,7 @@
     }
 
     /// Call right after the paste, while `target` is in front.
-    public nonisolated func pasted(_ text: String, into target: TargetApp?) {
+    nonisolated func pasted(_ text: String, into target: TargetApp?) {
       guard let target, let app = apps.front, app.bundleIdentifier == target.bundleIdentifier,
         Self.isRead(app)
       else { return }
@@ -121,7 +122,7 @@
 
     /// Stops reading and puts the woken apps back. Every later call does nothing. An accepted word is still
     /// saved. The thread ends with the learner.
-    public func stop() {
+    func stop() {
       send(.turnedOff)
       waker.putBackAll(in: apps)
       waker = AppWaker()

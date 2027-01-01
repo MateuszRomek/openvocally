@@ -5,7 +5,7 @@
 
   struct SystemApps: OtherApps {
     /// Caps each question to an app that hangs.
-    private static let timeout: Float = 0.25
+    fileprivate static let timeout: Float = 0.25
 
     var front: RunningApp? {
       NSWorkspace.shared.frontmostApplication.map(RunningApp.init)
@@ -119,9 +119,9 @@
       }
       register(
         [kAXSelectedTextChangedNotification, kAXUIElementDestroyedNotification], of: element, in: process)
-      register(
-        [kAXFocusedUIElementChangedNotification], of: AXUIElementCreateApplication(app.process),
-        in: app.process)
+      let owner = AXUIElementCreateApplication(app.process)
+      AXUIElementSetMessagingTimeout(owner, SystemApps.timeout)
+      register([kAXFocusedUIElementChangedNotification], of: owner, in: app.process)
     }
 
     @discardableResult

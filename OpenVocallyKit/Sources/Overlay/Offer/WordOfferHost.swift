@@ -96,16 +96,24 @@
 
     public enum Part: Sendable { case word, add }
 
-    /// A click sent straight to the offer's own panel, for a test or a Debug harness. The real pointer
-    /// stays where it is.
-    public func click(_ part: Part) {
-      guard let highlight, let window = spot == nil ? pill.shownOffer?.window : capsule.panel else { return }
+    /// As drawn now, in global screen points.
+    public func middle(of part: Part) -> CGPoint? {
+      guard let highlight else { return nil }
       let x =
         switch part {
         case .word: highlight.midX
         case .add: highlight.maxX + OfferForm.gap + OfferLine.addWidth / 2
         }
-      let point = window.convertPoint(fromScreen: CGPoint(x: x, y: highlight.midY))
+      return CGPoint(x: x, y: highlight.midY)
+    }
+
+    /// A click sent straight to the offer's own panel, for a test or a Debug harness. The real pointer
+    /// stays where it is.
+    public func click(_ part: Part) {
+      guard let middle = middle(of: part),
+        let window = spot == nil ? pill.shownOffer?.window : capsule.panel
+      else { return }
+      let point = window.convertPoint(fromScreen: middle)
       for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
         NSEvent.mouseEvent(
           with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,

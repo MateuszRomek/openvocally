@@ -89,21 +89,26 @@
   extension EnvironmentValues {
     /// Draws the word as its text field would, where there is no field: in the Design Gallery.
     @Entry var drawsTypedWord = false
+    /// The overlay's panels read the setting themselves, so their views don't get it from SwiftUI.
+    @Entry var increasesOfferContrast = false
   }
 
   struct OfferLineView: View {
     let line: OfferLine
     let isStill: Bool
     let actions: OfferActions
+    @Environment(\.increasesOfferContrast) private var increasesContrast
 
     var body: some View {
       let offer = line.offer
       HStack(spacing: 0) {
-        Text(offer.heard).opacity(OverlayMetrics.offerHeard)
-          .frame(width: line.heardWidth, alignment: .leading)
-          .accessibilityLabel("Heard \(offer.heard)")
+        Text(offer.heard).opacity(
+          increasesContrast ? OverlayMetrics.offerContrast : OverlayMetrics.offerHeard
+        )
+        .frame(width: line.heardWidth, alignment: .leading)
+        .accessibilityLabel("Heard \(offer.heard)")
         Image(systemName: "arrow.right").textStyle(.footnote).fontWeight(.semibold)
-          .opacity(OverlayMetrics.offerArrow)
+          .opacity(increasesContrast ? OverlayMetrics.offerContrast : OverlayMetrics.offerArrow)
           .frame(width: OfferForm.arrowWidth)
           .padding(.leading, OfferForm.gap)
           .padding(.trailing, OfferForm.arrowGap)

@@ -120,6 +120,7 @@
             PillCheck(isStill: isStill).accessibilityElement().accessibilityLabel("Added")
           } else if let line = drawing.line {
             OfferLineView(line: line, isStill: isStill, actions: actions)
+              .environment(\.increasesOfferContrast, model.increasesContrast)
           }
         }
         .id(drawing.isAdded)
@@ -164,6 +165,11 @@
       // In before the first offer, or that one misses its entrance. Ordering it out would strand it off
       // full-screen Spaces, like the pill's panels.
       panel.orderFrontRegardless()
+    }
+
+    /// AppKit keeps a panel that is on the screen, and with it the last words.
+    deinit {
+      Task { @MainActor [panel] in panel.close() }
     }
 
     /// The word's highlight as drawn now, in global screen points.

@@ -223,7 +223,7 @@ Window motion follows the research rules. Animate only to keep the user's place 
 
 ### The word offer
 
-Debug builds only, behind `FEATURE_LEARN_FROM_EDITS`. Nothing in the app shows it yet. `WordOfferHost` offers a word the person corrected in another app: the old word, an arrow, the word and **Add**, in a black capsule at the word, or in the dictation pill when that app gives no position. It has no title, countdown or Undo.
+Debug builds only, behind `FEATURE_LEARN_FROM_EDITS`. `WordOfferHost` offers a word the person corrected in another app: the old word, an arrow, the word and **Add**, in a black capsule at the word, or in the dictation pill when that app gives no position. It has no title, countdown or Undo.
 
 - **Where it goes.** `CapsulePlace` puts the capsule 5 pt under the word, middle under middle, so it grows for typing by the same amount on both sides and its check ends under the word. It goes above the word when the line under it is being typed or the screen ends there, and it never covers the line being typed or leaves the display. A word where the Dock or the menu bar has its room, as in a full-screen app, gets the whole display. Without any room the offer shows in the pill.
 - **What takes the keyboard.** The capsule and the pill never do. A click on the word opens `WordFieldPanel` over it, which is key only while it is open. Return, Escape and Add order it out, and macOS gives the keys back to the app in front. Every word gets a new panel, because one that waits ordered out can be lost to full-screen Spaces. While the word is typed, the pill stays on its display.
@@ -232,7 +232,9 @@ Debug builds only, behind `FEATURE_LEARN_FROM_EDITS`. Nothing in the app shows i
 - **How it moves.** The capsule fades in on `pillSwap` while it grows from 0.9 on `pillEnter`, from the edge that faces the word. It leaves on `pillHover`. The capsule, the pill and the word inside widen on `pillResize` for typing. Under Reduce Motion the sizes only dissolve into each other.
 - **Long words.** The old word truncates in the middle at 100 pt and the word at 140 pt, in the capsule and in the pill. Add always fits.
 
-`OfferForm` holds the sizes of both.
+- **Increase Contrast.** The old word and the arrow go from 50% and 40% white to 80%.
+
+`OfferForm` holds the sizes of both. The switch is the **Learn from your fixes** row in Settings, under Vocabulary.
 
 Animations are scoped by structure, never by `withAnimation` or `withTransaction` (`scripts/check-overlay-motion.sh` rejects both under `Sources/Overlay`).
 

@@ -5,7 +5,11 @@
   /// A text field of another app, and the only way to its text.
   struct OpenField {
     let element: AXUIElement
+    /// For one search of a word's place, which can take hundreds of questions. `stop` waits for it.
+    private static let longestSearch: Duration = .milliseconds(500)
+
     private let apps: any OtherApps
+    private var searchEnd: HostTime?
 
     /// Throws for a field that is never read.
     init(_ element: AXUIElement, in apps: any OtherApps) throws(ReadFailure) {
@@ -44,6 +48,12 @@
 
     /// Nil when the app does not say where exactly this word is, or the word is out of sight.
     func spot(of word: Range<String.Index>, in text: FieldText) throws(ReadFailure) -> WordSpot? {
+      var search = self
+      search.searchEnd = HostTime.now().advanced(by: Self.longestSearch)
+      return try search.find(word, in: text)
+    }
+
+    private func find(_ word: Range<String.Index>, in text: FieldText) throws(ReadFailure) -> WordSpot? {
       try admit()
       guard let sight = try sight(), let place = try rect(of: word, in: text), sight.contains(place)
       else { return nil }
@@ -54,11 +64,12 @@
       return WordSpot(word: Self.onScreen(place), caret: caret.map(Self.onScreen))
     }
 
-    /// Nil when the app does not say. Throws when it does not answer in time, which ends the search: each
-    /// further question would take as long.
+    /// Nil when the app does not say. Throws when it does not answer in time, or when the search has taken
+    /// too long, and that ends the search.
     private func ask(
       _ name: String, at range: NSRange? = nil, of element: AXUIElement
     ) throws(ReadFailure) -> CFTypeRef? {
+      if let searchEnd, searchEnd <= .now() { throw .busy }
       do {
         guard let range else { return try apps.value(name, of: element) }
         return try apps.value(name, at: range, of: element)

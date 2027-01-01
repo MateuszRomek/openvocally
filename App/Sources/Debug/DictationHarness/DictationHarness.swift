@@ -3,6 +3,7 @@
   import AudioCapture
   import Dictation
   import DictationCore
+  import EditLearning
   import Models
   import Paste
   import Storage
@@ -22,7 +23,8 @@
   /// shipping paste runs: Accessibility and focus checks, then a Cmd+V to the session event tap,
   /// which lands in the frontmost app. Use it only inside a VM. One JSON line per run and a summary
   /// line go to PATH, then the app quits. The hotkeys never start, so no Accessibility grant is
-  /// needed, and without `-pasteReceiver` or `-pasteMode session` no key event is posted.
+  /// needed, and without `-pasteReceiver` or `-pasteMode session` no key event is posted. With
+  /// `-harnessLearns YES` and Accessibility it also learns from edits, which wakes the app in front.
   /// Resumes a continuation with the first answer only.
   @MainActor private final class FirstAnswer {
     private var continuation: CheckedContinuation<Provisioner.Preparation?, Never>?
@@ -70,6 +72,7 @@
       let processor: TextProcessor
       /// Adds a word as a person does on the Vocabulary page.
       let addWord: (DictationScenario.Word) -> Void
+      let learning: LearnerSwitch
     }
 
     private struct Waiter {
@@ -146,6 +149,8 @@
       }
       await parts.history.open()
       parts.feedback.prepare()
+      parts.learning.isAllowed =
+        UserDefaults.standard.bool(forKey: "harnessLearns") && AXIsProcessTrusted()
 
       let fixture = FixtureCapture()
       let recorder = PasteRecorder()
@@ -160,6 +165,7 @@
           if update.phase == .transcribing { onTranscribing?() }
           screenshots?.observe(update)
           feedback.show(update)
+          parts.learning.dictation(feedback.phase)
           observe(update)
         }
       }
@@ -419,6 +425,8 @@
           if case .pasted(_, let at) = outcome { recorder.record(transcript.text, at: at) }
         }
       }
+      let learning = parts.learning
+      services.onPasted { learning.pasted($0, into: $1) }
       return services
     }
   }
