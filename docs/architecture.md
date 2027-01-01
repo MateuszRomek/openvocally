@@ -129,14 +129,14 @@ A word saved without `isBaseCertain` gets `mayHaveEnding` in `vocabulary.json`, 
 
 `VocabularyStore.learnedWords(field:paste:edited:)` finds the words to offer after a person edited a paste in another app. It is behind `FEATURE_LEARN_FROM_EDITS`. `EditedPaste` compares the field before and after, and keeps the small replacements inside the paste that sound alike. `LearnedWord.swift` then drops those where the words heard are ordinary, another name, the same name in another form or case, or have other digits. An offer that would change nothing in the vocabulary is dropped too. The term is the base form only when the ending or a dictionary shows it. Otherwise it is the word as written, and when it may have an ending `isBaseCertain` is false. All of this runs off the main actor, except the dictionary lookups, and the field's text is never logged or saved.
 
-One rule judges every language. `WordDictionary` answers it, and for a text that is not Polish or English `SystemDictionary.otherLanguage(of:)` says which answers count:
+One rule judges every language. `WordDictionary` answers it, and for a text that is not Polish or English `SystemDictionary` says which answers count:
 
 - **With a dictionary**, such as German or Czech, a heard word that it or the English one has gives no offer. Every German noun has a capital, so a word that can end a compound ("Haupttermin") is never offered.
-- **Without one**, such as Romanian or Ukrainian, nothing tells an ordinary word from a misheard name. So the word heard needs a capital too, and almost the same sound, or other letters than the name ("Версель" and Vercel). A common name, alone or with an ending, gives no offer.
+- **Without one**, such as Romanian or Ukrainian, nothing tells an ordinary word from a misheard name. So the word heard needs a capital too, and almost the same sound, or other letters than the name ("Версель" and Vercel). A common name, alone or with an ending, gives no offer. Neither does a word that only got letters: "Német" is an ordinary word and may be right, though the person wrote Németh.
 
 macOS lists dictionaries that have no words and call everything right, and takes Latvian for Dutch. So a dictionary counts only when it has half of the text's words, and a word only when the dictionary has all its letters.
 
-A name that may have an ending is saved with `mayHaveEnding`. A name after an article is judged without it: "dell'Anza" offers Ansa. The corrector reads the two as one word, so it writes Ansa only where the name stands alone.
+A name that may have an ending is saved with `mayHaveEnding`. A name after an article, such as "dell'Ansa", gives no offer, because the corrector reads the two as one word.
 
 `EditWatch` in `EditLearning` decides when such an edit is finished. It is a value type like `DictationMachine`: `handle(_:at:)` takes an event, such as a reading of the field, a dictation or a click on the offer, and returns effects, and `nextDeadline` says when to send the next `.tick`. It follows these rules:
 

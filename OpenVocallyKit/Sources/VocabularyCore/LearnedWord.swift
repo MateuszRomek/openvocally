@@ -29,13 +29,7 @@
         }
       }
       let text = pastedWords.map(\.original).joined(separator: " ")
-      let language = await dictionary.otherLanguage(of: text)
-      let ordinary =
-        if let language {
-          await dictionary.ordinary(among: questions, in: language, patience: patience)
-        } else {
-          await dictionary.ordinary(among: questions, in: text, patience: patience)
-        }
+      let (ordinary, language) = await dictionary.answers(to: questions, in: text, patience: patience)
       let rule = LearningRule(
         paste: self, entries: vocabulary.entries, language: language,
         hasEndings: language?.hasEndings ?? FunctionWords.isPolish(pastedWords), ordinary: ordinary)
@@ -62,9 +56,8 @@
 
     func word(for replacement: EditedPaste.Replacement) -> LearnedWord? {
       guard let heard = Self.range(of: replacement.heard), let place = Self.range(of: replacement.written),
-        let words = VocabularyIndex.wrongSpelling(in: paste.field, touching: heard)
+        let range = VocabularyIndex.wrongSpelling(in: paste.field, touching: heard)
       else { return nil }
-      let range = max(words.lowerBound, heard.lowerBound)..<words.upperBound
       let whole = paste.edited[place]
       let name = Word.contraction(in: whole).map { whole[..<$0] } ?? whole
       // The `'s` after both stays in the text.
@@ -72,10 +65,9 @@
       let (term, isBaseCertain) = term(for: String(name))
       guard isName(replacement.written), !isRight(replacement.heard, as: term, written: replacement.written)
       else { return nil }
-      // With a certain Ansa the corrector would take "dell'Ansa" for a mishearing of it.
       return LearnedWord(
         range: range, written: String(written), place: written.startIndex..<written.endIndex, term: term,
-        isBaseCertain: isBaseCertain && range == words)
+        isBaseCertain: isBaseCertain)
     }
 
     private static func range(of words: ArraySlice<Word>) -> Range<String.Index>? {

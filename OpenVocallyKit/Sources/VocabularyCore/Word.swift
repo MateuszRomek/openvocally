@@ -51,17 +51,6 @@ struct Word {
       startsSentence: startsSentence, isGluedBefore: isGluedBefore, isGluedAfter: isGluedAfter, gap: gap)
   }
 
-  #if FEATURE_LEARN_FROM_EDITS
-    /// `Ansa` for the Italian `dell'Ansa`.
-    func withoutArticle(in text: String) -> Word {
-      let name = text[range].drop { !Self.apostrophes.contains($0) }.dropFirst()
-      guard original.first?.isLowercase == true, name.first?.isUppercase == true else { return self }
-      return Word(
-        range: name.startIndex..<name.endIndex, original: String(name), lower: name.lowercased(),
-        startsSentence: false, isGluedBefore: isGluedBefore, isGluedAfter: isGluedAfter, gap: gap)
-    }
-  #endif
-
   /// Where the `'s` of `Vercel's` starts, or the end of another English contraction.
   static func contraction(in word: Substring) -> String.Index? {
     guard let apostrophe = word.lastIndex(where: apostrophes.contains) else { return nil }

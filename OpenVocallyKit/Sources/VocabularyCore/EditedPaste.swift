@@ -28,8 +28,8 @@
     public init(field: String, paste: Range<String.Index>, edited: String) {
       self.field = field
       self.edited = edited
-      let old = Word.words(in: field[...]).map { $0.withoutArticle(in: field) }
-      let new = Word.words(in: edited[...]).map { $0.withoutArticle(in: edited) }
+      let old = Word.words(in: field[...])
+      let new = Word.words(in: edited[...])
       func isPasted(_ word: Word) -> Bool {
         word.range.lowerBound >= paste.lowerBound && word.range.upperBound <= paste.upperBound
       }
@@ -118,10 +118,12 @@
       return min(key.count, other.count) >= shortest && isClose(key, other, share: share)
     }
 
-    /// Whether a name was heard in other letters, or with almost the same sound.
+    /// Whether a name was heard in other letters, or with almost the same sound. Not when letters were only
+    /// added: Német is an ordinary word, and Németh is a name.
     static func isAlmostSame(_ heard: String, _ written: String) -> Bool {
       isLatin(heard) != isLatin(written)
-        || written.count > 4 && isClose(sound(heard), sound(written), share: 1 / 6)
+        || !written.difference(from: heard).removals.isEmpty && written.count > 4
+          && isClose(sound(heard), sound(written), share: 1 / 6)
     }
 
     /// The word in plain Latin letters, without what may be its ending.

@@ -351,15 +351,14 @@ private struct TwoLanguages: WordDictionary {
       language.dictionaries.isEmpty ? questions : questions.filter { words.contains($0.word) }
     }
 
-    func otherLanguage(of text: String) async -> OtherLanguage? { language }
-
-    func ordinary(
-      among questions: Set<WordQuestion>, in language: OtherLanguage, patience: Duration
-    ) async -> Set<WordQuestion> {
-      questions.filter { question in
+    func answers(
+      to questions: Set<WordQuestion>, in text: String, patience: Duration
+    ) async -> (ordinary: Set<WordQuestion>, language: OtherLanguage?) {
+      let ordinary = questions.filter { question in
         question.language == .notEnglish
           ? !names.contains(question.word) : words.union(names).contains(question.word)
       }
+      return (ordinary, language)
     }
   }
 
@@ -433,23 +432,6 @@ private struct TwoLanguages: WordDictionary {
       #expect(offer?.isBaseCertain == isBaseCertain)
     }
 
-    /// The corrector reads "all'Essilunga" as one word, so only the name on its own changes, and a name with
-    /// its article keeps it.
-    @Test func offersANameWithoutItsArticle() async throws {
-      let text = "Ho un colloquio all'_ giovedì."
-      let offer = try await learn("Essilunga", "Esselunga", in: text, knowing: ForeignLanguage("it")) {
-        store, _ in
-        for (said, expected) in [
-          ("Vado da Essilunga oggi.", "Vado da Esselunga oggi."),
-          ("Vado all'Esselunga oggi.", "Vado all'Esselunga oggi."),
-        ] {
-          let result = await store.processor.process(try #require(.init(said)))
-          #expect(result.text == expected)
-        }
-      }
-      #expect(offer?.term == "Esselunga")
-    }
-
     @Test(arguments: [
       // Another ordinary word, a typo in one, and a name in place of one
       ("de", "Der _ dauert eine Stunde.", "Vertrag", "Vortrag"),
@@ -478,6 +460,10 @@ private struct TwoLanguages: WordDictionary {
       ("hu", "Ma ebédelni megyek _ délben.", "Annával", "Hannával"),
       ("uk", "Я говорила з _ про це.", "Марією", "Мариною"),
       ("hu", "Holnap _ jön hozzánk ebédre.", "Kis", "Kiss"),
+      // Német is a German too, and saved it would change "német autót" as well.
+      ("hu", "Felhívtam _ urat tegnap.", "Német", "Németh"),
+      ("hu", "Felhívtam _ urat tegnap.", "Horvát", "Horváth"),
+      ("hu", "Beszéltem _ úrral erről.", "Balogról", "Baloghról"),
       // The same name in another form
       ("hr", "Vidimo se u _ sutra.", "Zagrebu", "Zagreba"),
     ])
@@ -531,5 +517,31 @@ private struct TwoLanguages: WordDictionary {
     func staysSilentWhenNothingWasMisheard(pasted: String, edited: String) async throws {
       #expect(try await offers(pasted, edited) == [])
     }
+  }
+
+  struct ForeignTextLimitTests {
+    /// The dictionaries are asked on the main actor.
+    @Test func makesNoOfferWhenTheDictionariesAreBusy() async {
+      let field = "Ich habe das Projekt auf Werssel gestellt."
+      let edit = EditedPaste(
+        field: field, paste: field.startIndex..<field.endIndex,
+        edited: "Ich habe das Projekt auf Vercel gestellt.")
+      let (started, start) = AsyncStream<Void>.makeStream()
+      let busy = Task { @MainActor in
+        start.finish()
+        blockThread(seconds: 0.5)
+      }
+      for await _ in started {}
+      var offers: [LearnedWord] = []
+      let wait = await ContinuousClock().measure {
+        offers = await edit.learnedWords(
+          knowing: Vocabulary(), asking: SystemDictionary(), patience: .milliseconds(60))
+      }
+      #expect(offers == [])
+      #expect(wait < .milliseconds(400))
+      await busy.value
+    }
+
+    private func blockThread(seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
   }
 #endif

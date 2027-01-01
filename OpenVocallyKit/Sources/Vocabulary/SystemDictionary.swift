@@ -110,7 +110,19 @@ actor SystemDictionary: WordDictionary {
 
 #if FEATURE_LEARN_FROM_EDITS
   extension SystemDictionary {
-    func otherLanguage(of text: String) async -> OtherLanguage? {
+    func answers(
+      to questions: Set<WordQuestion>, in text: String, patience: Duration
+    ) async -> (ordinary: Set<WordQuestion>, language: OtherLanguage?) {
+      let answers: (Set<WordQuestion>, OtherLanguage?)? = await withDeadline(patience) {
+        guard let language = await self.otherLanguage(of: text) else {
+          return (await self.ordinary(among: questions, in: text, patience: patience), nil)
+        }
+        return (await self.lookUp(questions, in: language), language)
+      }
+      return answers ?? (questions, nil)
+    }
+
+    private func otherLanguage(of text: String) async -> OtherLanguage? {
       let recognizer = NLLanguageRecognizer()
       recognizer.processString(text)
       guard let (guess, share) = recognizer.languageHypotheses(withMaximum: 1).first, guess != .polish,
@@ -132,18 +144,12 @@ actor SystemDictionary: WordDictionary {
         : OtherLanguage(code: "und", dictionaries: [])
     }
 
-    func ordinary(
-      among questions: Set<WordQuestion>, in language: OtherLanguage, patience: Duration
-    ) async -> Set<WordQuestion> {
-      await withDeadline(patience) { await self.lookUp(questions, in: language) } ?? questions
-    }
-
     private func lookUp(
       _ questions: Set<WordQuestion>, in language: OtherLanguage
     ) async -> Set<WordQuestion> {
       let all = await Self.installedLanguages()
       var ordinary: Set<WordQuestion> = []
-      for question in questions {
+      for question in questions where !Task.isCancelled {
         let word = question.word
         let isOrdinary =
           if question.language == .notEnglish {

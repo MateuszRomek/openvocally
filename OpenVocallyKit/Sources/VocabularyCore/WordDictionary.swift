@@ -7,21 +7,21 @@ public protocol WordDictionary: Sendable {
   ) async -> Set<WordQuestion>
 
   #if FEATURE_LEARN_FROM_EDITS
-    /// Nil for Polish and English, and when the language is not certain.
-    func otherLanguage(of text: String) async -> OtherLanguage?
-    /// The questions whose word is an ordinary one in `language` or in English.
-    func ordinary(
-      among questions: Set<WordQuestion>, in language: OtherLanguage, patience: Duration
-    ) async -> Set<WordQuestion>
+    /// The questions whose word is an ordinary one in the language of `text` or in English, and that
+    /// language. Nil stands for Polish, English and a language that is not certain.
+    func answers(
+      to questions: Set<WordQuestion>, in text: String, patience: Duration
+    ) async -> (ordinary: Set<WordQuestion>, language: OtherLanguage?)
   #endif
 }
 
 #if FEATURE_LEARN_FROM_EDITS
   extension WordDictionary {
-    public func otherLanguage(of text: String) async -> OtherLanguage? { nil }
-    public func ordinary(
-      among questions: Set<WordQuestion>, in language: OtherLanguage, patience: Duration
-    ) async -> Set<WordQuestion> { questions }
+    public func answers(
+      to questions: Set<WordQuestion>, in text: String, patience: Duration
+    ) async -> (ordinary: Set<WordQuestion>, language: OtherLanguage?) {
+      (await ordinary(among: questions, in: text, patience: patience), nil)
+    }
   }
 
   /// A language that is neither Polish nor English.
