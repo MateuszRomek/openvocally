@@ -37,8 +37,7 @@ enum Ending {
     ["yce", "wice", "nice", "lce"].contains(where: term.hasSuffix)
   }
 
-  /// Polish writes `ki` and `gi`, but `ty` and `ry`. An `s` after another one is not a plural: "post gress"
-  /// is Postgres.
+  /// Polish writes `ki` and `gi`, but `ty` and `ry`. An `s` after another one is not a plural.
   static func fits(_ ending: String, after stem: Substring) -> Bool {
     let isHard = stem.last == "k" || stem.last == "g"
     return switch ending {

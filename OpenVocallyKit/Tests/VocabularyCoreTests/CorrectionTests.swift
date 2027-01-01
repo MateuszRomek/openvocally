@@ -152,12 +152,24 @@ private func corrected(
         == "To dla \(written) jutro.")
   }
 
-  @Test(arguments: ["post gress", "postgress"])
+  /// The Polish dictionary of macOS knows "postgres".
+  @Test(arguments: ["post gress", "Post gress", "postgress", "Postgress"])
   func takesNoPluralFromADoubledLastLetter(heard: String) {
     #expect(
-      corrected(
-        "Restart \(heard) tonight.", misheard: ["gress", "postgress", "postgres"], with: Self.learned)
+      corrected("Restart \(heard) tonight.", misheard: ["gress", "postgress"], with: Self.learned)
         == "Restart Postgres tonight.")
+  }
+
+  @Test(arguments: [
+    "Mr EU nic.", "The Pula skim milk.", "It is a Tex ass thing.", "It was a cross word.",
+    "To nie da nic dobrego.",
+  ])
+  func joinsNoOrdinaryWordsIntoAnotherFormOfAName(_ text: String) {
+    let names = Vocabulary(entries: [
+      .init(term: "Eunice"), .init(term: "Pulaski"), .init(term: "Texas"), .init(term: "Da Nice"),
+      .init(term: "Kros", wrongSpellings: ["cros"]),
+    ])
+    #expect(corrected(text, with: names) == text)
   }
 
   @Test(arguments: [

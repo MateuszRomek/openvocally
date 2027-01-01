@@ -160,6 +160,10 @@ public struct VocabularyIndex: Sendable {
       put(letters[...], cut: 0, endings: Ending.afterY)
     } else {
       put(letters[...], cut: 0, endings: Ending.masculine)
+      if letters.hasSuffix("s") {
+        // "post gress" for Postgres. But "cross" for a listed "cros" is an ordinary word.
+        put(letters + "s", cut: 0, endings: [""], mayBeOrdinary: true)
+      }
       if Ending.isPlural(term.text), letters.hasSuffix("ce") {
         put(letters.dropLast(), cut: 1, endings: Ending.plural)
         // "do Jakuszyc". But "nic" for Nice is an ordinary word.

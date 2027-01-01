@@ -270,6 +270,24 @@ struct SystemDictionaryTests {
     #expect(await dictate(heard, with: Self.own) == written)
   }
 
+  @Test(arguments: [
+    ("Restart post gress tonight please.", "Restart Postgres tonight please."),
+    ("Restart postgress tonight please.", "Restart Postgres tonight please."),
+    ("Restart Postgress tonight please.", "Restart Postgres tonight please."),
+    ("Przepisy EU nic.", "Przepisy EU nic."), ("Mr EU nic.", "Mr EU nic."),
+    ("The Pula skim milk", "The Pula skim milk"),
+    ("Jadę do Jaku szyc jutro.", "Jadę do Jakuszyc jutro."),
+    ("Mówię o Jagiel skim jutro.", "Mówię o Jagielskim jutro."),
+    ("Both Web Sockets dropped.", "Both WebSockets dropped."),
+  ])
+  func writesAnotherFormOfANameUnlessItIsOrdinaryWords(heard: String, written: String) async {
+    let names = Vocabulary(
+      entries: ["Postgres", "Eunice", "Pulaski", "Jakuszyce", "Jagielski", "WebSocket"].map {
+        .init(term: $0)
+      })
+    #expect(await dictate(heard, with: names) == written)
+  }
+
   @Test func leavesTheTermsOwnWordsAloneWithoutAnAnswer() async {
     let text = "Dodaj pakiet do turbo repo."
     let correction = VocabularyIndex(Self.own).correction(of: text)

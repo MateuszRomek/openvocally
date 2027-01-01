@@ -163,8 +163,9 @@ extension VocabularyIndex {
         let form = forms[index]
         let term = terms[form.term]
         guard span.mayBe(form, of: term), let place = span.place(of: term) else { continue }
+        let stemOfTerm = term.text.dropLast(form.cut)
         if !span.isSplit, form.wrongSpellingGaps == nil,
-          span.text[place].hasPrefix(term.text.dropLast(form.cut))
+          ending.isEmpty ? span.text[place] == stemOfTerm : span.text[place].hasPrefix(stemOfTerm)
         {
           return found + [candidate(span, form, ending, at: place, isWritten: true)]
         }
@@ -194,6 +195,10 @@ extension VocabularyIndex {
     // "kod eks" for a listed "kodeks"
     if form.wrongSpellingGaps != nil { return [Correction.Objection(span.heard)] }
     let term = terms[form.term]
+    // "Pula skim" for Pulaski, "EU nic" for Eunice, "da nic" for Da Nice
+    if !Self.isSame(span.letters, as: term.text), ending.isEmpty || !span.breaks.isSubset(of: form.breaks) {
+      return [Correction.Objection(span.heard)]
+    }
     guard term.wordCount == 1 else { return [] }
     // "roll back the change", "in post"
     if term.isPlain || FunctionWords.edges.contains(span.first.lower) {
