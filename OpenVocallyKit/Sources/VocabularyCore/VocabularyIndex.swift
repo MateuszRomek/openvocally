@@ -123,16 +123,19 @@ public struct VocabularyIndex: Sendable {
     let wordCount = max(term.wordCount, breaks.count)
     longestSpan = max(longestSpan, min(Self.longestSpan, breaks.count + 2))
 
-    func put(_ stem: Substring, cut: Int, endings: Set<String>) {
+    /// A form that `mayBeOrdinary` changes only the same letters, and no ordinary word even when it is a
+    /// wrong spelling.
+    func put(_ stem: Substring, cut: Int, endings: Set<String>, mayBeOrdinary: Bool = false) {
       guard !stem.isEmpty else { return }
       let form = forms.count
       let stem = String(stem)
       forms.append(
         Form(
           term: terms.count - 1, cut: cut, endings: endings, breaks: breaks,
-          wrongSpellingGaps: wrongSpellingGaps,
+          wrongSpellingGaps: mayBeOrdinary ? nil : wrongSpellingGaps,
           isContraction: isContraction))
       formsByLetters[stem, default: []].append(form)
+      guard !mayBeOrdinary else { return }
       let key = SoundKey(stem)
       if key.isComplete, Closeness.isLongEnough(key), key.count < SoundKey.longest {
         for count in 1...min(wordCount + 1, Self.longestSpan) {
@@ -148,9 +151,20 @@ public struct VocabularyIndex: Sendable {
       put(letters.dropLast(), cut: 1, endings: Ending.feminine)
       if term.text.hasSuffix("ka"), letters.hasSuffix("ka") {
         put(letters.dropLast(2), cut: 2, endings: Ending.afterK)
+      } else if term.text.hasSuffix("ea"), letters.hasSuffix("ea") {
+        put(letters.dropLast(2), cut: 2, endings: Ending.afterE)
       }
+    } else if Ending.isAdjective(term.text), letters.hasSuffix("ki") {
+      put(letters[...], cut: 0, endings: Ending.adjective)
+    } else if Ending.hasFinalVowelY(term.text) {
+      put(letters[...], cut: 0, endings: Ending.afterY)
     } else {
       put(letters[...], cut: 0, endings: Ending.masculine)
+      if Ending.isPlural(term.text), letters.hasSuffix("ce") {
+        put(letters.dropLast(), cut: 1, endings: Ending.plural)
+        // "do Jakuszyc". But "nic" for Nice is an ordinary word.
+        put(letters.dropLast(), cut: 1, endings: [""], mayBeOrdinary: true)
+      }
       if term.text.hasSuffix("e"), letters.hasSuffix("e") {
         put(letters.dropLast(), cut: 0, endings: Ending.afterSilentE)
       }

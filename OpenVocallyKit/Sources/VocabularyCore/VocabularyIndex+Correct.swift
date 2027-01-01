@@ -296,7 +296,11 @@ extension VocabularyIndex {
     if lastTwo.count == 2, lastTwo.allSatisfy(\.isUppercase) {
       return ending == "s" ? stem + "s" : stem + "-" + ending
     }
-    if form.cut == 0, term.text.hasSuffix("e"), "aeiouyąęó".contains(vowel) { return stem + "'" + ending }
+    if form.cut == 0, term.text.hasSuffix("e") || Ending.hasFinalVowelY(term.text),
+      "aeiouyąęó".contains(vowel)
+    {
+      return stem + "'" + ending
+    }
     return stem + ending
   }
 }
