@@ -5,15 +5,28 @@ public enum Engine: String, CaseIterable, Sendable {
   case whisper
   case cohere
   case apple
+}
+
+/// Who made a model.
+public enum Maker: String, CaseIterable, Sendable {
+  case nvidia
+  case moondream
+  case openai
+  case cohere
+  case apple
 
   public var name: String {
     switch self {
-    case .parakeet: "Parakeet"
-    case .whisper: "Whisper"
+    case .nvidia: "NVIDIA"
+    case .moondream: "Moondream"
+    case .openai: "OpenAI"
     case .cohere: "Cohere"
     case .apple: "Apple"
     }
   }
+
+  /// The image set in the app's asset catalog.
+  public var logo: String { "maker-\(rawValue)" }
 }
 
 /// One file of a model, pinned to the bytes the manifest script saw on Hugging Face.
@@ -92,28 +105,38 @@ public enum ModelID: String, CaseIterable, Sendable, Identifiable {
     }
   }
 
+  public var maker: Maker {
+    switch self {
+    case .parakeetV3: .nvidia
+    case .parakeetUltra: .moondream
+    case .whisperTurbo: .openai
+    case .cohereNano, .cohereFull: .cohere
+    case .appleDictation, .appleSpeech: .apple
+    }
+  }
+
   public var summary: String {
     switch self {
     case .parakeetV3:
-      "NVIDIA's multilingual model. Detects the language on its own and adds punctuation and capitals."
+      "Detects the language on its own and adds punctuation and capitals."
     case .parakeetUltra:
-      "Moondream's retraining of Parakeet v3. Same 25 languages, with fewer mistakes."
+      "Parakeet v3, retrained to make fewer mistakes."
     case .whisperTurbo:
-      "OpenAI's Whisper large-v3, pruned for speed. Much faster, with a minor drop in quality."
+      "Knows the most languages. A faster Whisper large-v3, with slightly lower quality."
     case .cohereNano:
-      "Cohere's small transcription model. Detects the language on its own and adds punctuation and capitals."
+      "Much smaller and faster than Cohere Transcribe 2.0, but makes more mistakes."
     case .cohereFull:
-      "Cohere's full-size transcription model. Same 14 languages as Nano, but slower and a much larger download."
+      "More accurate than Nano, especially when you mix languages. Slower, and a much larger download."
     case .appleDictation:
-      "Apple's dictation model, the one macOS keyboard dictation uses. Transcribes one language you choose."
+      "The model behind macOS dictation. Transcribes one language at a time."
     case .appleSpeech:
-      "Apple's newer general transcription model, with full punctuation. Transcribes one language you choose."
+      "Newer than Dictation, with full punctuation. Transcribes one language at a time."
     }
   }
 }
 
 /// How long the text takes after the release, by the tiers in docs/latency-budgets.md.
-public enum ModelSpeed: Sendable {
+public enum ModelSpeed: CaseIterable, Sendable {
   /// Tier 1: p95 under 250 ms.
   case instant
   /// Tier 2: p95 under 500 ms.
@@ -128,16 +151,25 @@ public enum ModelSpeed: Sendable {
     case .slow: "Slow"
     }
   }
+
+  /// A typical wait in this tier: the `pl-short` medians of Parakeet v3, Cohere Transcribe 2.0 Nano
+  /// and Cohere Transcribe 2.0 in docs/latency-budgets.md.
+  public var typicalWait: Duration {
+    switch self {
+    case .instant: .milliseconds(179)
+    case .fast: .milliseconds(392)
+    case .slow: .milliseconds(1156)
+    }
+  }
 }
 
 extension ModelID {
-  /// Measured on an M1 Pro, see docs/latency-budgets.md. Nil without a measured tier.
-  public var speed: ModelSpeed? {
+  /// Measured on an M1 Pro, see docs/latency-budgets.md.
+  public var speed: ModelSpeed {
     switch self {
-    case .parakeetV3, .parakeetUltra: .instant
+    case .parakeetV3, .parakeetUltra, .appleDictation, .appleSpeech: .instant
     case .whisperTurbo, .cohereNano: .fast
     case .cohereFull: .slow
-    case .appleDictation, .appleSpeech: nil
     }
   }
 }
@@ -205,12 +237,29 @@ public enum HostedEngine: Sendable, Hashable {
   }
 
   /// The languages the model card states.
-  public var languageCount: Int {
+  public var languages: [Locale] {
     switch self {
-    case .parakeet: 25
-    case .whisper: 99
-    case .cohere: 14
+    case .parakeet: Self.parakeetLanguages
+    case .whisper: Self.whisperLanguages
+    case .cohere: Self.cohereLanguages
     }
+  }
+
+  private static let parakeetLanguages = locales(
+    "bg cs da de el en es et fi fr hr hu it lt lv mt nl pl pt ro ru sk sl sv uk")
+
+  /// The card lists Javanese as "jw", Whisper's own code for it.
+  private static let whisperLanguages = locales(
+    """
+    af am ar as az ba be bg bn bo br bs ca cs cy da de el en es et eu fa fi fo fr gl gu ha haw he hi hr ht \
+    hu hy id is it ja jv ka kk km kn ko la lb ln lo lt lv mg mi mk ml mn mr ms mt my ne nl nn no oc pa pl \
+    ps pt ro ru sa sd si sk sl sn so sq sr su sv sw ta te tg th tk tl tr tt uk ur uz vi yi yo zh
+    """)
+
+  private static let cohereLanguages = locales("ar de el en es fr it ja ko nl pl pt vi zh")
+
+  private static func locales(_ codes: String) -> [Locale] {
+    codes.split(separator: " ").map { Locale(identifier: String($0)) }
   }
 }
 

@@ -71,6 +71,44 @@ import Testing
     #expect(cancelling.installedModels.isEmpty)
   }
 
+  @Test func `a model moves to this Mac once it is installed`() async throws {
+    defer { try? FileManager.default.removeItem(at: folder.root) }
+    try Fixture.install(.whisperTurbo, in: folder)
+    let fetcher = FakeFetcher(waits: true)
+    let library = library(fetcher: fetcher)
+    await library.start()
+    #expect(library.models(in: .onThisMac) == [.whisperTurbo])
+    #expect(library.models(in: .available) == [.parakeetV3, .parakeetUltra, .cohereNano, .cohereFull])
+
+    library.install(.parakeetV3)
+    while fetcher.fetched.isEmpty { await Task.yield() }
+    #expect(library.models(in: .onThisMac) == [.whisperTurbo])
+    fetcher.release()
+    await eventually { !library.isInstalling }
+    #expect(library.models(in: .onThisMac) == [.parakeetV3, .whisperTurbo])
+
+    try await library.remove(.parakeetV3)
+    #expect(library.models(in: .available).first == .parakeetV3)
+  }
+
+  @Test func `a model that won't load stays on this Mac while it downloads again`() async throws {
+    defer { try? FileManager.default.removeItem(at: folder.root) }
+    try Fixture.install(.parakeetV3, in: folder)
+    log.fail(true)
+    let fetcher = FakeFetcher(waits: true)
+    let library = library(fetcher: fetcher)
+    await library.start()
+    await eventually { library.runtime == .failed }
+    #expect(library.models(in: .onThisMac) == [.parakeetV3])
+
+    await library.recover(.parakeetV3)
+    while fetcher.fetched.isEmpty { await Task.yield() }
+    #expect(library.isInstalling)
+    #expect(library.models(in: .onThisMac) == [.parakeetV3])
+    library.cancelInstall()
+    fetcher.release()
+  }
+
   @Test func `only an installed model can be selected`() async throws {
     defer { try? FileManager.default.removeItem(at: folder.root) }
     try Fixture.install(.whisperTurbo, in: folder)

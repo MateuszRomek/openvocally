@@ -107,12 +107,42 @@ final class RuntimeLoads: Sendable {
   @Test func `a system model this Mac can't run is not offered`() async {
     let library = library(FakeSystemModels(available: [.dictation]))
     await library.start()
-    #expect(library.models(of: .apple) == [.appleDictation])
+    #expect(library.models(in: .available).filter { $0.maker == .apple } == [.appleDictation])
 
     let without = self.library(NoSystemModels())
     await without.start()
-    #expect(!without.engines.contains(.apple))
-    #expect(without.engines == [.parakeet, .whisper, .cohere])
+    let hosted: [ModelID] = [.parakeetV3, .parakeetUltra, .whisperTurbo, .cohereNano, .cohereFull]
+    #expect(without.models(in: .available) == hosted)
+  }
+
+  @Test func `a system model is on this Mac in the languages macOS has for it`() async throws {
+    defer { try? FileManager.default.removeItem(at: folder.root) }
+    try Fixture.install(.parakeetV3, in: folder)
+    let store = FakeSystemModels(available: [.dictation])
+    store.preinstall(.dictation, "pl_PL")
+    defaults.set("pl_PL", forKey: ModelPreferences.localeKey(.dictation))
+    let library = library(store)
+    await library.start()
+    #expect(library.models(in: .onThisMac) == [.parakeetV3, .appleDictation])
+    #expect(library.state(of: .appleDictation).languages.count == 3)
+
+    await library.chooseLanguage(Locale(identifier: "de_DE"), for: .appleDictation)
+    #expect(library.models(in: .onThisMac) == [.parakeetV3])
+  }
+
+  @Test func `the active system model stays on this Mac while it gets a language`() async {
+    let store = FakeSystemModels(available: [.dictation], holdsInstalls: true)
+    store.preinstall(.dictation, "pl_PL")
+    defaults.set("pl_PL", forKey: ModelPreferences.localeKey(.dictation))
+    defaults.set(ModelID.appleDictation.rawValue, forKey: ModelPreferences.activeKey)
+    let library = library(store)
+    await library.start()
+
+    await library.chooseLanguage(Locale(identifier: "de_DE"), for: .appleDictation)
+    await eventually { store.installStarted }
+    #expect(library.isInstalling)
+    #expect(library.models(in: .onThisMac) == [.appleDictation])
+    library.cancelInstall()
   }
 
   @Test func `a system model is installed only in its chosen language`() async {

@@ -77,11 +77,18 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
         folder = ModelFolder(root: URL(filePath: path, directoryHint: .isDirectory))
       }
     #endif
-    let transcription = TranscriptionRuntime.live(folder: folder)
+    var transcription = TranscriptionRuntime.live(folder: folder)
+    var provisioner = Provisioner(folder: folder, fetcher: URLSessionFetcher(), system: AppleSpeech.store())
+    var preferences = ModelPreferences(defaults: .standard)
+    #if DEBUG
+      if let fixture = ModelsHarness.fixture() {
+        (transcription, provisioner, preferences) = (
+          fixture.runtime, fixture.provisioner, fixture.preferences
+        )
+      }
+    #endif
     self.transcription = transcription
-    let provisioner = Provisioner(folder: folder, fetcher: URLSessionFetcher(), system: AppleSpeech.store())
     self.provisioner = provisioner
-    let preferences = ModelPreferences(defaults: .standard)
     self.preferences = preferences
     models = ModelLibrary(provisioner: provisioner, runtime: transcription, preferences: preferences)
     let history = History()
@@ -111,6 +118,10 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "app")
     #if DEBUG
       if VocabularyHarness.isRequested {
         await VocabularyHarness.run(self)
+        return
+      }
+      if ModelsHarness.isRequested {
+        await ModelsHarness.run(self)
         return
       }
       if TranscriptsHarness.isRequested {

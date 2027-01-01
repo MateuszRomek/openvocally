@@ -2,6 +2,7 @@
   import AppKit
   import DesignSystem
   import DictationCore
+  import Models
   import Overlay
   import SwiftUI
 
@@ -412,6 +413,12 @@
         LanguagePopover(languages: languages, chosen: languages[2]) { _ in }
           .frame(width: 300, height: 360)
           .background(.token(.selection), in: Radius.panel.shape)
+        SectionHeader(title: "A model's languages", detail: "The button in its row, and what it opens")
+        ModelLanguagesButton(name: "Parakeet v3", languages: languages)
+        ModelLanguagesPopover(name: "Parakeet v3", languages: languages)
+          .background(.token(.selection), in: Radius.panel.shape)
+        SectionHeader(title: "What the speeds mean")
+        SpeedGuide().background(.token(.selection), in: Radius.panel.shape)
       }
     }
   }
@@ -423,11 +430,12 @@
         SectionHeader(title: "Buttons", detail: "ButtonVariant × ControlScale")
         ForEach(ControlScale.allCases, id: \.self) { size in
           HStack(spacing: Space.s.points) {
-            ForEach(ButtonVariant.allCases, id: \.self) { variant in
+            ForEach(ButtonVariant.allCases.filter { $0 != .inline }, id: \.self) { variant in
               Button(variant.rawValue.capitalized) {}.appButton(variant, size: size)
             }
           }
         }
+        Button("Inline, with a wash under the pointer") {}.appButton(.inline)
         SectionHeader(title: "Status")
         VStack(alignment: .leading, spacing: Space.m.points) {
           ForEach(Status.allCases, id: \.self) { status in
@@ -441,6 +449,12 @@
           Tag("25 languages")
           Tag("483 MB")
         }
+        SectionHeader(title: "Logo tiles", detail: "Light in every column, with the logo's own colors")
+        HStack(spacing: Space.s.points) {
+          ForEach(Maker.allCases, id: \.self) { LogoTile(Image($0.logo), width: 20) }
+        }
+        SectionHeader(title: "Step meter")
+        ForEach(1..<4) { StepMeter($0, of: 3) }
         SectionHeader(title: "Copy button", detail: "Press it: the confirmation holds 1.2 s")
         HStack(spacing: Space.l.points) {
           GalleryCopyButton(showsTitle: false)

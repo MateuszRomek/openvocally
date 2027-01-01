@@ -60,9 +60,9 @@ struct ModelCatalogTests {
         "local-models/cohere/cohere-transcribe-2.0-nano-coreml/"))
   }
 
-  @Test func `every hosted model has a speed and system models have none`() {
+  @Test func `every model has the speed it was measured at`() {
     #expect(
-      ModelID.allCases.map(\.speed) == [.instant, .instant, .fast, .fast, .slow, nil, nil])
+      ModelID.allCases.map(\.speed) == [.instant, .instant, .fast, .fast, .slow, .instant, .instant])
     #expect([ModelSpeed.instant, .fast, .slow].map(\.name) == ["Instant", "Fast", "Slow"])
   }
 

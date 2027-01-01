@@ -196,7 +196,9 @@ def credits_html(components):
         '<body style="font-family: -apple-system; font-size: 11px; text-align: center">\n'
         "<p>OpenVocally is free software under the GNU General Public License, version 3 "
         "only. It includes the components below. Their full license texts are in "
-        "Contents/Resources/Licenses inside the app.</p>\n" + "\n".join(blocks) + "\n</body></html>\n"
+        "Contents/Resources/Licenses inside the app.</p>\n"
+        "<p>The names and logos of the speech models and their makers belong to their owners. Showing "
+        "them does not imply any endorsement of OpenVocally.</p>\n" + "\n".join(blocks) + "\n</body></html>\n"
     )
 
 

@@ -8,6 +8,9 @@ public enum ButtonVariant: String, CaseIterable, Sendable {
   case secondary
   /// Inline actions in rows and banners, without a bezel.
   case quiet
+  /// A fact in a line of text, or a header's link, that opens more about itself. Bare at rest, with
+  /// a wash under the pointer.
+  case inline
   /// Deletes or discards something the user can't get back.
   case destructive
 }
@@ -43,6 +46,7 @@ private struct AppButtonModifier: ViewModifier {
     case .primary: content.buttonStyle(.borderedProminent).tint(.token(.accent))
     case .secondary: content.buttonStyle(.bordered)
     case .quiet: content.buttonStyle(.borderless)
+    case .inline: content.buttonStyle(InlineButtonStyle())
     case .destructive: content.buttonStyle(.borderedProminent).tint(.token(.destructive))
     }
   }
@@ -61,5 +65,32 @@ struct PressFeedbackStyle: ButtonStyle {
       .scaleEffect(pressed && !reduceMotion ? Motion.pressScale : 1)
       .opacity(pressed && reduceMotion ? Motion.pressDim : 1)
       .animation(Motion.press.resolved(reduceMotion: reduceMotion), value: pressed)
+  }
+}
+
+/// Secondary text with a wash under the pointer. The wash reaches outside the layout, so the text
+/// lines up with its neighbors. macOS's `.accessoryBar` reserves 10 pt for it, which covered them.
+private struct InlineButtonStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    InlineButton(configuration: configuration)
+  }
+}
+
+private struct InlineButton: View {
+  let configuration: ButtonStyle.Configuration
+  @State private var isHovered = false
+
+  var body: some View {
+    configuration.label
+      .foregroundStyle(isHovered ? .primary : .secondary)
+      .opacity(configuration.isPressed ? Motion.pressDim : 1)
+      .padding(.horizontal, .xs)
+      .padding(.vertical, .xxs)
+      .background(.token(.selection).opacity(isHovered ? 1 : 0), in: Radius.small.shape)
+      .contentShape(.rect)
+      .contentShape(.focusEffect, Radius.small.shape)
+      .onHover { isHovered = $0 }
+      .padding(.horizontal, -Space.xs.points)
+      .padding(.vertical, -Space.xxs.points)
   }
 }
