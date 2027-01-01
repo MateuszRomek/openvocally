@@ -29,9 +29,10 @@ package struct PillCore: Sendable {
   /// The display under the pointer, whether or not the pill may show there.
   package var pointerDisplay: CGDirectDisplayID? { inputs.pointerDisplay }
 
-  /// The display under the pointer when it has a menu bar, where the pill shows.
+  /// The display under the pointer when it has a menu bar, where the pill shows. While an offered word
+  /// is being typed, the display it is typed on.
   package var activeDisplay: CGDirectDisplayID? {
-    guard let display = inputs.pointerDisplay, inputs.menuBarDisplays.contains(display) else {
+    guard let display = inputs.display, inputs.menuBarDisplays.contains(display) else {
       return nil
     }
     return display

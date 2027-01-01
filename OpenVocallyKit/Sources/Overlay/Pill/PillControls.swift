@@ -32,7 +32,8 @@ struct PillControls: View {
     .accessibilityLabel(
       drawing.scene.video?.face == .discardQuestion ? "Discard recording?" : drawing.accessibilityLabel
     )
-    .accessibilityHidden(!drawing.isShown)
+    .allowsHitTesting(!drawing.holdsButtons)
+    .accessibilityHidden(!drawing.isShown || drawing.holdsButtons)
   }
 }
 

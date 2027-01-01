@@ -34,6 +34,11 @@ struct PillInputs: Sendable, Equatable {
   var dictation: DictationInput?
   var notice: Notice?
   var flash: Flash?
+  #if FEATURE_LEARN_FROM_EDITS
+    var offer: WordOffer?
+    /// Where the word is being typed. The pill stays there, or it would leave its text field behind.
+    var typingDisplay: CGDirectDisplayID?
+  #endif
   var hover: HoverInput?
   var pointerDisplay: CGDirectDisplayID?
   var menuBarDisplays: Set<CGDirectDisplayID> = []

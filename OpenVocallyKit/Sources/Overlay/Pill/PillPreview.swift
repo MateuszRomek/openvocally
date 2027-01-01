@@ -95,11 +95,14 @@ public struct PillPreview: View {
           hoveredRow: hoveredRow)
       }
       .frame(
-        width: isListOpen ? PillStage.listWidth : PillStage.width,
+        width: isListOpen || drawing.width > PillStage.width ? PillStage.listWidth : PillStage.width,
         height: isListOpen ? PillStage.listHeight : PillStage.height, alignment: .top
       )
       .clipped()
       .environment(meter)
       .environment(\.reduceMotionOverride, reduceMotion)
+      #if FEATURE_LEARN_FROM_EDITS
+        .environment(\.drawsTypedWord, true)
+      #endif
   }
 }

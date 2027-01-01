@@ -80,6 +80,33 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
   var voiceLevel: Double { voice.level }
 
   var onCaptureRequest: (@MainActor (CaptureRequest) -> Void)?
+  /// Swappable, so a test can read what VoiceOver is told.
+  var announce: @MainActor (String, NSAccessibilityPriorityLevel) -> Void = {
+    NSAccessibility.announce($0, priority: $1)
+  }
+
+  #if FEATURE_LEARN_FROM_EDITS
+    var onOfferPress = OfferActions()
+    /// The pill took an event, which may have covered the offer or moved the pointer onto it.
+    var onOfferChange: @MainActor () -> Void = {}
+    /// The pill is drawn in another place or size.
+    var onOfferMove: @MainActor () -> Void = {}
+
+    /// Draws `offer` under everything else the pill has to say. nil takes it away.
+    func show(_ offer: WordOffer?) {
+      aim()
+      send(.offer(offer))
+    }
+
+    /// The offer as drawn now, nil while something else covers it. `highlight` is the word's, in global
+    /// screen points.
+    var shownOffer: (highlight: CGRect, window: NSPanel, isHovered: Bool)? {
+      guard let shownOn, let panel = panels[shownOn], case .offer(let line) = panel.model.drawing.content,
+        case .offer = core.scene.lead, let pill = panel.shapes.pill
+      else { return nil }
+      return (panel.panel.onScreen(line.highlight(in: pill)), panel.panel, core.isHovered)
+    }
+  #endif
 
   /// Where the pill and its drop or open list are drawn now, in global top-left points, for a Debug
   /// harness that aims a pointer at them.
@@ -148,6 +175,9 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
     draw(frames)
     track()
     scheduleTick()
+    #if FEATURE_LEARN_FROM_EDITS
+      onOfferChange()
+    #endif
   }
 
   private func draw(_ frames: [CGDirectDisplayID: PillFrame]) {
@@ -161,7 +191,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
       panel.model.drawing = PillDrawing(frame, after: panel.model.drawing, now: now, hostNow: hostNow)
       panel.draw()
     }
-    if !frames.isEmpty { announceIfNewNotice() }
+    if !frames.isEmpty { announceIfNew() }
   }
 
   private func track() {
@@ -192,7 +222,7 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
     guard core.scene.takesPointer else {
       thumbnails.stop()
       forgetImages()
-      if hold == nil || !core.scene.isLive { stopWatching() }
+      if hold == nil || !core.scene.isPressable { stopWatching() }
       return
     }
     thumbnails.load(core.scene.drop?.captures ?? [])
@@ -204,10 +234,10 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
   }
 
   /// When the last thing to press goes on a click, the second click of a double click would land in
-  /// the app below. So a live pill keeps the pointer until it moves off the shape or can no longer
+  /// the app below. So the pill keeps the pointer until it moves off the shape or can no longer
   /// double-click, even if the shape is gone from under it.
   private func holdPointer() {
-    guard hold == nil, watch.isRunning, core.scene.isLive, let shownOn, let panel = panels[shownOn],
+    guard hold == nil, watch.isRunning, core.scene.isPressable, let shownOn, let panel = panels[shownOn],
       !panel.panel.ignoresMouseEvents
     else { return }
     panel.model.pointer = nil
@@ -277,21 +307,24 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
     }
   }
 
-  /// The panel never takes focus, so VoiceOver would miss a notice unless it is announced.
-  private func announceIfNewNotice() {
-    guard let lead = core.scene.lead, case .notice = lead else {
+  /// The panel never takes focus, so VoiceOver would miss a notice or an offer unless it is announced.
+  private func announceIfNew() {
+    let label: String
+    let priority: NSAccessibilityPriorityLevel
+    switch core.scene.lead {
+    case .notice(let notice)?: (label, priority) = (notice.alert().accessibilityLabel, .high)
+    #if FEATURE_LEARN_FROM_EDITS
+      case .offer(let offer)?:
+        guard offer.step == .offered else { return }
+        (label, priority) = (offer.question, .medium)
+    #endif
+    default:
       announced = nil
       return
     }
-    let label = lead.accessibilityLabel
     guard label != announced else { return }
     announced = label
-    NSAccessibility.post(
-      element: NSApplication.shared, notification: .announcementRequested,
-      userInfo: [
-        .announcement: label,
-        .priority: NSAccessibilityPriorityLevel.high.rawValue,
-      ])
+    announce(label, priority)
   }
 
   /// The display under the pointer, else the primary display, which always has a menu bar.
@@ -384,6 +417,9 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
         panel.onShapes = { [weak self] in
           self?.takePointer()
           self?.forgetImages()
+          #if FEATURE_LEARN_FROM_EDITS
+            self?.onOfferMove()
+          #endif
         }
         panel.onPointer = { [weak self] in self?.pointerMoved() }
         panel.panel.appearance = appearance.flatMap(NSAppearance.init(named:))
@@ -397,8 +433,15 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "overlay
   }
 
   private var actions: PillActions {
-    PillActions(
-      send: { [weak self] in self?.send($0) }, request: { [weak self] in self?.onCaptureRequest?($0) })
+    let send: (PillEvent) -> Void = { [weak self] in self?.send($0) }
+    let request: (CaptureRequest) -> Void = { [weak self] in self?.onCaptureRequest?($0) }
+    #if FEATURE_LEARN_FROM_EDITS
+      let offer = OfferActions(
+        edit: { [weak self] in self?.onOfferPress.edit() }, add: { [weak self] in self?.onOfferPress.add() })
+      return PillActions(send: send, request: request, offer: offer)
+    #else
+      return PillActions(send: send, request: request)
+    #endif
   }
 
   /// The panels' hosting views do not always hear of the system setting.

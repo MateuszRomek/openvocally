@@ -5,6 +5,7 @@ import SwiftUI
 struct PillContentView: View {
   let drawing: PillDrawing
   let isStill: Bool
+  let actions: PillActions
 
   var body: some View {
     let key = drawing.content.map { Key($0, isStill: isStill) }
@@ -29,6 +30,11 @@ struct PillContentView: View {
         PillCheck(isStill: isStill || drawing.isInstant),
         by: (OverlayMetrics.pillHeight - OverlayMetrics.glyphSize) / 2)
     case .notice(let alert): padded(PillNotice(alert: alert), by: OverlayMetrics.pillInset)
+    #if FEATURE_LEARN_FROM_EDITS
+      case .offer(let line):
+        OfferLineView(line: line, isStill: isStill, actions: actions.offer)
+          .modifier(PillFit(.fades(inset: OverlayMetrics.pillInset)))
+    #endif
     case nil: EmptyView()
     }
   }
@@ -38,7 +44,7 @@ struct PillContentView: View {
   }
 
   /// What makes two contents different. Under Reduce Motion the parts of a video do not slide into
-  /// each other, so each face is a content of its own.
+  /// each other, so each face is a content of its own, and so is an offer that widened for typing.
   private enum Key: Hashable {
     case voice
     case clock(isControls: Bool)
@@ -47,6 +53,9 @@ struct PillContentView: View {
     case connecting
     case check
     case notice(String)
+    #if FEATURE_LEARN_FROM_EDITS
+      case offer(heard: String, isWidened: Bool)
+    #endif
 
     init(_ content: PillContent, isStill: Bool) {
       switch content {
@@ -57,6 +66,10 @@ struct PillContentView: View {
       case .connecting: self = .connecting
       case .check: self = .check
       case .notice(let alert): self = .notice(alert.accessibilityLabel)
+      #if FEATURE_LEARN_FROM_EDITS
+        case .offer(let line):
+          self = .offer(heard: line.offer.heard, isWidened: isStill && line.offer.step == .editing)
+      #endif
       }
     }
   }
@@ -201,7 +214,7 @@ private struct PillAnswers: View {
   }
 }
 
-private struct PillCheck: View {
+struct PillCheck: View {
   let isStill: Bool
 
   var body: some View {

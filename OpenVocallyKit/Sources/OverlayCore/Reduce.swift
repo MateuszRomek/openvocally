@@ -1,3 +1,4 @@
+import CoreGraphics
 import DictationCore
 
 extension PillInputs {
@@ -9,16 +10,30 @@ extension PillInputs {
     case .captures(let captures): if isLive { dictation?.captures = captures }
     case .video(let event): dictation?.apply(event)
     case .level(let level): dictation?.hear(level, at: now)
-    case .hover(let target): if isLive { hover = HoverInput(target: target) }
+    case .hover(let target): if scene.isPressable { hover = HoverInput(target: target) }
     case .leave(let target):
-      if isLive, hover?.target == target { hover?.endsAt = now.advanced(by: PillCore.hoverGrace) }
+      if scene.isPressable, hover?.target == target { hover?.endsAt = now.advanced(by: PillCore.hoverGrace) }
+    #if FEATURE_LEARN_FROM_EDITS
+      case .offer(let offer): self.offer = offer
+    #endif
     case .tick:
       if let deadline = connectingDeadline, now >= deadline { dictation?.voice = .connecting }
       if let deadline = longWaitDeadline, now >= deadline { dictation?.isWaitLong = true }
       if let end = hover?.endsAt, now >= end { hover = nil }
     }
     // A shape with nothing to press, or one that goes away under the pointer, reports no exit.
-    if let hover, dictation == nil || !hears(hover.target) { self.hover = nil }
+    if let hover, !hears(hover.target) { self.hover = nil }
+    #if FEATURE_LEARN_FROM_EDITS
+      typingDisplay = scene.isTyping ? typingDisplay ?? pointerDisplay : nil
+    #endif
+  }
+
+  /// Where the pill shows if that display has a menu bar.
+  var display: CGDirectDisplayID? {
+    #if FEATURE_LEARN_FROM_EDITS
+      if let typingDisplay { return typingDisplay }
+    #endif
+    return pointerDisplay
   }
 
   private var isLive: Bool { dictation?.voice.isLive == true }
@@ -44,6 +59,9 @@ extension PillInputs {
     }
     if let notice { return PillScene(lead: .notice(notice)) }
     if let flash { return PillScene(lead: .flash(flash)) }
+    #if FEATURE_LEARN_FROM_EDITS
+      if let offer { return PillScene(lead: .offer(offer)) }
+    #endif
     return .hidden
   }
 

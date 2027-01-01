@@ -43,7 +43,9 @@ struct PillView: View {
   }
 
   private var crossfade: Animation? {
-    drawing.swapsAtOnce || drawing.isPrewarmed ? nil : Motion.pillExit.resolved(reduceMotion: true)
+    // An offer comes by itself, so it fades in. Nothing waits for it, as a press does for its voice.
+    drawing.swapsAtOnce && !drawing.holdsButtons || drawing.isPrewarmed
+      ? nil : Motion.pillExit.resolved(reduceMotion: true)
   }
 
   private func springs(to rest: PillPose) -> some View {
@@ -100,7 +102,7 @@ struct PillCanvas: View {
       }
       ZStack(alignment: .top) {
         ink
-        PillContentView(drawing: drawing, isStill: isStill)
+        PillContentView(drawing: drawing, isStill: isStill, actions: actions)
           .environment(\.pillWidth, isStill ? nil : pose.width)
           .opacity(isStill ? 1 : pose.contentOpacity(isShown: drawing.isShown, on: placement))
           // Without this the entrance's spring would fade a press in.
@@ -114,8 +116,8 @@ struct PillCanvas: View {
           .clipShape(Capsule().inset(by: isStill ? -OverlayMetrics.pillCanvas.width : 0))
           // The content comes out from under the housing at full opacity, never over it.
           .clipShape(BelowLine(y: placement.origin - top))
-          .allowsHitTesting(false)
-          .accessibilityHidden(true)
+          .allowsHitTesting(drawing.holdsButtons)
+          .accessibilityHidden(!drawing.holdsButtons)
         PillControls(drawing: drawing, isStill: isStill, actions: actions)
           .frame(width: pose.width, height: OverlayMetrics.pillHeight)
         if pose.showsDrop {

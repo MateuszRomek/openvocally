@@ -23,7 +23,7 @@ The code is split into a Swift package and a thin app target.
 | `Vocabulary` | The user's words around `VocabularyCore`: the text step, the vocabulary file, the macOS spelling dictionaries, and the models of the Vocabulary page and of a fix in Transcripts. |
 | `Paste` | Writes the transcript to the clipboard, posts Command-V, and restores the clipboard. |
 | `Dictation` | `DictationPipeline`, which connects the state machine to capture, transcription, paste and storage. |
-| `Overlay` | The dictation pill, one panel per display, and the Capture key's selection overlay. |
+| `Overlay` | The dictation pill, one panel per display, the capsule that offers a corrected word at its place, and the Capture key's selection overlay. |
 | `SoundCues` | The start, cancel and error sounds. |
 | `Storage` | The SQLite database (GRDB) for transcripts, sessions and shortcuts, and the recording archive. |
 | `Reporting` | The statistics and charts data for Home. |
@@ -70,7 +70,7 @@ Dictation must feel instant, so nothing on the audio and transcription path wait
 
 The vocabulary is the one exception. Apple does not say that `NSSpellChecker` is safe off the main thread, so `SystemDictionary` looks each new word up on the main actor, one job per word, and keeps the answers. It waits at most 60 ms. A word without an answer by then counts as ordinary, and the text keeps it.
 
-The main actor runs SwiftUI, `AppModel`, the overlay and the settings. It reads pipeline state from the `updates` stream and never blocks the pipeline. The pill's panels never become the key window, so they cannot take focus from the app that receives the paste.
+The main actor runs SwiftUI, `AppModel`, the overlay and the settings. It reads pipeline state from the `updates` stream and never blocks the pipeline. The pill's panels never become the key window, so they cannot take focus from the app that receives the paste. The one overlay window that can is the word offer's text field (`WordFieldPanel`, Debug builds only so far), and a dictation that covers the offer closes it.
 
 ## Speech models
 
