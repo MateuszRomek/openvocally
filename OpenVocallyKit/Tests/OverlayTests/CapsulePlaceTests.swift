@@ -1,5 +1,6 @@
 #if FEATURE_LEARN_FROM_EDITS
   import CoreGraphics
+  import DictationCore
   import OverlayCore
   import Testing
 

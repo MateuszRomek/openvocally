@@ -21,6 +21,7 @@ The code is split into a Swift package and a thin app target.
 | `Transcription` | Installs and loads models, and runs the Parakeet, Whisper, Cohere and Apple speech engines. |
 | `VocabularyCore` | Finds the user's terms in a transcript and writes them their way. It has no dependencies. |
 | `Vocabulary` | The user's words around `VocabularyCore`: the text step, the vocabulary file, the macOS spelling dictionaries, and the models of the Vocabulary page and of a fix in Transcripts. |
+| `EditLearning` | Decides when a fix in the text just pasted into another app is finished, and when its offer comes and goes. Debug builds only so far. |
 | `Paste` | Writes the transcript to the clipboard, posts Command-V, and restores the clipboard. |
 | `Dictation` | `DictationPipeline`, which connects the state machine to capture, transcription, paste and storage. |
 | `Overlay` | The dictation pill, one panel per display, the capsule that offers a corrected word at its place, and the Capture key's selection overlay. |
@@ -126,6 +127,16 @@ A term's own words, such as `visual studio`, always get their capitals. Words th
 A word saved without `isBaseCertain` gets `mayHaveEnding` in `vocabulary.json`, a field that other entries lack. The corrector writes such a word only for its own letters and for its wrong spellings with their endings, never for a close sound. So a saved "Zustanda" leaves "Zustand" and "Zustandem" alone. The field goes away when the person edits the word or its spellings, types the word on the page again, fixes it in Transcripts, or saves it again with a certain base form. An app version from before the field reads the file, ignores the field and drops it at its next save.
 
 `VocabularyStore.learnedWords(field:paste:edited:)` finds the words to offer after a person edited a paste in another app. It is behind `FEATURE_LEARN_FROM_EDITS`, and nothing in the app calls it yet. `EditedPaste` compares the field before and after, and keeps the small replacements inside the paste that sound alike. `LearnedWord.swift` then drops those where the words heard are ordinary, another name, the same name in another form or case, or have other digits. An offer that would change nothing in the vocabulary is dropped too. The term is the base form only when the ending or the English dictionary shows it. Otherwise it is the word as written, and in a Polish text `isBaseCertain` is false then. All of this runs off the main actor, except the dictionary lookups, and the field's text is never logged or saved.
+
+`EditWatch` in `EditLearning` decides when such an edit is finished. It is a value type like `DictationMachine`: `handle(_:at:)` takes an event, such as a reading of the field, a dictation or a click on the offer, and returns effects, and `nextDeadline` says when to send the next `.tick`. Only its tests call it so far, and nothing reads a field yet. It follows these rules:
+
+- It watches one paste. The first reading that holds the pasted text word for word, up to 3 s after the paste, is the starting point. The watch ends 2 minutes after the last change.
+- A fix is judged 1 s after the last key, or at once when the caret leaves the word, the field loses focus, the message is sent or a dictation starts. Typing makes a judgement that is still under way stale, and a send or a dictation does not.
+- One offer shows at a time, for 5 s. The pointer and typing in the offer stop that time, and at least 2 s are left after them and after a dictation. Typing on in the field ends the offer, and a send does not.
+- An offer hides during a dictation and comes back at its word, or in the pill when the field does not hold the word any more. Another app in front ends the watch and its offers.
+- A word and its fix are offered once in a session. Only a change of the offered word itself makes it a new fix.
+
+Each request has a `RequestID`, and an answer with an old one changes nothing. `FieldText` holds the text of the field. It prints only its length, and it refuses a text over 100,000 characters.
 
 The transcript stays as it is. `FixableText` shows it in an `NSTextView`, because a SwiftUI `Text` does not say what is selected. When the text scrolls or changes width, the popover closes, or stays at its word while something is typed in it and the word is in sight.
 

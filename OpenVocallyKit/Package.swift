@@ -39,7 +39,7 @@ let package = Package(
       name: "AudioCapture", dependencies: ["DictationCore"], swiftSettings: strict),
     .testTarget(
       name: "AudioCaptureTests", dependencies: ["AudioCapture", "DictationCore"], swiftSettings: strict),
-    .target(name: "DictationCore", swiftSettings: strict),
+    .target(name: "DictationCore", swiftSettings: strict + [learnFromEdits]),
     .testTarget(name: "DictationCoreTests", dependencies: ["DictationCore"], swiftSettings: strict),
     .target(name: "Hotkeys", dependencies: ["DictationCore"], swiftSettings: strict),
     .testTarget(name: "HotkeysTests", dependencies: ["Hotkeys", "DictationCore"], swiftSettings: strict),
@@ -100,6 +100,12 @@ let package = Package(
       swiftSettings: strict + [learnFromEdits]),
     .testTarget(
       name: "VocabularyTests", dependencies: ["DictationCore", "Vocabulary", "VocabularyCore"],
+      swiftSettings: strict + [learnFromEdits]),
+    .target(
+      name: "EditLearning", dependencies: ["DictationCore", "VocabularyCore"],
+      swiftSettings: strict + [learnFromEdits]),
+    .testTarget(
+      name: "EditLearningTests", dependencies: ["DictationCore", "EditLearning", "VocabularyCore"],
       swiftSettings: strict + [learnFromEdits]),
     .target(name: "Models", swiftSettings: strict),
     // Fixture models and a fake fetcher, shared by the Models and Transcription tests.
