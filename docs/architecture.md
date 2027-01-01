@@ -130,13 +130,14 @@ A word saved without `isBaseCertain` gets `mayHaveEnding` in `vocabulary.json`, 
 
 `EditWatch` in `EditLearning` decides when such an edit is finished. It is a value type like `DictationMachine`: `handle(_:at:)` takes an event, such as a reading of the field, a dictation or a click on the offer, and returns effects, and `nextDeadline` says when to send the next `.tick`. Only its tests call it so far, and nothing reads a field yet. It follows these rules:
 
-- It watches one paste. The first reading that holds the pasted text word for word, up to 3 s after the paste, is the starting point. The watch ends 2 minutes after the last change.
+- It watches one paste. The first reading that holds the pasted text word for word, up to 3 s after the paste, is the starting point. The watch ends 60 s after that reading, however much is typed. A fix under way then is finished and offered first, and new typing starts nothing. A new paste ends the old watch and has 60 s of its own.
+- An empty field means that the message was sent. But a field with up to four words may hold only a name that the person clears to write it again, so there the watch stays on. A text with no more words than before, and none of the same, is then judged as a fix, and a longer one ends the watch.
 - A fix is judged 1 s after the last key, or at once when the caret leaves the word, the field loses focus, the message is sent or a dictation starts. Typing makes a judgement that is still under way stale, and a send or a dictation does not.
 - One offer shows at a time, for 5 s. The pointer and typing in the offer stop that time, and at least 2 s are left after them and after a dictation. Typing on in the field ends the offer, and a send does not.
 - An offer hides during a dictation and comes back at its word, or in the pill when the field does not hold the word any more. Another app in front ends the watch and its offers.
-- A word and its fix are offered once in a session. Only a change of the offered word itself makes it a new fix.
+- A word and its fix are offered once in a session, unless saving the word failed. Only a change of the offered word itself makes it a new fix.
 
-Each request has a `RequestID`, and an answer with an old one changes nothing. `FieldText` holds the text of the field. It prints only its length, and it refuses a text over 100,000 characters.
+Each request has a `RequestID`, and an answer with an old one changes nothing. `FieldText` holds the text of the field. It prints only its length, and it refuses a text over 100,000 characters. The types around it are `Wordless` and print only their names.
 
 The transcript stays as it is. `FixableText` shows it in an `NSTextView`, because a SwiftUI `Text` does not say what is selected. When the text scrolls or changes width, the popover closes, or stays at its word while something is typed in it and the word is in sight.
 

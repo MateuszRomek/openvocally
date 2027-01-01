@@ -15,7 +15,7 @@
       for walk in 0..<10_000 {
         var world = World()
         for _ in 0..<40 { world.step(&random) }
-        world.settle()
+        world.finish(typingOn: walk.isMultiple(of: 2))
         if let problem = world.problem {
           Issue.record("Walk \(walk): \(problem)")
           return
@@ -45,7 +45,10 @@
 
   /// A person, a field and the screen around an `EditWatch`. Answers come late, in any order, or twice.
   private struct World {
-    private static let words = [("wersel", "Vercel"), ("superbejs", "Supabase"), ("figmie", "Figmie")]
+    private static let words = [
+      ("wersel", "Vercel"), ("superbejs", "Supabase"), ("figmie", "Figmie"), ("open vokali", "OpenVocally"),
+    ]
+    private static let pastes = ["na wersel i superbejs w figmie", "wersel", "open vokali"]
 
     private(set) var problem: String?
     private(set) var shownCount = 0
@@ -55,7 +58,8 @@
     private var watch = EditWatch()
     private var now = HostTime(nanoseconds: 1_000_000_000_000)
     private var text = ""
-    private var pasted = "na wersel i superbejs w figmie"
+    private var pasted = pastes[0]
+    private var openedAt: HostTime?
     private var field: RequestID?
     private var isOpen = false
     private var isDictating = false
@@ -78,13 +82,18 @@
         isDictating = false
         send(.dictation(isActive: false))
       case 18..<24:
+        pasted = Self.pastes.randomElement(using: &random) ?? pasted
         text = Bool.random(using: &random) ? pasted : "\(text) \(pasted)"
         send(.pasted(pasted))
         read()
       case 24..<44:
         let (heard, written) = Self.words.randomElement(using: &random) ?? ("", "")
         type(text.replacing(heard, with: written))
-      case 44..<50: type(text + " tak")
+      case 44..<47: type(text + " tak")
+      case 47..<50:
+        text = ""
+        read()
+        type(Self.words.randomElement(using: &random)?.1 ?? "")
       case 50..<53:
         text = ""
         read()
@@ -116,18 +125,25 @@
       }
     }
 
-    /// The person leaves the Mac alone, and every offer has to go.
-    mutating func settle() {
+    /// The person leaves every offer alone, and may type on for minutes. Every offer has to go, and the field
+    /// has to be left 60 s after its text was found, or after the last offers.
+    mutating func finish(typingOn: Bool) {
       isDictating = false
       send(.dictation(isActive: false))
-      for _ in 0..<20 {
+      let offers: Duration = .seconds(40)
+      let limit = max(openedAt?.advanced(by: .seconds(63)) ?? now, now).advanced(by: offers)
+      for _ in 0..<36 {
+        if typingOn { type(text + " tak") }
+        for judgement in judgements.suffix(2) { send(.judged(judgement, Self.fixes(in: judgement))) }
         for id in locations.suffix(2) { send(.located(id, nil)) }
         if let onScreen {
+          isWordTyped = false
           send(.answer(onScreen.id, .cancelEdit))
           send(.answer(onScreen.id, .hover(false)))
           send(.saved(onScreen.id, true))
         }
-        pass(.seconds(6), onTime: true)
+        pass(.seconds(3), onTime: true)
+        if openedAt != nil, now > limit { return fail("a field is still read after its time") }
       }
       if onScreen != nil { fail("an offer never left") }
     }
@@ -174,8 +190,8 @@
 
     private mutating func apply(_ effect: EditWatch.Effect) {
       switch effect {
-      case .open(let id): (field, isOpen) = (id, false)
-      case .close: isOpen = false
+      case .open(let id): (field, isOpen, openedAt) = (id, false, now)
+      case .close: (isOpen, openedAt) = (false, nil)
       case .judge(let judgement): judgements.append(judgement)
       case .locate(let id, _, in: _): locations.append(id)
       case .show(let offer, at: _):

@@ -8,7 +8,7 @@
   }
 
   /// A paste and what the person made of it, for `VocabularyStore.learnedWords`.
-  struct Judgement: Sendable, Equatable {
+  struct Judgement: Sendable, Equatable, Wordless {
     let id: RequestID
     /// The request that opened the field.
     let field: RequestID
@@ -19,9 +19,9 @@
   }
 
   /// A word to offer for the vocabulary.
-  struct Offer: Sendable, Equatable {
+  struct Offer: Sendable, Equatable, Wordless {
     /// What makes two offers the same to the person.
-    struct Pair: Hashable {
+    struct Pair: Hashable, Wordless {
       let heard: String
       let term: String
     }
@@ -41,7 +41,7 @@
   /// `handle` is a pure transition.
   ///
   /// It watches one paste at a time. Typing makes a judgement stale, a dictation or a send does not.
-  struct EditWatch: Sendable {
+  struct EditWatch: Sendable, Wordless {
     /// From the last key to the judgement.
     static let settle: Duration = .seconds(1)
     /// How long an offer stays.
@@ -50,12 +50,12 @@
     static let rest: Duration = .seconds(2)
     /// How long the pasted text may take to appear in the field.
     static let pasteDelay: Duration = .seconds(3)
-    /// The watch ends after this long without a change.
-    static let patience: Duration = .seconds(120)
+    /// The watch ends this long after the pasted text was found. A fix under way is finished first.
+    static let limit: Duration = .seconds(60)
     /// How long the check shows once the word is saved.
     static let checkStay: Duration = .milliseconds(700)
 
-    enum Event: Sendable {
+    enum Event: Sendable, Wordless {
       case pasted(String)
       /// A reading of the field that `.open` asked for, after every change of its text or caret.
       case read(RequestID, FieldText)
@@ -78,7 +78,7 @@
       case tick
     }
 
-    enum Effect: Sendable, Equatable {
+    enum Effect: Sendable, Equatable, Wordless {
       /// Read the field with the focus, and no other field from now on.
       case open(RequestID)
       /// Stop reading the field.
@@ -104,6 +104,7 @@
       let id: RequestID
       let pasted: FieldText
       let paste: Range<String.Index>
+      let endsAt: HostTime
       /// The last reading, and after a send the last one before it.
       var text: FieldText
       var changedAt: HostTime
@@ -112,10 +113,20 @@
       var typed: Typed?
       /// What the field held once the message was sent.
       var sent: FieldText?
+      /// The field holds no more than a name. Once it is empty, that is no sure sign of a send: the person may
+      /// have cleared the name to write it again.
+      var mayBeRetyped: Bool
+      /// The paste was cleared, so what follows is a fix only if it takes the place of the whole paste.
+      var isRetyped = false
 
+      /// Whether `text` has a fix to judge.
+      func isFixed(in text: FieldText) -> Bool {
+        isRetyped
+          ? pasted.words.isDisjoint(with: text.words) : !text.string.contains(pasted.string[paste])
+      }
     }
 
-    enum Field: Sendable {
+    enum Field: Sendable, Wordless {
       case none
       case opening(RequestID, pasted: String, until: HostTime)
       case open(Edit)
@@ -159,6 +170,7 @@
     var queue: [Offer] = []
     /// The offers the person ended in this session, by adding the word or by letting it go.
     var ended: Set<Offer.Pair> = []
+    var saving: [RequestID: Offer.Pair] = [:]
     var isDictating = false
     private var isOff = false
     private var lastRequest: UInt64 = 0
@@ -168,7 +180,7 @@
     var nextDeadline: HostTime? {
       var opening: HostTime?
       if case .opening(_, _, let until) = field { opening = until }
-      return [opening, settleDeadline, patienceDeadline, offerDeadline].compactMap(\.self).min()
+      return [opening, settleDeadline, endDeadline, offerDeadline].compactMap(\.self).min()
     }
 
     mutating func handle(_ event: Event, at now: HostTime) -> [Effect] {
@@ -177,7 +189,7 @@
       apply(event, at: now)
       // The event goes first: a click on Add in the last moment counts.
       while let deadline = nextDeadline, deadline <= now { expire(at: now) }
-      if edit?.sent != nil, current == nil, queue.isEmpty, judging.isEmpty { close() }
+      if let edit, edit.sent != nil, !edit.mayBeRetyped, isIdle { close() }
       return effects
     }
 
@@ -220,10 +232,11 @@
       case .answer(let id, let answer):
         if current?.offer.id == id { take(answer, at: now) }
       case .saved(let id, let isSaved):
-        if current?.offer.id == id { saved(isSaved, at: now) }
+        saved(id, isSaved, at: now)
       case .turnedOff:
         leave()
         ended = []
+        saving = [:]
         isOff = true
       case .tick:
         break
@@ -236,7 +249,7 @@
         present(at: now)
       } else if let settleDeadline, settleDeadline <= now {
         judge()
-      } else if let patienceDeadline, patienceDeadline <= now {
+      } else if let endDeadline, endDeadline <= now {
         close()
       } else {
         expireOffer(at: now)
@@ -264,19 +277,26 @@
       return edit.changedAt.advanced(by: Self.settle)
     }
 
-    private var patienceDeadline: HostTime? {
-      current == nil ? edit?.changedAt.advanced(by: Self.patience) : nil
+    private var endDeadline: HostTime? {
+      guard let edit, !edit.isPending, isIdle else { return nil }
+      return edit.endsAt
     }
+
+    /// No offer shows, waits or is being looked for.
+    private var isIdle: Bool { current == nil && queue.isEmpty && judging.isEmpty }
 
     private mutating func read(_ text: FieldText, of id: RequestID, at now: HostTime) {
       switch field {
       case .opening(id, let pasted, _):
         guard let paste = text.place(of: pasted) else { return }
-        field = .open(Edit(id: id, pasted: text, paste: paste, text: text, changedAt: now))
+        field = .open(
+          Edit(
+            id: id, pasted: text, paste: paste, endsAt: now.advanced(by: Self.limit), text: text,
+            changedAt: now, mayBeRetyped: text.words.count <= VocabularyIndex.longestSpan))
         present(at: now)
       case .open(let edit) where edit.id == id:
         if let sent = edit.sent {
-          readNextMessage(text, after: sent)
+          readAfterSend(text, after: sent, at: now)
         } else {
           readEdit(text, of: edit, at: now)
         }
@@ -293,11 +313,28 @@
         if !isInWord { judgeSettling() }
         return
       }
-      guard !Self.isSent(old.text, leaving: text) else { return send(leaving: text, at: now) }
+      if Self.isSent(old.text, leaving: text) {
+        send(leaving: text, at: now)
+        // The first letter typed over the whole name, or the right name pasted over it. After a fix the new
+        // text is what an app shows in its empty field.
+        if old.mayBeRetyped, !old.isFixed(in: old.text), !text.words.isEmpty {
+          retype(text, change: change, at: now)
+        }
+      } else if old.isRetyped {
+        retype(text, change: change, at: now)
+      } else {
+        edited(to: text, change: change, at: now)
+      }
+    }
+
+    private mutating func edited(to text: FieldText, change: TextChange, at now: HostTime) {
+      guard let old = edit else { return }
+      // After the limit only the word that is being typed goes on.
+      let isSameWord = old.isPending && old.typed.map { change.moved($0.word) == nil } == true
+      let isPending = (now < old.endsAt || isSameWord) && old.isFixed(in: text)
       edit?.text = text
       edit?.changedAt = now
       edit?.typed = nil
-      let isPending = !text.string.contains(old.pasted.string[old.paste])
       edit?.isPending = isPending
       guard isTyping else { return dropChangedOffers() }
       typeOn()
@@ -321,9 +358,26 @@
       present(at: now)
     }
 
-    private mutating func readNextMessage(_ text: FieldText, after sent: FieldText) {
+    private mutating func readAfterSend(_ text: FieldText, after sent: FieldText, at now: HostTime) {
       edit?.sent = text
-      if isTyping, !text.words.isEmpty, !TextChange(from: sent, to: text).isEmpty { typeOn() }
+      let change = TextChange(from: sent, to: text)
+      guard isTyping, !text.words.isEmpty, !change.isEmpty else { return }
+      typeOn()
+      if edit?.mayBeRetyped == true { retype(text, change: change, at: now) }
+    }
+
+    /// Takes the text after a cleared name for a new try at it, until it has more words than the paste.
+    private mutating func retype(_ text: FieldText, change: TextChange, at now: HostTime) {
+      guard let pasted = edit?.pasted else { return }
+      edit?.isRetyped = true
+      let isNextMessage = text.words.count > pasted.words.count
+      edit?.mayBeRetyped = !isNextMessage
+      edit?.sent = isNextMessage ? text : nil
+      if !isNextMessage {
+        edited(to: text, change: change, at: now)
+      } else if isTyping {
+        typeOn()
+      }
     }
 
     /// An app may take the whole field away when it sends the message, so this is the same as a send.
@@ -331,8 +385,9 @@
       if case .opening(id, _, _) = field {
         close()
         present(at: now)
-      } else if let edit, edit.id == id, edit.sent == nil {
-        send(leaving: edit.text, at: now)
+      } else if let edit, edit.id == id {
+        self.edit?.mayBeRetyped = false
+        if edit.sent == nil { send(leaving: edit.text, at: now) }
       }
     }
 

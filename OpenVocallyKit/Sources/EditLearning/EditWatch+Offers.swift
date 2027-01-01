@@ -83,6 +83,7 @@
       case .cancelEdit: shown.isTyped = false
       case .add(let word):
         endForGood()
+        saving[offer.id] = offer.pair
         current?.phase = .saving
         effects.append(.save(offer, as: word))
         return
@@ -96,8 +97,10 @@
       current?.shown = shown
     }
 
-    mutating func saved(_ isSaved: Bool, at now: HostTime) {
-      guard case .saving = current?.phase else { return }
+    mutating func saved(_ id: RequestID, _ isSaved: Bool, at now: HostTime) {
+      guard let pair = saving.removeValue(forKey: id) else { return }
+      if !isSaved { ended.remove(pair) }
+      guard current?.offer.id == id else { return }
       if isSaved {
         current?.phase = .saved(until: now.advanced(by: Self.checkStay))
         effects.append(.check)

@@ -3,7 +3,7 @@
 
   /// The text of a field in another app, as one reading found it. It prints only its length, so that it
   /// never ends up in a log.
-  struct FieldText: Sendable, Equatable {
+  struct FieldText: Sendable, Equatable, Wordless {
     /// In UTF-16 units, as Accessibility counts them.
     static let longest = 100_000
 
@@ -16,15 +16,17 @@
     /// Nil for a text over `longest`.
     init?(_ text: String, selection: NSRange?) {
       guard text.utf16.count <= Self.longest else { return nil }
-      var string = text.replacing("\u{a0}", with: " ")
+      var string = Self.plain(text)
       string.makeContiguousUTF8()
       self.string = string
       self.selection = selection.flatMap { Range($0, in: string) }
     }
 
+    private static func plain(_ text: String) -> String { text.replacing("\u{a0}", with: " ") }
+
     /// Where the pasted text stands word for word. Of several places it is the one that ends at the caret.
     func place(of pasted: String) -> Range<String.Index>? {
-      let places = string.ranges(of: pasted)
+      let places = string.ranges(of: Self.plain(pasted))
       return places.count == 1 ? places.first : places.first { $0.upperBound == selection?.lowerBound }
     }
 
@@ -37,10 +39,15 @@
     }
 
     var words: Set<Substring> { Set(string.split { !$0.isPartOfWord }) }
+
+    var description: String { "FieldText(\(string.utf16.count))" }
   }
 
-  extension FieldText: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
-    var description: String { "FieldText(\(string.utf16.count))" }
+  /// Holds words of the person, and prints only its name, so that they never end up in a log.
+  protocol Wordless: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {}
+
+  extension Wordless {
+    var description: String { String(describing: Self.self) }
     var debugDescription: String { description }
     var customMirror: Mirror { Mirror(self, children: []) }
   }

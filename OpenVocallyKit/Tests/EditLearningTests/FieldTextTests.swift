@@ -20,6 +20,27 @@
       }
     }
 
+    @Test func `nothing the watch takes, returns or holds prints a word`() throws {
+      var rig = try WatchRig.offering()
+      let offer = try #require(rig.offer)
+      let judged = try rig.judged(["wersel > Vercel"])
+      rig.send(.answer(offer.id, .add("Vercel")))
+      var opening = EditWatch()
+      _ = opening.handle(.pasted("wersel"), at: rig.now)
+      let values: [Any] = [
+        offer, offer.pair, offer.judgement, judged, EditWatch.Event.pasted("wersel"),
+        EditWatch.Event.answer(offer.id, .add("Vercel")), rig.effects, rig.watch, rig.watch.field, opening,
+        opening.field,
+      ]
+      for value in values {
+        var dumped = ""
+        dump(value, to: &dumped)
+        for printed in ["\(value)", String(reflecting: value), dumped] {
+          #expect(!printed.contains("wersel") && !printed.contains("Vercel"))
+        }
+      }
+    }
+
     @Test func `a text over 100,000 characters is refused`() {
       #expect(FieldText(String(repeating: "a", count: 100_000), selection: nil) != nil)
       #expect(FieldText(String(repeating: "a", count: 100_001), selection: nil) == nil)
@@ -29,6 +50,7 @@
       let text = try field("👩‍💻 na\u{a0}wersel jutro")
       let place = try #require(text.place(of: "na wersel"))
       #expect(NSRange(place, in: text.string) == NSRange(location: 6, length: 9))
+      #expect(text.place(of: "na\u{a0}wersel") == place)
     }
 
     @Test func `of two places the paste is the one that ends at the caret`() throws {

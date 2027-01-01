@@ -21,7 +21,7 @@
       #expect(judgement.pasted.string == WatchRig.pasted)
       #expect(judgement.pasted.string[judgement.paste] == WatchRig.pasted)
       #expect(rig.take() == ["judge \(fixed)"])
-      rig.wait(.seconds(60))
+      rig.wait(.seconds(50))
       #expect(rig.take() == [])
     }
 
@@ -80,6 +80,48 @@
       try rig.read("Vercel")
       rig.wait(.seconds(200))
       #expect(rig.take() == [])
+    }
+
+    /// The readings after the paste of a name that is alone in its field.
+    @Test(arguments: [
+      ("wersel", ["werse", "w", "", "V", "Verc", "Vercel"]), ("wersel", ["", "V", "Vercel"]),
+      ("open vokali", ["O", "OpenVoc", "OpenVocally"]), ("open vokali", ["OpenVocally"]),
+      ("open vokali", ["", "OpenVocally"]), ("klod kod", ["C", "Claude", "Claude C", "Claude Code"]),
+    ])
+    func `a name alone in its field can be cleared and written again`(
+      pasted: String, readings: [String]
+    ) throws {
+      var rig = try WatchRig.watching(pasted)
+      for reading in readings {
+        try rig.read(reading, caretAfter: reading.isEmpty ? nil : reading)
+        rig.wait(.milliseconds(100))
+      }
+      _ = rig.take()
+      rig.wait(.milliseconds(900))
+      let fixed = try #require(readings.last)
+      #expect(rig.take() == ["judge \(fixed)"])
+      try rig.judge("\(pasted) > \(fixed)")
+      #expect(rig.take() == ["show \(pasted) > \(fixed) at the word"])
+    }
+
+    @Test func `a short fix that is sent is offered when the app fills its empty field`() throws {
+      var rig = try WatchRig.watching("open vokali")
+      try rig.read("Open Vocally", caretAfter: "Vocally")
+      rig.wait(.milliseconds(40))
+      try rig.read("Message ChatGPT")
+      try rig.judge("open vokali > Open Vocally")
+      rig.wait(.seconds(2))
+      #expect(rig.take().first == "judge Open Vocally")
+      #expect(rig.offer?.word.term == "Open Vocally")
+    }
+
+    @Test func `a longer next message ends the watch of a short one`() throws {
+      var rig = try WatchRig.watching("wersel")
+      try rig.read("")
+      try rig.read("Jutro")
+      #expect(rig.take() == [])
+      try rig.read("Jutro wrzucam to na Vercel")
+      #expect(rig.take() == ["close"])
     }
 
     @Test func `typing after the paste is no fix`() throws {
@@ -141,13 +183,77 @@
       #expect(rig.take() == [])
     }
 
-    @Test func `the watch ends 2 minutes after the last change`() throws {
-      var rig = try WatchRig.watching()
-      rig.wait(.seconds(100))
-      try rig.read(WatchRig.pasted + " rano")
-      rig.wait(.seconds(119))
+    @Test(arguments: [WatchRig.pasted, "wersel"])
+    func `the watch ends 60 s after the text was found, whatever is typed`(pasted: String) throws {
+      var rig = WatchRig()
+      rig.send(.pasted(pasted))
+      rig.wait(.seconds(2))
+      try rig.read(pasted)
+      var text = pasted
+      for _ in 0..<59 {
+        rig.wait(.seconds(1))
+        text += " a"
+        try rig.read(text)
+      }
+      rig.wait(.milliseconds(999))
+      #expect(rig.take() == ["open"])
+      rig.wait(.milliseconds(1))
+      #expect(rig.take() == ["close"])
+    }
+
+    @Test func `a cleared field is left 60 s after the text was found`() throws {
+      var rig = try WatchRig.watching("wersel")
+      rig.wait(.seconds(50))
+      try rig.read("")
+      rig.wait(.milliseconds(9_999))
       #expect(rig.take() == [])
+      rig.wait(.milliseconds(1))
+      #expect(rig.take() == ["close"])
+    }
+
+    @Test func `a fix under way at 60 s is finished and offered before the watch ends`() throws {
+      var rig = try WatchRig.watching()
+      rig.wait(.milliseconds(59_800))
+      try rig.read("Wdrażam to na Ver jutro", caretAfter: "Ver")
+      rig.wait(.milliseconds(500))
+      try rig.read(fixed, caretAfter: "Vercel")
       rig.wait(.seconds(1))
+      #expect(rig.take() == ["judge \(fixed)"])
+      rig.wait(.seconds(1))
+      try rig.judge("wersel > Vercel")
+      rig.wait(.milliseconds(4_999))
+      #expect(rig.take() == ["show wersel > Vercel at the word"])
+      rig.wait(.milliseconds(1))
+      #expect(rig.take() == ["hide", "close"])
+    }
+
+    @Test func `an offer that waits for a dictation keeps the watch past 60 s`() throws {
+      var rig = try WatchRig.offering()
+      _ = rig.take()
+      rig.send(.dictation(isActive: true))
+      rig.wait(.seconds(90))
+      rig.send(.dictation(isActive: false))
+      rig.wait(.seconds(5))
+      #expect(rig.take() == ["hide", "show wersel > Vercel at the word", "hide", "close"])
+    }
+
+    @Test func `typing after 60 s starts nothing new`() throws {
+      var rig = try WatchRig.offering()
+      _ = rig.take()
+      try rig.answer(.hover(true))
+      rig.wait(.seconds(60))
+      try rig.read("Wdrażam to na Vercel Jutro", caretAfter: "Jutro")
+      #expect(rig.take() == ["hide at once", "close"])
+    }
+
+    @Test func `a new paste has 60 s of its own`() throws {
+      var rig = try WatchRig.watching()
+      rig.wait(.seconds(50))
+      rig.send(.pasted("Dodaj superbejs"))
+      try rig.read("Dodaj superbejs")
+      rig.wait(.milliseconds(59_999))
+      #expect(rig.take() == ["open"])
+      rig.wait(.milliseconds(1))
       #expect(rig.take() == ["close"])
     }
 
@@ -270,7 +376,7 @@
       try rig.answer(.hover(true))
       rig.wait(.seconds(300))
       try rig.read(fixed + " r")
-      #expect(rig.take() == ["hide at once"])
+      #expect(rig.take() == ["hide at once", "close"])
     }
 
     @Test func `two fixes are offered one after the other`() throws {
@@ -311,6 +417,21 @@
       rig.send(.answer(offer.id, .add("Vercel")))
       rig.send(.saved(offer.id, false))
       #expect(rig.take() == ["save Vercel", "hide"])
+    }
+
+    @Test(arguments: [false, true])
+    func `a word that could not be saved is offered again at the next fix`(dictatesMeanwhile: Bool) throws {
+      var rig = try WatchRig.offering()
+      let offer = try #require(rig.offer)
+      rig.send(.answer(offer.id, .add("Vercel")))
+      if dictatesMeanwhile { rig.send(.dictation(isActive: true)) }
+      rig.send(.saved(offer.id, false))
+      rig.send(.dictation(isActive: false))
+      _ = rig.take()
+      try rig.read(fixed + " rano")
+      rig.wait(.seconds(1))
+      try rig.judge("wersel > Vercel")
+      #expect(rig.take() == ["judge \(fixed) rano", "show wersel > Vercel at the word"])
     }
 
     @Test func `while the word is typed nothing in the field ends the offer`() throws {
@@ -363,7 +484,7 @@
       rig.wait(.milliseconds(4_500))
       rig.send(.dictation(isActive: true))
       #expect(rig.take() == ["hide"])
-      rig.wait(.seconds(60))
+      rig.wait(.seconds(30))
       #expect(rig.take() == [])
       rig.send(.dictation(isActive: false))
       rig.wait(.milliseconds(1_999))

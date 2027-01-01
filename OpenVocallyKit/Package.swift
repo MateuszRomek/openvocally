@@ -105,7 +105,8 @@ let package = Package(
       name: "EditLearning", dependencies: ["DictationCore", "VocabularyCore"],
       swiftSettings: strict + [learnFromEdits]),
     .testTarget(
-      name: "EditLearningTests", dependencies: ["DictationCore", "EditLearning", "VocabularyCore"],
+      name: "EditLearningTests",
+      dependencies: ["DictationCore", "EditLearning", "Vocabulary", "VocabularyCore"],
       swiftSettings: strict + [learnFromEdits]),
     .target(name: "Models", swiftSettings: strict),
     // Fixture models and a fake fetcher, shared by the Models and Transcription tests.
