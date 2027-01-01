@@ -56,9 +56,8 @@ def main(argv):
     check("Add saves the word", saved("fix") == ["Vercel"], saved("fix"))
     several = shows("several")
     names = ["strajp > Stripe", "githab > GitHub", "wersel > Vercel"]
-    # An offer that the next fix cut off comes back, so the last show of each counts.
-    last = [show for i, show in enumerate(several) if show not in several[i + 1:]]
-    check("several fixes are all offered", last == names, several)
+    # Each pause offers the word just fixed, and the offers that the next fix cut off come back.
+    check("several fixes are all offered", several == names + names[:2], several)
     check("fix before a send is offered", shows("sent") == fix, shows("sent"))
     sent = [p["text"] for p in pages if p["isSent"]]
     check("the field was emptied", sent == [""], sent)

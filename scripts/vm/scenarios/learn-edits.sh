@@ -10,7 +10,7 @@ fixes are real keys from the VM's VNC server. The steps, each on a page or an ap
 
   fix      a word fixed in a contenteditable is offered at its place, next to the page's own
            getBoundingClientRect, and Add saves it
-  several  three words fixed one after the other are each offered, and the first returns
+  several  three words fixed one after the other are each offered at their pause, and the first two return
   sent     a fix followed at once by Return, which empties the field, is still offered
   control  the same fix in <input type=text> is offered
   password the same keys in <input type=password> give nothing

@@ -8,10 +8,11 @@
     private static let timeout: Float = 0.25
 
     var front: RunningApp? {
-      NSWorkspace.shared.frontmostApplication.map {
-        RunningApp(
-          process: $0.processIdentifier, bundleIdentifier: $0.bundleIdentifier, bundle: $0.bundleURL)
-      }
+      NSWorkspace.shared.frontmostApplication.map(RunningApp.init)
+    }
+
+    func app(_ process: pid_t) -> RunningApp? {
+      NSRunningApplication(processIdentifier: process).map(RunningApp.init)
     }
 
     var isVoiceOverOn: Bool { NSWorkspace.shared.isVoiceOverEnabled }
@@ -65,7 +66,7 @@
       AXUIElementSetMessagingTimeout(element, timeout)
       var answer: CFTypeRef?
       try check(question(&answer))
-      guard let answer else { throw .refused }
+      guard let answer else { throw .missing }
       return answer
     }
 
@@ -74,6 +75,7 @@
       case .success: break
       case .cannotComplete: throw .busy
       case .invalidUIElement: throw .gone
+      case .noValue, .attributeUnsupported, .parameterizedAttributeUnsupported: throw .missing
       default: throw .refused
       }
     }
@@ -92,7 +94,15 @@
     }
   }
 
-  private final class FieldObservation: Observation {
+  extension RunningApp {
+    fileprivate init(_ app: NSRunningApplication) {
+      self.init(
+        process: app.processIdentifier, bundleIdentifier: app.bundleIdentifier, bundle: app.bundleURL,
+        launchDate: app.launchDate)
+    }
+  }
+
+  private final class FieldObservation: Observation, @unchecked Sendable {  // allowed: on one thread
     private let onChange: @Sendable (FieldChange) -> Void
     private var registered: [(observer: AXObserver, element: AXUIElement, name: CFString)] = []
 
@@ -149,7 +159,7 @@
     }
   }
 
-  private final class FrontObservation: Observation {
+  private final class FrontObservation: Observation, @unchecked Sendable {  // allowed: never changes
     private let token: any NSObjectProtocol
 
     init(onChange: @escaping @Sendable (pid_t) -> Void) {

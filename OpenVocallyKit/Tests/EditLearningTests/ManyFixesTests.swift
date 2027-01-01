@@ -13,8 +13,10 @@
         try person.fix(word)
         try person.wait(.seconds(pause))
       }
+      // A pause that lets the fix be judged shows the word just fixed.
+      if pause > 1 { #expect(person.shows == Person.words.map(\.written)) }
       try person.wait(.seconds(30))
-      #expect(person.done == Person.words.map(\.written))
+      #expect(person.done == ["Figma", "Vercel", "Supabase", "Stripe", "GitHub"])
       try person.expectClosed()
     }
 
@@ -44,7 +46,7 @@
         #expect(person.onScreen == nil)
         try person.wait(.seconds(pause))
       }
-      #expect(person.shows == ["Vercel"])
+      #expect(person.shows == ["Figma"])
       #expect(person.isClosed)
     }
 

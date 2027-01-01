@@ -46,6 +46,18 @@
       await rig.eventually { rig.apps.enhancedSets() == [true, false] }
     }
 
+    @Test(arguments: [true, false])
+    func `a later app with the same process id stays as it is`(byStop: Bool) async {
+      let rig = await woken()
+      let later = RunningApp(
+        process: FakeApps.chat.process, bundleIdentifier: FakeApps.chat.bundleIdentifier, bundle: nil,
+        launchDate: .now)
+      rig.apps.run(later)
+      if byStop { await rig.stop() } else { await rig.wait(.seconds(20 * 60), step: .seconds(60)) }
+      #expect(rig.clock.sleepers == 0)
+      #expect(rig.apps.enhancedSets() == [true])
+    }
+
     @Test func `an app that was awake already stays as it is`() async {
       let rig = await LearnerRig()
       rig.apps.makeChromium(isOn: true)
@@ -62,6 +74,26 @@
       rig.apps.setVoiceOver(true)
       await rig.stop()
       #expect(rig.apps.enhancedSets() == [true])
+    }
+
+    @Test(arguments: [true, false])
+    func `an app that VoiceOver kept awake is put back later`(byStop: Bool) async {
+      let rig = await woken()
+      rig.apps.setVoiceOver(true)
+      await rig.wait(.seconds(21 * 60), step: .seconds(60))
+      #expect(rig.apps.enhancedSets() == [true])
+      rig.apps.setVoiceOver(false)
+      if byStop { await rig.stop() } else { await rig.wait(.seconds(20 * 60), step: .seconds(60)) }
+      await rig.eventually { rig.apps.enhancedSets() == [true, false] }
+    }
+
+    @Test func `after stop a dictation wakes no app`() async {
+      let rig = await LearnerRig()
+      rig.apps.makeChromium()
+      await rig.stop()
+      rig.learner?.dictation(isActive: true)
+      await rig.settle()
+      #expect(rig.apps.enhancedSets() == [])
     }
 
     @Test func `only an app built on Chromium is woken`() async {

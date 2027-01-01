@@ -10,13 +10,15 @@
     static let rest: Duration = .seconds(20 * 60)
 
     /// The apps turned on here, with the last dictation into each.
-    private var woken: [pid_t: HostTime] = [:]
+    private var woken: [RunningApp: HostTime] = [:]
 
     var nextDeadline: HostTime? { woken.values.min()?.advanced(by: Self.rest) }
 
+    func hasWoken(_ app: RunningApp) -> Bool { woken[app] != nil }
+
     mutating func wake(_ app: RunningApp, in apps: any OtherApps, at now: HostTime) {
-      guard woken[app.process] != nil || isAsleep(app, in: apps) else { return }
-      if woken.updateValue(now, forKey: app.process) == nil {
+      guard hasWoken(app) || isAsleep(app, in: apps) else { return }
+      if woken.updateValue(now, forKey: app) == nil {
         apps.set(Self.attribute, to: true, of: AXUIElementCreateApplication(app.process))
       }
     }
@@ -32,22 +34,22 @@
       }
     }
 
+    /// VoiceOver needs the apps on, so while it runs they get another rest.
     mutating func putBackRested(in apps: any OtherApps, at now: HostTime) {
-      putBack(in: apps) { $0.advanced(by: Self.rest) <= now }
-    }
-
-    mutating func putBackAll(in apps: any OtherApps) {
-      putBack(in: apps) { _ in true }
-    }
-
-    private mutating func putBack(in apps: any OtherApps, where isDue: (HostTime) -> Bool) {
-      for (process, last) in woken where isDue(last) {
-        woken[process] = nil
-        // VoiceOver needs it on.
-        if !apps.isVoiceOverOn {
-          apps.set(Self.attribute, to: false, of: AXUIElementCreateApplication(process))
-        }
+      for (app, last) in woken where last.advanced(by: Self.rest) <= now {
+        woken[app] = apps.isVoiceOverOn ? now : nil
+        if woken[app] == nil { putBack(app, in: apps) }
       }
+    }
+
+    func putBackAll(in apps: any OtherApps) {
+      if !apps.isVoiceOverOn { for app in woken.keys { putBack(app, in: apps) } }
+    }
+
+    /// Another app may have the process id by now.
+    private func putBack(_ app: RunningApp, in apps: any OtherApps) {
+      guard apps.app(app.process) == app else { return }
+      apps.set(Self.attribute, to: false, of: AXUIElementCreateApplication(app.process))
     }
   }
 #endif

@@ -1,4 +1,5 @@
 #if FEATURE_LEARN_FROM_EDITS
+  import DictationCore
   import Foundation
   import Testing
 
@@ -30,7 +31,8 @@
       let values: [Any] = [
         offer, offer.pair, offer.judgement, judged, EditWatch.Event.pasted("wersel"),
         EditWatch.Event.answer(offer.id, .add("Vercel")), rig.effects, rig.watch, rig.watch.field, opening,
-        opening.field,
+        opening.field, WordOfferAnswer.add("Vercel"),
+        OfferChange.show(word: "Vercel", heardAs: "wersel", at: nil, answer: { _ in }),
       ]
       for value in values {
         var dumped = ""
@@ -41,9 +43,9 @@
       }
     }
 
-    @Test func `a text over 100,000 characters is refused`() {
-      #expect(FieldText(String(repeating: "a", count: 100_000), selection: nil) != nil)
-      #expect(FieldText(String(repeating: "a", count: 100_001), selection: nil) == nil)
+    @Test func `a text over 20,000 characters is refused`() {
+      #expect(FieldText(String(repeating: "a", count: 20_000), selection: nil) != nil)
+      #expect(FieldText(String(repeating: "a", count: 20_001), selection: nil) == nil)
     }
 
     @Test func `the paste is found past an emoji and with the spaces of a web editor`() throws {
@@ -63,6 +65,15 @@
       let text = try field("👩‍💻 \(inField)")
       let place = try #require(text.place(of: pasted))
       #expect(NSRange(place, in: text.string) == NSRange(location: 6, length: inField.utf16.count))
+    }
+
+    @Test(arguments: [
+      ("to", "I go tomorrow", false), ("to", "onto it", false), ("wersel", "werselu", false),
+      ("to", "tomorrow I go to it", true), ("to", "(to)", true), (", to", "już, to jest", true),
+      ("na wersel.", "na wersel.Tak", true),
+    ])
+    func `the paste is found only as whole words`(pasted: String, inField: String, isFound: Bool) throws {
+      #expect((try field(inField).place(of: pasted) != nil) == isFound)
     }
 
     @Test func `a paste of spaces alone is found nowhere`() throws {

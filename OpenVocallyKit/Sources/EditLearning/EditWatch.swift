@@ -16,6 +16,8 @@
     let pasted: FieldText
     let paste: Range<String.Index>
     let edited: FieldText
+    /// Where the last change ended in `edited`, when it was inside the pasted text.
+    let lastChange: String.Index?
   }
 
   /// A word to offer for the vocabulary.
@@ -176,7 +178,7 @@
     var ended: Set<Offer.Pair> = []
     var saving: [RequestID: Offer.Pair] = [:]
     var isDictating = false
-    private var isOff = false
+    private(set) var isOff = false
     private var lastRequest: UInt64 = 0
     var effects: [Effect] = []
 
@@ -208,7 +210,8 @@
       case .read(let id, let text):
         read(text, of: id, at: now)
       case .focusLeft(let id):
-        if edit?.id == id { judgeSettling() }
+        // The paste is not in this field so far, so it went somewhere else.
+        if case .opening(id, _, _) = field { lose(id, at: now) } else if edit?.id == id { judgeSettling() }
       case .scrolled(let id):
         if edit?.id == id { locateShown() }
       case .lost(let id):
@@ -413,7 +416,8 @@
       guard let edit, edit.isPending else { return }
       self.edit?.isPending = false
       let judgement = Judgement(
-        id: nextRequest(), field: edit.id, pasted: edit.pasted, paste: edit.paste, edited: edit.text)
+        id: nextRequest(), field: edit.id, pasted: edit.pasted, paste: edit.paste, edited: edit.text,
+        lastChange: edit.partChange)
       judging.insert(judgement.id)
       effects.append(.judge(judgement))
     }

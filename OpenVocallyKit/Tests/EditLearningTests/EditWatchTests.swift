@@ -413,15 +413,15 @@
       #expect(rig.take() == ["hide at once", "close"])
     }
 
-    @Test func `two fixes are offered one after the other`() throws {
+    @Test func `of two fixes the last one is offered first`() throws {
       let both = "Wdrażam to na Vercel Jutro"
       var rig = try WatchRig.watching()
       try rig.read(both, caretAfter: "Jutro")
       rig.wait(.seconds(1))
       try rig.judge("wersel > Vercel", "jutro > Jutro")
-      #expect(rig.take() == ["judge \(both)", "show wersel > Vercel at the word"])
+      #expect(rig.take() == ["judge \(both)", "show jutro > Jutro at the word"])
       rig.wait(.seconds(5))
-      #expect(rig.take() == ["hide", "show jutro > Jutro at the word"])
+      #expect(rig.take() == ["hide", "show wersel > Vercel at the word"])
       rig.wait(.seconds(5))
       #expect(rig.take() == ["hide"])
     }

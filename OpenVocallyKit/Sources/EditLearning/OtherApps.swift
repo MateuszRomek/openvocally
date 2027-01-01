@@ -1,10 +1,12 @@
 #if FEATURE_LEARN_FROM_EDITS
   import ApplicationServices
 
-  struct RunningApp: Sendable, Equatable {
+  struct RunningApp: Sendable, Hashable {
     let process: pid_t
     let bundleIdentifier: String?
     let bundle: URL?
+    /// Tells it from a later app with the same process id.
+    var launchDate: Date?
   }
 
   enum ReadFailure: Error {
@@ -12,7 +14,9 @@
     case busy
     /// The element is gone, or its app is.
     case gone
-    /// The app gives no such thing, or the field is one that is never read.
+    /// There is no such value.
+    case missing
+    /// The app answers with another error, or the field is one that is never read.
     case refused
   }
 
@@ -23,13 +27,16 @@
     case destroyed
   }
 
-  protocol Observation: AnyObject {
+  protocol Observation: AnyObject, Sendable {
+    /// On the thread that began it.
     func end()
   }
 
   /// All that this module asks of other apps, so that a test can be the other app.
   protocol OtherApps: Sendable {
     var front: RunningApp? { get }
+    /// Nil when no app has this process id.
+    func app(_ process: pid_t) -> RunningApp?
     var isVoiceOverOn: Bool { get }
     var isSecureInputOn: Bool { get }
     func isBuiltOnChromium(_ app: RunningApp) -> Bool
@@ -48,21 +55,19 @@
   }
 
   extension OtherApps {
-    /// Nil when there is none.
-    func element(_ name: String, of element: AXUIElement) throws(ReadFailure) -> AXUIElement? {
+    /// Nil when the app names none, as an app built on Chromium does until it is woken.
+    func focused(in app: RunningApp) throws(ReadFailure) -> AXUIElement? {
       do {
-        let value = try value(name, of: element)
-        // A cast to a Core Foundation type always succeeds, whatever the value is.
-        return CFGetTypeID(value) == AXUIElementGetTypeID()
-          ? unsafeDowncast(value, to: AXUIElement.self) : nil
-      } catch .refused {
+        return asElement(
+          try value(kAXFocusedUIElementAttribute, of: AXUIElementCreateApplication(app.process)))
+      } catch .missing, .refused {
         return nil
       }
     }
+  }
 
-    /// Nil when the app names none, as an app built on Chromium does until it is woken.
-    func focused(in app: RunningApp) throws(ReadFailure) -> AXUIElement? {
-      try element(kAXFocusedUIElementAttribute, of: AXUIElementCreateApplication(app.process))
-    }
+  func asElement(_ value: CFTypeRef) -> AXUIElement? {
+    // A cast to a Core Foundation type always succeeds, whatever the value is.
+    CFGetTypeID(value) == AXUIElementGetTypeID() ? unsafeDowncast(value, to: AXUIElement.self) : nil
   }
 #endif

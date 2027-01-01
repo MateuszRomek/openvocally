@@ -18,7 +18,7 @@
       await rig.eventually { rig.drawn.last == "hide" }
     }
 
-    @Test func `several words fixed without a stop are offered one after the other`() async {
+    @Test func `of several words fixed without a stop the last one is offered first`() async {
       let rig = await LearnerRig()
       var text = "wersel i strajp i githab i figmo"
       await rig.paste(text)
@@ -32,9 +32,18 @@
       await rig.eventually { !rig.drawn.isEmpty }
       await rig.wait(.seconds(21))
       let offers = [
-        "wersel > Vercel at 100", "strajp > Stripe at 190", "githab > GitHub at 280", "figmo > Figma at 370",
+        "figmo > Figma at 370", "wersel > Vercel at 100", "strajp > Stripe at 190", "githab > GitHub at 280",
       ]
       await rig.eventually { rig.drawn == offers.flatMap { [$0, "hide"] } }
+    }
+
+    @Test func `the words of the field are not kept in the dictionaries of the app`() async throws {
+      let asked = AskedWords()
+      let rig = await LearnerRig.offering(asking: asked)
+      let answer = try #require(rig.answer)
+      answer(.add("Vercel"))
+      await rig.eventually { rig.drawn.last == "check" }
+      #expect(asked.texts.allSatisfy { !$0.contains("wersel") && !$0.contains("Vercel") })
     }
 
     @Test func `a fix is offered when the field is emptied right after the last key`() async {
@@ -91,7 +100,8 @@
       ("a password", FakeApps.Field(subrole: kAXSecureTextFieldSubrole)),
       ("no text field", FakeApps.Field(takesText: false)),
       ("over the limit", FakeApps.Field(length: FieldText.longest + 1)),
-      ("does not say what it is", FakeApps.Field(failure: .busy)),
+      ("does not answer", FakeApps.Field(failure: .busy)),
+      ("does not say what it is", FakeApps.Field(subroleFailure: .refused)),
     ]
 
     @Test(arguments: forbidden.indices)
@@ -169,6 +179,62 @@
       #expect(rig.apps.textReads(of: 2) == 0)
       #expect(rig.apps.observedFields.contains(1))
       #expect(!rig.apps.observedFields.contains(2))
+    }
+
+    /// Asks the learner to watch a paste that did not get to field 1, and gives field 2 the same text.
+    private func pasteNowhere(_ rig: LearnerRig) async {
+      rig.apps[2] = FakeApps.Field(text: LearnerRig.pasted)
+      rig.learner?.pasted(
+        LearnerRig.pasted, into: TargetApp(name: nil, bundleIdentifier: FakeApps.chat.bundleIdentifier))
+      await rig.settle()
+    }
+
+    private func expectOnlyField1(_ rig: LearnerRig) async {
+      rig.apps.focus(2)
+      await rig.wait(.seconds(4))
+      #expect(rig.apps.textReads(of: 2) == 0)
+      #expect(rig.apps.observers == 0)
+      #expect(rig.drawn == [])
+    }
+
+    @Test func `a field without the paste is left as soon as the focus is`() async {
+      let rig = await LearnerRig()
+      rig.apps[1].text = "I go tomorrow"
+      await pasteNowhere(rig)
+      #expect(rig.apps.observedFields == [1])
+      rig.apps.focus(2)
+      await rig.settle()
+      #expect(rig.apps.observers == 0)
+      await expectOnlyField1(rig)
+    }
+
+    @Test func `no other field is taken for one that answers late`() async {
+      let rig = await LearnerRig()
+      rig.apps[1].failure = .busy
+      await pasteNowhere(rig)
+      await expectOnlyField1(rig)
+    }
+
+    @Test func `no field is waited for in an app that was awake`() async {
+      let rig = await LearnerRig()
+      rig.apps.focus(nil)
+      await pasteNowhere(rig)
+      #expect(rig.apps.observers == 0)
+      await expectOnlyField1(rig)
+    }
+
+    @Test func `of an app that wakes up only the first field is read`() async {
+      let rig = await LearnerRig()
+      rig.apps.makeChromium()
+      rig.apps.focus(nil)
+      rig.learner?.dictation(isActive: true)
+      await pasteNowhere(rig)
+      #expect(rig.apps.observers > 0)
+      rig.apps[1].text = "a secret"
+      rig.apps.focus(1)
+      await rig.wait(EditLearner.openRetry)
+      #expect(rig.apps.textReads() == 1)
+      await expectOnlyField1(rig)
     }
 
     // MARK: A field that dies
@@ -298,45 +364,74 @@
       await rig.eventually({ learner == nil }, "something still holds the learner")
     }
 
-    @Test func `what arrives while the learner stops is harmless, and an added word is still saved`()
+    @Test(arguments: ["watching", "offering", "holding the offer"])
+    func `a learner dropped without stop leaves nothing behind`(state: String) async throws {
+      let rig = await LearnerRig.offering(inChromium: true)
+      if state == "watching" { await rig.write(LearnerRig.pasted) }
+      if state == "holding the offer" {
+        let answer = try #require(rig.answer)
+        answer(.hover(true))
+        await rig.settle()
+      }
+      weak let learner = rig.learner
+      rig.release()
+      await rig.eventually({ learner == nil }, "something still holds the learner")
+      await expectNothingLeft(rig)
+      await rig.eventually { rig.apps.enhancedSets() == [true, false] }
+    }
+
+    /// Half of the learners are stopped and half are dropped, while three threads call them.
+    @Test(.timeLimit(.minutes(5)))
+    func `calls from several threads at the end leave nothing behind, and an added word is saved`()
       async throws
     {
-      for _ in 0..<50 {
-        let rig = await LearnerRig.offering()
-        let learner = try #require(rig.learner)
+      for round in 0..<240 {
+        let rig = await LearnerRig.offering(inChromium: true)
         let answer = try #require(rig.answer)
         answer(.add("Vercel"))
-        let stops = (0..<3).map { _ in Task.detached { await learner.stop() } }
-        for _ in 0..<50 {
-          learner.dictation(isActive: true)
-          learner.pasted(
-            LearnerRig.pasted, into: TargetApp(name: nil, bundleIdentifier: "com.example.chat"))
-          await Task.yield()
+        weak let weakLearner = rig.learner
+        do {
+          let learner = try #require(rig.learner)
+          let calls = (0..<3).map { caller in
+            Task.detached {
+              for call in 0..<20 {
+                learner.dictation(isActive: true)
+                learner.pasted(
+                  WatchRig.pasted, into: TargetApp(name: nil, bundleIdentifier: "com.example.chat"))
+                learner.dictation(isActive: false)
+                if call == 5 + caller, round.isMultiple(of: 2) { await learner.stop() }
+              }
+            }
+          }
+          for call in calls { await call.value }
+          if round.isMultiple(of: 2) {
+            await rig.settle()
+            await expectNothingLeft(rig)
+            #expect(rig.apps.enhancedSets() == [true, false])
+          }
         }
-        for stop in stops { await stop.value }
-        await rig.eventually { rig.vocabulary.words.map(\.term) == ["Vercel"] }
+        rig.release()
+        await rig.eventually({ weakLearner == nil }, "something still holds the learner")
         await expectNothingLeft(rig)
+        await rig.eventually { rig.apps.enhancedSets() == [true, false] }
+        await rig.eventually { rig.vocabulary.words.map(\.term) == ["Vercel"] }
       }
     }
 
-    @Test func `the thread ends, after the work that was asked for before`() async {
-      weak var thread: FieldThread?
-      do {
-        let held = FieldThread()
-        thread = held
+    @Test func `the thread ends after the work that was asked for before, also when it just began`() async {
+      for _ in 0..<50 {
+        weak var thread: FieldThread?
         await withCheckedContinuation { done in
-          _ = held.perform {
-            // Asked for before the end, so it still runs.
-            DispatchQueue.global().sync { _ = held.perform { done.resume() } }
-            held.end()
-          }
+          let held = FieldThread()
+          thread = held
+          held.perform { done.resume() }
+          held.end()
         }
-        #expect(!held.perform {})
+        // The running thread holds it.
+        let end = ContinuousClock.now.advanced(by: .seconds(10))
+        while thread != nil, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(1)) }
+        #expect(thread == nil)
       }
-      // The running thread holds it.
-      let end = ContinuousClock.now.advanced(by: .seconds(10))
-      while thread != nil, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(5)) }
-      #expect(thread == nil)
     }
   }
 #endif

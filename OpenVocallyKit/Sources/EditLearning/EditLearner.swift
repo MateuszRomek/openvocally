@@ -7,7 +7,7 @@
   import VocabularyCore
 
   /// What to draw.
-  public enum OfferChange: Sendable {
+  public enum OfferChange: Sendable, Wordless {
     /// Without a spot the offer goes to the pill. `answer` takes what the person does with this one offer.
     case show(
       word: String, heardAs: String, at: WordSpot?, answer: @Sendable (WordOfferAnswer) -> Void)
@@ -45,10 +45,9 @@
     private struct Watched {
       let id: RequestID
       let app: RunningApp
-      let front: any Observation
+      /// The one element that is tried: what had the focus when the paste was made.
+      var element: AXUIElement?
       var field: OpenField?
-      var observation: (any Observation)?
-      var text: FieldText?
       var failures = 0
       var retryAt: HostTime?
       var wasReplaced = false
@@ -64,12 +63,14 @@
     private let clock: Clock
     private var watch = EditWatch()
     private var watched: Watched?
+    private var fieldObservation: (any Observation)?
+    private var frontObservation: (any Observation)?
     /// The app of the last paste.
     private var target: RunningApp?
     private var waker = AppWaker()
     private var events: [EditWatch.Event] = []
     private var isHandling = false
-    private var timer: (deadline: HostTime, task: Task<Void, Never>)?
+    private(set) var timer: (deadline: HostTime, task: Task<Void, Never>)?
 
     public nonisolated var unownedExecutor: UnownedSerialExecutor { thread.asUnownedSerialExecutor() }
 
@@ -84,7 +85,16 @@
       self.clock = clock
     }
 
-    deinit { thread.end() }
+    /// A learner that was not stopped cleans up here.
+    deinit {
+      timer?.task.cancel()
+      thread.perform { [waker, apps, fieldObservation, frontObservation] in
+        fieldObservation?.end()
+        frontObservation?.end()
+        waker.putBackAll(in: apps)
+      }
+      thread.end()
+    }
 
     // MARK: The app
 
@@ -109,16 +119,14 @@
       }
     }
 
-    /// Stops reading, puts the woken apps back and ends the thread. Nothing comes after it. An accepted word is
-    /// still saved.
-    public nonisolated func stop() async {
-      await withCheckedContinuation { done in
-        let isRunning = onThread { learner in
-          learner.end()
-          done.resume()
-        }
-        if !isRunning { done.resume() }
-      }
+    /// Stops reading and puts the woken apps back. Every later call does nothing. An accepted word is still
+    /// saved. The thread ends with the learner.
+    public func stop() {
+      send(.turnedOff)
+      waker.putBackAll(in: apps)
+      waker = AppWaker()
+      schedule()
+      drawing.finish()
     }
 
     /// Terminals, and the editors that host them, show a whole session or file in their field.
@@ -126,19 +134,13 @@
       app.process != getpid() && PasteTarget(bundleIdentifier: app.bundleIdentifier) != .path
     }
 
-    @discardableResult
-    private nonisolated func onThread(
-      _ work: @escaping @Sendable (isolated EditLearner) -> Void
-    ) -> Bool {
-      thread.perform { self.assumeIsolated(work) }
-    }
-
-    private func end() {
-      send(.turnedOff)
-      waker.putBackAll(in: apps)
-      schedule()
-      drawing.finish()
-      thread.end()
+    /// Does nothing after `stop`, also when it was called before.
+    private nonisolated func onThread(_ work: @escaping @Sendable (isolated EditLearner) -> Void) {
+      thread.perform {
+        self.assumeIsolated { learner in
+          if !learner.watch.isOff { work(learner) }
+        }
+      }
     }
 
     // MARK: The loop
@@ -188,9 +190,9 @@
       guard deadline != timer?.deadline else { return }
       timer?.task.cancel()
       timer = deadline.map { deadline in
-        let task = Task {
+        let task = Task { [weak self, clock] in
           await clock.sleepUntil(deadline)
-          if !Task.isCancelled { tick() }
+          if !Task.isCancelled { await self?.tick() }
         }
         return (deadline, task)
       }
@@ -216,29 +218,37 @@
     private func open(_ id: RequestID) {
       close()
       guard let target else { return }
-      let front = apps.observeFront { [weak self] process in
+      frontObservation = apps.observeFront { [weak self] process in
         guard process != target.process, process != getpid() else { return }
         self?.onThread { $0.left(id) }
       }
-      watched = Watched(id: id, app: target, front: front)
+      watched = Watched(id: id, app: target)
       find()
     }
 
     private func close() {
-      watched?.observation?.end()
-      watched?.front.end()
+      unobserve()
+      frontObservation?.end()
+      frontObservation = nil
       watched = nil
+    }
+
+    private func unobserve() {
+      fieldObservation?.end()
+      fieldObservation = nil
     }
 
     private func left(_ id: RequestID) {
       if watched?.id == id { send(.appLeft) }
     }
 
-    /// Takes the field with the focus.
+    /// Takes the field with the focus. An app that answers late or still wakes up names it later, and then the
+    /// first one that it names counts.
     private func find() {
       guard let app = watched?.app else { return }
       do throws(ReadFailure) {
-        guard let element = try apps.focused(in: app) else { throw .busy }
+        if watched?.element == nil { watched?.element = try apps.focused(in: app) }
+        guard let element = watched?.element else { throw waker.hasWoken(app) ? .busy : .refused }
         try take(element)
         read()
       } catch .busy {
@@ -255,19 +265,20 @@
         self?.onThread { $0.changed(change, in: id) }
       }
       guard let observation else { throw .refused }
-      watched?.observation?.end()
-      watched?.observation = observation
+      unobserve()
+      fieldObservation = observation
+      watched?.element = element
       watched?.field = field
     }
 
     private func changed(_ change: FieldChange, in id: RequestID) {
-      guard let watched, watched.id == id, let field = watched.field else { return }
+      guard let watched, watched.id == id, watched.field != nil else { return }
       switch change {
       case .edited: read()
       case .destroyed: replace()
       case .focusMoved:
-        let focused = try? apps.focused(in: watched.app)
-        if focused != field.element { send(.focusLeft(id)) }
+        let isHere = try? apps.focused(in: watched.app) == watched.element
+        if isHere == false { send(.focusLeft(id)) }
       }
     }
 
@@ -275,7 +286,6 @@
       guard let watched, let field = watched.field else { return }
       do throws(ReadFailure) {
         let text = try field.read()
-        self.watched?.text = text
         self.watched?.failures = 0
         send(.read(watched.id, text))
       } catch .busy where watched.failures < Self.mostTries {
@@ -295,10 +305,10 @@
 
     /// The app may have put a new field in place of a dead one. Reads one other field, once.
     private func replace() {
-      guard let watched, !watched.wasReplaced, let old = watched.text,
-        let element = try? apps.focused(in: watched.app), element != watched.field?.element,
-        let field = try? OpenField(element, in: apps), let text = try? field.read(), text.holdsMost(of: old),
-        (try? take(element)) != nil
+      guard let watched, !watched.wasReplaced, let edit = watch.edit, edit.sent == nil,
+        let element = try? apps.focused(in: watched.app), element != watched.element,
+        let field = try? OpenField(element, in: apps), let text = try? field.read(),
+        text.holdsMost(of: edit.text), (try? take(element)) != nil
       else { return lose() }
       self.watched?.wasReplaced = true
       read()
@@ -306,26 +316,27 @@
 
     private func lose() {
       guard let id = watched?.id else { return }
-      watched?.observation?.end()
-      watched?.observation = nil
+      unobserve()
       watched?.field = nil
-      watched?.text = nil
       watched?.retryAt = nil
       send(.lost(id))
     }
   }
 
   extension EditLearner.Words {
+    /// The dictionaries remember every word they are asked, and these are words of the field. So the learner
+    /// has its own, which go with it.
     init(_ vocabulary: VocabularyStore) {
+      let step = VocabularyStep()
       self.init(
         judge: { judgement in
           await vocabulary.learnedWords(
-            field: judgement.pasted.string, paste: judgement.paste, edited: judgement.edited.string)
+            field: judgement.pasted.string, paste: judgement.paste, edited: judgement.edited.string, by: step)
         },
         save: { offer, word in
           await vocabulary.save(
             offer.word.range, in: offer.judgement.pasted.string, as: word, written: offer.word.written,
-            isBaseCertain: offer.isBaseCertain(as: word)) != nil
+            isBaseCertain: offer.isBaseCertain(as: word), by: step) != nil
         })
     }
   }

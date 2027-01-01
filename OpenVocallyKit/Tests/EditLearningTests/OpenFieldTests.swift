@@ -37,6 +37,18 @@
       #expect(try spot(of: "Vercel", in: field) == nil)
     }
 
+    @Test func `an app that stops answering is not asked for the rest of its pieces`() throws {
+      let apps = FakeApps()
+      apps[1] = FakeApps.Field(
+        text: "Vercel", pieces: Array(repeating: "na", count: 50) + ["Vercel"], saysPlaces: false,
+        pieceFailure: .busy)
+      let open = try OpenField(FakeApps.element(1), in: apps)
+      let text = try open.read()
+      #expect(open.spot(of: text.string.startIndex..<text.string.endIndex, in: text) == nil)
+      #expect(apps.questions.count { $0.piece != nil } == 1)
+      #expect(apps.questions.last?.piece != nil)
+    }
+
     @Test func `a non-breaking space and a curly quote in the app change nothing`() throws {
       let field = FakeApps.Field(text: "na\u{a0}Vercel\u{2019}s", caret: 0)
       #expect(try spot(of: "Vercel's", in: field)?.word.minX == 130)

@@ -19,7 +19,7 @@ TESTS = Path("OpenVocallyKit/Tests")
 
 # Members that must be public because they satisfy a protocol requirement.
 WITNESSES = {
-    "body", "id", "description", "debugDescription", "errorDescription", "failureReason",
+    "body", "id", "description", "debugDescription", "customMirror", "errorDescription", "failureReason",
     "recoverySuggestion", "hash", "encode", "rawValue", "allCases", "makeBody", "makeNSView",
     "updateNSView", "dismantleNSView", "makeCoordinator", "sizeThatFits", "placeSubviews",
     "makeCache", "updateCache", "path",

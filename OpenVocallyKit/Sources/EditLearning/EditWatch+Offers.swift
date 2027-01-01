@@ -16,8 +16,12 @@
       finish(at: now)
     }
 
+    /// The word fixed last goes first, because the person looks at it. The others follow in text order.
     mutating func offer(_ words: [LearnedWord], from judgement: Judgement, at now: HostTime) {
-      for word in words {
+      let last = words.filter { word in
+        judgement.lastChange.map { word.place.lowerBound <= $0 && $0 <= word.place.upperBound } ?? false
+      }
+      for word in last + words {
         let offer = Offer(id: nextRequest(), word: word, judgement: judgement)
         guard !ended.contains(offer.pair), current?.offer.pair != offer.pair,
           !queue.contains(where: { $0.pair == offer.pair }), !isChanged(offer)

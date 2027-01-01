@@ -7,8 +7,7 @@
 
   /// `scripts/vm/scenarios/learn-edits.sh`. Launch with `-editLearner DIR` to run an `EditLearner` on the
   /// commands that the script appends to `DIR/commands`, with offers on the real overlay. `DIR/events.jsonl`
-  /// says what came of them. Only for the throwaway VM: it pastes into the app in front, and it reads that
-  /// field.
+  /// says what came of them. It pastes into the app in front and reads that field, so it runs only in a VM.
   @MainActor final class EditLearnerHarness {
     private struct Entry: Encodable {
       var event: String
@@ -20,7 +19,13 @@
       var milliseconds: Double?
     }
 
-    static var isRequested: Bool { UserDefaults.standard.string(forKey: "editLearner") != nil }
+    static var isRequested: Bool { UserDefaults.standard.string(forKey: "editLearner") != nil && isInVM }
+
+    private static var isInVM: Bool {
+      var isGuest: Int32 = 0
+      var size = MemoryLayout.size(ofValue: isGuest)
+      return sysctlbyname("kern.hv_vmm_present", &isGuest, &size, nil, 0) == 0 && isGuest == 1
+    }
 
     private let folder: URL
     private let host: WordOfferHost

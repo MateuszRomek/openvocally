@@ -4,9 +4,10 @@
   import Foundation
   import Synchronization
   import Testing
-  import Vocabulary
+  import VocabularyCore
 
   @testable import EditLearning
+  @testable import Vocabulary
 
   /// Other apps with fields that the test writes in. It keeps every question that it is asked.
   final class FakeApps: OtherApps {
@@ -14,6 +15,8 @@
       var text = ""
       var caret = 0
       var subrole: String?
+      /// What the app says when there is no subrole.
+      var subroleFailure = ReadFailure.missing
       var takesText = true
       /// What the app says instead of the length of `text`.
       var length: Int?
@@ -25,10 +28,12 @@
       var origin = CGPoint(x: 100, y: 200)
       var frame = CGRect(x: 100, y: 200, width: 600, height: 40)
       var failure: ReadFailure?
+      var pieceFailure: ReadFailure?
     }
 
     struct Question: Equatable {
       let field: Int
+      var piece: Int?
       let name: String
     }
 
@@ -40,6 +45,7 @@
 
     private struct State {
       var front: RunningApp?
+      var running: [pid_t: RunningApp] = [:]
       var isVoiceOverOn = false
       var isSecureInputOn = false
       var chromium: Set<pid_t> = []
@@ -64,6 +70,8 @@
 
     init() {
       state.withLock { $0.front = Self.chat }
+      run(Self.chat)
+      run(Self.mail)
     }
 
     // MARK: What the test does
@@ -94,6 +102,8 @@
         observer.onChange(change)
       }
     }
+
+    func run(_ app: RunningApp) { state.withLock { $0.running[app.process] = app } }
 
     func bringToFront(_ app: RunningApp) {
       let observers = state.withLock { state in
@@ -144,6 +154,7 @@
     // MARK: OtherApps
 
     var front: RunningApp? { state.withLock { $0.front } }
+    func app(_ process: pid_t) -> RunningApp? { state.withLock { $0.running[process] } }
     var isVoiceOverOn: Bool { state.withLock { $0.isVoiceOverOn } }
     var isSecureInputOn: Bool { state.withLock { $0.isSecureInputOn } }
     func isBuiltOnChromium(_ app: RunningApp) -> Bool { state.withLock { $0.chromium.contains(app.process) } }
@@ -163,10 +174,10 @@
 
     func value(_ name: String, of element: AXUIElement) throws(ReadFailure) -> CFTypeRef {
       guard let (id, piece) = Self.place(of: element) else { return try appValue(name, of: element) }
-      let field = try ask(id, name)
+      let field = try ask(id, piece, name)
       switch (name, piece) {
       case (kAXSubroleAttribute, nil):
-        guard let subrole = field.subrole else { throw .refused }
+        guard let subrole = field.subrole else { throw field.subroleFailure }
         return subrole as CFString
       case (kAXNumberOfCharactersAttribute, nil): return (field.length ?? field.text.utf16.count) as CFNumber
       case (kAXValueAttribute, nil): return field.text as CFString
@@ -208,7 +219,7 @@
     /// Each piece is a line of its own.
     func value(_ name: String, at range: NSRange, of element: AXUIElement) throws(ReadFailure) -> CFTypeRef {
       guard let (id, piece) = Self.place(of: element) else { throw .refused }
-      let field = try ask(id, name)
+      let field = try ask(id, piece, name)
       let text = piece.map { field.pieces[$0] } ?? field.text
       guard let place = Range(range, in: text) else { throw .refused }
       switch name {
@@ -227,7 +238,7 @@
 
     func isSettable(_ name: String, of element: AXUIElement) throws(ReadFailure) -> Bool {
       guard let (id, _) = Self.place(of: element) else { throw .refused }
-      return try ask(id, "is \(name) settable").takesText
+      return try ask(id, nil, "is \(name) settable").takesText
     }
 
     func set(_ name: String, to isOn: Bool, of element: AXUIElement) {
@@ -239,24 +250,24 @@
       }
     }
 
-    private func ask(_ field: Int, _ name: String) throws(ReadFailure) -> Field {
+    private func ask(_ field: Int, _ piece: Int?, _ name: String) throws(ReadFailure) -> Field {
       let found = state.withLock { state in
-        state.questions.append(Question(field: field, name: name))
+        state.questions.append(Question(field: field, piece: piece, name: name))
         return state.fields[field]
       }
       guard let found else { throw .gone }
-      if let failure = found.failure { throw failure }
+      if let failure = piece == nil ? found.failure : found.pieceFailure { throw failure }
       return found
     }
 
     private static func some<Value: AnyObject>(_ value: Value?) throws(ReadFailure) -> CFTypeRef {
-      guard let value else { throw .refused }
+      guard let value else { throw .missing }
       return value
     }
 
     private final class Registration: Observation {
-      private let onEnd: () -> Void
-      init(onEnd: @escaping () -> Void) { self.onEnd = onEnd }
+      private let onEnd: @Sendable () -> Void
+      init(onEnd: @escaping @Sendable () -> Void) { self.onEnd = onEnd }
       func end() { onEnd() }
     }
 
@@ -326,6 +337,19 @@
     }
   }
 
+  /// The dictionaries of the app. Keeps the texts that it is asked about, and knows no word.
+  final class AskedWords: WordDictionary {
+    private let asked = Mutex<[String]>([])
+    var texts: [String] { asked.withLock { $0 } }
+
+    func ordinary(
+      among questions: Set<WordQuestion>, in text: String, patience: Duration
+    ) async -> Set<WordQuestion> {
+      asked.withLock { $0 += [text] + questions.map(\.word) }
+      return []
+    }
+  }
+
   /// An `EditLearner` in a chat app whose field 1 has the focus, with a real vocabulary.
   @MainActor final class LearnerRig {
     static let pasted = WatchRig.pasted
@@ -340,8 +364,9 @@
     private(set) var answer: (@Sendable (WordOfferAnswer) -> Void)?
     private let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
 
-    init() async {
-      vocabulary = VocabularyStore(file: VocabularyFile(folder: folder))
+    init(asking dictionary: AskedWords = AskedWords()) async {
+      vocabulary = VocabularyStore(
+        file: VocabularyFile(folder: folder), step: VocabularyStep(dictionary: dictionary))
       await vocabulary.load()
       apps[1] = FakeApps.Field()
       apps.focus(1)
@@ -397,9 +422,9 @@
       while left > .zero {
         clock.advance(by: min(step, left))
         left -= step
-        for _ in 0..<3 {
+        await settle()
+        while let deadline = await learner?.timer?.deadline, deadline <= clock.now {
           await Task.yield()
-          await settle()
         }
       }
     }
@@ -418,8 +443,11 @@
     }
 
     /// The offer of Vercel shows at the word.
-    static func offering() async -> LearnerRig {
-      let rig = await LearnerRig()
+    static func offering(inChromium: Bool = false, asking dictionary: AskedWords = AskedWords()) async
+      -> LearnerRig
+    {
+      let rig = await LearnerRig(asking: dictionary)
+      if inChromium { rig.apps.makeChromium() }
       await rig.paste()
       await rig.write(fixed, caretAfter: "Vercel")
       await rig.wait(.seconds(1))

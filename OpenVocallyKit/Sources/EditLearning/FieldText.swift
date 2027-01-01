@@ -1,11 +1,12 @@
 #if FEATURE_LEARN_FROM_EDITS
+  import DictationCore
   import Foundation
 
   /// The text of a field in another app, as one reading found it. It prints only its length, so that it
   /// never ends up in a log.
   struct FieldText: Sendable, Equatable, Wordless {
     /// In UTF-16 units, as Accessibility counts them.
-    static let longest = 100_000
+    static let longest = 20_000
 
     /// With ordinary spaces and straight quotes, because editors put in others. Each is one UTF-16 unit, so a
     /// range converts to the same `NSRange` as in the app.
@@ -36,13 +37,21 @@
           }))
     }
 
-    /// Where the pasted text stands word for word, but for the spaces around it. Of several places it is the
+    /// Where the pasted text stands as whole words, but for the spaces around it. Of several places it is the
     /// one that ends at the caret.
     func place(of pasted: String) -> Range<String.Index>? {
       let pasted = Self.plain(pasted).trimmingCharacters(in: .whitespacesAndNewlines)
       guard !pasted.isEmpty else { return nil }
-      let places = string.ranges(of: pasted)
+      let places = string.ranges(of: pasted).filter(isWhole)
       return places.count == 1 ? places.first : places.first { $0.upperBound == selection?.lowerBound }
+    }
+
+    /// Whether no word goes on past an end of `range`.
+    private func isWhole(_ range: Range<String.Index>) -> Bool {
+      func isCut(at index: String.Index) -> Bool {
+        string[..<index].last?.isPartOfWord == true && string[index...].first?.isPartOfWord == true
+      }
+      return !isCut(at: range.lowerBound) && !isCut(at: range.upperBound)
     }
 
     /// The word at `range` with everything up to the next spaces. Nil between spaces.
@@ -71,15 +80,6 @@
     var words: Set<Substring> { Set(string.split { !$0.isPartOfWord }) }
 
     var description: String { "FieldText(\(string.utf16.count))" }
-  }
-
-  /// Holds words of the person, and prints only its name, so that they never end up in a log.
-  protocol Wordless: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {}
-
-  extension Wordless {
-    var description: String { String(describing: Self.self) }
-    var debugDescription: String { description }
-    var customMirror: Mirror { Mirror(self, children: []) }
   }
 
   /// The one part that differs between two readings of a field.
