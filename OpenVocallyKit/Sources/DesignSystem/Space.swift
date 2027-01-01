@@ -35,7 +35,8 @@ public enum Radius: CGFloat, CaseIterable, Sendable {
 public enum IconSize: CGFloat, CaseIterable, Sendable {
   /// An app icon or a symbol beside a row's text, such as a transcript or a top app.
   case row = 20
-  /// The app icon heading a detail, such as the selected transcript's.
+  /// The app icon heading a detail, such as the selected transcript's, or a logo heading a row of
+  /// several lines.
   case detail = 32
 
   public var points: CGFloat { rawValue }

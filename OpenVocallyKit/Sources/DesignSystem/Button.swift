@@ -8,6 +8,9 @@ public enum ButtonVariant: String, CaseIterable, Sendable {
   case secondary
   /// Inline actions in rows and banners, without a bezel.
   case quiet
+  /// A fact in a line of text, or a header's link, that opens more about itself. Bare at rest, with
+  /// a wash under the pointer.
+  case inline
   /// Deletes or discards something the user can't get back.
   case destructive
 }
@@ -37,12 +40,16 @@ extension View {
 
 private struct AppButtonModifier: ViewModifier {
   let variant: ButtonVariant
+  /// The room `.accessoryBar` keeps beside its label for the wash. Taken back, so the label lines up
+  /// with the text around it.
+  private static let accessoryBarInset: CGFloat = 10
 
   @ViewBuilder func body(content: Content) -> some View {
     switch variant {
     case .primary: content.buttonStyle(.borderedProminent).tint(.token(.accent))
     case .secondary: content.buttonStyle(.bordered)
     case .quiet: content.buttonStyle(.borderless)
+    case .inline: content.buttonStyle(.accessoryBar).padding(.horizontal, -Self.accessoryBarInset)
     case .destructive: content.buttonStyle(.borderedProminent).tint(.token(.destructive))
     }
   }

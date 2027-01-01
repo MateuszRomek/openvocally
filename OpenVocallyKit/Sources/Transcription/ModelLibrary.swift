@@ -24,7 +24,8 @@ public struct ModelState: Equatable, Sendable {
   /// The bytes OpenVocally downloads. Nil for a model macOS installs.
   public let downloadSize: Int64?
   public let canRemove: Bool
-  public let languageCount: Int
+  /// Every language the model knows. Empty until macOS has listed a system model's.
+  public let languages: [Locale]
   public let recovery: Recovery
   /// Why an install can't start now, if it can't.
   public let installBlocker: InstallBlocker?
@@ -35,6 +36,12 @@ public struct LanguageSetting: Equatable, Sendable {
   public let chosen: Locale?
   /// The install is for the language shown, so it can't change until the install ends.
   public let canChange: Bool
+}
+
+/// Where the Models screen lists a model.
+public enum ModelPlace: CaseIterable, Sendable {
+  case onThisMac
+  case available
 }
 
 public enum InstallBlocker: Equatable, Sendable {
@@ -100,13 +107,17 @@ public enum RemoveError: Error, Equatable, Sendable {
   /// languages a picker suggests, so the two agree.
   public static var region: Locale.Region? { LocaleChoice.region }
 
-  /// Engines with at least one model this Mac can run.
-  public var engines: [Engine] {
-    Engine.allCases.filter { !models(of: $0).isEmpty }
+  /// The models in `place`, in catalog order. A first download stays in `.available` until the
+  /// model is installed, and a model that is replaced, loading or broken stays on this Mac.
+  public func models(in place: ModelPlace) -> [ModelID] {
+    offered.filter { self.place(of: $0) == place }
   }
 
-  public func models(of engine: Engine) -> [ModelID] {
-    offered.filter { $0.engine == engine }
+  /// The active system model stays on this Mac while macOS gets a language for it, because the user
+  /// picks that language in its row.
+  private func place(of model: ModelID) -> ModelPlace {
+    if states[model].isOrWasPresent { return .onThisMac }
+    return model == active && staysActiveWhenMissing(model) ? .onThisMac : .available
   }
 
   /// Models on disk now, in catalog order, including one being replaced.
@@ -143,7 +154,7 @@ public enum RemoveError: Error, Equatable, Sendable {
         failure: entry.failure, language: nil, files: provisioner.folder.location(of: hosted),
         downloadSize: provisioner.downloadSize(hosted),
         canRemove: entry.isReady && (!isActive || replacement(for: model) != nil),
-        languageCount: hosted.engine.languageCount, recovery: .downloadAgain, installBlocker: blocker)
+        languages: hosted.engine.languages, recovery: .downloadAgain, installBlocker: blocker)
     case .system:
       let language = LanguageSetting(
         supported: entry.languages, chosen: Self.locale(of: entry.resolved),
@@ -152,7 +163,7 @@ public enum RemoveError: Error, Equatable, Sendable {
         id: model, readiness: readiness, isOnDisk: entry.presence == .present, isActive: isActive,
         failure: entry.failure, language: language, files: nil, downloadSize: nil,
         canRemove: false,
-        languageCount: entry.languages.count, recovery: .tryAgain, installBlocker: blocker)
+        languages: entry.languages, recovery: .tryAgain, installBlocker: blocker)
     }
   }
 

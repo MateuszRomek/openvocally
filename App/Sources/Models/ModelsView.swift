@@ -4,7 +4,7 @@ import Models
 import SwiftUI
 import Transcription
 
-/// Every model grouped by engine. The active one carries an Active tag, so its state
+/// Every model, with the ones on this Mac first. The active one carries an Active tag, so its state
 /// lives in its own row instead of a separate card.
 struct ModelsView: View {
   let library: ModelLibrary
@@ -12,18 +12,24 @@ struct ModelsView: View {
   @State private var refusal: String?
 
   var body: some View {
+    let places = ModelPlace.allCases.filter { !library.models(in: $0).isEmpty }
     Form {
-      ForEach(library.engines, id: \.self) { engine in
+      ForEach(places, id: \.self) { place in
         Section {
-          ForEach(library.models(of: engine)) { model in
+          ForEach(library.models(in: place)) { model in
             ModelRow(library: library, model: model, delete: { deleting = model })
           }
         } header: {
-          Text(engine.name)
+          HStack {
+            Text(place.title)
+            Spacer()
+            if place == places.first { SpeedGuideButton().harnessTarget("speeds") }
+          }
         }
       }
     }
     .formStyle(.grouped)
+    .motion(.windowUnfold, value: library.models(in: .onThisMac))
     .navigationTitle("Models")
     .confirmationDialog(
       deleting.map { "Delete \($0.name)?" } ?? "", isPresented: isDeleting, presenting: deleting
@@ -63,6 +69,28 @@ struct ModelsView: View {
   }
 }
 
+extension ModelPlace {
+  fileprivate var title: String {
+    switch self {
+    case .onThisMac: "On this Mac"
+    case .available: "Available to download"
+    }
+  }
+}
+
+extension Maker {
+  /// Sized by eye, so the logos look equally large.
+  fileprivate var logoWidth: CGFloat {
+    switch self {
+    case .nvidia: 24
+    case .moondream: 24
+    case .openai: 20
+    case .cohere: 19
+    case .apple: 20
+    }
+  }
+}
+
 private struct ModelRow: View {
   let library: ModelLibrary
   let model: ModelID
@@ -82,48 +110,24 @@ private struct ModelRow: View {
   private var isActive: Bool { current.isActive }
   private var isLoading: Bool { isActive && isInstalled && library.runtime == .loading }
 
+  /// Fixed, so the speeds line up in every row and stay in place while a row's controls change.
+  private static let speedWidth: CGFloat = 80
+  private static let controlsWidth: CGFloat = 112
+
   var body: some View {
-    LabeledContent {
-      HStack(spacing: Space.s.points) {
-        trailing.transition(.opacity)
-        if current.isOnDisk, current.files != nil { actions.transition(.opacity) }
+    VStack(alignment: .leading, spacing: Space.s.points) {
+      HStack(spacing: Space.m.points) {
+        LogoTile(Image(model.maker.logo), width: model.maker.logoWidth)
+        description.frame(maxWidth: .infinity, alignment: .leading)
+        speed.frame(width: Self.speedWidth, alignment: .leading)
+        controls.frame(width: Self.controlsWidth, alignment: .trailing)
       }
-      .motion(.windowReveal, value: state)
-    } label: {
-      VStack(alignment: .leading, spacing: Space.s.points) {
-        VStack(alignment: .leading, spacing: Space.xs.points) {
-          Text(model.name).textStyle(.body).fontWeight(.medium)
-          Text(model.summary)
-            .textStyle(.callout)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        HStack(spacing: Space.xs.points) {
-          if let activeTag { activeTag.transition(Motion.confirmEntrance(reduceMotion: reduceMotion)) }
-          ForEach(facts, id: \.self) { Tag($0) }
-        }
-        .motion(.confirm, value: ActiveBadge(shown: activeTag != nil, runtime: library.runtime))
-        languages
-        if isLoading, isLoadLong {
-          Text("Getting ready. The first load can take up to a minute.")
-            .textStyle(.callout)
-            .foregroundStyle(.secondary)
-            .transition(.opacity)
-        }
-        if let problem {
-          Label {
-            Text(problem).textStyle(.callout).foregroundStyle(.secondary)
-          } icon: {
-            StatusIcon(.attention)
-          }
-          .labelStyle(.titleAndIcon)
-          .transition(.opacity)
-        }
-      }
-      .motion(.windowUnfold, value: problem)
-      .motion(.windowUnfold, value: isLoading && isLoadLong)
-      .motion(.windowReveal, value: library.runtime)
+      extras.padding(.leading, IconSize.detail.points + Space.m.points)
     }
+    .padding(.vertical, Space.xxs)
+    .contentShape(.rect)
+    .motion(.windowUnfold, value: problem)
+    .motion(.windowUnfold, value: isLoading && isLoadLong)
     .contextMenu { if current.isOnDisk { menuItems } }
     .task(id: isLoading) {
       isLoadLong = false
@@ -135,31 +139,127 @@ private struct ModelRow: View {
   /// A load after the first takes under a second, so only Core ML's compile gets the note.
   private static let longLoad = Duration.seconds(2)
 
-  /// The languages, the speed when it is measured, then the download size or who installs it.
-  private var facts: [String] {
-    let current = current
-    return [
-      "\(current.languageCount) languages",
-      model.speed?.name,
-      current.downloadSize?.formatted(.byteCount(style: .file)) ?? "Installed by macOS",
-    ].compactMap(\.self)
+  private var description: some View {
+    VStack(alignment: .leading, spacing: Space.xxs.points) {
+      Text(
+        "\(Text(model.name).fontWeight(.medium)) \(Text("by \(model.maker.name)").foregroundStyle(.secondary))"
+      )
+      .textStyle(.body)
+      .fixedSize(horizontal: false, vertical: true)
+      Text(model.summary)
+        .textStyle(.callout)
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+        .harnessTarget("summary-\(model.rawValue)")
+      facts
+    }
   }
 
-  /// Only the active row is tagged, with the runtime's state once it is on disk.
+  /// The languages, then the download size or who installs it.
+  private var facts: some View {
+    let current = current
+    return HStack(alignment: .firstTextBaseline, spacing: Space.xs.points) {
+      if !current.languages.isEmpty {
+        ModelLanguagesButton(name: model.name, languages: current.languages)
+          .harnessTarget("languages-\(model.rawValue)")
+        Text("·").foregroundStyle(.tertiary).accessibilityHidden(true)
+      }
+      Text(current.downloadSize?.formatted(.byteCount(style: .file)) ?? "Installed by macOS")
+        .foregroundStyle(.secondary)
+    }
+    .textStyle(.callout)
+  }
+
+  private var speed: some View {
+    VStack(alignment: .leading, spacing: Space.xs.points) {
+      if let speed = model.speed {
+        StepMeter(speed.level, of: ModelSpeed.allCases.count)
+        Text(speed.name)
+      } else {
+        Text("Not measured")
+      }
+    }
+    .textStyle(.callout)
+    .foregroundStyle(.secondary)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("Speed, \(model.speed?.name ?? "not measured")")
+  }
+
+  /// The progress takes a line of its own, so the column stays narrow.
+  private var controls: some View {
+    VStack(alignment: .trailing, spacing: Space.s.points) {
+      if case .installing(let progress) = current.readiness {
+        DownloadProgressView(progress: progress).transition(.opacity)
+      }
+      HStack(spacing: Space.s.points) {
+        if let activeTag {
+          activeTag.fixedSize().transition(Motion.confirmEntrance(reduceMotion: reduceMotion))
+        }
+        trailing.transition(.opacity)
+        if current.isOnDisk, current.files != nil { actions.transition(.opacity) }
+      }
+    }
+    .motion(.windowReveal, value: state)
+    .motion(.confirm, value: ActiveBadge(shown: activeTag != nil, runtime: library.runtime))
+  }
+
+  /// What a row shows only at times, or only for a system model.
+  @ViewBuilder private var extras: some View {
+    if current.language != nil { LanguageControl(library: library, model: model) }
+    if isLoading, isLoadLong {
+      Text("Getting ready. The first load can take up to a minute.")
+        .textStyle(.callout)
+        .foregroundStyle(.secondary)
+        .transition(.opacity)
+    }
+    if let problem {
+      HStack(alignment: .firstTextBaseline, spacing: Space.s.points) {
+        StatusIcon(.attention)
+        VStack(alignment: .leading, spacing: Space.s.points) {
+          Text(problem)
+            .textStyle(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+          retry
+        }
+      }
+      .transition(.opacity)
+    }
+  }
+
+  /// What fixes the problem, right under the text that names it.
+  @ViewBuilder private var retry: some View {
+    let current = current
+    switch state {
+    case .recover:
+      Button(current.recovery.title) { Task { await library.recover(model) } }
+        .appButton()
+        .disabled(current.installBlocker == .anotherInstall)
+    case .retry:
+      Button("Try Again") { library.install(model) }
+        .appButton()
+        .disabled(current.installBlocker != nil)
+        .help(current.installBlocker?.help ?? "")
+    case .downloading, .none, .use, .download:
+      EmptyView()
+    }
+  }
+
+  /// Only the active row is tagged, with the runtime's state once it is on disk. A model that won't
+  /// load has no tag: its problem says that it is the active one.
   private var activeTag: Tag? {
     guard isActive, isInstalled else { return nil }
     switch library.runtime {
     case .loading: return Tag("Loading", systemImage: "hourglass")
-    case .failed: return Tag("Active", systemImage: "xmark.circle.fill", tint: .destructive)
+    case .failed: return nil
     case .ready, .notInstalled: return Tag("Active", systemImage: "checkmark.circle.fill", tint: .success)
     }
   }
 
   private var problem: String? {
-    let current = current
-    if let failure = current.failure { return failure.message }
-    guard current.isActive, current.readiness == .installed, library.runtime == .failed else { return nil }
-    return current.recovery.loadFailure
+    let failure = current.failure?.message
+    guard state == .recover else { return failure }
+    return failure.map { "\(Recovery.loadFailure) \($0)" } ?? "\(Recovery.loadFailure) \(Recovery.nextLoad)"
   }
 
   /// What the row's trailing control shows. Changes between states crossfade, so a finished
@@ -170,6 +270,7 @@ private struct ModelRow: View {
     case none
     case use
     case download
+    case retry
   }
 
   private var state: Trailing {
@@ -179,7 +280,7 @@ private struct ModelRow: View {
     case .installed where isActive:
       if library.runtime == .failed { .recover } else { .none }
     case .installed: .use
-    case .notInstalled: .download
+    case .notInstalled: current.failure == nil ? .download : .retry
     }
   }
 
@@ -187,28 +288,18 @@ private struct ModelRow: View {
     let current = current
     switch state {
     case .downloading:
-      if case .installing(let progress) = current.readiness {
-        DownloadProgressView(progress: progress, cancel: library.cancelInstall)
-      }
-    case .recover:
-      Button(current.recovery.title) { Task { await library.recover(model) } }
-        .appButton(.primary)
-        .disabled(current.installBlocker == .anotherInstall)
-    case .none:
+      Button("Cancel", action: library.cancelInstall).appButton()
+    case .recover, .retry, .none:
       EmptyView()
     case .use:
       Button("Use") { library.select(model) }
         .appButton()
     case .download:
-      Button(current.failure == nil ? "Download" : "Try Again") { library.install(model) }
+      Button("Download") { library.install(model) }
         .appButton(isActive ? .primary : .secondary)
         .disabled(current.installBlocker != nil)
         .help(current.installBlocker?.help ?? "")
     }
-  }
-
-  @ViewBuilder private var languages: some View {
-    if current.language != nil { LanguageControl(library: library, model: model) }
   }
 
   /// Only files OpenVocally downloaded can be shown or deleted; macOS manages its own.
@@ -259,13 +350,11 @@ extension RemoveError {
 
 private struct DownloadProgressView: View {
   let progress: DownloadProgress
-  let cancel: () -> Void
 
   var body: some View {
     HStack(spacing: Space.s.points) {
       if let fraction = progress.fraction {
         ProgressView(value: fraction)
-          .frame(width: 96)
           .accessibilityLabel("Downloading")
         Text(fraction, format: .percent.precision(.fractionLength(0)))
           .textStyle(.callout)
@@ -278,7 +367,6 @@ private struct DownloadProgressView: View {
           .textStyle(.callout)
           .foregroundStyle(.secondary)
       }
-      Button("Cancel", action: cancel).appButton()
     }
   }
 }
@@ -312,7 +400,7 @@ extension ModelLibrary {
     case .ready: return "Ready to dictate"
     case .loading: return "Loading"
     case .notInstalled: return "Not downloaded yet. Download it below to start dictating."
-    case .failed: return active.recovery.loadFailure
+    case .failed: return "\(Recovery.loadFailure) \(Recovery.nextLoad)"
     }
   }
 }
@@ -325,13 +413,8 @@ extension Recovery {
     }
   }
 
-  var loadFailure: String {
-    switch self {
-    case .downloadAgain:
-      "Couldn't load. Download it again, or OpenVocally tries again on your next dictation."
-    case .tryAgain: "Couldn't load. Try again, or OpenVocally tries again on your next dictation."
-    }
-  }
+  static let loadFailure = "Your active model couldn't load."
+  static let nextLoad = "OpenVocally tries again on your next dictation."
 }
 
 extension InstallError {

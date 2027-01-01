@@ -29,10 +29,16 @@ struct ModelStates: Equatable {
   struct Entry: Equatable {
     var resolved: ResolvedModel?
     var languages: [Locale] = []
-    var presence = Presence.unknown
+    var presence = Presence.unknown {
+      didSet { if presence != .unknown { wasPresent = presence == .present } }
+    }
+    /// What the last finished check found, so a model that is checked again, as after a change of its
+    /// language, doesn't look removed meanwhile.
+    private var wasPresent = false
     var slot: Slot?
     var failure: InstallError?
 
+    var isOrWasPresent: Bool { presence == .present || (presence == .unknown && wasPresent) }
     var isIdle: Bool { slot == nil }
     var isReady: Bool { slot == nil && presence == .present }
   }

@@ -3,7 +3,7 @@ import Models
 import SwiftUI
 import Transcription
 
-/// The language a system model transcribes, on its own line under the row's tags, with a
+/// The language a system model transcribes, on its own line under the row's facts, with a
 /// pop-up button that opens a searchable list of every language the model supports.
 struct LanguageControl: View {
   let library: ModelLibrary
@@ -78,42 +78,56 @@ struct LanguagePopover: View {
         .onSubmit { if let submitted = list.submitted { choose(submitted) } }
         .padding(Space.s)
       Divider()
-      if list.isEmpty {
-        Text("No languages match")
-          .textStyle(.callout)
-          .foregroundStyle(.secondary)
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
-      } else {
-        List {
-          if list.suggested.isEmpty {
-            rows(list.others)
-          } else {
-            Section("Suggested") { rows(list.suggested) }
-            Section("All Languages") { rows(list.others) }
-          }
-        }
-        .listStyle(.sidebar)
-        .scrollContentBackground(.hidden)
-      }
+      LanguageSections(list: list, first: "Suggested", rest: "All Languages", row: row)
     }
     .onAppear { searching = true }
   }
 
-  private func rows(_ locales: [Locale]) -> some View {
-    ForEach(locales, id: \.identifier) { locale in
-      Button {
-        choose(locale)
-      } label: {
-        HStack {
-          Text(LanguagePicker.name(of: locale))
-          Spacer()
-          if locale == chosen { Image(systemName: "checkmark").foregroundStyle(.tint) }
-        }
-        .contentShape(.rect)
+  private func row(_ locale: Locale) -> some View {
+    Button {
+      choose(locale)
+    } label: {
+      HStack {
+        Text(LanguagePicker.name(of: locale))
+        Spacer()
+        if locale == chosen { Image(systemName: "checkmark").foregroundStyle(.tint) }
       }
-      .buttonStyle(.plain)  // allowed: the List draws the row, so the button adds no chrome
-      .accessibilityAddTraits(locale == chosen ? .isSelected : [])
+      .contentShape(.rect)
     }
+    .buttonStyle(.plain)  // allowed: the List draws the row, so the button adds no chrome
+    .accessibilityAddTraits(locale == chosen ? .isSelected : [])
+  }
+}
+
+/// A `LanguageList` in a popover: the user's languages under `first`, the others under `rest`.
+struct LanguageSections<Row: View>: View {
+  let list: LanguageList
+  let first: String
+  let rest: String
+  @ViewBuilder let row: (Locale) -> Row
+
+  var body: some View {
+    if list.isEmpty {
+      Text("No languages match")
+        .textStyle(.callout)
+        .foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    } else {
+      List {
+        if list.suggested.isEmpty {
+          rows(list.others)
+        } else {
+          Section(first) { rows(list.suggested) }
+          if !list.others.isEmpty { Section(rest) { rows(list.others) } }
+        }
+      }
+      .listStyle(.sidebar)
+      .scrollContentBackground(.hidden)
+    }
+  }
+
+  private func rows(_ locales: [Locale]) -> some View {
+    ForEach(locales, id: \.identifier, content: row)
   }
 }
 

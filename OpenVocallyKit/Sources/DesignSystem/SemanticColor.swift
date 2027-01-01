@@ -22,6 +22,8 @@ public enum SemanticColor: String, CaseIterable, Sendable {
   case windowBackground
   /// Behind lists and other scrolling content.
   case contentBackground
+  /// Behind a company's logo. Light in dark mode too, because logos keep their own colors.
+  case logoTile
 
   public var color: Color {
     switch self {
@@ -34,6 +36,7 @@ public enum SemanticColor: String, CaseIterable, Sendable {
     case .separator: Color(nsColor: .separatorColor)
     case .windowBackground: Color(nsColor: .windowBackgroundColor)
     case .contentBackground: Color(nsColor: .controlBackgroundColor)
+    case .logoTile: Color(.sRGB, white: 1)
     }
   }
 }
