@@ -163,6 +163,8 @@ extension VocabularyIndex {
         let form = forms[index]
         let term = terms[form.term]
         guard span.mayBe(form, of: term), let place = span.place(of: term) else { continue }
+        // EUNIC is not Eunice.
+        if form.sparesOrdinary, !span.text[place].contains(where: \.isLowercase) { continue }
         if !span.isSplit, form.wrongSpellingGaps == nil,
           span.text[place].hasPrefix(term.text.dropLast(form.cut))
         {
@@ -176,7 +178,9 @@ extension VocabularyIndex {
         if span.isSplit, !span.breaks.isSubset(of: form.breaks), span.hasDot || span.letters.count < 5 {
           continue
         }
-        let objections = span.isWrongSpelling(form) ? [] : objections(to: form, ending: ending, in: span)
+        let objections =
+          span.isWrongSpelling(form) && !form.sparesOrdinary
+          ? [] : objections(to: form, ending: ending, in: span)
         found.append(candidate(span, form, ending, at: place, objections: objections))
         if objections.isEmpty { return found }
       }
@@ -192,7 +196,7 @@ extension VocabularyIndex {
         ? [Correction.Objection(span.first.lower)] : [Correction.Objection([span.first])]
     }
     // "kod eks" for a listed "kodeks"
-    if form.wrongSpellingGaps != nil { return [Correction.Objection(span.heard)] }
+    if form.wrongSpellingGaps != nil || form.sparesOrdinary { return [Correction.Objection(span.heard)] }
     let term = terms[form.term]
     guard term.wordCount == 1 else { return [] }
     // "roll back the change", "in post"
@@ -296,7 +300,11 @@ extension VocabularyIndex {
     if lastTwo.count == 2, lastTwo.allSatisfy(\.isUppercase) {
       return ending == "s" ? stem + "s" : stem + "-" + ending
     }
-    if form.cut == 0, term.text.hasSuffix("e"), "aeiouyąęó".contains(vowel) { return stem + "'" + ending }
+    if form.cut == 0, term.text.hasSuffix("e") || Ending.endsWithVowelY(term.text),
+      "aeiouyąęó".contains(vowel)
+    {
+      return stem + "'" + ending
+    }
     return stem + ending
   }
 }
