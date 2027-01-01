@@ -5,6 +5,8 @@
     public let range: Range<String.Index>
     /// What the person wrote there.
     public let written: String
+    /// Where `written` stands in the edited field.
+    public let place: Range<String.Index>
     /// The base form of `written`, or `written` itself when the base form is uncertain.
     public let term: String
     public let isBaseCertain: Bool
@@ -57,7 +59,8 @@
       guard isName(replacement.written), !isRight(replacement.heard, as: term, written: replacement.written)
       else { return nil }
       return LearnedWord(
-        range: range, written: String(written), term: term, isBaseCertain: isBaseCertain)
+        range: range, written: String(written), place: written.startIndex..<written.endIndex, term: term,
+        isBaseCertain: isBaseCertain)
     }
 
     private static func range(of words: ArraySlice<Word>) -> Range<String.Index>? {

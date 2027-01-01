@@ -232,6 +232,17 @@ private struct TwoLanguages: WordDictionary {
       }
     }
 
+    @Test func saysWhereTheWordStandsInTheEditedField() async throws {
+      try await withStore(dictionary) { store in
+        let pasted = "Look at Nuwen's slides."
+        let edited = "Please look at Nguyen's slides."
+        let paste = pasted.startIndex..<pasted.endIndex
+        let word = try #require(
+          await store.learnedWords(field: pasted, paste: paste, edited: edited).first)
+        #expect(edited[word.place] == "Nguyen")
+      }
+    }
+
     @Test func offersTheWordAsWrittenWhenItsBaseFormIsUncertain() async throws {
       #expect(
         try await offers("Jestem na obiedzie w Suałkach.", "Jestem na obiedzie w Suwałkach.")

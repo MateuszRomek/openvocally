@@ -1,5 +1,6 @@
 #if DEBUG
   import AppKit
+  import DictationCore
   import Overlay
 
   /// Offers a word at its place in `scripts/lib/offer-stage.swift`, a small window of another app.

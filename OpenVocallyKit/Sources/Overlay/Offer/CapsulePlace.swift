@@ -1,17 +1,6 @@
 #if FEATURE_LEARN_FROM_EDITS
   import CoreGraphics
-
-  /// Where the corrected word stands in the other app, in global screen points.
-  public struct WordSpot: Sendable, Equatable {
-    let word: CGRect
-    /// The capsule keeps this whole line free, because it is the one being typed.
-    let caret: CGRect?
-
-    public init(word: CGRect, caret: CGRect?) {
-      self.word = word
-      self.caret = caret
-    }
-  }
+  import DictationCore
 
   /// Where the capsule goes: under the word, or above it when the line under it is being typed or
   /// the screen ends there.

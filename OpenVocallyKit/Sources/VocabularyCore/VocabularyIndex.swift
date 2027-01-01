@@ -54,7 +54,7 @@ public struct VocabularyIndex: Sendable {
   }
 
   /// The most words one term can be heard as.
-  static let longestSpan = 4
+  package static let longestSpan = 4
   /// A shorter wrong spelling is an ordinary syllable too often.
   private static let shortestWrongSpelling = 3
   /// A shorter wrong spelling counts only as a whole word, because with an ending it is often another word.

@@ -1,17 +1,7 @@
 #if FEATURE_LEARN_FROM_EDITS
   import AppKit
+  import DictationCore
   import OverlayCore
-
-  /// What the person did with an offer.
-  public enum WordOfferAnswer: Sendable, Equatable {
-    /// The pointer came onto the offer or left it.
-    case hover(Bool)
-    /// The word has the keyboard until `cancelEdit` or `add`.
-    case edit
-    case cancelEdit
-    /// The word as offered or as typed. Answer with `check()` once it is saved, or with `hide()`.
-    case add(String)
-  }
 
   /// Offers a corrected word for the vocabulary, in a capsule at the word or in the dictation pill.
   ///
