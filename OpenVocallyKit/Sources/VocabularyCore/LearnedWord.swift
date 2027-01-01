@@ -20,6 +20,7 @@
           for form in Ending.forms(of: word.original) {
             questions.formUnion([
               WordQuestion(form), WordQuestion(form.lowercased()), WordQuestion(form, in: .notEnglish),
+              WordQuestion(form.lowercased(), in: .polish), WordQuestion(form.lowercased(), in: .notEnglish),
             ])
           }
         }
@@ -52,7 +53,10 @@
       // The `'s` after both stays in the text.
       if let end = Word.contraction(in: written) { written = written[..<end] }
       let term = term(for: String(written))
-      guard isName(replacement.written), !isRight(replacement.heard, as: term, written: replacement.written)
+      let polishLead = FunctionWords.polishLead(in: sentence(at: heard.lowerBound))
+      guard isName(replacement.written),
+        ![String(written), term].contains(where: { isOrdinary($0, polishLead: polishLead) }),
+        !isRight(replacement.heard, as: term, written: replacement.written)
       else { return nil }
       return LearnedWord(range: range, written: String(written), term: term)
     }
@@ -87,6 +91,22 @@
           && !words.allSatisfy { ordinary.contains(WordQuestion($0.lower)) }
     }
 
+    /// Whether each word of `phrase` is ordinary in its sentence's language, such as "Pana Prezydenta". Saved,
+    /// it would get its capitals in every later dictation.
+    private func isOrdinary(_ phrase: String, polishLead: Int) -> Bool {
+      Word.words(in: phrase[...]).allSatisfy { word in
+        let word = word.original.lowercased()
+        if polishLead > 0 { return ordinary.contains(WordQuestion(word, in: .polish)) }
+        return polishLead < 0 ? isEnglish(word) : ordinary.contains(WordQuestion(word))
+      }
+    }
+
+    private func sentence(at place: String.Index) -> ArraySlice<Word> {
+      let words = paste.pastedWords
+      let next = words.firstIndex { $0.startsSentence && $0.range.lowerBound > place } ?? words.endIndex
+      return words[(words[..<next].lastIndex(where: \.startsSentence) ?? 0)..<next]
+    }
+
     /// The dictionaries know these with a capital only, as they do Figma.
     private static let calendar: Set<String> = [
       "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "january", "february",
@@ -111,6 +131,8 @@
     /// another form or case.
     private func isRight(_ heard: ArraySlice<Word>, as term: String, written: ArraySlice<Word>) -> Bool {
       if heard.map(\.lower) == written.map(\.lower) { return true }
+      // Vitest 2 and Vitest 3, Qwen and Qwen3
+      if Self.digits(in: heard) != Self.digits(in: written) { return true }
       guard heard.count == 1, let word = heard.first?.original else {
         // "em si pi" are words to the Polish dictionary.
         if heard.count > 2, Likeness.spells(heard, written) { return false }
@@ -125,12 +147,15 @@
       // The model writes a name that it knows with its inner capitals.
       return word.dropFirst().contains(where: \.isUppercase) || forms.contains(where: isOrdinary)
         || Ending.isSameName(word, as: other) || Ending.isSameName(word, as: term)
-        // Vitest and Vite, GPT4 and GPT5
+        // Vitest and Vite
         || word.lowercased().hasPrefix(other.lowercased())
-        || word.contains(where: \.isNumber) && word.filter(\.isNumber) != other.filter(\.isNumber)
         || terms.contains { name in
           name != term && forms.contains { VocabularyIndex.isSame($0, as: name) }
         }
+    }
+
+    private static func digits(in words: ArraySlice<Word>) -> String {
+      words.map(\.lower).joined().filter(\.isNumber)
     }
   }
 #endif

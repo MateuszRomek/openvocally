@@ -157,23 +157,6 @@ private struct SlowDictionary: WordDictionary {
   }
 }
 
-/// macOS's dictionaries without the hurry of a dictation, for a busy CI machine.
-private struct PatientDictionary: WordDictionary {
-  private let dictionary = SystemDictionary()
-
-  func ordinary(
-    among questions: Set<WordQuestion>, in text: String, patience: Duration
-  ) async -> Set<WordQuestion> {
-    await dictionary.ordinary(among: questions, in: text, patience: .seconds(60))
-  }
-}
-
-/// macOS can list a language and still accept every word in it.
-private let hasPolishDictionary =
-  NSSpellChecker.shared.checkSpelling(
-    of: "wersel", startingAt: 0, language: "pl", wrap: false, inSpellDocumentWithTag: 0, wordCount: nil
-  ).location != NSNotFound
-
 /// These ask macOS's own dictionaries.
 @Suite(.enabled(if: hasPolishDictionary, "needs the Polish dictionary"))
 struct SystemDictionaryTests {

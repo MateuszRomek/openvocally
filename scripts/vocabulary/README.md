@@ -80,6 +80,8 @@ swift run -c release -Xswiftc -DFEATURE_LEARN_FROM_EDITS --package-path scripts/
   score-edits --ordinary scripts/vocabulary/edits/ordinary.txt scripts/vocabulary/edits/*.jsonl
 ```
 
+Without `-DFEATURE_LEARN_FROM_EDITS` a release build has no rule, and `score-edits` only says so.
+
 It fails when a line that must stay silent gets an offer. For each file it lists the offers with the right base
 form, those with the word as the person wrote it, the wrong ones and the missed ones. It saves every offer and
 dictates the same text again, which must come out as the person wrote it. `ordinary.txt` has sentences that must
@@ -96,8 +98,9 @@ Each line of a `.jsonl` file is one edit:
 | `offers` | What the app should offer, in field order: `heard` as in `pasted`, and the base form as `term`. Empty when it must stay silent. |
 | `why` | The reason, in one sentence. |
 
-A missed offer is not always a fault: the rule stays silent when the words heard are ordinary ones, and when the
-vocabulary already writes them right.
+A missed offer is not always a fault: the rule stays silent when the words heard are ordinary ones, when the
+word written is an ordinary one in lowercase to the dictionary of the sentence's language, such as `terraform`,
+and when the vocabulary already writes them right.
 
 ## Read the report
 

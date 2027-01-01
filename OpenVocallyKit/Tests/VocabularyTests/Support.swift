@@ -1,3 +1,4 @@
+import AppKit
 import DictationCore
 import Foundation
 import Testing
@@ -77,3 +78,20 @@ func temporaryFolder() -> URL {
 
   func id(_ term: String) throws -> VocabularyStore.Word.ID { try #require(store.word(named: term)).id }
 }
+
+/// macOS's dictionaries without the hurry of a dictation, for a busy CI machine.
+struct PatientDictionary: WordDictionary {
+  private let dictionary = SystemDictionary()
+
+  func ordinary(
+    among questions: Set<WordQuestion>, in text: String, patience: Duration
+  ) async -> Set<WordQuestion> {
+    await dictionary.ordinary(among: questions, in: text, patience: .seconds(60))
+  }
+}
+
+/// macOS can list a language and still accept every word in it.
+let hasPolishDictionary =
+  NSSpellChecker.shared.checkSpelling(
+    of: "wersel", startingAt: 0, language: "pl", wrap: false, inSpellDocumentWithTag: 0, wordCount: nil
+  ).location != NSNotFound

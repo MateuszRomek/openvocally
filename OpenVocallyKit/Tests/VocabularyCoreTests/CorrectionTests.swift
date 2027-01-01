@@ -253,6 +253,29 @@ private func corrected(
     }
   }
 
+  /// A person can list a name with an ending.
+  @Test(arguments: [
+    ("Tailwinda", "Tailwindem"), ("Tailwinda", "tailwindem"), ("Grafanie", "Grafana"),
+    ("Grafanie", "Grafanem"),
+  ])
+  func leavesAnotherFormOfTheTermAlone(term: String, form: String) {
+    let index = VocabularyIndex(Vocabulary(entries: [.init(term: term)]))
+    #expect(
+      index.correction(of: "Mamy \(form) tutaj.").text(ordinary: Set<WordQuestion>()) == "Mamy \(form) tutaj."
+    )
+  }
+
+  @Test(arguments: [
+    ("Grafana", "Grafan", "Grafana"), ("Netlify", "Netlifem", "Netlify'em"),
+    ("Charlie", "Charle'em", "Charlie'em"), ("Jakuszyce", "Jakuszykach", "Jakuszycach"),
+  ])
+  func writesAMisheardTermThatLooksLikeAnotherForm(term: String, heard: String, written: String) {
+    let index = VocabularyIndex(Vocabulary(entries: [.init(term: term)]))
+    #expect(
+      index.correction(of: "Mamy \(heard) tutaj.").text(ordinary: Set<WordQuestion>())
+        == "Mamy \(written) tutaj.")
+  }
+
   @Test func leavesAWordThatSoundsDifferent() {
     #expect(corrected("Klaster cybernetyki padł.", misheard: ["cybernetyki"]) == "Klaster cybernetyki padł.")
   }
