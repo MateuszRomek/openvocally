@@ -260,8 +260,9 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
   /// a new word is marked with `mayHaveEnding`.
   @discardableResult public func save(
     _ range: Range<String.Index>, in text: String, as right: String, written: String? = nil,
-    isBaseCertain: Bool = true
+    isBaseCertain: Bool = true, by judge: VocabularyStep? = nil
   ) async -> String? {
+    let step = judge ?? step
     let heard = String(text[range])
     guard state == .ready,
       let (vocabulary, position) = vocabulary(with: right, insteadOf: heard, isBaseCertain: isBaseCertain)
@@ -285,10 +286,11 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
     /// The words to offer after a person edited a paste, in field order. `paste` is where the pasted text
     /// stands in `field`, as the field was right after the paste.
     public func learnedWords(
-      field: String, paste: Range<String.Index>, edited: String
+      field: String, paste: Range<String.Index>, edited: String, by judge: VocabularyStep? = nil
     ) async -> [LearnedWord] {
       guard state == .ready else { return [] }
-      return await step.learnedWords(field: field, paste: paste, edited: edited, knowing: vocabulary)
+      return await (judge ?? step).learnedWords(
+        field: field, paste: paste, edited: edited, knowing: vocabulary)
     }
   #endif
 

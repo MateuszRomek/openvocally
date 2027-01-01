@@ -75,6 +75,8 @@ targets:
         product: Reporting
       - package: OpenVocallyKit
         product: Vocabulary
+      - package: OpenVocallyKit
+        product: EditLearning
       - package: Sparkle
     info:
       path: App/Resources/Info.plist

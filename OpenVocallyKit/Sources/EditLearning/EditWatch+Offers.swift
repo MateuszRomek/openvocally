@@ -16,8 +16,12 @@
       finish(at: now)
     }
 
+    /// The word fixed last goes first, because the person looks at it. The others follow in text order.
     mutating func offer(_ words: [LearnedWord], from judgement: Judgement, at now: HostTime) {
-      for word in words {
+      let last = words.filter { word in
+        judgement.lastChange.map { word.place.lowerBound <= $0 && $0 <= word.place.upperBound } ?? false
+      }
+      for word in last + words {
         let offer = Offer(id: nextRequest(), word: word, judgement: judgement)
         guard !ended.contains(offer.pair), current?.offer.pair != offer.pair,
           !queue.contains(where: { $0.pair == offer.pair }), !isChanged(offer)
@@ -45,7 +49,6 @@
     private mutating func show(at spot: WordSpot?, _ now: HostTime) {
       guard let offer = current?.offer, let left = current?.left else { return }
       current?.phase = .shown(Current.Shown(spot: spot, until: now.advanced(by: left)))
-      current?.wasShown = true
       effects.append(.show(offer, at: spot))
     }
 
@@ -109,12 +112,12 @@
       }
     }
 
-    /// The person typed in the field, and that ends the offer. A change of the offered word itself is a new
-    /// fix, so that word may be offered again.
-    mutating func typeOn() {
+    /// The person typed in the field. Offers that a fix in the pasted text cuts off come back with the next
+    /// judgement, which has every fix. Text of the person's own ends them.
+    mutating func typeOn(isFixing: Bool) {
+      if !isFixing { ended.formUnion((queue + [current?.offer].compactMap(\.self)).map(\.pair)) }
       judging = []
       queue = []
-      if let current, !isChanged(current.offer) { endForGood() }
       drop(atOnce: true)
     }
 
@@ -140,7 +143,6 @@
     mutating func leave() {
       judging = []
       queue = []
-      endForGood()
       drop()
       close()
     }
@@ -153,7 +155,7 @@
     }
 
     private mutating func endForGood() {
-      if let current, current.wasShown { ended.insert(current.offer.pair) }
+      if let current { ended.insert(current.offer.pair) }
     }
 
     private mutating func finish(at now: HostTime) {

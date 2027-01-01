@@ -7,6 +7,7 @@ The text a dictation produces lands in the app the user is typing in. This file 
 - `vm-terminal-paste` the dictated text arrives in a Terminal.app window.
 - `vm-safari-paste` the dictated text arrives in a textarea of a web page in Safari.
 - `vm-composer-paste` (Debug) screenshots and text arrive in a chat composer that takes images, like an AI agent's input.
+- `vm-learn-edits` (Debug) a word fixed in the pasted text is offered at its place, and nothing else is read or left behind.
 - `vm-capture-paste` (Debug) with `SHOTS=N`, each screenshot arrives before the text: as an image file in the composer, as its escaped path in Terminal.
 
 ## How to get to it (user POV)
@@ -27,6 +28,7 @@ Preconditions:
 - **Safari.** Run `make vm-check SCENARIO=safari-paste`. Same result.
 - **Composer.** Run `make vm-check SCENARIO=composer-paste`. The page is `.agents/skills/verify-openvocally/composer.html`: a contenteditable composer whose paste handler logs one JSON line per paste with every clipboard type, each file's name, type and size, and the text, and shows image thumbnails. `pasted.txt` holds those lines.
 - **Screenshots.** Add `SHOTS=3` to any scenario. The run becomes a toggle dictation that saves 3 generated PNGs through the capture pipeline, because ScreenCaptureKit in the guest asks for a picker bypass no one can allow. `verdict.txt` starts with `PASS` when each screenshot arrived in order before the text: 4 lines in the composer's `pasted.txt`, the first 3 with one `image/png` file each; the 3 escaped paths, then the text, in Terminal's. `app.log` has one `Paste N read after X ms: <types>` line per paste.
+- **Learn from edits.** Run `make vm-check SCENARIO=learn-edits`, about 4 minutes. Exit code 0, and every line of `verdict.txt` starts with `ok`. `--help` of `scripts/vm/scenarios/learn-edits.sh` lists the steps. `offer.png` shows the capsule under the word, `events.jsonl` has every offer, `page.jsonl` has what the page saw with the word's own `getBoundingClientRect`, and `counts.txt` has the `AXObserver` objects and the threads that `heap` and `sample` found in the app. This is the only check that `FieldObservation` in `SystemApps.swift` removes its observers: a unit test would need the Accessibility permission, so run it after a change there.
 - **Cleanup.** The check deletes its clone, on failure too. After an interrupted run, `make vm-clean` deletes the leftovers. `tart list` then shows no `openvocally-check-*` VM.
 
 Evidence is in `.build/vm-check/<timestamp>-<scenario>/`: `verdict.txt`, `pasted.txt` (what the target app received), `results.jsonl`, `screen.png` (the guest screen after the paste) and `app.log`.
@@ -42,5 +44,7 @@ Evidence is in `.build/vm-check/<timestamp>-<scenario>/`: `verdict.txt`, `pasted
 - Paths for Claude Code: terminals and the editors that host terminals (VS Code, Cursor, Windsurf, Zed) get each capture as an escaped path. The default data folder has a space (`Application\ Support`), so the path starts a word with a backslash-escaped space inside it. Unit tests pin the escaping to the Finder-drag form; the owner checks by hand in real Claude Code that it attaches the image from that form.
 - Measured first reads after Cmd+V in the guest: Safari 736 to 828 ms for the first paste of a run, then 20 to 340 ms; Terminal 187 ms, then about 10 ms. Safari reads only `public.file-url` of a screenshot item and pastes it as an image file.
 - Text-only `safari-paste` fails through the session tap (3 of 3 runs): the textarea gets the sentinel the check put on the clipboard (`clipboard before the paste`), so Safari reads the clipboard after the app restored it. This is a finding about the app's restore delay, not a broken check. Terminal reads it in time. A dictation with screenshots does not race: each paste, the text included, waits for Safari's read before the clipboard moves on.
+- `learn-edits` uses no model, no dictation and no `Paster`. The harness `-editLearner` puts the text on the clipboard, posts Cmd+V and leaves the text there, because a restored clipboard loses the race in Safari. No app in the guest is built on Chromium, so `scripts/vm/guest/sleeping-app.swift` stands in for one. The app ignores `-editLearner` outside a VM, because it reads the field in front.
+- The VNC server of the guest takes `{alt+…}` as Command. Move the caret with plain arrows.
 - After a check is killed (SIGKILL, a closed terminal), its clone keeps running and `make vm-check` refuses. `make vm-clean` stops and deletes it.
 - The guest has no repository, no git and no credentials. Scenarios use only apps macOS ships.

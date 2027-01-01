@@ -38,7 +38,7 @@ public struct PasteAttachment: Sendable, Equatable, Identifiable {
 /// target: in its terminal Claude Code attaches the image from the path, and in its editor a
 /// path is harmless text. Every other app is `gui` and gets the PNG and the file URL with no
 /// plain text, because ChatGPT keeps only the text of an item that carries both.
-enum PasteTarget: Equatable {
+package enum PasteTarget: Equatable {
   case gui
   case path
 
@@ -59,7 +59,7 @@ enum PasteTarget: Equatable {
     "dev.zed.Zed",
   ]
 
-  init(bundleIdentifier: String?) {
+  package init(bundleIdentifier: String?) {
     self = bundleIdentifier.map(Self.pathBundleIdentifiers.contains) == true ? .path : .gui
   }
 }

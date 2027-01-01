@@ -19,6 +19,9 @@ Scenarios (scripts/vm/scenarios/<name>.sh):
   terminal-paste  pastes into a Terminal.app window and reads what the shell received
   safari-paste    pastes into a textarea on a local page in Safari
   composer-paste  pastes into a chat composer page in Safari that lists every clipboard item
+  learn-edits     fixes words in Safari with real keys and checks what EditLearner offers, what it
+                  refuses to read and what it leaves behind. No model and no dictation: it is a
+                  Debug harness of its own, with its own evidence (events.jsonl, page.jsonl).
 
 Evidence goes to .build/vm-check/<timestamp>-<scenario>/: pasted.txt, results.jsonl,
 screen.png (the guest screen after the paste), app.log (the app's unified log in the guest) and verdict.txt.
@@ -122,6 +125,25 @@ guest_front="$(vm_ssh 'lsappinfo info -only bundleid "$(lsappinfo front)"' | sed
 [[ "$guest_front" == "$scenario_bundle" ]] ||
   vm_die "$scenario_app is not frontmost in the guest ($guest_front is)."
 
+# Prints the verdict and exits. Fails when the run changed the host's frontmost app.
+finish() {
+  local verdict="$1" front_after
+  front_after="$(front)"
+  if [[ "$front_after" != "$front_before" ]]; then
+    verdict="FAIL${verdict:4}"
+  fi
+  printf '%s\nhost frontmost app before and after: %s, %s\nscenario: %s\nseconds: %s\n' "$verdict" \
+    "$front_before" "$front_after" "$scenario" "$((SECONDS - started))" | tee "$evidence/verdict.txt"
+  echo "Evidence: $evidence"
+  [[ "$verdict" == PASS* ]]
+  exit
+}
+
+if declare -F scenario_run >/dev/null; then
+  scenario_run
+  finish "$(scenario_verdict)"
+fi
+
 vm_ssh "open -n -g '/Applications/OpenVocally Dev.app' --args -dictationHarness /tmp/ov/scenario.json \
   -harnessOutput /tmp/ov/results.jsonl -dataFolder /tmp/ov/data -modelFolder '/Volumes/My Shared Files/models' \
   -pasteMode session -ApplePersistenceIgnoreState YES $shot_args"
@@ -176,11 +198,4 @@ print("harness failure: %s" % summary.get("failure"))
 print("app Accessibility granted: %s" % summary.get("accessibilityTrusted"))
 ' "$evidence/results.jsonl" "$evidence/pasted.txt" "$expected" "$shots" "$evidence/captures.txt" "$scenario" \
   "$evidence/paste-order.txt" "$video")"
-front_after="$(front)"
-if [[ "$front_after" != "$front_before" ]]; then
-  verdict="FAIL${verdict:4}"
-fi
-printf '%s\nhost frontmost app before and after: %s, %s\nscenario: %s\nseconds: %s\n' "$verdict" \
-  "$front_before" "$front_after" "$scenario" "$((SECONDS - started))" | tee "$evidence/verdict.txt"
-echo "Evidence: $evidence"
-[[ "$verdict" == PASS* ]]
+finish "$verdict"

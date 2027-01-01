@@ -16,6 +16,8 @@
     let pasted: FieldText
     let paste: Range<String.Index>
     let edited: FieldText
+    /// Where the last change ended in `edited`, when it was inside the pasted text.
+    let lastChange: String.Index?
   }
 
   /// A word to offer for the vocabulary.
@@ -50,8 +52,8 @@
     static let rest: Duration = .seconds(2)
     /// How long the pasted text may take to appear in the field.
     static let pasteDelay: Duration = .seconds(3)
-    /// The watch ends this long after the pasted text was found. A fix under way is finished first.
-    static let limit: Duration = .seconds(60)
+    /// The watch ends this long after the last change inside the pasted text. A fix under way is finished first.
+    static let limit: Duration = .seconds(120)
     /// How long the check shows once the word is saved.
     static let checkStay: Duration = .milliseconds(700)
 
@@ -104,9 +106,13 @@
       let id: RequestID
       let pasted: FieldText
       let paste: Range<String.Index>
-      let endsAt: HostTime
+      var endsAt: HostTime
       /// The last reading, and after a send the last one before it.
       var text: FieldText
+      /// Where the pasted text stands in `text`, with the changes inside it.
+      var part: Range<String.Index>
+      /// Where the last change ended, when it was inside the pasted text.
+      var partChange: String.Index?
       var changedAt: HostTime
       var isPending = false
       /// The word typed last in `text`. Its place is asked for at once, because after a send it is too late.
@@ -154,7 +160,6 @@
 
       let offer: Offer
       var left = EditWatch.stay
-      var wasShown = false
       var phase = Phase.waiting
 
       var shown: Shown? {
@@ -168,11 +173,12 @@
     var judging: Set<RequestID> = []
     var current: Current?
     var queue: [Offer] = []
-    /// The offers the person ended in this session, by adding the word or by letting it go.
+    /// The offers that do not come back in this session: added, shown for their whole time, or left behind for
+    /// text of the person's own.
     var ended: Set<Offer.Pair> = []
     var saving: [RequestID: Offer.Pair] = [:]
     var isDictating = false
-    private var isOff = false
+    private(set) var isOff = false
     private var lastRequest: UInt64 = 0
     var effects: [Effect] = []
 
@@ -204,7 +210,8 @@
       case .read(let id, let text):
         read(text, of: id, at: now)
       case .focusLeft(let id):
-        if edit?.id == id { judgeSettling() }
+        // The paste is not in this field so far, so it went somewhere else.
+        if case .opening(id, _, _) = field { lose(id, at: now) } else if edit?.id == id { judgeSettling() }
       case .scrolled(let id):
         if edit?.id == id { locateShown() }
       case .lost(let id):
@@ -292,7 +299,7 @@
         field = .open(
           Edit(
             id: id, pasted: text, paste: paste, endsAt: now.advanced(by: Self.limit), text: text,
-            changedAt: now, mayBeRetyped: text.words.count <= VocabularyIndex.longestSpan))
+            part: paste, changedAt: now, mayBeRetyped: text.words.count <= VocabularyIndex.longestSpan))
         present(at: now)
       case .open(let edit) where edit.id == id:
         if let sent = edit.sent {
@@ -317,7 +324,7 @@
         send(leaving: text, at: now)
         // The first letter typed over the whole name, or the right name pasted over it. After a fix the new
         // text is what an app shows in its empty field.
-        if old.mayBeRetyped, !old.isFixed(in: old.text), !text.words.isEmpty {
+        if old.mayBeRetyped, !old.isFixed(in: old.text), !text.words.isEmpty, !text.isPlaceholder {
           retype(text, change: change, at: now)
         }
       } else if old.isRetyped {
@@ -329,16 +336,24 @@
 
     private mutating func edited(to text: FieldText, change: TextChange, at now: HostTime) {
       guard let old = edit else { return }
-      // After the limit only the word that is being typed goes on.
-      let isSameWord = old.isPending && old.typed.map { change.moved($0.word) == nil } == true
-      let isPending = (now < old.endsAt || isSameWord) && old.isFixed(in: text)
+      let (part, isInside) =
+        old.isRetyped
+        ? (text.string.startIndex..<text.string.endIndex, true)
+        : change.followed(old.part, after: old.partChange)
       edit?.text = text
+      edit?.part = part
+      edit?.partChange = isInside ? change.inserted.upperBound : nil
       edit?.changedAt = now
       edit?.typed = nil
-      edit?.isPending = isPending
+      if isInside {
+        edit?.endsAt = now.advanced(by: Self.limit)
+        edit?.isPending = old.isFixed(in: text)
+      }
       guard isTyping else { return dropChangedOffers() }
-      typeOn()
-      guard isPending, let word = text.word(around: change.inserted) else { return }
+      // A fix whose judgement is still under way was never offered, so it gets its turn at the next stop.
+      if !isInside, !judging.isEmpty, now < old.endsAt { edit?.isPending = true }
+      typeOn(isFixing: isInside)
+      guard isInside, edit?.isPending == true, let word = text.word(around: change.inserted) else { return }
       let request = nextRequest()
       edit?.typed = Edit.Typed(word: word, request: request)
       effects.append(.locate(request, word, in: text))
@@ -347,7 +362,8 @@
     /// No word is left, but a single one may have been replaced by typing over it.
     private static func isSent(_ text: FieldText, leaving rest: FieldText) -> Bool {
       let (words, left) = (text.words, rest.words)
-      return left.isEmpty ? !words.isEmpty : words.count > 1 && words.isDisjoint(with: left)
+      return !words.isEmpty && words.isDisjoint(with: left)
+        && (left.isEmpty || words.count > 1 || rest.isPlaceholder)
     }
 
     private mutating func send(leaving rest: FieldText, at now: HostTime) {
@@ -361,8 +377,8 @@
     private mutating func readAfterSend(_ text: FieldText, after sent: FieldText, at now: HostTime) {
       edit?.sent = text
       let change = TextChange(from: sent, to: text)
-      guard isTyping, !text.words.isEmpty, !change.isEmpty else { return }
-      typeOn()
+      guard isTyping, !text.words.isEmpty, !change.isEmpty, !text.isPlaceholder else { return }
+      typeOn(isFixing: false)
       if edit?.mayBeRetyped == true { retype(text, change: change, at: now) }
     }
 
@@ -376,7 +392,7 @@
       if !isNextMessage {
         edited(to: text, change: change, at: now)
       } else if isTyping {
-        typeOn()
+        typeOn(isFixing: false)
       }
     }
 
@@ -400,7 +416,8 @@
       guard let edit, edit.isPending else { return }
       self.edit?.isPending = false
       let judgement = Judgement(
-        id: nextRequest(), field: edit.id, pasted: edit.pasted, paste: edit.paste, edited: edit.text)
+        id: nextRequest(), field: edit.id, pasted: edit.pasted, paste: edit.paste, edited: edit.text,
+        lastChange: edit.partChange)
       judging.insert(judgement.id)
       effects.append(.judge(judgement))
     }
