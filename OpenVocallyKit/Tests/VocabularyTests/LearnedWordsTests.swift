@@ -23,7 +23,7 @@ private struct TwoLanguages: WordDictionary {
 }
 
 @MainActor private func withStore(
-  _ dictionary: TwoLanguages, _ entries: [Vocabulary.Entry] = [],
+  _ dictionary: any WordDictionary, _ entries: [Vocabulary.Entry] = [],
   _ body: (VocabularyStore) async throws -> Void
 ) async throws {
   let folder = temporaryFolder()
@@ -68,13 +68,13 @@ private struct TwoLanguages: WordDictionary {
     #expect(try await save(heard, as: term, written: written) == [spelling])
   }
 
-  /// "kurs" listed for Codex would change every course.
+  /// "kurs" listed for Codex would change every course, and "kursu" would lose its ending.
   @Test func neverListsAnOrdinaryWordForItsEnding() async throws {
-    try await withStore(.init(polish: ["kurs"])) { store in
+    try await withStore(TwoLanguages(polish: ["kurs"])) { store in
       let text = "Mamy to w kursu od dawna."
       let range = try #require(text.range(of: "kursu"))
       await store.save(range, in: text, as: "Codex", written: "Codexu")
-      #expect(store.word(named: "Codex")?.wrongSpellings == ["kursu"])
+      #expect(store.word(named: "Codex")?.wrongSpellings == [])
     }
   }
 
@@ -82,17 +82,17 @@ private struct TwoLanguages: WordDictionary {
     Vocabulary.Entry(term: "Strajp"), .init(term: "Strike", wrongSpellings: ["strajp"]),
   ])
   func leavesAnotherWordItsSpelling(other: Vocabulary.Entry) async throws {
-    try await withStore(.init(), [other]) { store in
+    try await withStore(TwoLanguages(), [other]) { store in
       let text = "Mamy to w strajpa od dawna."
       let range = try #require(text.range(of: "strajpa"))
       await store.save(range, in: text, as: "Stripe", written: "Stripe'a")
       #expect(store.words.map(\.entry).contains(other))
-      #expect(store.word(named: "Stripe")?.wrongSpellings == ["strajpa"])
+      #expect(store.word(named: "Stripe")?.wrongSpellings == [])
     }
   }
 
   @Test func savesNothingWhenWhatWasHeardIsAnotherWord() async throws {
-    try await withStore(.init(), [.init(term: "Wersel")]) { store in
+    try await withStore(TwoLanguages(), [.init(term: "Wersel")]) { store in
       let text = "Mamy wersel."
       let range = try #require(text.range(of: "wersel"))
       #expect(await store.save(range, in: text, as: "Vercel", written: "Vercel") == nil)
@@ -102,6 +102,46 @@ private struct TwoLanguages: WordDictionary {
 }
 
 #if FEATURE_LEARN_FROM_EDITS
+  /// With the macOS dictionaries, which know "git", "hub", "data" and "dog".
+  @MainActor @Suite struct SplitNameTests {
+    @Test(arguments: [
+      ("git hubem", "GitHubem", "GitHub", "git hub"), ("Git Hubem", "GitHubem", "GitHub", "Git Hub"),
+      ("data dogiem", "Datadogiem", "Datadog", "data dog"), ("data doga", "Datadoga", "Datadog", "data dog"),
+      ("data dogu", "Datadogu", "Datadog", "data dog"), ("post manem", "Postmanem", "Postman", "post man"),
+      ("tail winda", "Tailwinda", "Tailwind", "tail wind"),
+    ])
+    func listsASplitNameWithoutItsEnding(
+      heard: String, written: String, term: String, spelling: String
+    ) async throws {
+      for entries in [[], [Vocabulary.Entry(term: term)]] {
+        try await withStore(SystemDictionary(), entries) { store in
+          let text = "Mamy to w \(heard) od dawna."
+          let range = try #require(text.range(of: heard))
+          await store.save(range, in: text, as: term, written: written)
+          await store.finish()
+          #expect(store.words.map(\.entry) == [.init(term: term, wrongSpellings: [spelling])])
+          for (said, expected) in [(heard, written), (written, written), (term, term)] {
+            let result = await store.processor.process(try #require(.init("Mamy to w \(said) od dawna.")))
+            #expect(result.text == "Mamy to w \(expected) od dawna.")
+          }
+        }
+      }
+    }
+
+    /// The corrector writes Cloudflare'em, so as a wrong spelling "cloud flarem" would lose its ending.
+    @Test func listsNothingThatWritesAnotherForm() async throws {
+      try await withStore(SystemDictionary()) { store in
+        let pasted = "Mamy to w cloud flarem od dawna."
+        let edited = "Mamy to w Cloudflarem od dawna."
+        let range = try #require(pasted.range(of: "cloud flarem"))
+        await store.save(range, in: pasted, as: "Cloudflare", written: "Cloudflarem")
+        #expect(store.words.map(\.entry) == [.init(term: "Cloudflare")])
+        let paste = pasted.startIndex..<pasted.endIndex
+        #expect(await store.learnedWords(field: pasted, paste: paste, edited: edited) == [])
+      }
+    }
+  }
+
   @MainActor @Suite struct LearnedWordsTests {
     private let dictionary = TwoLanguages(
       polish: [
@@ -139,6 +179,18 @@ private struct TwoLanguages: WordDictionary {
     ])
     func offersTheMisheardWord(pasted: String, edited: String, expected: [String]) async throws {
       #expect(try await offers(pasted, edited) == expected)
+    }
+
+    /// As a wrong spelling "Nuwens" would lose the 's.
+    @Test func listsNothingForAWordThatGetsItsPossessive() async throws {
+      try await withStore(dictionary) { store in
+        let pasted = "Look at Nuwens slides."
+        let paste = pasted.startIndex..<pasted.endIndex
+        let offer = try #require(
+          await store.learnedWords(field: pasted, paste: paste, edited: "Look at Nguyen's slides.").first)
+        await store.save(offer.range, in: pasted, as: offer.term, written: offer.written)
+        #expect(store.words.map(\.entry) == [.init(term: "Nguyen")])
+      }
     }
 
     @Test func offersTheWordAsWrittenWhenItsBaseFormIsUncertain() async throws {

@@ -114,7 +114,7 @@ public struct VocabularyIndex: Sendable {
     letters(of: spelling) == letters(of: other)
   }
 
-  private static func letters(of text: String) -> String {
+  static func letters(of text: String) -> String {
     text.lowercased().filter { $0.isLetter || $0.isNumber }
   }
 

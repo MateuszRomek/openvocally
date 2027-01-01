@@ -49,10 +49,11 @@
       guard let heard = Self.range(of: replacement.heard), let place = Self.range(of: replacement.written),
         let range = VocabularyIndex.wrongSpelling(in: paste.field, touching: heard)
       else { return nil }
-      var written = paste.edited[place]
+      let whole = paste.edited[place]
+      let name = Word.contraction(in: whole).map { whole[..<$0] } ?? whole
       // The `'s` after both stays in the text.
-      if let end = Word.contraction(in: written) { written = written[..<end] }
-      let (term, isBaseCertain) = term(for: String(written))
+      let written = range.upperBound < heard.upperBound ? name : whole
+      let (term, isBaseCertain) = term(for: String(name))
       guard isName(replacement.written), !isRight(replacement.heard, as: term, written: replacement.written)
       else { return nil }
       return LearnedWord(

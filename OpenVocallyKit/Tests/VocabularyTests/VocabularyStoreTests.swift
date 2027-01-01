@@ -147,6 +147,20 @@ import VocabularyCore
     #expect(bench.store.words.map(\.entry.mayHaveEnding) == [false])
   }
 
+  @Test(arguments: [#""yes""#, "1", "0", "[]", "{}", "null"])
+  func anOddMarkCountsAsNoMark(mark: String) async throws {
+    let bench = Bench()
+    defer { bench.remove() }
+    try bench.write(
+      #"{"version": 1, "vocabulary": {"entries": [{"term": "Zustanda", "soundsLike": ["zustanta"], "#
+        + #""mayHaveEnding": \#(mark)}, {"term": "Vercel", "soundsLike": []}]}}"#)
+    await bench.store.load()
+    #expect(
+      bench.store.words.map(\.entry) == [
+        .init(term: "Vercel"), .init(term: "Zustanda", wrongSpellings: ["zustanta"]),
+      ])
+  }
+
   @Test func aSpellingBelongsToTheLatestWord() async throws {
     let bench = Bench()
     defer { bench.remove() }

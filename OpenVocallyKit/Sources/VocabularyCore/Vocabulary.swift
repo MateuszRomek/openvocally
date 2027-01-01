@@ -40,7 +40,8 @@ extension Vocabulary.Entry: Codable {
     self.init(
       term: try values.decode(String.self, forKey: .term),
       wrongSpellings: try values.decodeIfPresent([String].self, forKey: .wrongSpellings) ?? [],
-      mayHaveEnding: try values.decodeIfPresent(Bool.self, forKey: .mayHaveEnding) ?? false)
+      // Any other value counts as no mark, so that it never costs the user the whole file.
+      mayHaveEnding: (try? values.decode(Bool.self, forKey: .mayHaveEnding)) ?? false)
   }
 
   public func encode(to encoder: any Encoder) throws {

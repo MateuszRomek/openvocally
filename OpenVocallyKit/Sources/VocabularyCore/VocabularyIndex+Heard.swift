@@ -21,9 +21,10 @@ extension VocabularyIndex {
   }
 
   /// `heard` with the end of `term` in place of the ending it shares with `written`, so that the term can
-  /// take any ending: `tajlwind` for "tajlwinda", which a person wrote as Tailwinda. Longest ending first.
+  /// take any ending: `tajlwind` for "tajlwinda", which a person wrote as Tailwinda. Longest ending first, and
+  /// `heard` itself last.
   public static func wrongSpellings(heard: String, writtenAs written: String, for term: String) -> [String] {
-    (1...Ending.longest).reversed().compactMap { length in
+    (1...Ending.longest).reversed().compactMap { length -> String? in
       let ending = written.suffix(length)
       let stem = written.dropLast(length).filter { !"'\u{2019}".contains($0) }
       guard Ending.all.contains(String(ending)), heard.hasSuffix(ending), term.hasPrefix(stem) else {
@@ -31,6 +32,12 @@ extension VocabularyIndex {
       }
       let spelling = String(heard.dropLast(length) + term.dropFirst(stem.count))
       return spelling == heard ? nil : spelling
-    }
+    } + [heard]
+  }
+
+  /// Whether `spelling` has the letters of another form of `term`, such as `git hubie` for GitHub. As a wrong
+  /// spelling it would change that form wherever it is right.
+  public static func isOtherForm(_ spelling: String, of term: String) -> Bool {
+    !isSame(spelling, as: term) && Ending.isSameName(letters(of: spelling), as: letters(of: term))
   }
 }

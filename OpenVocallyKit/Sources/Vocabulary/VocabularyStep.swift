@@ -78,7 +78,7 @@ public actor VocabularyStep {
   }
 
   /// What to list as a wrong spelling of the entry at `position`, so that a dictation writes the words at
-  /// `range` of `text` as the person did. Nil when the term alone does that.
+  /// `range` of `text` as the person did. Nil when the term alone does that, and when no spelling does.
   @concurrent nonisolated func spelling(
     for range: Range<String.Index>, in text: String, writtenAs written: String, on vocabulary: Vocabulary,
     at position: Int
@@ -90,7 +90,7 @@ public actor VocabularyStep {
       entries[position] = entry
       entries[position].wrongSpellings += spellings
       let result = await self.written(range, in: text, with: Vocabulary(entries: entries))
-      return result != heard && VocabularyIndex.isSame(result, as: written)
+      return result != heard && Self.isWritten(result, as: written)
     }
     if await writes([]) { return nil }
     for spelling in VocabularyIndex.wrongSpellings(heard: heard, writtenAs: written, for: entry.term) {
@@ -98,16 +98,25 @@ public actor VocabularyStep {
         $0.term != entry.term
           && (VocabularyIndex.isSame($0.term, as: spelling) || $0 != $0.removing(spelling))
       }
-      guard !isTaken, await writes([spelling]) else { continue }
+      guard !isTaken, !VocabularyIndex.isOtherForm(spelling, of: entry.term), await writes([spelling]) else {
+        continue
+      }
+      // "git hub" is GitHub, whatever its words are.
+      if spelling == heard || VocabularyIndex.isSame(spelling, as: entry.term) { return spelling }
       if await !dictionary.knowsEveryWord(of: spelling, in: text, patience: Self.fixPatience) {
         return spelling
       }
     }
-    return heard
+    return nil
+  }
+
+  /// Many apps type a curly apostrophe, and the corrector writes a straight one.
+  private static func isWritten(_ result: String, as written: String) -> Bool {
+    result == written.replacing("\u{2019}", with: "'")
   }
 
   #if FEATURE_LEARN_FROM_EDITS
-    /// The words that an edit teaches, without those that `vocabulary` has for the words heard already.
+    /// The words that an edit teaches, without those that change nothing in `vocabulary`.
     /// `paste` is where the pasted text stands in `field`, as the field was right after the paste.
     @concurrent nonisolated func learnedWords(
       field: String, paste: Range<String.Index>, edited: String, knowing vocabulary: Vocabulary
@@ -115,15 +124,33 @@ public actor VocabularyStep {
       let words = await EditedPaste(field: field, paste: paste, edited: edited)
         .learnedWords(knowing: vocabulary, asking: dictionary, patience: Self.fixPatience)
       var new: [LearnedWord] = []
-      for word in words {
-        if let entry = vocabulary.entries.first(where: { $0.term == word.term }) {
-          let isListed = entry != entry.removing(String(field[word.range]))
-          if isListed { continue }
-          if await written(word.range, in: field, with: vocabulary) == word.written { continue }
-        }
-        new.append(word)
-      }
+      for word in words where await isUseful(word, in: field, to: vocabulary) { new.append(word) }
       return new
+    }
+
+    /// Whether saving the word makes the next dictation write it, or at least adds a name that the corrector
+    /// can find by its sound.
+    private nonisolated func isUseful(
+      _ word: LearnedWord, in field: String, to vocabulary: Vocabulary
+    ) async -> Bool {
+      var entries = vocabulary.entries
+      let position = entries.firstIndex { $0.term == word.term } ?? entries.endIndex
+      if position == entries.endIndex {
+        if word.isBaseCertain { return true }
+        entries.append(Vocabulary.Entry(term: word.term, mayHaveEnding: true))
+      } else {
+        let isListed = entries[position] != entries[position].removing(String(field[word.range]))
+        if isListed { return false }
+        if Self.isWritten(await written(word.range, in: field, with: vocabulary), as: word.written) {
+          return false
+        }
+        if word.isBaseCertain { entries[position].mayHaveEnding = false }
+      }
+      let spelling = await spelling(
+        for: word.range, in: field, writtenAs: word.written, on: Vocabulary(entries: entries), at: position)
+      if let spelling { entries[position].wrongSpellings.append(spelling) }
+      let result = await written(word.range, in: field, with: Vocabulary(entries: entries))
+      return Self.isWritten(result, as: word.written)
     }
   #endif
 
