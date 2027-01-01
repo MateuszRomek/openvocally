@@ -78,7 +78,7 @@ struct LanguagePopover: View {
         .onSubmit { if let submitted = list.submitted { choose(submitted) } }
         .padding(Space.s)
       Divider()
-      LanguageSections(list: list, first: "Suggested", rest: "All Languages", row: row)
+      LanguageSections(list: list, first: "Your Mac's Languages", rest: "Other Languages", row: row)
     }
     .onAppear { searching = true }
   }

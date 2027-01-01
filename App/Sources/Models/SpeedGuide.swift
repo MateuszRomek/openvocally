@@ -15,7 +15,7 @@ extension ModelSpeed {
   fileprivate var meaning: String {
     switch self {
     case .instant: "Under 0.25 s. The text is there as you let go."
-    case .fast: "Under 0.5 s. A short beat, then the text."
+    case .fast: "Under 0.5 s. A short pause, then the text."
     case .slow: "0.5 s or more. You wait for it."
     }
   }

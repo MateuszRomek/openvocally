@@ -164,7 +164,7 @@ private struct ModelRow: View {
           .harnessTarget("languages-\(model.rawValue)")
         Text("·").foregroundStyle(.tertiary).accessibilityHidden(true)
       }
-      Text(current.downloadSize?.formatted(.byteCount(style: .file)) ?? "Installed by macOS")
+      Text(current.downloadSize?.formatted(.byteCount(style: .file)) ?? "Managed by macOS")
         .foregroundStyle(.secondary)
     }
     .textStyle(.callout)
@@ -395,7 +395,7 @@ extension ModelLibrary {
     switch runtime {
     case .ready: return "Ready to dictate"
     case .loading: return "Loading"
-    case .notInstalled: return "Not downloaded yet. Download it below to start dictating."
+    case .notInstalled: return "Not downloaded yet. Download it in Models to start dictating."
     case .failed: return "\(Recovery.loadFailure) \(Recovery.nextLoad)"
     }
   }

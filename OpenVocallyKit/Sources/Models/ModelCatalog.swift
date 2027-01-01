@@ -120,17 +120,17 @@ public enum ModelID: String, CaseIterable, Sendable, Identifiable {
     case .parakeetV3:
       "Detects the language on its own and adds punctuation and capitals."
     case .parakeetUltra:
-      "Parakeet v3, retrained. Same 25 languages, with fewer mistakes."
+      "Parakeet v3, retrained to make fewer mistakes."
     case .whisperTurbo:
-      "Whisper large-v3, pruned for speed. Much faster, with a minor drop in quality."
+      "Knows the most languages. A faster Whisper large-v3, with slightly lower quality."
     case .cohereNano:
-      "The small one. Detects the language on its own and adds punctuation and capitals."
+      "Much smaller and faster than Cohere Transcribe 2.0, but makes more mistakes."
     case .cohereFull:
-      "Full size. Same 14 languages as Nano, but slower and a much larger download."
+      "More accurate than Nano, especially when you mix languages. Slower, and a much larger download."
     case .appleDictation:
-      "The one macOS keyboard dictation uses. Transcribes one language you choose."
+      "The model behind macOS dictation. Transcribes one language at a time."
     case .appleSpeech:
-      "The newer general model, with full punctuation. Transcribes one language you choose."
+      "Newer than Dictation, with full punctuation. Transcribes one language at a time."
     }
   }
 }
