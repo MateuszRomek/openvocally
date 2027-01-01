@@ -219,7 +219,7 @@ private struct SideText: View {
 
   var body: some View {
     ViewThatFits(in: .horizontal) {
-      Text(text.isEmpty ? "Add" : text)
+      Text(text.isEmpty ? "Add wrong spelling" : text)
       Text(text).truncationMode(.tail).help(text)
     }
     .opacity(text.isEmpty && !showsAdd ? 0 : 1)
@@ -242,7 +242,7 @@ private struct SideField: View {
     TextField(
       isTerm ? "Word" : "Wrong spellings of \(term), with commas between them", text: $page.typed,
       selection: $selection,
-      prompt: Text(isTerm ? "Your word" : "Wrong spelling, another one")
+      prompt: Text(isTerm ? "Your word" : "Separate with commas")
     )
     .labelsHidden()
     .textFieldStyle(.plain)
@@ -294,7 +294,7 @@ private struct RefusalNote: View {
 extension VocabularyStore.Refusal {
   var text: String {
     switch self {
-    case .tooShort(let spelling): "“\(spelling)” needs 3 letters."
+    case .tooShort: "Use at least 3 letters."
     case .tooLong: "Use up to 4 words."
     case .hasSymbols: "Use words without symbols."
     case .isWord(let term): "“\(term)” is already in Vocabulary."

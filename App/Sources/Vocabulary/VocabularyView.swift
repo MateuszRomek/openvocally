@@ -299,7 +299,7 @@ private struct UnreadableFile: View {
     if isStuck { return "Move the old file out of its folder to start a new list." }
     return switch error {
     case .damaged: "The file is damaged. A new list keeps it as a backup."
-    case .unknownVersion: "It's from a newer OpenVocally. Update the app, or start a new list."
+    case .unknownVersion: "It's from a newer version of OpenVocally. Update the app, or start a new list."
     }
   }
 }
