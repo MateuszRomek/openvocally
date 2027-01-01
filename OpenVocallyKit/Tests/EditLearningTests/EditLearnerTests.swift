@@ -79,6 +79,15 @@
       await rig.eventually { rig.drawn.last == "wersel > Vercel in the pill" }
     }
 
+    @Test func `an answer that comes too late does not move the offer`() async {
+      let rig = await LearnerRig.offering()
+      rig.apps[1].failure = .busy
+      await rig.wait(.milliseconds(500))
+      rig.apps[1].failure = nil
+      await rig.wait(.milliseconds(500))
+      #expect(rig.drawn.count == 1)
+    }
+
     @Test func `an app that wakes up has a field a little later`() async {
       let rig = await LearnerRig()
       rig.apps.makeChromium()
@@ -215,17 +224,11 @@
       await expectOnlyField1(rig)
     }
 
-    @Test func `no field is waited for in an app that was awake`() async {
+    /// Safari names no field at the first question either.
+    @Test(arguments: [true, false])
+    func `of an app that wakes up only the first field is read`(isBuiltOnChromium: Bool) async {
       let rig = await LearnerRig()
-      rig.apps.focus(nil)
-      await pasteNowhere(rig)
-      #expect(rig.apps.observers == 0)
-      await expectOnlyField1(rig)
-    }
-
-    @Test func `of an app that wakes up only the first field is read`() async {
-      let rig = await LearnerRig()
-      rig.apps.makeChromium()
+      if isBuiltOnChromium { rig.apps.makeChromium() }
       rig.apps.focus(nil)
       rig.learner?.dictation(isActive: true)
       await pasteNowhere(rig)

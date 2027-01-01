@@ -163,7 +163,13 @@
       case .judge(let judgement):
         Task { send(.judged(judgement, await words.judge(judgement))) }
       case .locate(let id, let word, in: let text):
-        send(.located(id, watched?.field?.spot(of: word, in: text)))
+        do throws(ReadFailure) {
+          send(.located(id, try watched?.field?.spot(of: word, in: text)))
+        } catch .busy where watched?.followAt != nil {
+          // The offer stays where it is, and its place is asked for again at the next tick.
+        } catch {
+          send(.located(id, nil))
+        }
       case .show(let offer, at: let spot):
         watched?.followAt = spot.map { _ in clock.now().advanced(by: Self.follow) }
         let id = offer.id
@@ -243,12 +249,12 @@
     }
 
     /// Takes the field with the focus. An app that answers late or still wakes up names it later, and then the
-    /// first one that it names counts.
+    /// first one that it names counts. Safari wakes up at the first question.
     private func find() {
       guard let app = watched?.app else { return }
       do throws(ReadFailure) {
         if watched?.element == nil { watched?.element = try apps.focused(in: app) }
-        guard let element = watched?.element else { throw waker.hasWoken(app) ? .busy : .refused }
+        guard let element = watched?.element else { throw .busy }
         try take(element)
         read()
       } catch .busy {

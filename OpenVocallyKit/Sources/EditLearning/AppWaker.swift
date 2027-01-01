@@ -14,10 +14,8 @@
 
     var nextDeadline: HostTime? { woken.values.min()?.advanced(by: Self.rest) }
 
-    func hasWoken(_ app: RunningApp) -> Bool { woken[app] != nil }
-
     mutating func wake(_ app: RunningApp, in apps: any OtherApps, at now: HostTime) {
-      guard hasWoken(app) || isAsleep(app, in: apps) else { return }
+      guard woken[app] != nil || isAsleep(app, in: apps) else { return }
       if woken.updateValue(now, forKey: app) == nil {
         apps.set(Self.attribute, to: true, of: AXUIElementCreateApplication(app.process))
       }

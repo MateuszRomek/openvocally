@@ -43,11 +43,7 @@
     // MARK: Places
 
     /// Nil when the app does not say where exactly this word is, or the word is out of sight.
-    func spot(of word: Range<String.Index>, in text: FieldText) -> WordSpot? {
-      try? place(of: word, in: text)
-    }
-
-    private func place(of word: Range<String.Index>, in text: FieldText) throws(ReadFailure) -> WordSpot? {
+    func spot(of word: Range<String.Index>, in text: FieldText) throws(ReadFailure) -> WordSpot? {
       try admit()
       guard let sight = try sight(), let place = try rect(of: word, in: text), sight.contains(place)
       else { return nil }

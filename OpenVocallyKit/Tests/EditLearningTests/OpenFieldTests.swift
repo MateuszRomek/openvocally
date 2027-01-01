@@ -19,7 +19,7 @@
       func flipped(_ rect: CGRect) -> CGRect {
         CGRect(x: rect.minX, y: height - rect.maxY, width: rect.width, height: rect.height)
       }
-      return open.spot(of: range, in: text).map { (flipped($0.word), $0.caret.map(flipped)) }
+      return try open.spot(of: range, in: text).map { (flipped($0.word), $0.caret.map(flipped)) }
     }
 
     @Test func `the field says where the word and the word being typed are`() throws {
@@ -44,7 +44,9 @@
         pieceFailure: .busy)
       let open = try OpenField(FakeApps.element(1), in: apps)
       let text = try open.read()
-      #expect(open.spot(of: text.string.startIndex..<text.string.endIndex, in: text) == nil)
+      #expect(throws: ReadFailure.busy) {
+        try open.spot(of: text.string.startIndex..<text.string.endIndex, in: text)
+      }
       #expect(apps.questions.count { $0.piece != nil } == 1)
       #expect(apps.questions.last?.piece != nil)
     }
