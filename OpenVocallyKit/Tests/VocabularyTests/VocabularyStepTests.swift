@@ -131,6 +131,15 @@ private struct SlowDictionary: WordDictionary {
     #expect(try String(contentsOf: file.url, encoding: .utf8) == json)
   }
 
+  @Test func keepsTheMarkOfAWordThatMayHaveAnEnding() throws {
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let file = VocabularyFile(folder: folder)
+    let vocabulary = Vocabulary(entries: [.init(term: "Zustanda", mayHaveEnding: true), .init(term: "BLIK")])
+    try file.save(vocabulary)
+    #expect(try file.load() == vocabulary)
+    #expect(try String(contentsOf: file.url, encoding: .utf8).split(separator: "mayHaveEnding").count == 2)
+  }
+
   @Test func ignoresAKeyItDoesNotKnow() throws {
     defer { try? FileManager.default.removeItem(at: folder) }
     try write(

@@ -19,4 +19,26 @@ extension VocabularyIndex {
     let heard = first.range.lowerBound..<(last.withoutContraction(in: text) ?? last).range.upperBound
     return problem(with: String(text[heard])) == nil ? heard : nil
   }
+
+  /// `heard` with the end of `term` in place of the ending it shares with `written`, so that the term can
+  /// take any ending: `tajlwind` for "tajlwinda", which a person wrote as Tailwinda. Longest ending first, and
+  /// `heard` itself last.
+  public static func wrongSpellings(heard: String, writtenAs written: String, for term: String) -> [String] {
+    (1...Ending.longest).reversed().compactMap { length -> String? in
+      let ending = written.suffix(length)
+      let stem = written.dropLast(length).filter { !"'\u{2019}".contains($0) }
+      guard Ending.all.contains(String(ending)), heard.hasSuffix(ending), term.hasPrefix(stem) else {
+        return nil
+      }
+      let spelling = String(heard.dropLast(length) + term.dropFirst(stem.count))
+      return spelling == heard ? nil : spelling
+    } + [heard]
+  }
+
+  /// The name that `entry` has with each ending that it can take. When its base form is not known, also each
+  /// name that the term may be a form of, with its endings.
+  public static func forms(of entry: Vocabulary.Entry) -> Set<String> {
+    let names = entry.mayHaveEnding ? Ending.bases(of: entry.term).union([entry.term]) : [entry.term]
+    return names.reduce(into: []) { $0.formUnion(Ending.inflections(of: $1)) }
+  }
 }

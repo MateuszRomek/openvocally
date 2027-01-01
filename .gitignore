@@ -10,4 +10,5 @@ OpenVocallyKit/Vendor/
 scripts/vocabulary/*/
 !scripts/vocabulary/corpus/
 !scripts/vocabulary/baseline/
+!scripts/vocabulary/edits/
 scripts/vocabulary/corpus/recordings/

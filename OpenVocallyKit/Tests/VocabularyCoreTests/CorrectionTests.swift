@@ -253,6 +253,19 @@ private func corrected(
     }
   }
 
+  /// Its own letters and its wrong spellings are still it.
+  @Test(arguments: [
+    ("Zustandem", "Zustandem"), ("zustant", "zustant"), ("zustanda", "Zustanda"), ("zusztanta", "Zustanda"),
+    ("zusztanty", "Zustandy"),
+  ])
+  func aCloseSoundIsNoSignOfATermThatMayHaveAnEnding(heard: String, written: String) {
+    let index = VocabularyIndex(
+      Vocabulary(entries: [.init(term: "Zustanda", wrongSpellings: ["zusztanta"], mayHaveEnding: true)]))
+    #expect(
+      index.correction(of: "Mamy \(heard) tutaj.").text(ordinary: Set<WordQuestion>())
+        == "Mamy \(written) tutaj.")
+  }
+
   @Test func leavesAWordThatSoundsDifferent() {
     #expect(corrected("Klaster cybernetyki padł.", misheard: ["cybernetyki"]) == "Klaster cybernetyki padł.")
   }

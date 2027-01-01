@@ -13,6 +13,8 @@ public struct VocabularyIndex: Sendable {
     let trailingSymbols: Substring
     /// Ends as an English possessive does, such as `McDonald's`.
     let isContraction: Bool
+    /// Written only for its own letters and its wrong spellings, never for a close sound.
+    let mayHaveEnding: Bool
 
     init(_ entry: Vocabulary.Entry) {
       let text = entry.term
@@ -24,6 +26,7 @@ public struct VocabularyIndex: Sendable {
       let end = text.lastIndex { $0.isLetter || $0.isNumber }
       trailingSymbols = end.map { text[text.index(after: $0)...] } ?? ""
       isContraction = Word.contraction(in: text[...]) != nil
+      mayHaveEnding = entry.mayHaveEnding
     }
   }
 
@@ -136,7 +139,7 @@ public struct VocabularyIndex: Sendable {
           wrongSpellingGaps: wrongSpellingGaps, sparesOrdinary: sparesOrdinary,
           isContraction: isContraction))
       formsByLetters[stem, default: []].append(form)
-      guard !sparesOrdinary else { return }
+      guard !sparesOrdinary, !term.mayHaveEnding else { return }
       let key = SoundKey(stem)
       if key.isComplete, Closeness.isLongEnough(key), key.count < SoundKey.longest {
         for count in 1...min(wordCount + 1, Self.longestSpan) {
@@ -145,7 +148,9 @@ public struct VocabularyIndex: Sendable {
       }
     }
 
-    if !term.trailingSymbols.isEmpty || isWrong && letters.count < Self.shortestInflectedWrongSpelling {
+    if !term.trailingSymbols.isEmpty || term.mayHaveEnding && !isWrong
+      || isWrong && letters.count < Self.shortestInflectedWrongSpelling
+    {
       put(letters[...], cut: 0, endings: [""])
     } else if term.text.count > 3, term.text.hasSuffix("a"), letters.hasSuffix("a") {
       put(letters[...], cut: 0, endings: [""])

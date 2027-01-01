@@ -83,7 +83,7 @@ import VocabularyCore
     clearNotes()
     let known = store.words
     guard let id = store.add(newTerm), let word = word(id) else { return nil }
-    let isNew = !known.contains(word)
+    let isNew = !known.contains { $0.id == id }
     note = isNew ? .added(word.term) : .exists(word.term)
     lastAdded = isNew ? id : nil
     query = ""
