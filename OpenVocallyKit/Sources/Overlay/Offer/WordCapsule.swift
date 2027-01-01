@@ -35,7 +35,7 @@
   /// The black capsule, on a canvas with room for its shadow. It is in the middle, except near the screen's
   /// edge.
   struct WordCapsuleView: View {
-    nonisolated static let canvas = CGSize(width: 340, height: 84)
+    nonisolated static let canvas = CGSize(width: 400, height: 84)
 
     let model: CapsuleModel
     var actions = OfferActions()

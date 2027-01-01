@@ -28,6 +28,8 @@
 
   /// Every offer at its word, without a panel, for the Design Gallery.
   public struct WordOfferPreview: View {
+    public static let width = WordCapsuleView.canvas.width
+
     private let reduceMotion: Bool
     private let increasedContrast: Bool
 
@@ -48,7 +50,7 @@
           .padding(.vertical, Space.m)
         }
       }
-      .frame(width: PillStage.width)
+      .frame(width: Self.width)
       .background(.token(.contentBackground))
       .environment(\.reduceMotionOverride, reduceMotion)
       .environment(\.drawsTypedWord, true)

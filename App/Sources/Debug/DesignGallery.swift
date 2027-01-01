@@ -49,7 +49,7 @@
     private var content: some View {
       VStack(alignment: .leading, spacing: Space.xxl.points) {
         SystemSettingsNote()
-        let columns = sections.filter { $0 != .motion && !$0.shrinksToFit }
+        let columns = sections.filter { $0 != .motion && $0.pill == nil }
         if !columns.isEmpty {
           HStack(alignment: .top, spacing: 0) {
             ForEach(Self.appearances, id: \.title) { appearance in
@@ -130,7 +130,7 @@
     }
 
     /// Too wide for any display at full size.
-    @MainActor var shrinksToFit: Bool { pill != nil }
+    @MainActor var shrinksToFit: Bool { pill != nil || self == .wordOffer }
   }
 
   /// Hosts content in its own NSHostingView so system colors, materials and glass resolve
@@ -216,7 +216,10 @@
         }
       }
       .padding(Space.xl)
-      .frame(width: 340, alignment: .topLeading)
+      .frame(
+        width: sections.contains(.wordOffer) ? WordOfferPreview.width + 2 * Space.xl.points : 340,
+        alignment: .topLeading
+      )
       .background(.token(.windowBackground))
       .tint(.token(.accent))
     }

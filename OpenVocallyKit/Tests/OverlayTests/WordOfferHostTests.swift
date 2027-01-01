@@ -349,9 +349,19 @@
       form: OfferForm, offer: WordOffer
     ) {
       let line = OfferLine(offer, in: form)
-      #expect(line.wordWidth <= form.wordLimit)
+      #expect(line.heardWidth <= OfferForm.heardLimit)
+      #expect(line.wordWidth <= OfferForm.wordLimit)
       let canvas = form == .pill ? OverlayMetrics.pillCanvas : WordCapsuleView.canvas
       #expect(line.width + 2 * OverlayMetrics.pillShadowRadius <= canvas.width)
+    }
+
+    @Test(arguments: [OfferForm.capsule, .pill])
+    func `the line has room for the old word`(form: OfferForm) {
+      let short = OfferLine(WordOffer(heard: "si", word: "Vercel"), in: form)
+      let long = OfferLine(WordOffer(heard: "wersel", word: "Vercel"), in: form)
+      #expect(short.heardWidth > 0)
+      #expect(long.width - short.width == long.heardWidth - short.heardWidth)
+      #expect(long.width > short.width)
     }
   }
 #endif
