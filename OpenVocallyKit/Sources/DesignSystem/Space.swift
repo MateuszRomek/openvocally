@@ -19,6 +19,8 @@ public enum Space: CGFloat, CaseIterable, Sendable {
 public enum Radius: CGFloat, CaseIterable, Sendable {
   /// Thumbnails, badges, inline code.
   case small = 6
+  /// The wash and the fields of a row, 4 pt inside a `card`.
+  case row = 8
   /// Stat cards, chart panels, grouped lists.
   case card = 12
   /// Floating panels and popovers. The overlay has its own radii.
