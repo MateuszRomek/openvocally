@@ -106,6 +106,8 @@
     case pillCaptures = "pill-captures"
     case pillNotices = "pill-notices"
     case pillReduceMotion = "pill-reduce-motion"
+    case pillOffer = "pill-offer"
+    case wordOffer = "word-offer"
     case components
     case sidebar
     case panels
@@ -121,6 +123,7 @@
       case .pillVideo: PillSample.video
       case .pillCaptures: PillSample.drop
       case .pillNotices: PillSample.notices
+      case .pillOffer: PillSample.offers
       case .pillReduceMotion: PillSample.voice + PillSample.video + PillSample.drop
       default: nil
       }
@@ -198,8 +201,13 @@
           case .components: ComponentsSection()
           case .sidebar: SidebarSection()
           case .panels: PanelsSection()
-          case .motion, .pill, .pillVideo, .pillCaptures, .pillNotices, .pillReduceMotion:
+          case .motion, .pill, .pillVideo, .pillCaptures, .pillNotices, .pillReduceMotion, .pillOffer:
             EmptyView()
+          case .wordOffer:
+            SectionTitle(text: "Offer at the word")
+            WordOfferPreview(increasedContrast: increasedContrast)
+            SectionTitle(text: "Offer at the word, Reduce Motion")
+            WordOfferPreview(reduceMotion: true, increasedContrast: increasedContrast)
           case .language: LanguageSection()
           case .captureList: CaptureListSection()
           case .captureScrim: CaptureScrimSection(increasedContrast: increasedContrast)

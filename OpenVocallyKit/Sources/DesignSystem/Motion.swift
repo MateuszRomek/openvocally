@@ -112,7 +112,7 @@ public enum Motion: String, CaseIterable, Sendable {
     reduceMotion ? reduced : animation
   }
 
-  static let pressScale: CGFloat = 0.97
+  public static let pressScale: CGFloat = 0.97
   /// How dim `press` makes a control under Reduce Motion.
   static let pressDim: Double = 0.6
   /// How long a confirmation such as Copied stays before `confirmEnd`.
@@ -124,7 +124,7 @@ public enum Motion: String, CaseIterable, Sendable {
   /// How far an onboarding step travels as it enters or leaves.
   static let stepTravel: CGFloat = 20
   /// Entrances start this close to full size, never from nothing.
-  static let appearScale: CGFloat = 0.9
+  public static let appearScale: CGFloat = 0.9
 
   /// A badge that confirms a new state, such as the Active tag on the model just picked: it
   /// sharpens in from slightly small on `confirm` and leaves with a plain fade, faster than it

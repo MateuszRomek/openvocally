@@ -227,3 +227,66 @@ struct PillShots {
     try data.write(to: folder.appending(path: name + ".png"))
   }
 }
+
+#if FEATURE_LEARN_FROM_EDITS
+  extension PillShots {
+    @Test func offers() async throws {
+      for look in Self.looks {
+        let preview = HStack(alignment: .top, spacing: 8) {
+          WordOfferPreview(reduceMotion: look.reduceMotion, increasedContrast: look.contrast)
+          VStack(spacing: 6) {
+            ForEach(PillSample.offers) { sample in
+              PillPreview(
+                sample, on: .notch, reduceMotion: look.reduceMotion, increasedContrast: look.contrast)
+            }
+          }
+        }
+        .padding(8)
+        .background(.background)
+        let window = PillStageRig.window(preview, appearance: look.appearance)
+        try await Task.sleep(for: .milliseconds(700))
+        try Self.write(PillStageRig.capture(window), "offers-\(look.name)")
+        window.close()
+      }
+    }
+
+    /// The running offer about every 30 ms: in, typing, back, added, and out or under a dictation.
+    @Test(arguments: [false, true]) func offerMotion(reduceMotion: Bool) async throws {
+      var editing = WordOffer(heard: "ikeji", word: "Ikei")
+      let offered = editing
+      editing.step = .editing
+      var added = offered
+      added.step = .added
+      let suffix = reduceMotion ? "-reduced" : ""
+
+      let player = PillStageRig.Player()
+      let pill = PillStageRig.window(player.view(reduceMotion: reduceMotion), appearance: .aqua)
+      try await Task.sleep(for: .milliseconds(300))
+      let steps: [(String, PillEvent)] = [
+        ("1-in", .offer(offered)), ("2-typing", .offer(editing)), ("3-back", .offer(offered)),
+        ("4-added", .offer(added)), ("5-out", .offer(nil)), ("6-in", .offer(offered)),
+        ("7-press", .dictation(.starting(.pushToTalk))),
+      ]
+      for (name, event) in steps {
+        player.send(event)
+        let frames = try await Self.record(player, in: pill, count: 16)
+        try Self.write(Self.sheet(frames), "offer-pill\(suffix)-\(name)")
+      }
+      pill.close()
+
+      let model = CapsuleModel()
+      let view = WordCapsuleView(model: model).environment(\.reduceMotionOverride, reduceMotion)
+        .background(.white)
+      let capsule = PillStageRig.window(view, appearance: .aqua)
+      var frames: [Frame] = []
+      for (offer, isShown) in [
+        (offered, false), (offered, true), (editing, true), (offered, true), (added, true), (added, false),
+      ] {
+        model.drawing = CapsuleDrawing(line: OfferLine(offer, in: .capsule), isShown: isShown)
+        frames += try await Self.record(player, in: capsule, count: 16)
+      }
+      capsule.close()
+      try Self.write(Self.sheet(frames, columns: 4, width: 340), "offer-word\(suffix)")
+    }
+  }
+#endif

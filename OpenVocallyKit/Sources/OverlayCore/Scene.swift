@@ -34,11 +34,14 @@ package enum Flash: Sendable, Equatable {
   case pasted
 }
 
-/// What the pill shows. A voice outranks a notice, and a notice outranks a flash.
+/// What the pill shows, the highest rank first.
 package enum PillLead: Sendable, Equatable {
   case voice(Voice)
   case notice(Notice)
   case flash(Flash)
+  #if FEATURE_LEARN_FROM_EDITS
+    case offer(WordOffer)
+  #endif
 }
 
 package struct VideoScene: Sendable, Equatable {
@@ -98,7 +101,20 @@ package struct PillScene: Sendable, Equatable {
     if case .voice(let voice) = lead { voice.isLive } else { false }
   }
 
-  package var takesPointer: Bool { isLive && (video != nil || drop != nil) }
+  /// It can hold something to press, now or a click ago.
+  package var isPressable: Bool {
+    #if FEATURE_LEARN_FROM_EDITS
+      if case .offer = lead { return true }
+    #endif
+    return isLive
+  }
+
+  package var takesPointer: Bool {
+    #if FEATURE_LEARN_FROM_EDITS
+      if case .offer(let offer) = lead { return offer.step != .added }
+    #endif
+    return isLive && (video != nil || drop != nil)
+  }
 }
 
 /// A scene to show on a display.

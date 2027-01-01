@@ -5,7 +5,8 @@ A Debug-only window that shows every design token and DesignSystem component in 
 ## Sub-features
 
 - `gallery-tokens` type, spacing, radius, color and surface sections.
-- `gallery-pill` the dictation pill in every state on a notch, a Dynamic Island and a display with neither, the four appearances in a grid per section: `pill` (hidden, recording, connecting, transcribing, pasted), `pill-video`, `pill-captures`, `pill-notices` (manual paste and every failure) and `pill-reduce-motion`.
+- `gallery-pill` the dictation pill in every state on a notch, a Dynamic Island and a display with neither, the four appearances in a grid per section: `pill` (hidden, recording, connecting, transcribing, pasted), `pill-video`, `pill-captures`, `pill-notices` (manual paste and every failure), `pill-reduce-motion` and `pill-offer` (a word offered for the vocabulary: resting, typing, added, one letter, a long word).
+- `gallery-word-offer` the same offers in the capsule at the word, `word-offer`.
 - `gallery-components` buttons, status, tags, copy button, icon buttons and key caps.
 - `gallery-panels` panel layouts.
 - `gallery-motion` the named animations with Play buttons.
@@ -22,9 +23,9 @@ Preconditions:
 
 - Screen Recording for the screenshots.
 
-- **All sections.** Run `make gallery-shots`. It prints 15 PNG paths, one per section: type, spacing, radius, color, surface, pill, pill-video, pill-captures, pill-notices, pill-reduce-motion, components, sidebar, panels, motion and language.
+- **All sections.** Run `make gallery-shots`. It prints 17 PNG paths, one per section: type, spacing, radius, color, surface, pill, pill-video, pill-captures, pill-notices, pill-reduce-motion, pill-offer, word-offer, components, sidebar, panels, motion and language.
 - **Some sections.** Run `scripts/design/gallery-shots.sh components panels`.
-- **The pill without a window.** Run `PILL_SHOTS="$PWD/.build/pill-shots" swift test --package-path OpenVocallyKit --filter PillShots`. It takes about a minute, shows nothing on screen and writes `states-*.png` (every state in light, dark, both Increase Contrast appearances and Reduce Motion) and `motion-*.png` (the running view about every 30 ms through each change). Stills don't prove smoothness, and the shadow falls the wrong way in them.
+- **The pill without a window.** Run `PILL_SHOTS="$PWD/.build/pill-shots" swift test --package-path OpenVocallyKit --filter PillShots`. It takes about a minute, shows nothing on screen and writes `states-*.png` (every state in light, dark, both Increase Contrast appearances and Reduce Motion) and `motion-*.png` (the running view about every 30 ms through each change). `offers-*.png` and `offer-*.png` are the same for the word offer. Stills don't prove smoothness, and the shadow falls the wrong way in them.
 - **Proof.** Open each `.build/design-gallery/<section>.png`. The window title reads `Design Gallery` and each column header names its appearance.
 
 ## Gotchas

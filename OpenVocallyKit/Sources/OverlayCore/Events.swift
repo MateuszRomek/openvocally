@@ -17,6 +17,10 @@ package enum PillEvent: Sendable, Equatable {
   /// Ignored from the release to the paste, like `captures`.
   case hover(HoverTarget)
   case leave(HoverTarget)
+  #if FEATURE_LEARN_FROM_EDITS
+    /// A word offered for the vocabulary, nil once it is over. Everything else outranks it.
+    case offer(WordOffer?)
+  #endif
   case tick
 
   /// A key press or its release, which the pill answers at once.

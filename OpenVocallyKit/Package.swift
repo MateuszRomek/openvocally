@@ -7,6 +7,9 @@ let strict: [SwiftSetting] = [
   .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
 ]
 
+/// Out of Release builds until the feature is done (`scripts/check-feature-flags.sh --help`).
+let learnFromEdits: SwiftSetting = .define("FEATURE_LEARN_FROM_EDITS", .when(configuration: .debug))
+
 let package = Package(
   name: "OpenVocallyKit",
   platforms: [.macOS(.v15)],
@@ -53,14 +56,16 @@ let package = Package(
     .testTarget(name: "PasteTests", dependencies: ["Paste", "DictationCore"], swiftSettings: strict),
     .target(name: "DesignSystem", swiftSettings: strict),
     .testTarget(name: "DesignSystemTests", dependencies: ["DesignSystem"], swiftSettings: strict),
-    .target(name: "OverlayCore", dependencies: ["DictationCore"], swiftSettings: strict),
+    .target(name: "OverlayCore", dependencies: ["DictationCore"], swiftSettings: strict + [learnFromEdits]),
     .testTarget(
-      name: "OverlayCoreTests", dependencies: ["OverlayCore", "DictationCore"], swiftSettings: strict),
+      name: "OverlayCoreTests", dependencies: ["OverlayCore", "DictationCore"],
+      swiftSettings: strict + [learnFromEdits]),
     .target(
-      name: "Overlay", dependencies: ["DesignSystem", "DictationCore", "OverlayCore"], swiftSettings: strict),
+      name: "Overlay", dependencies: ["DesignSystem", "DictationCore", "OverlayCore"],
+      swiftSettings: strict + [learnFromEdits]),
     .testTarget(
       name: "OverlayTests", dependencies: ["AudioCapture", "Overlay", "DictationCore", "OverlayCore"],
-      swiftSettings: strict),
+      swiftSettings: strict + [learnFromEdits]),
     .target(
       name: "Dictation",
       dependencies: ["DictationCore", "AudioCapture", "Transcription", "Paste"],

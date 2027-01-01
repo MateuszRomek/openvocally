@@ -77,6 +77,12 @@ extension PillSample {
     PillSample(id: "Six listed", events: records + [holding(6), .hover(.drop)]),
   ]
 
+  #if FEATURE_LEARN_FROM_EDITS
+    public static let offers: [PillSample] = WordOffer.samples.map {
+      PillSample(id: $0.name, events: [.offer($0.offer)])
+    }
+  #endif
+
   /// The manual paste prompt counts down from the moment these are read.
   public static var notices: [PillSample] {
     let deadline = HostTime.now().advanced(by: .seconds(7))

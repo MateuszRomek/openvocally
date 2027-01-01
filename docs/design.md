@@ -36,7 +36,7 @@ make onboarding STEP=shortcut                              # opens it on one ste
 make onboarding FRESH=1                                    # with an empty model folder (.build/onboarding-models): the welcome starts the Parakeet v3 download
 ```
 
-Sections are `type`, `spacing`, `radius`, `color`, `surface`, `components`, `sidebar`, `panels`, `motion`, `language`, the pill sections (`pill`, `pill-video`, `pill-captures`, `pill-notices`, `pill-reduce-motion`) and the capture sections (`capture-list`, `capture-scrim`, `capture-strip`). Each section below matches one gallery section; Icon size renders in the `radius` section. Screenshots are not committed because they go stale. Open the gallery to see the current rendering.
+Sections are `type`, `spacing`, `radius`, `color`, `surface`, `components`, `sidebar`, `panels`, `motion`, `language`, the pill sections (`pill`, `pill-video`, `pill-captures`, `pill-notices`, `pill-reduce-motion`, `pill-offer`), `word-offer` and the capture sections (`capture-list`, `capture-scrim`, `capture-strip`). Each section below matches one gallery section; Icon size renders in the `radius` section. Screenshots are not committed because they go stale. Open the gallery to see the current rendering.
 
 Each column hosts its views with a forced `NSAppearance`, so system colors, materials and glass resolve the way they do in a real window. Reduce Transparency is different. Materials and Liquid Glass read it from the system, and no view can force it. To check the fallback, turn it on in System Settings › Accessibility › Display and reopen the gallery. The gallery prints the current Reduce Transparency, Increase Contrast and Reduce Motion settings at the top.
 
@@ -170,7 +170,7 @@ Use `.motion(.confirm, value: phase)`. It plays the token's Reduce Motion varian
 | `onboardingStep` | spring, response 0.42, damping 0.9 | 0.2 s crossfade | An onboarding step entering from the trailing side by `Motion.stepTravel` (20 pt) with a blur, through `Motion.stepTransition(_:reduceMotion:)`; going Back mirrors it (`StepDirection.backward`, from the leading side); also step dots and in-step swaps such as "You're all set" (`.blurReplace`). Interruptible (apple-design). |
 | `onboardingExit` | ease-out curve (0.23, 1, 0.32, 1), 0.18 s | 0.15 s fade | The onboarding step leaving (to the leading side, or the trailing side going Back), faster than the next one enters (emil-design-eng, asymmetric timing). |
 | `collapse` | ease-out, 0.2 s | none in the pill's list, whose rows change at once | A removed row fading out while the rows under it close the gap, such as a capture trashed from the pill's list. |
-| `pillEnter` | spring, duration 0.4, bounce 0.24 | none on a key press or on a new display, which is every entry | The dictation pill flows out of the notch or the island. |
+| `pillEnter` | spring, duration 0.4, bounce 0.24 | none on a key press or on a new display, which is every entry of a dictation. 0.2 s crossfade for a word offer | The dictation pill flows out of the notch or the island. |
 | `pillEnterFar` | spring, duration 0.5, bounce 0.15 | as `pillEnter` | The same out of a bare top edge, where the way is 70 pt instead of 46. The pill moves about as fast as under a notch. |
 | `pillExit` | spring, duration 0.3, bounce 0.15 | 0.2 s crossfade, none on a key press | The pill goes back in. It passes the edge at speed, so no sliver lingers there. What it overshoots is hidden, so it never comes out again. |
 | `pillExitFar` | spring, duration 0.4, bounce 0.2 | as `pillExit` | The same into a bare top edge. |
@@ -220,6 +220,19 @@ Window motion follows the research rules. Animate only to keep the user's place 
 | `pillCanvas` | 520 by 270 | The fixed panel the pill and its open list move inside, one per display |
 | `glyphSize` | 14 | SF Symbol frame |
 | `notchSimulated` | 185 by 32 | The notch the Design Gallery draws on a Mac without one |
+
+### The word offer
+
+Debug builds only, behind `FEATURE_LEARN_FROM_EDITS`. Nothing in the app shows it yet. `WordOfferHost` offers a word the person corrected in another app: a black capsule with the word and **Add** at the word, or the same with the old word and an arrow in the dictation pill when that app gives no position. It has no title, countdown or Undo.
+
+- **Where it goes.** `CapsulePlace` puts the capsule 5 pt under the word. It goes above the word when the line under it is being typed or the screen ends there, and it never covers the line being typed.
+- **What takes the keyboard.** The capsule and the pill never do. A click on the word opens `WordFieldPanel` over it, which is key only while it is open. Return, Escape and Add order it out, and macOS gives the keys back to the app in front.
+- **What takes the pointer.** Only the drawn capsule or pill, as with a video on the pill. The check keeps the place of the line for its short time, so the second click of a double click on Add does not reach the app below.
+- **What ranks above it.** A voice, a notice and the check. A press replaces the offer in the pill in one frame and closes its text field. The offer comes back once the pill is free.
+- **How it moves.** The capsule fades in on `pillSwap` while it grows from 0.9 on `pillEnter`, from the edge that faces the word. It leaves on `pillHover`. The capsule, the pill and the word inside widen on `pillResize` for typing. Under Reduce Motion the sizes only dissolve into each other.
+- **Long words.** They truncate in the middle at 190 pt in the capsule, and at 170 pt beside an old word of 130 pt in the pill. Add always fits.
+
+`OfferForm` holds the sizes of both.
 
 Animations are scoped by structure, never by `withAnimation` or `withTransaction` (`scripts/check-overlay-motion.sh` rejects both under `Sources/Overlay`).
 

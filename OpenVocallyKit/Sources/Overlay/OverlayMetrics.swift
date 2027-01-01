@@ -47,6 +47,16 @@ enum OverlayMetrics {
   /// macOS reports a Dynamic Island as a notch. An island is about 70 wide, a notch about 185.
   static let islandMaxWidth: CGFloat = 120
 
+  #if FEATURE_LEARN_FROM_EDITS
+    static let offerHeard = 0.5
+    static let offerArrow = 0.4
+    static let offerWordHovered = 0.12
+    static let offerSelection = 0.3
+    static let offerAdd = 0.18
+    static let offerAddHovered = 0.27
+    static let offerAddPressed = 0.34
+  #endif
+
   /// The hardware notch's lower corners, for the Design Gallery.
   static let notchCornerRadius: CGFloat = 12
   /// The opacity of the one-pixel backing that keeps an idle panel unoccluded. Too faint to see.

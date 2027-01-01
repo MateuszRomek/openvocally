@@ -33,3 +33,19 @@ final class NonActivatingPanel: NSPanel {
     return panel
   }
 }
+
+extension NSPanel {
+  /// `rect` is in the content view with its origin at the top, the result in global screen points.
+  func onScreen(_ rect: CGRect) -> CGRect {
+    CGRect(x: frame.minX + rect.minX, y: frame.maxY - rect.maxY, width: rect.width, height: rect.height)
+  }
+}
+
+extension NSAccessibility {
+  /// VoiceOver misses what shows in a panel that never takes focus, unless it is announced.
+  @MainActor static func announce(_ label: String, priority: NSAccessibilityPriorityLevel) {
+    post(
+      element: NSApplication.shared, notification: .announcementRequested,
+      userInfo: [.announcement: label, .priority: priority.rawValue])
+  }
+}

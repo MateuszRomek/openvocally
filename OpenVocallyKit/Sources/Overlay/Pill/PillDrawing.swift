@@ -10,6 +10,9 @@ enum PillContent: Equatable {
   case connecting
   case check
   case notice(OverlayAlert)
+  #if FEATURE_LEARN_FROM_EDITS
+    case offer(OfferLine)
+  #endif
 }
 
 /// One `PillFrame` as the pill draws it, resolved once when the frame arrives.
@@ -59,6 +62,9 @@ enum PillContent: Equatable {
       case .voice(let voice): .voice(VoiceMark.Phase(voice, isWaitLong: scene.isWaitLong), scene.video)
       case .flash: .check
       case .notice(let notice): .notice(notice.alert(now: now, hostNow: hostNow))
+      #if FEATURE_LEARN_FROM_EDITS
+        case .offer(let offer): offer.step == .added ? .check : .offer(OfferLine(offer, in: .pill))
+      #endif
       }
     width =
       if scene == .hidden {
@@ -73,6 +79,14 @@ enum PillContent: Equatable {
   var isShown: Bool { scene != .hidden }
 
   var standsStill: Bool { scene.standsStill }
+
+  /// The content has buttons of its own, so `PillControls` has none.
+  var holdsButtons: Bool {
+    #if FEATURE_LEARN_FROM_EDITS
+      if case .offer = scene.lead, case .offer = content { return true }
+    #endif
+    return false
+  }
 
   /// The content takes its place without an animation.
   var swapsAtOnce: Bool { isInstant || standsStill }
@@ -91,6 +105,9 @@ extension PillContent {
     // The wave goes on until it is out of sight.
     case .voice(.waiting, _): .voice(.waiting, nil)
     case .voice: .voice(.leaving, nil)
+    #if FEATURE_LEARN_FROM_EDITS
+      case .offer(let line): .offer(line.leaving)
+    #endif
     default: self
     }
   }
@@ -100,6 +117,9 @@ extension PillContent {
     case .voice(_, nil): OverlayMetrics.pillMark.width + 2 * OverlayMetrics.pillInset
     case .voice: OverlayMetrics.pillVideoWidth
     case .check: OverlayMetrics.pillHeight
+    #if FEATURE_LEARN_FROM_EDITS
+      case .offer(let line): line.width
+    #endif
     case .connecting: PillCopyWidths.width(of: PillWord.connecting, saying: PillWord.connecting.text)
     case .notice(let alert):
       PillCopyWidths.width(of: PillNotice(alert: alert), saying: alert.accessibilityLabel)

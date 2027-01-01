@@ -12,11 +12,12 @@
   /// alternates the two, and `recording` keeps recording with the meter, to measure its CPU.
   /// `captures` keeps a dictation with captures and a video on screen for a pointer to try, and
   /// `capturesUnderOverlay` does it with the capture overlay up (`PillPlayground`).
+  /// `offer` offers a corrected word to click (`OfferDemo`).
   /// The pipeline never starts, so nothing is recorded or pasted.
   @MainActor enum OverlayDemo {
     private enum Scenario: String {
       case all, paste, manualPaste, pasteThenManualPaste, recording
-      case captures, capturesUnderOverlay
+      case captures, capturesUnderOverlay, offer
     }
 
     private static var playground: PillPlayground?
@@ -37,6 +38,10 @@
         await playground.run(underOverlay: scenario == .capturesUnderOverlay)
         return
       }
+      if scenario == .offer {
+        await OfferDemo(overlay)?.run()
+        return
+      }
       while !Task.isCancelled {
         switch scenario {
         case .all: await loopAll(overlay)
@@ -48,7 +53,7 @@
         case .recording:
           overlay.show(.recording(.toggle))
           await feedMeter(overlay, for: .seconds(60))
-        case .captures, .capturesUnderOverlay: return
+        case .captures, .capturesUnderOverlay, .offer: return
         }
       }
     }

@@ -34,6 +34,9 @@ struct PillInputs: Sendable, Equatable {
   var dictation: DictationInput?
   var notice: Notice?
   var flash: Flash?
+  #if FEATURE_LEARN_FROM_EDITS
+    var offer: WordOffer?
+  #endif
   var hover: HoverInput?
   var pointerDisplay: CGDirectDisplayID?
   var menuBarDisplays: Set<CGDirectDisplayID> = []

@@ -10,7 +10,7 @@ the background on the Design Gallery once per section and captures only the gall
 to .build/design-gallery/<section>.png. Each shot shows the Light, Dark and both Increase
 Contrast columns. Posts no clicks or keys and never takes focus. Captures the window itself,
 so other windows on top don't matter. Sections default to type spacing radius color
-surface pill pill-video pill-captures pill-notices pill-reduce-motion
+surface pill pill-video pill-captures pill-notices pill-reduce-motion pill-offer word-offer
 components sidebar panels motion language. The pill
 sections open the window over the visible area of the display the window opens on
 (scripts/lib/dev-display.sh) and shrink to fit it. Needs
@@ -25,7 +25,7 @@ if [[ "${DEBUG_APP_LOCK_HELD:-}" != 1 ]]; then
 fi
 
 sections=("$@")
-((${#sections[@]})) || sections=(type spacing radius color surface pill pill-video pill-captures pill-notices pill-reduce-motion components sidebar panels motion language)
+((${#sections[@]})) || sections=(type spacing radius color surface pill pill-video pill-captures pill-notices pill-reduce-motion pill-offer word-offer components sidebar panels motion language)
 out="$PWD/.build/design-gallery"
 mkdir -p "$out"
 app="$PWD/.build/DerivedData/Build/Products/Debug/OpenVocally Dev.app"

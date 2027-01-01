@@ -12,6 +12,9 @@ extension PillLead {
     case .voice(.pasting): "Pasting"
     case .flash(.pasted): "Pasted"
     case .notice(let notice): notice.alert().accessibilityLabel
+    #if FEATURE_LEARN_FROM_EDITS
+      case .offer(let offer): offer.step == .added ? "Added" : "Add \(offer.word)"
+    #endif
     }
   }
 }
