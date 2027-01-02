@@ -18,7 +18,8 @@
       var heard: String?
       /// From the top left of the main display, as a web page and a VNC client count.
       var rect: [Double]?
-      /// The middle of Add.
+      /// The middle of the word in the offer, and of Add.
+      var edit: [Double]?
       var add: [Double]?
       var milliseconds: Double?
     }
@@ -37,6 +38,7 @@
     private let voice = FixtureCapture()
     /// What the model is to have heard. Nil leaves it to the model.
     private let heard = Mutex<String?>(nil)
+    private var host: WordOfferHost?
 
     private init(folder: URL) { self.folder = folder }
 
@@ -83,7 +85,8 @@
         let start = HostTime.now()
         await model.learning.stop()
         note(Entry(event: "stopped", milliseconds: HostTime.now().milliseconds(since: start)))
-      case ("settings", _): await showSwitch(model)
+      case ("settings", _): model.perform(.settings)
+      case ("typed", _): notePlace("typed")
       case ("quit", _):
         // As in `DictationHarness`: from a main-actor job the shutdown would never run.
         NSApplication.shared.perform(#selector(NSApplication.terminate(_:)), with: nil, afterDelay: 0)
@@ -100,62 +103,16 @@
       note(Entry(event: "dictated"))
     }
 
-    /// Opens Settings at the row, and says where its switch is for a real click. The form builds a row when
-    /// it scrolls near it.
-    private func showSwitch(_ model: AppModel) async {
-      model.perform(.settings)
-      guard let window = await TranscriptsHarness.mainWindow(model) else { return }
-      try? await Task.sleep(for: .seconds(1))
-      let form = Self.views(NSScrollView.self, in: window.contentView).max { $0.frame.width < $1.frame.width }
-      let app = AXUIElementCreateApplication(getpid())
-      for step in 0..<15 {
-        form?.contentView.scroll(to: CGPoint(x: 0, y: step * 150))
-        try? await Task.sleep(for: .milliseconds(100))
-        guard let rect = Self.place(ofSwitch: LearnFromEditsRow.title, in: app) else { continue }
-        if Self.fromTop(window.frame)[1] + window.frame.height - rect.maxY > 150 {
-          return note(
-            Entry(
-              event: "settings", rect: [rect.minX, rect.minY, rect.width, rect.height].map { Double($0) }))
-        }
-      }
-      note(Entry(event: "no switch"))
-    }
-
-    private static func views<View: NSView>(_ type: View.Type, in view: NSView?) -> [View] {
-      guard let view else { return [] }
-      return [view as? View].compactMap(\.self) + view.subviews.flatMap { views(type, in: $0) }
-    }
-
-    /// Asks as another app would, because SwiftUI names its controls only to Accessibility. macOS answers a
-    /// question to the own process on the thread that asks.
-    private static func place(ofSwitch title: String, in element: AXUIElement) -> CGRect? {
-      func value(_ name: String) -> CFTypeRef? {
-        var value: CFTypeRef?
-        AXUIElementCopyAttributeValue(element, name as CFString, &value)
-        return value
-      }
-      let names = [kAXDescriptionAttribute, kAXTitleAttribute].map { value($0) as? String }
-      if value(kAXRoleAttribute) as? String == kAXCheckBoxRole, names.contains(title) {
-        var rect = CGRect.zero
-        guard let frame = value("AXFrame"), CFGetTypeID(frame) == AXValueGetTypeID(),
-          AXValueGetValue(unsafeDowncast(frame, to: AXValue.self), .cgRect, &rect)
-        else { return nil }
-        return rect
-      }
-      let children = value(kAXChildrenAttribute) as? [AXUIElement] ?? []
-      return children.lazy.compactMap { place(ofSwitch: title, in: $0) }.first
-    }
-
     /// What the app draws, once it is drawn.
     func drew(_ change: OfferChange, on host: WordOfferHost) {
+      self.host = host
       switch change {
       case .show(let word, heardAs: let heard, at: let spot, answer: _):
         note(Entry(event: "show", word: word, heard: heard, rect: spot.map { Self.fromTop($0.word) }))
         Task {
           // The capsule grows on its way in.
           try? await Task.sleep(for: .milliseconds(600))
-          guard let add = host.middle(of: .add) else { return }
-          note(Entry(event: "shown", add: Array(Self.fromTop(CGRect(origin: add, size: .zero)).prefix(2))))
+          notePlace("shown")
         }
       case .move: note(Entry(event: "move"))
       case .check: note(Entry(event: "check"))
@@ -163,9 +120,18 @@
       }
     }
 
+    private func notePlace(_ event: String) {
+      guard let edit = host?.middle(of: .word), let add = host?.middle(of: .add) else { return }
+      note(Entry(event: event, edit: Self.fromTop(edit), add: Self.fromTop(add)))
+    }
+
     private static func fromTop(_ rect: CGRect) -> [Double] {
       let height = NSScreen.screens.first?.frame.height ?? 0
       return [rect.minX, height - rect.maxY, rect.width, rect.height].map { Double($0) }
+    }
+
+    private static func fromTop(_ point: CGPoint) -> [Double] {
+      Array(fromTop(CGRect(origin: point, size: .zero)).prefix(2))
     }
 
     private func note(_ entry: Entry) {

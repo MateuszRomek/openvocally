@@ -224,8 +224,7 @@
     private func open(_ id: RequestID, in app: RunningApp) {
       close()
       frontObservation = apps.observeFront { [weak self] process in
-        guard process != app.process, process != getpid() else { return }
-        self?.onThread { $0.left(id) }
+        if process != app.process { self?.onThread { $0.left(id) } }
       }
       watched = Watched(id: id, app: app)
       find()

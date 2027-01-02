@@ -271,16 +271,10 @@
       await expectNothingLeft(rig)
     }
 
-    @Test func `another app in front ends the watch, and OpenVocally itself does not`() async {
+    @Test(arguments: [FakeApps.mail, RunningApp(process: getpid(), bundleIdentifier: nil, bundle: nil)])
+    func `another app in front ends the watch, also OpenVocally itself`(app: RunningApp) async {
       let rig = await LearnerRig.offering()
-      rig.apps.bringToFront(RunningApp(process: getpid(), bundleIdentifier: nil, bundle: nil))
-      rig.apps.bringToFront(FakeApps.chat)
-      await rig.settle()
-      // An offer that ended would not move.
-      rig.apps[1].origin.x = 130
-      await rig.wait(EditLearner.follow)
-      await rig.eventually { rig.drawn == ["wersel > Vercel at 240", "move to 270"] }
-      rig.apps.bringToFront(FakeApps.mail)
+      rig.apps.bringToFront(app)
       await rig.eventually { rig.drawn.last == "hide" }
       await expectNothingLeft(rig)
       rig.apps.bringToFront(FakeApps.chat)

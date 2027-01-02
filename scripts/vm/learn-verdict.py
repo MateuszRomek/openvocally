@@ -87,21 +87,25 @@ def main(argv):
     check("it goes off beside a hung app", dictated("hung") and times.get("hung", 9_999) < 3_000, f"{times} ms")
     check("a sleeping app is woken and read", shows("woken") == fix, shows("woken"))
     check("it is put back by off and by quit", woken == ["on", "off", "stopped", "on", "off", "quit"], woken)
-    switch = [e["event"] for e in steps.get("switch", [])]
-    click = switch.index("the switch is clicked") if "the switch is clicked" in switch else None
-    check(
-        "the switch in Settings takes the offer away",
-        click and "hide" not in switch[:click] and "hide" in switch[click:] and shows("switch") == fix, switch)
+    own = [e["event"] for e in steps.get("own", [])]
+    gone = own[:6] == ["dictated", "show", "shown", "the pointer is on it", "hide", "our window is in front"]
+    check("our own window takes the offer away", gone, own)
+    off = [e["event"] for e in steps.get("off", [])]
+    gone = "stopped" in off and "hide" in off[:off.index("stopped")]
+    check("turned off it takes the offer away", shows("off") == fix and gone, off)
     check("no observer and no thread once it is off", counts["off"][:2] == (0, 0) and counts["off"][2] > 50, counts["off"])
-    words, _, stored = (folder / "vocabulary.txt").read_text(encoding="utf-8").strip().rpartition("\n")
-    check("nothing is saved and the switch is", "Vercel" not in words and stored == "0", (words, stored))
-    check("a fix once it is off gives nothing", dictated("switch") == 2 and typed("off") and len(shows("switch")) == 1, switch)
+    words = (folder / "vocabulary.txt").read_text(encoding="utf-8")
+    check("nothing is saved without Add", "Vercel" not in words, words)
+    check("a fix once it is off gives nothing", dictated("off") == 2 and typed("after") and shows("off") == fix, off)
     last = {p["step"]: p["text"] for p in pages}
     check("the word of a WAV file is offered", shows("whole") in (["wersela > Vercel"], ["wersela > Vercela"]), shows("whole"))
-    check("Add saves it", "check" in [e["event"] for e in steps.get("whole", [])], last.get("whole"))
+    whole = [e["event"] for e in steps.get("whole", [])]
+    stays = whole[:5] == ["dictated", "show", "shown", "typed", "check"]
+    check("the offer stays while its word is typed, and Add saves it", stays, whole)
     right = last.get("right", "")
     check("the same WAV file comes out right", "Vercela" in right and right == last.get("whole"), right)
     kept = (folder / "quit.txt").read_text(encoding="utf-8")
+    check("the word saved is the one typed in the offer", '"Vercel"' in kept and '"Vercela"' not in kept, kept.split())
     check("a word added right before the quit is on disk", "GitHub" in kept and "quit" in woken, kept.split())
     log = (folder / "app.log").read_text(encoding="utf-8")
     leaked = [word for word in ["wersel", "Vercel", "strajp", "githab"] if word in log]
