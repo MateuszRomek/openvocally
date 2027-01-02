@@ -133,8 +133,12 @@
         return false
       }
       let key = sound(heard.map(\.lower).joined())
-      let other = sound(written.map(withoutSilentE).joined())
-      return min(key.count, other.count) >= shortest && isClose(key, other, share: share)
+      let names = written.map(withoutSilentE)
+      // The last `e` of Claude has no sound, and that of Playwrighcie has one.
+      return [names, names.map { $0.hasSuffix("e") ? String($0.dropLast()) : $0 }].contains { names in
+        let other = sound(names.joined())
+        return min(key.count, other.count) >= shortest && isClose(key, other, share: share)
+      }
     }
 
     /// Whether a name has almost the same sound as the word heard, or a Latin one was heard in Greek or
