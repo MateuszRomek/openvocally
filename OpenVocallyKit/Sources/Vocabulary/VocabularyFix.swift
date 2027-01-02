@@ -53,7 +53,8 @@ import VocabularyCore
   /// Returns the word. Nil when nothing was saved, because nothing usable is typed or `heard` is another
   /// word.
   public func save() async -> String? {
+    if !isUnchanged, let word = await store.save(words, in: transcript, as: right) { return word }
     await check()
-    return isUnchanged ? nil : await store.save(words, in: transcript, as: right)
+    return nil
   }
 }

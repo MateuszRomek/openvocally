@@ -192,8 +192,10 @@ struct SystemDictionaryTests {
     #expect(Set(ordinary.map(\.word)) == ["drzewo", "colour", "color"])
   }
 
-  @Test func doesNotWaitForABusyMainActor() async {
+  @Test func aBusyMainActorHoldsUpOnlyTheNewWords() async {
     let dictionary = SystemDictionary()
+    let known = WordQuestion("wersel")
+    _ = await dictionary.ordinary(among: [known], in: "wersel", patience: .seconds(60))
     let (started, start) = AsyncStream<Void>.makeStream()
     let busy = Task { @MainActor in
       start.finish()
@@ -202,9 +204,10 @@ struct SystemDictionaryTests {
     for await _ in started {}
     var ordinary: Set<WordQuestion> = []
     let wait = await ContinuousClock().measure {
-      ordinary = await dictionary.ordinary(among: [WordQuestion("wersel")], in: "wersel", patience: patience)
+      ordinary = await dictionary.ordinary(
+        among: [known, WordQuestion("strajp")], in: "wersel strajp", patience: patience)
     }
-    #expect(ordinary == [WordQuestion("wersel")])
+    #expect(ordinary == [WordQuestion("strajp")])
     #expect(wait < .milliseconds(400))
     await busy.value
   }
@@ -270,11 +273,10 @@ struct SystemDictionaryTests {
 
   private static let names = Vocabulary(entries: [
     .init(term: "Jagielski", wrongSpellings: ["Jagelski"]),
-    .init(term: "Jakuszyce", wrongSpellings: ["Jakuszice"]),
-    .init(term: "Nice", wrongSpellings: ["nice"]), .init(term: "Ikea", wrongSpellings: ["Ikkea"]),
+    .init(term: "Ikea", wrongSpellings: ["Ikkea"]),
     .init(term: "Netlify", wrongSpellings: ["netlifaj"]), .init(term: "deploy", wrongSpellings: ["diploj"]),
-    .init(term: "device", wrongSpellings: ["dewajs"]), .init(term: "Eunice"),
-    .init(term: "Pulaski"), .init(term: "Da Nice"), .init(term: "Polański", wrongSpellings: ["polski"]),
+    .init(term: "device", wrongSpellings: ["dewajs"]), .init(term: "Pulaski"),
+    .init(term: "Polański", wrongSpellings: ["polski"]),
   ])
 
   @Test(arguments: [
@@ -284,9 +286,6 @@ struct SystemDictionaryTests {
     ("Jadę do państwa Jagelskich jutro.", "Jadę do państwa Jagielskich jutro."),
     ("Jadę z państwem Jagelskimi jutro.", "Jadę z państwem Jagielskimi jutro."),
     ("Mówię o Jagiel skim jutro.", "Mówię o Jagielskim jutro."),
-    ("Byłem w Jakuszicach w zimie.", "Byłem w Jakuszycach w zimie."),
-    ("Jadę do Jakuszic jutro.", "Jadę do Jakuszyc jutro."),
-    ("Jadę do Jaku szyc jutro.", "Jadę do Jakuszyc jutro."),
     ("Jadę do ikei po szafę.", "Jadę do Ikei po szafę."), ("Jadę do Ikkei jutro.", "Jadę do Ikei jutro."),
     ("Nie mam netlifaju w domu.", "Nie mam Netlify'u w domu."),
     ("Wrzuć to do netlify'a teraz.", "Wrzuć to do Netlify'a teraz."),
@@ -297,10 +296,7 @@ struct SystemDictionaryTests {
     #expect(await dictate(heard, with: Self.names) == written)
   }
 
-  @Test(arguments: [
-    "Przepisy EU nic.", "Mr EU nic.", "The Pula skim milk", "To nie da nic dobrego.", "Już nic nie mam.",
-    "Uczę się polskiego od roku.", "We work with EUNIC in Brussels.",
-  ])
+  @Test(arguments: ["The Pula skim milk", "Uczę się polskiego od roku."])
   func replacesNoOrdinaryWordsWithAnotherFormOfAName(_ text: String) async {
     #expect(await dictate(text, with: Self.names) == text)
   }
@@ -365,6 +361,14 @@ struct SystemDictionaryTests {
       .init(term: "Vercel"), .init(term: "GitHub"), .init(term: "Redis"),
     ])
     #expect(await dictate(heard, with: vocabulary) == written)
+  }
+
+  @Test(arguments: [
+    ("MiPiace", "Mi piace molto questo libro."), ("GutenTag", "Ich sage immer guten tag zu ihm."),
+    ("NovaPošta", "Nova pošta je na rohu ulice."), ("DobraVoda", "Na stole je dobra voda a chlieb."),
+  ])
+  func joinsNoOrdinaryWordsOfAnotherLanguage(term: String, text: String) async {
+    #expect(await dictate(text, with: Vocabulary(entries: [.init(term: term)])) == text)
   }
 
   @Test func countsEveryWordAsOrdinaryInALanguageWithoutADictionary() async {

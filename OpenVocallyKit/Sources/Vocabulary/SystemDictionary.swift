@@ -109,6 +109,7 @@ actor SystemDictionary: WordDictionary {
 }
 
 #if FEATURE_LEARN_FROM_EDITS
+  // `ordinary` takes every likely language, so it leaves more words alone. An offer needs the one right one.
   extension SystemDictionary {
     func answers(
       to questions: Set<WordQuestion>, in text: String, patience: Duration

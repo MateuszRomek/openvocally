@@ -100,9 +100,9 @@
       var wanted = field
       for offer in offers.reversed() { wanted.replaceSubrange(offer.range, with: offer.written) }
       for offer in offers {
-        await store.save(
+        await store.learn(
           offer.range, in: field, as: offer.term, written: offer.written, isBaseCertain: offer.isBaseCertain)
-        await everything.save(
+        await everything.learn(
           offer.range, in: field, as: offer.term, written: offer.written, isBaseCertain: offer.isBaseCertain)
       }
       await store.finish()

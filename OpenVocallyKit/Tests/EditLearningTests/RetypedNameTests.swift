@@ -32,8 +32,7 @@
     }
 
     @Test(arguments: [
-      ("wersel", "Vercel"), ("open vokali", "OpenVocally"),
-      ("git habem", "GitHubem"), ("dżej dablju ti", "JWT"),
+      ("wersel", "Vercel"), ("open vokali", "OpenVocally"), ("git habem", "GitHubem"),
     ])
     func `a misheard name that is cleared and typed again is offered`(
       pasted: String, name: String

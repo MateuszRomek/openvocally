@@ -5,29 +5,28 @@
 
   /// Has an `EditLearner` while the person wants one and macOS allows it. Otherwise nothing of it exists.
   @MainActor public final class LearnerSwitch {
-    /// Draws the offers of one learner, and goes with it.
-    public typealias Screen = @MainActor (OfferChange) -> Void
-
     /// The switch in Settings.
     public var isOn = false { didSet { update() } }
     /// Accessibility, which the person can give and take back while the app runs.
     public var isAllowed = false { didSet { update() } }
 
     private let makeLearner: @MainActor () -> EditLearner
-    private let makeScreen: @MainActor () -> Screen
+    private let draw: @MainActor (OfferChange) -> Void
     /// Not on the main actor, because a paste never waits for it.
     private nonisolated let learner = Mutex<EditLearner?>(nil)
-    private var running: (screen: Screen, drawing: Task<Void, Never>)?
+    private var drawing: Task<Void, Never>?
     private var stopping: Task<Void, Never>?
     private var isDictating = false
 
-    public convenience init(vocabulary: VocabularyStore, screen: @escaping @MainActor () -> Screen) {
-      self.init(learner: { EditLearner(vocabulary: vocabulary) }, screen: screen)
+    public convenience init(vocabulary: VocabularyStore, draw: @escaping @MainActor (OfferChange) -> Void) {
+      self.init(learner: { EditLearner(vocabulary: vocabulary) }, draw: draw)
     }
 
-    init(learner: @escaping @MainActor () -> EditLearner, screen: @escaping @MainActor () -> Screen) {
+    init(
+      learner: @escaping @MainActor () -> EditLearner, draw: @escaping @MainActor (OfferChange) -> Void
+    ) {
       makeLearner = learner
-      makeScreen = screen
+      self.draw = draw
     }
 
     /// Every phase that the pill shows.
@@ -51,26 +50,24 @@
 
     private func update() {
       let isWanted = isOn && isAllowed
-      guard isWanted != (running != nil) else { return }
+      guard isWanted != (drawing != nil) else { return }
       if isWanted { begin() } else { end() }
     }
 
     private func begin() {
       let learner = makeLearner()
-      let screen = makeScreen()
       self.learner.withLock { $0 = learner }
-      let drawing = Task { [changes = learner.changes] in
-        for await change in changes where !Task.isCancelled { screen(change) }
+      drawing = Task { [draw, changes = learner.changes] in
+        for await change in changes where !Task.isCancelled { draw(change) }
       }
-      running = (screen, drawing)
       if isDictating { learner.dictation(isActive: true) }
     }
 
     /// The offer goes at once. The learner may have to wait for an app that hangs.
     private func end() {
-      running?.drawing.cancel()
-      running?.screen(.hide(atOnce: true))
-      running = nil
+      drawing?.cancel()
+      drawing = nil
+      draw(.hide(atOnce: true))
       guard let learner = learner.withLock({ $0.take() }) else { return }
       stopping = Task { [stopping] in
         await learner.stop()

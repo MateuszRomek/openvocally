@@ -18,17 +18,10 @@ enum Ending {
   static let afterE: Set<String> = ["ei"]
   /// Jagielski, Jagielskiego.
   static let adjective: Set<String> = ["ego", "emu", "m", "ch", "mi"]
-  /// Jakuszyce, Jakuszycach.
-  static let plural: Set<String> = ["om", "ami", "ach"]
   static let all = masculine.union(feminine).union(afterK).union(afterE).union(adjective)
 
   static func isAdjective(_ term: String) -> Bool {
     ["ski", "cki", "dzki"].contains(where: term.hasSuffix)
-  }
-
-  /// Jakuszyce, Katowice, Pabianice and Kielce, but not device: "na device'ach".
-  static func isPlural(_ term: String) -> Bool {
-    ["zyce", "życe", "wice", "nice", "lce"].contains(where: term.hasSuffix)
   }
 
   /// The `y` of Netlify is a vowel, and the one of deploy is not.
@@ -61,7 +54,6 @@ enum Ending {
       if afterSilentE.contains(ending) { bases.insert(stem + "e") }
       if afterK.contains(ending) { bases.insert(stem + "ka") }
       if afterE.contains(ending) { bases.insert(stem + "ea") }
-      if plural.contains(ending), isPlural(stem + "e") { bases.insert(stem + "e") }
     }
     return bases
   }
@@ -91,8 +83,7 @@ enum Ending {
 
     let losesVowel = name.last.map(finalVowels.contains) ?? false
     let stem = losesVowel ? String(name.dropLast()) : name
-    // Kielce, Kielc and Nvidia, Nvidii.
-    if isPlural(name) { forms.insert(stem) }
+    // Nvidia, Nvidii.
     if name.hasSuffix("ia") { forms.insert(stem + "i") }
     var stems = [changed(stem, by: shortenings)].compactMap(\.self)
     // Riga, Rydze, but PostHog, PostHogu.
@@ -140,18 +131,8 @@ enum Ending {
     /// Whether the two are forms of one name: Zustand and Zustanda, Playwright and Playwrighcie, Gołąbek and
     /// Gołąbka, Zalando and Zalandem.
     static func isSameName(_ word: String, as other: String) -> Bool {
-      if !forms(of: word).isDisjoint(with: forms(of: other)) { return true }
-      let prefix = word.commonPrefix(with: other).count
-      let ends = (String(word.dropFirst(prefix)), String(other.dropFirst(prefix)))
-      return isForm(ends.1, of: ends.0) || isForm(ends.0, of: ends.1)
-    }
-
-    /// Whether a name that ends with `end` can end with `changed` instead.
-    private static func isForm(_ changed: String, of end: String) -> Bool {
-      end.count == 1 && finalVowels.contains(Character(end)) && all.contains(changed)
-        || (softenings + shortenings).contains { stem, other in
-          (end == stem || end == stem + "a") && changed.hasPrefix(other)
-        }
+      !forms(of: word).isDisjoint(with: forms(of: other)) || inflections(of: word).contains(other)
+        || inflections(of: other).contains(word)
     }
 
     static func forms(of word: String) -> Set<String> {

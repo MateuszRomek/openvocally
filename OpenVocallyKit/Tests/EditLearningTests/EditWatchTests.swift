@@ -66,14 +66,13 @@
       #expect(rig.take() == ["judge Vercel"])
     }
 
-    @Test func `the offer of a message sent 40 ms after the last key shows where the word was`() throws {
+    @Test func `the offer of a message sent 40 ms after the last key shows in the pill`() throws {
       var rig = try WatchRig.watching()
       try rig.read(fixed, caretAfter: "Vercel")
       rig.wait(.milliseconds(40))
-      rig.spot = nil
       try rig.read("")
       try rig.judge("wersel > Vercel")
-      #expect(rig.take() == ["judge \(fixed)", "show wersel > Vercel at the word"])
+      #expect(rig.take() == ["judge \(fixed)", "show wersel > Vercel in the pill"])
       rig.wait(.seconds(5))
       #expect(rig.take() == ["hide", "close"])
     }
@@ -93,7 +92,7 @@
       try rig.read(fixed, caretAfter: "Vercel")
       rig.send(.lost(try #require(rig.field)))
       try rig.judge("wersel > Vercel")
-      #expect(rig.take() == ["judge \(fixed)", "show wersel > Vercel at the word"])
+      #expect(rig.take() == ["judge \(fixed)", "show wersel > Vercel in the pill"])
     }
 
     @Test func `the next message is not a fix of the one before`() throws {
@@ -181,7 +180,7 @@
 
     @Test func `the pasted text may appear 3 s late`() throws {
       var rig = WatchRig()
-      rig.send(.pasted(WatchRig.pasted))
+      rig.send(.pasted(WatchRig.pasted, into: FakeApps.chat))
       try rig.read("")
       rig.wait(.milliseconds(2_900))
       try rig.read("Hej, " + WatchRig.pasted)
@@ -194,7 +193,7 @@
 
     @Test func `a field without the pasted text is left after 3 s`() throws {
       var rig = WatchRig()
-      rig.send(.pasted(WatchRig.pasted))
+      rig.send(.pasted(WatchRig.pasted, into: FakeApps.chat))
       try rig.read(fixed)
       rig.wait(.milliseconds(2_999))
       #expect(rig.take() == ["open"])
@@ -209,7 +208,7 @@
     @Test(arguments: [WatchRig.pasted, "wersel"])
     func `text of the person's own does not keep the watch past 2 minutes`(pasted: String) throws {
       var rig = WatchRig()
-      rig.send(.pasted(pasted))
+      rig.send(.pasted(pasted, into: FakeApps.chat))
       rig.wait(.seconds(2))
       try rig.read(pasted)
       var text = pasted
@@ -279,7 +278,7 @@
     @Test func `a new paste has 2 minutes of its own`() throws {
       var rig = try WatchRig.watching()
       rig.wait(.seconds(50))
-      rig.send(.pasted("Dodaj superbejs"))
+      rig.send(.pasted("Dodaj superbejs", into: FakeApps.chat))
       try rig.read("Dodaj superbejs")
       rig.wait(.milliseconds(119_999))
       #expect(rig.take() == ["open"])
@@ -291,7 +290,7 @@
       var rig = try WatchRig.watching()
       try rig.read(fixed, caretAfter: "Vercel")
       let old = try #require(rig.field)
-      rig.send(.pasted("Dodaj superbejs"))
+      rig.send(.pasted("Dodaj superbejs", into: FakeApps.chat))
       #expect(rig.take() == ["judge \(fixed)", "open"])
       rig.send(.read(old, try #require(FieldText("Dodaj superbejs", selection: nil))))
       try rig.read("Dodaj superbejs")
@@ -313,7 +312,7 @@
       rig.wait(.milliseconds(1))
       #expect(rig.take() == ["hide"])
 
-      rig.send(.pasted(WatchRig.pasted))
+      rig.send(.pasted(WatchRig.pasted, into: FakeApps.chat))
       try rig.read(WatchRig.pasted)
       try rig.read("Wdrażam to na Vercel Jutro")
       rig.wait(.seconds(1))
@@ -393,7 +392,7 @@
       #expect(rig.take() == ["hide at once", "close"])
     }
 
-    @Test func `a send before the field said where the word is shows the offer where it was`() throws {
+    @Test func `a send before the field said where the word is shows the offer in the pill`() throws {
       var rig = try WatchRig.watching()
       try rig.read(fixed, caretAfter: "Vercel")
       rig.wait(.seconds(1))
@@ -401,7 +400,7 @@
       try rig.judge("wersel > Vercel")
       #expect(rig.take() == ["judge \(fixed)"])
       try rig.read("")
-      #expect(rig.take() == ["show wersel > Vercel at the word"])
+      #expect(rig.take() == ["show wersel > Vercel in the pill"])
     }
 
     @Test func `typing ends an offer that the pointer held for minutes`() throws {
@@ -542,7 +541,7 @@
       _ = rig.take()
       rig.send(.dictation(isActive: true))
       try rig.read("I jeszcze raz. " + fixed)
-      rig.send(.pasted("I jeszcze raz. "))
+      rig.send(.pasted("I jeszcze raz. ", into: FakeApps.chat))
       rig.send(.dictation(isActive: false))
       #expect(rig.take() == ["hide", "open"])
       try rig.read("I jeszcze raz. " + fixed)
@@ -552,7 +551,7 @@
     @Test func `after a paste in another field the offer comes back in the pill`() throws {
       var rig = try WatchRig.offering()
       _ = rig.take()
-      rig.send(.pasted("Nowy temat"))
+      rig.send(.pasted("Nowy temat", into: FakeApps.chat))
       try rig.read("Nowy temat")
       #expect(rig.take() == ["hide", "open", "show wersel > Vercel in the pill"])
     }
@@ -608,7 +607,7 @@
     @Test(arguments: Step.allCases)
     func `turned off, it hides what shows, leaves the field and does nothing more`(step: Step) throws {
       var rig = WatchRig()
-      rig.send(.pasted(WatchRig.pasted))
+      rig.send(.pasted(WatchRig.pasted, into: FakeApps.chat))
       if step != .opening {
         try rig.read(WatchRig.pasted)
         try rig.read(fixed, caretAfter: "Vercel")
@@ -629,7 +628,7 @@
 
       rig.send(.turnedOff)
       #expect(rig.take() == (isShown ? ["hide", "close"] : ["close"]))
-      late.append(.pasted(WatchRig.pasted))
+      late.append(.pasted(WatchRig.pasted, into: FakeApps.chat))
       for event in late { rig.send(event) }
       #expect(rig.take() == [])
       #expect(rig.watch.nextDeadline == nil)

@@ -145,8 +145,6 @@
         else { return true }
       }
       guard heard.count == 1, let word = heard.first?.original else {
-        // "em si pi" are words to the Polish dictionary.
-        if heard.count > 2, Likeness.spells(heard, written) { return false }
         // "super base" is no phrase, but "use state", "to już", "New York" and "cloud code" are.
         return heard.allSatisfy { isOrdinary($0.original) }
           && (written.count > 1 || heard.first?.original.first?.isUppercase == true
@@ -161,8 +159,6 @@
           language.hasEndings && Likeness.areForms(word, other)
         } else {
           Ending.isSameName(word, as: other) || Ending.isSameName(word, as: term)
-            // Vitest and Vite
-            || word.lowercased().hasPrefix(other.lowercased())
         }
       // The model writes a name that it knows with its inner capitals.
       return areForms || word.dropFirst().contains(where: \.isUppercase) || forms.contains(where: isOrdinary)

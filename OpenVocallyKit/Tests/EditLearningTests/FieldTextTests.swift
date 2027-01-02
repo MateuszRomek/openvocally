@@ -27,9 +27,9 @@
       let judged = try rig.judged(["wersel > Vercel"])
       rig.send(.answer(offer.id, .add("Vercel")))
       var opening = EditWatch()
-      _ = opening.handle(.pasted("wersel"), at: rig.now)
+      _ = opening.handle(.pasted("wersel", into: FakeApps.chat), at: rig.now)
       let values: [Any] = [
-        offer, offer.pair, offer.judgement, judged, EditWatch.Event.pasted("wersel"),
+        offer, offer.pair, offer.judgement, judged, EditWatch.Event.pasted("wersel", into: FakeApps.chat),
         EditWatch.Event.answer(offer.id, .add("Vercel")), rig.effects, rig.watch, rig.watch.field, opening,
         opening.field, WordOfferAnswer.add("Vercel"),
         OfferChange.show(word: "Vercel", heardAs: "wersel", at: nil, answer: { _ in }),

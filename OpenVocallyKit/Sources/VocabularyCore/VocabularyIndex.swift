@@ -42,7 +42,7 @@ public struct VocabularyIndex: Sendable {
     /// Words heard with exactly these gaps change even when they are ordinary words.
     let wrongSpellingGaps: Set<Int>?
     /// Matches only the same letters, and never ordinary words, not even as a wrong spelling: "Pula skim"
-    /// is not Pulaski, and "nic" is not Nice.
+    /// is not Pulaski.
     let sparesOrdinary: Bool
     /// Ends as an English possessive does, or its term does.
     let isContraction: Bool
@@ -164,10 +164,6 @@ public struct VocabularyIndex: Sendable {
       put(letters[...], cut: 0, endings: Ending.masculine)
       if Ending.isAdjective(term.text), letters.hasSuffix("ki") {
         put(letters[...], cut: 0, endings: Ending.adjective, sparesOrdinary: true)
-      } else if Ending.isPlural(term.text), letters.hasSuffix("ce") {
-        // Before the silent `e`, which would give "Jakuszyce'ach".
-        put(letters.dropLast(), cut: 1, endings: Ending.plural)
-        put(letters.dropLast(), cut: 1, endings: [""], sparesOrdinary: true)
       }
       if term.text.hasSuffix("e"), letters.hasSuffix("e") {
         put(letters.dropLast(), cut: 0, endings: Ending.afterSilentE)

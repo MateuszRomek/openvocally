@@ -163,8 +163,6 @@ extension VocabularyIndex {
         let form = forms[index]
         let term = terms[form.term]
         guard span.mayBe(form, of: term), let place = span.place(of: term) else { continue }
-        // EUNIC is not Eunice.
-        if form.sparesOrdinary, !span.text[place].contains(where: \.isLowercase) { continue }
         if !span.isSplit, form.wrongSpellingGaps == nil,
           span.text[place].hasPrefix(term.text.dropLast(form.cut))
         {

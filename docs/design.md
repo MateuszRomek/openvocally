@@ -223,18 +223,17 @@ Window motion follows the research rules. Animate only to keep the user's place 
 
 ### The word offer
 
-Debug builds only, behind `FEATURE_LEARN_FROM_EDITS`. `WordOfferHost` offers a word the person corrected in another app: the old word, an arrow, the word and **Add**, in a black capsule at the word, or in the dictation pill when that app gives no position. It has no title, countdown or Undo.
+Debug builds only, behind `FEATURE_LEARN_FROM_EDITS`. `WordOfferHost` shows the old word, an arrow, the new word and **Add**, in a black capsule at the word or in the dictation pill. It has no title, countdown or Undo.
 
-- **Where it goes.** `CapsulePlace` puts the capsule 5 pt under the word, middle under middle, so it grows for typing by the same amount on both sides and its check ends under the word. It goes above the word when the line under it is being typed or the screen ends there, and it never covers the line being typed or leaves the display. A word where the Dock or the menu bar has its room, as in a full-screen app, gets the whole display. Without any room the offer shows in the pill.
-- **What takes the keyboard.** The capsule and the pill never do. A click on the word opens `WordFieldPanel` over it, which is key only while it is open. Return, Escape and Add order it out, and macOS gives the keys back to the app in front. Every word gets a new panel, because one that waits ordered out can be lost to full-screen Spaces. While the word is typed, the pill stays on its display.
-- **What takes the pointer.** Only the drawn capsule or pill, as with a video on the pill. The check keeps the place of the line for its short time, so the second click of a double click on Add does not reach the app below.
-- **What ranks above it.** A voice, a notice and the check. A press replaces the offer in the pill in one frame and closes its text field. The offer comes back once the pill is free.
-- **How it moves.** The capsule fades in on `pillSwap` while it grows from 0.9 on `pillEnter`, from the edge that faces the word. It leaves on `pillHover`. The capsule, the pill and the word inside widen on `pillResize` for typing. Under Reduce Motion the sizes only dissolve into each other.
-- **Long words.** The old word truncates in the middle at 100 pt and the word at 140 pt, in the capsule and in the pill. Add always fits.
-
+- **Where it goes.** 5 pt under the word, middle under middle. At the edge of a display it moves sideways to stay on it. It goes above the word when the line under it is being typed or the screen ends there. Without room it shows in the pill.
+- **What takes the keyboard.** Only `WordFieldPanel`, which a click on the word opens. Return, Escape and Add close it, and the app in front gets the keys back.
+- **What takes the pointer.** Only the drawn capsule or pill. The check keeps the place of the line, so a double click on Add does not reach the app below.
+- **What ranks above it.** A voice, a notice and the check. The offer comes back once the pill is free.
+- **How it moves.** The capsule fades in on `pillSwap`, grows on `pillEnter`, widens for typing on `pillResize` and leaves on `pillHover`. Under Reduce Motion the sizes dissolve into each other.
+- **Long words.** They truncate in the middle, the old word at 100 pt and the new one at 140 pt.
 - **Increase Contrast.** The old word and the arrow go from 50% and 40% white to 80%.
 
-`OfferForm` holds the sizes of both. The switch is the **Learn from your fixes** row in Settings, under Vocabulary.
+`OfferForm` holds the sizes. The switch is the **Learn from your fixes** row in Settings, under Vocabulary.
 
 Animations are scoped by structure, never by `withAnimation` or `withTransaction` (`scripts/check-overlay-motion.sh` rejects both under `Sources/Overlay`).
 

@@ -8,13 +8,12 @@ Usage: source scripts/vm/scenarios/learn-edits.sh (from scripts/vm/check.sh)
 Runs the Debug app as a person does, with -learnHarness in place of the voice and the shortcut. The
 settings are those of a new install. The keys and the clicks are real, from the VM's VNC server. In the
 steps with "says", a given text stands in for what the model heard. Each step has a page or an app of its
-own, and turns the learning off and on again:
+own, and the learning is off in between. Only the first step does not turn it on, so it fails when a new
+install has it off:
 
   fix      says a text. A word fixed in a contenteditable is offered at its place, next to the page's own
            getBoundingClientRect
-  again    a dictation hides the offer, and it comes back after it
-  several  three words fixed one after the other are each offered at their pause, and the first two return
-  sent     a fix followed at once by Return, which empties the field, is still offered
+  sent     a fix followed at once by Return, which empties the field, is offered in the pill
   control  the same fix in <input type=text> is offered
   password the same keys in <input type=password> give nothing
   front    TextEdit in front takes the offer away
@@ -23,16 +22,18 @@ own, and turns the learning off and on again:
   hung     Safari is suspended while it is watched: turning it off still returns
   woken    an app that names no focused field (scripts/vm/guest/sleeping-app.swift) is woken by a
            dictation, read, and put back when the learning goes off
-  switch   a click on the switch in Settings takes the offer away. No AXObserver and no thread is left,
-           nothing is saved, and the next fix gives nothing
-  whole    the switch is clicked on again. A WAV file goes through the model, the word is fixed, Add is
-           clicked, and the same WAV file comes out right
+  own      OpenVocally's own window in front takes the offer away
+  off      turned off, it takes the offer away. No AXObserver and no thread is left, nothing is saved, and
+           the next fix gives nothing
+  whole    a WAV file goes through the model and the word is fixed. A click on the word in the offer opens
+           OpenVocally's own field. "Vercel" is typed there, Add is clicked, and the same WAV file comes out
+           right
   quit     Add is clicked while Safari is suspended, and OpenVocally quits at once: the word is on disk, and
            an app that was woken is put back
 
 Observers and threads are counted from outside the app, with heap and sample. Evidence:
 events.jsonl (the harness), page.jsonl (the page), counts.txt, woken.txt, vocabulary.txt, quit.txt, app.log,
-offer.png, settings.png, off.png and woken.png.
+offer.png, settings.png, typed.png and woken.png.
 HELP
   exit 0
 fi
@@ -71,9 +72,7 @@ const place = word => {
   }
 };
 const say = isSent => {
-  const places = {};
-  for (const word of ["Vercel", "Stripe", "GitHub"]) places[word] = place(word);
-  fetch("/say", {method: "POST", body: JSON.stringify({kind, step, text: text(), isSent, places})});
+  fetch("/say", {method: "POST", body: JSON.stringify({kind, step, text: text(), isSent, place: place("Vercel")})});
 };
 t.addEventListener("input", () => say(false));
 t.addEventListener("keydown", event => {
@@ -129,7 +128,8 @@ learn_step() {
   learn_do "step $1"
   learn_wait "step $1"
   [[ -z "${2:-}" ]] || learn_page "$2?$1"
-  learn_do on
+  # The first step has the learner that a new install has.
+  [[ "$1" == fix ]] || learn_do on
 }
 
 learn_page() {
@@ -214,24 +214,6 @@ scenario_run() {
   vm_screenshot "$evidence/offer.png"
   learn_do off
 
-  learn_step again rich
-  learn_dictate "say $text"
-  learn_fix left 6 Vercel
-  learn_wait '"shown"'
-  # As its own word at the end of the text, or the app takes it for no dictation of its own.
-  vm_keys "{right}" "{right}" "{right}" "{right}" "{right}" "{right}"
-  learn_dictate "say , tak"
-  sleep 4
-  learn_do off
-
-  learn_step several rich
-  learn_dictate "say Płacę przez strajp i githab oraz wersel jutro"
-  learn_fix left 27 Stripe "{wait:2}"
-  learn_fix right 9 GitHub "{wait:2}"
-  learn_fix right 12 Vercel
-  sleep 18
-  learn_do off
-
   learn_step sent rich
   learn_dictate "say $text"
   learn_fix left 6 Vercel "{return}"
@@ -286,41 +268,50 @@ scenario_run() {
   learn_wait '"stopped"'
   vm_ssh "echo stopped >>$learn/woken.txt"
 
-  learn_step switch rich
+  learn_step own rich
   learn_dictate "say $text"
   learn_fix left 6 Vercel
   learn_wait '"shown"'
-  # The offer stays while the pointer is on it.
-  vm_keys "{move:$(learn_point add shown)}"
+  # The offer stays while the pointer is on it, so its time does not end here.
+  vm_keys "{move:$(learn_point add shown)}" "{wait:5}"
+  learn_do "the pointer is on it"
   learn_do settings
-  learn_wait '"settings"'
-  control="$(learn_point rect settings)"
+  learn_wait '"hide"'
+  learn_do "our window is in front"
+  learn_wait "our window"
   vm_screenshot "$evidence/settings.png"
-  learn_do "the switch is clicked"
-  vm_keys "{click:$control}"
-  sleep 1
-  vm_screenshot "$evidence/off.png"
+  learn_do off
+
+  learn_step off rich
+  learn_dictate "say $text"
+  learn_fix left 6 Vercel
+  learn_wait '"shown"'
+  learn_do off
+  learn_wait '"stopped"'
   learn_count off
-  vm_ssh "cat /tmp/ov/data/vocabulary.json 2>/dev/null; echo; defaults read com.openvocally.app.debug learnFromEdits" \
-    >"$evidence/vocabulary.txt" || true
-  learn_page "rich?off"
+  vm_ssh "cat /tmp/ov/data/vocabulary.json 2>/dev/null" >"$evidence/vocabulary.txt" || true
+  learn_page "rich?after"
   learn_dictate "say $text"
   learn_fix left 6 Vercel
   sleep 3
 
   learn_do "step whole"
   learn_wait "step whole"
-  learn_do settings
-  learn_wait '"settings"'
-  vm_keys "{click:$(learn_point rect settings)}"
-  sleep 1
+  learn_do on
   learn_page "rich?whole"
   learn_dictate "dictate /tmp/ov/voice.wav"
   learn_fix left "$(vm_ssh "tail -1 $learn/page.jsonl" | python3 -I -c '
 import json, sys
 print(len(json.load(sys.stdin)["text"].partition("wersela")[2]))')" Vercela
   learn_wait '"shown"'
-  vm_keys "{click:$(learn_point add shown)}"
+  vm_keys "{click:$(learn_point edit shown)}" "{wait:1}" Vercel
+  # An offer that is not being typed or pointed at would be gone by then.
+  vm_keys "{move:20,800}" "{wait:6}"
+  vm_screenshot "$evidence/typed.png"
+  # The offer got wider for the field.
+  learn_do typed
+  learn_wait '"typed"'
+  vm_keys "{click:$(learn_point add typed)}"
   learn_wait '"check"'
   learn_page "rich?right"
   learn_dictate "dictate /tmp/ov/voice.wav"
@@ -339,7 +330,7 @@ print(len(json.load(sys.stdin)["text"].partition("wersela")[2]))')" Vercela
   vm_keys "{click:$control}"
   learn_do quit
   sleep 4
-  vm_ssh "cat /tmp/ov/data/vocabulary.json" >"$evidence/quit.txt"
+  vm_ssh "cat /tmp/ov/data/vocabulary.json" >"$evidence/quit.txt" || true
   vm_ssh "pgrep -x OpenVocally >/dev/null || echo quit >>$learn/woken.txt"
 
   learn_collect

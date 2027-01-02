@@ -42,7 +42,7 @@
         self.current?.phase = .locating(request)
         effects.append(.locate(request, place, in: edit.text))
       } else {
-        show(at: spotBeforeSend(of: current.offer), now)
+        show(at: nil, now)
       }
     }
 
@@ -179,14 +179,6 @@
     private func isChanged(_ offer: Offer) -> Bool {
       guard let edit, edit.sent == nil, edit.id == offer.judgement.field else { return false }
       return place(of: offer, in: edit) == nil
-    }
-
-    /// The offer of a sent message stays where its word was.
-    private func spotBeforeSend(of offer: Offer) -> WordSpot? {
-      guard let edit, edit.id == offer.judgement.field, edit.text == offer.judgement.edited,
-        let typed = edit.typed, typed.word.overlaps(offer.word.place)
-      else { return nil }
-      return typed.spot
     }
   }
 #endif

@@ -32,6 +32,8 @@ The app needs Accessibility permission for three things:
 
 The code is in the `Hotkeys` and `Paste` modules.
 
+Debug builds also read the text field that a dictation was pasted into, to offer a word you fix there. When the focus moves right at the paste, the app can read another field of that app, for up to 3 seconds or until the focus leaves it. It drops that text unless it holds the paste, and never saves or logs it. The code is in the `EditLearning` module.
+
 ### Screen Recording
 
 Screen capture is off until you turn it on in **Settings**. Only then does the app ask macOS for Screen Recording permission. It captures only what you pick with the Capture key during a dictation, through ScreenCaptureKit (`App/Sources/App/Screenshotter.swift`, `App/Sources/App/VideoRecorder.swift`). Screen Recording needs no entitlement.

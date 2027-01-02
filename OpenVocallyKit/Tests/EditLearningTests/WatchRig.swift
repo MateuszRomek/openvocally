@@ -33,7 +33,7 @@
         case .locate(let id, _, in: _):
           if answersPlaces { send(.located(id, spot)) }
           continue
-        case .open(let id): field = id
+        case .open(let id, in: _): field = id
         case .judge(let asked): judgement = asked
         case .show(let shown, at: _): offer = shown
         default: break
@@ -95,7 +95,7 @@
 
     static func watching(_ pasted: String = pasted) throws -> WatchRig {
       var rig = WatchRig()
-      rig.send(.pasted(pasted))
+      rig.send(.pasted(pasted, into: FakeApps.chat))
       try rig.read(pasted)
       _ = rig.take()
       return rig
