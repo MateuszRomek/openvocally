@@ -252,31 +252,42 @@ private let logger = Logger(subsystem: "com.openvocally.app", category: "vocabul
     return (Vocabulary(entries: entries), position)
   }
 
-  /// Saves a correction: the words at `range` of `text` should be the word `right`. Returns the word. Nil when
-  /// nothing was saved, because `right` is not usable or the words heard are another word.
-  ///
-  /// `written` is what the person wrote there, with its ending. Then the word gets a wrong spelling only when
-  /// it needs one, without the ending if that works. Nil when only the word is known. Without `isBaseCertain`
-  /// a new word is marked with `mayHaveEnding`.
+  /// Saves a fix in a transcript: the words at `range` of `text` should be the word `right`. They become a
+  /// wrong spelling unless the word alone already writes them. Returns the word. Nil when nothing was saved,
+  /// because `right` is not usable or the words heard are another word.
   @discardableResult public func save(
-    _ range: Range<String.Index>, in text: String, as right: String, written: String? = nil,
+    _ range: Range<String.Index>, in text: String, as right: String
+  ) async -> String? {
+    let heard = String(text[range])
+    return await save(heard, as: right) { [step] vocabulary, position in
+      let effect = await step.effect(of: range, in: text, on: vocabulary, at: position)
+      return effect == .isWritten ? nil : heard
+    }
+  }
+
+  /// As `save`, for what the person wrote in place of the words heard, with its ending. The word gets a wrong
+  /// spelling only when it needs one, without the ending if that works. Without `isBaseCertain` a new word is
+  /// marked with `mayHaveEnding`.
+  @discardableResult public func learn(
+    _ range: Range<String.Index>, in text: String, as right: String, written: String,
     isBaseCertain: Bool = true, by judge: VocabularyStep? = nil
   ) async -> String? {
-    let step = judge ?? step
-    let heard = String(text[range])
+    await save(String(text[range]), as: right, isBaseCertain: isBaseCertain) {
+      [step = judge ?? step] vocabulary, position in
+      await step.spelling(for: range, in: text, writtenAs: written, on: vocabulary, at: position)
+    }
+  }
+
+  private func save(
+    _ heard: String, as right: String, isBaseCertain: Bool = true,
+    listing spelling: (_ vocabulary: Vocabulary, _ position: Int) async -> String?
+  ) async -> String? {
     guard state == .ready,
       let (vocabulary, position) = vocabulary(with: right, insteadOf: heard, isBaseCertain: isBaseCertain)
     else { return nil }
     let term = vocabulary.entries[position].term
     guard owner(of: heard, exceptFor: term) == nil else { return nil }
-    let spelling: String?
-    if let written {
-      spelling = await step.spelling(
-        for: range, in: text, writtenAs: written, on: vocabulary, at: position)
-    } else {
-      let effect = await step.effect(of: range, in: text, on: vocabulary, at: position)
-      spelling = effect == .isWritten ? nil : heard
-    }
+    let spelling = await spelling(vocabulary, position)
     forget(heard, exceptIn: term)
     add(term, wrongSpellings: spelling.map { [$0] } ?? [], mayHaveEnding: !isBaseCertain)
     return term

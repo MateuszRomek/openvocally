@@ -325,7 +325,7 @@
             field: judgement.pasted.string, paste: judgement.paste, edited: judgement.edited.string, by: step)
         },
         save: { offer, word in
-          await vocabulary.save(
+          await vocabulary.learn(
             offer.word.range, in: offer.judgement.pasted.string, as: word, written: offer.word.written,
             isBaseCertain: offer.isBaseCertain(as: word), by: step) != nil
         })

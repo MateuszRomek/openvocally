@@ -45,7 +45,7 @@ private struct TwoLanguages: WordDictionary {
     try await withStore(dictionary) { store in
       let text = "Mamy to w \(heard) od dawna."
       let range = try #require(text.range(of: heard))
-      #expect(await store.save(range, in: text, as: term, written: written) == term)
+      #expect(await store.learn(range, in: text, as: term, written: written) == term)
       spellings = store.word(named: term)?.wrongSpellings
       await store.finish()
       #expect(
@@ -73,7 +73,7 @@ private struct TwoLanguages: WordDictionary {
     try await withStore(TwoLanguages(polish: ["kurs"])) { store in
       let text = "Mamy to w kursu od dawna."
       let range = try #require(text.range(of: "kursu"))
-      await store.save(range, in: text, as: "Codex", written: "Codexu")
+      await store.learn(range, in: text, as: "Codex", written: "Codexu")
       #expect(store.word(named: "Codex")?.wrongSpellings == [])
     }
   }
@@ -85,7 +85,7 @@ private struct TwoLanguages: WordDictionary {
     try await withStore(TwoLanguages(), [other]) { store in
       let text = "Mamy to w strajpa od dawna."
       let range = try #require(text.range(of: "strajpa"))
-      await store.save(range, in: text, as: "Stripe", written: "Stripe'a")
+      await store.learn(range, in: text, as: "Stripe", written: "Stripe'a")
       #expect(store.words.map(\.entry).contains(other))
       #expect(store.word(named: "Stripe")?.wrongSpellings == [])
     }
@@ -95,7 +95,7 @@ private struct TwoLanguages: WordDictionary {
     try await withStore(TwoLanguages(), [.init(term: "Wersel")]) { store in
       let text = "Mamy wersel."
       let range = try #require(text.range(of: "wersel"))
-      #expect(await store.save(range, in: text, as: "Vercel", written: "Vercel") == nil)
+      #expect(await store.learn(range, in: text, as: "Vercel", written: "Vercel") == nil)
       #expect(store.words.map(\.term) == ["Wersel"])
     }
   }
@@ -117,7 +117,7 @@ private struct TwoLanguages: WordDictionary {
         try await withStore(SystemDictionary(), entries) { store in
           let text = "Mamy to w \(heard) od dawna."
           let range = try #require(text.range(of: heard))
-          await store.save(range, in: text, as: term, written: written)
+          await store.learn(range, in: text, as: term, written: written)
           await store.finish()
           #expect(store.words.map(\.entry) == [.init(term: term, wrongSpellings: [spelling])])
           for (said, expected) in [(heard, written), (written, written), (term, term)] {
@@ -156,7 +156,7 @@ private struct TwoLanguages: WordDictionary {
       var spellings: [String]?
       try await withStore(SystemDictionary()) { store in
         let text = "Mamy to w \(heard) od dawna."
-        await store.save(try #require(text.range(of: heard)), in: text, as: name, written: name)
+        await store.learn(try #require(text.range(of: heard)), in: text, as: name, written: name)
         await store.finish()
         spellings = store.word(named: name)?.wrongSpellings
         for said in [name] + forms + (spellings ?? []) {
@@ -172,7 +172,7 @@ private struct TwoLanguages: WordDictionary {
       try await withStore(SystemDictionary()) { store in
         let pasted = "Mamy to w cloud flarem od dawna."
         let range = try #require(pasted.range(of: "cloud flarem"))
-        await store.save(range, in: pasted, as: "Cloudflare", written: "Cloudflarem")
+        await store.learn(range, in: pasted, as: "Cloudflare", written: "Cloudflarem")
         #expect(store.words.map(\.entry) == [.init(term: "Cloudflare")])
       }
     }
@@ -274,7 +274,7 @@ private struct TwoLanguages: WordDictionary {
         let paste = pasted.startIndex..<pasted.endIndex
         let offer = try #require(
           await store.learnedWords(field: pasted, paste: paste, edited: "Look at Nguyen's slides.").first)
-        await store.save(offer.range, in: pasted, as: offer.term, written: offer.written)
+        await store.learn(offer.range, in: pasted, as: offer.term, written: offer.written)
         #expect(store.words.map(\.entry) == [.init(term: "Nguyen")])
       }
     }
@@ -313,7 +313,7 @@ private struct TwoLanguages: WordDictionary {
         let offer = try #require(
           await store.learnedWords(field: pasted, paste: paste, edited: edited).first)
         #expect(!offer.isBaseCertain)
-        await store.save(
+        await store.learn(
           offer.range, in: pasted, as: offer.term, written: offer.written, isBaseCertain: offer.isBaseCertain)
         await store.finish()
         #expect(store.words.map(\.entry.mayHaveEnding) == [true])
@@ -474,7 +474,7 @@ private struct TwoLanguages: WordDictionary {
         #expect(offers.count < 2)
         offer = offers.first
         if let offer {
-          await store.save(
+          await store.learn(
             offer.range, in: pasted, as: offer.term, written: offer.written,
             isBaseCertain: offer.isBaseCertain)
           await store.finish()

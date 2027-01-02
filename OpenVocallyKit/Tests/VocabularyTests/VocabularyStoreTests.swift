@@ -135,7 +135,7 @@ import VocabularyCore
   private static func teach(_ store: VocabularyStore, isBaseCertain: Bool) async {
     let text = "Mamy zustante od dawna."
     guard let range = text.range(of: "zustante") else { return }
-    await store.save(range, in: text, as: "Zustanda", written: "Zustanda", isBaseCertain: isBaseCertain)
+    await store.learn(range, in: text, as: "Zustanda", written: "Zustanda", isBaseCertain: isBaseCertain)
   }
 
   @Test func neverMarksAWordThatExists() async throws {
