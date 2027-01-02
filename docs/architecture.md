@@ -135,7 +135,7 @@ The transcript stays as it is. `FixableText` shows it in an `NSTextView`, becaus
 
 Debug builds only so far, behind `FEATURE_LEARN_FROM_EDITS`. When the person fixes a misheard word in the text just pasted, the app offers to add it. `VocabularyStore.learnedWords` finds the words off the main actor. It compares the field before and after, and keeps small replacements inside the paste that sound alike. It drops a fix when the words heard are ordinary, another name or another form of the same name, and when the vocabulary already writes the word. The term is the base form when the ending or a dictionary shows it, and otherwise the word as written.
 
-`SystemDictionary` guesses the language of a text in one way for a correction and for an offer. For a correction of under four words it does not guess. A text that is neither Polish nor English gets its own dictionary if macOS has one that knows half of its words. Without a dictionary, as in Romanian or Ukrainian, nothing tells an ordinary word from a misheard name. A correction then counts every word as ordinary. An offer needs a word heard with a capital that sounds almost the same as the name.
+`SystemDictionary` guesses the language of a text in two ways. A correction takes the dictionary of every language that the text may be in, so it changes too little rather than too much. Without a dictionary for it, every word counts as ordinary. An offer takes one language, whose dictionary must know half of the text's words. Without such a dictionary, as in Romanian or Ukrainian, nothing tells an ordinary word from a misheard name. An offer then needs a word heard with a capital that sounds almost the same as the name.
 
 `EditWatch` decides when a fix is finished. It is a pure value like `DictationMachine`, and the reasons for its times are comments there.
 
@@ -147,10 +147,10 @@ Debug builds only so far, behind `FEATURE_LEARN_FROM_EDITS`. When the person fix
 
 `EditLearner` does what `EditWatch` asks for. Except for the check of the front app at the paste, it talks to other apps only on `FieldThread`. The text must be read inside the Accessibility callback, because a chat empties its field 40 ms after the last key. Tests put a fake app behind the `OtherApps` protocol.
 
-- **On and off.** `LearnerSwitch` has a learner only while the switch in Settings is on, as it is at first, and Accessibility is granted. Without a learner there is no thread, observer or text. Turning it off and quitting put woken apps back and finish a save, within the 2.5 s that a quit has.
+- **On and off.** `LearnerSwitch` has a learner only while the switch in Settings is on, as it is at first, and Accessibility is granted. Without a learner there is no thread, observer or text. Turning it off and quitting put woken apps back, except while VoiceOver runs, and finish a save, within the 2.5 s that a quit has.
 - **Which field.** The one with the focus right after the paste, in the app that got the paste. `OpenField` never asks for the text of a password field, of a field over 20,000 characters, or while macOS protects the keyboard. Terminals and the editors in `PasteTarget` are left out.
 - **Where the word is.** ChatGPT, Claude and Discord answer only for the pieces of text inside the field, so `OpenField.spot` asks those too. While an offer shows it asks every 100 ms, because no app tells when it scrolls.
-- **Waking.** Apps built on Chromium name no field until `AXEnhancedUserInterface` is set. `AppWaker` sets it when a dictation starts there. It puts it back 20 minutes after the last one, or when the learning goes off. After a crash the app keeps it until that app restarts.
+- **Waking.** Apps built on Chromium name no field until `AXEnhancedUserInterface` is set. `AppWaker` sets it when a dictation starts there. It puts it back 20 minutes after the last one, or when the learning goes off. While VoiceOver runs, the app stays on: VoiceOver needs it too. After a crash the app keeps it until that app restarts.
 - **Privacy.** `scripts/check-banned-apis.sh` refuses file, network, settings, clipboard and log calls in this module. The learner has its own `VocabularyStep`, because the dictionaries remember the words they are asked.
 
 ## Storage

@@ -363,6 +363,14 @@ struct SystemDictionaryTests {
     #expect(await dictate(heard, with: vocabulary) == written)
   }
 
+  @Test(arguments: [
+    ("MiPiace", "Mi piace molto questo libro."), ("GutenTag", "Ich sage immer guten tag zu ihm."),
+    ("NovaPošta", "Nova pošta je na rohu ulice."), ("DobraVoda", "Na stole je dobra voda a chlieb."),
+  ])
+  func joinsNoOrdinaryWordsOfAnotherLanguage(term: String, text: String) async {
+    #expect(await dictate(text, with: Vocabulary(entries: [.init(term: term)])) == text)
+  }
+
   @Test func countsEveryWordAsOrdinaryInALanguageWithoutADictionary() async {
     let text = "今日は新しい本を買いました 明日は 友達と 映画を 見ます"
     #expect(

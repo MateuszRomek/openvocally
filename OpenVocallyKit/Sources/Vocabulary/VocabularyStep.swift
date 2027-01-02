@@ -134,13 +134,21 @@ public actor VocabularyStep {
       return new
     }
 
-    /// Whether the vocabulary does not write the word already.
+    /// Whether the vocabulary does not write the word already, and will once it is saved. A word with a certain
+    /// base form can at least be found by its sound.
     private nonisolated func isUseful(
       _ word: LearnedWord, in field: String, to vocabulary: Vocabulary
     ) async -> Bool {
-      guard let entry = vocabulary.entries.first(where: { $0.term == word.term }) else { return true }
-      guard entry == entry.removing(String(field[word.range])) else { return false }
-      return !Self.isWritten(await written(word.range, in: field, with: vocabulary), as: word.written)
+      if let entry = vocabulary.entries.first(where: { $0.term == word.term }) {
+        guard entry == entry.removing(String(field[word.range])) else { return false }
+        return !Self.isWritten(await written(word.range, in: field, with: vocabulary), as: word.written)
+      }
+      if word.isBaseCertain { return true }
+      let new = Vocabulary(entries: vocabulary.entries + [.init(term: word.term, mayHaveEnding: true)])
+      let spelling = await spelling(
+        for: word.range, in: field, writtenAs: word.written, on: new, at: vocabulary.entries.endIndex)
+      if spelling != nil { return true }
+      return Self.isWritten(await written(word.range, in: field, with: new), as: word.written)
     }
   #endif
 
