@@ -273,11 +273,10 @@ struct SystemDictionaryTests {
 
   private static let names = Vocabulary(entries: [
     .init(term: "Jagielski", wrongSpellings: ["Jagelski"]),
-    .init(term: "Jakuszyce", wrongSpellings: ["Jakuszice"]),
-    .init(term: "Nice", wrongSpellings: ["nice"]), .init(term: "Ikea", wrongSpellings: ["Ikkea"]),
+    .init(term: "Ikea", wrongSpellings: ["Ikkea"]),
     .init(term: "Netlify", wrongSpellings: ["netlifaj"]), .init(term: "deploy", wrongSpellings: ["diploj"]),
-    .init(term: "device", wrongSpellings: ["dewajs"]), .init(term: "Eunice"),
-    .init(term: "Pulaski"), .init(term: "Da Nice"), .init(term: "Polański", wrongSpellings: ["polski"]),
+    .init(term: "device", wrongSpellings: ["dewajs"]), .init(term: "Pulaski"),
+    .init(term: "Polański", wrongSpellings: ["polski"]),
   ])
 
   @Test(arguments: [
@@ -287,9 +286,6 @@ struct SystemDictionaryTests {
     ("Jadę do państwa Jagelskich jutro.", "Jadę do państwa Jagielskich jutro."),
     ("Jadę z państwem Jagelskimi jutro.", "Jadę z państwem Jagielskimi jutro."),
     ("Mówię o Jagiel skim jutro.", "Mówię o Jagielskim jutro."),
-    ("Byłem w Jakuszicach w zimie.", "Byłem w Jakuszycach w zimie."),
-    ("Jadę do Jakuszic jutro.", "Jadę do Jakuszyc jutro."),
-    ("Jadę do Jaku szyc jutro.", "Jadę do Jakuszyc jutro."),
     ("Jadę do ikei po szafę.", "Jadę do Ikei po szafę."), ("Jadę do Ikkei jutro.", "Jadę do Ikei jutro."),
     ("Nie mam netlifaju w domu.", "Nie mam Netlify'u w domu."),
     ("Wrzuć to do netlify'a teraz.", "Wrzuć to do Netlify'a teraz."),
@@ -300,10 +296,7 @@ struct SystemDictionaryTests {
     #expect(await dictate(heard, with: Self.names) == written)
   }
 
-  @Test(arguments: [
-    "Przepisy EU nic.", "Mr EU nic.", "The Pula skim milk", "To nie da nic dobrego.", "Już nic nie mam.",
-    "Uczę się polskiego od roku.", "We work with EUNIC in Brussels.",
-  ])
+  @Test(arguments: ["The Pula skim milk", "Uczę się polskiego od roku."])
   func replacesNoOrdinaryWordsWithAnotherFormOfAName(_ text: String) async {
     #expect(await dictate(text, with: Self.names) == text)
   }

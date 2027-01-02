@@ -106,7 +106,6 @@
   enum Likeness {
     /// The most half steps for each sound of the longer side.
     private static let share = 0.7
-    private static let shareOfLetterNames = 0.25
     private static let shortest = 3
 
     /// Several words for several others must sound alike one by one, such as `klod kod` for Claude Code.
@@ -133,7 +132,6 @@
       if heard.count > 1, written.count == 1, heard.contains(where: { $0.lower == written.first?.lower }) {
         return false
       }
-      if spells(heard, written) { return true }
       let key = sound(heard.map(\.lower).joined())
       let other = sound(written.map(withoutSilentE).joined())
       return min(key.count, other.count) >= shortest && isClose(key, other, share: share)
@@ -144,7 +142,7 @@
     /// only added: Német is an ordinary word, and Németh is a name.
     static func isAlmostSame(_ heard: String, _ written: String) -> Bool {
       guard isLatin(heard), isLatin(written) else { return isLatin(written) }
-      return !written.difference(from: heard).removals.isEmpty && written.count > 4
+      return !written.difference(from: heard).removals.isEmpty
         && isClose(sound(heard), sound(written), share: 1 / 6)
     }
 
@@ -192,23 +190,5 @@
       word.original.lowercased().replacing("\u{2019}", with: "'").replacing("ce'", with: "s")
         .replacing("e'", with: "").replacing("'", with: "")
     }
-
-    /// Whether the words heard are the English names of an acronym's letters: `dżej dablju ti` for JWT.
-    static func spells(_ heard: ArraySlice<Word>, _ written: ArraySlice<Word>) -> Bool {
-      guard written.count == 1, let acronym = written.first?.original, 2...5 ~= acronym.count else {
-        return false
-      }
-      let names = acronym.compactMap { letterNames[$0] }
-      return names.count == acronym.count
-        && isClose(
-          SoundKey(heard.map(\.lower).joined()), SoundKey(names.joined()), share: shareOfLetterNames)
-    }
-
-    /// Spelled as Polish speech models write them.
-    private static let letterNames: [Character: String] = [
-      "A": "ej", "B": "bi", "C": "si", "D": "di", "E": "i", "F": "ef", "G": "dżi", "H": "ejcz", "I": "aj",
-      "J": "dżej", "K": "kej", "L": "el", "M": "em", "N": "en", "O": "oł", "P": "pi", "Q": "kju", "R": "ar",
-      "S": "es", "T": "ti", "U": "ju", "V": "wi", "W": "dablju", "X": "eks", "Y": "łaj", "Z": "zi",
-    ]
   }
 #endif

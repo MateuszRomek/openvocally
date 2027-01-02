@@ -206,7 +206,6 @@ private struct TwoLanguages: WordDictionary {
       ("Rozmawiam z panią Wiśnieską.", "Rozmawiam z panią Wiśniewską.", ["Wiśnieską > Wiśniewska"]),
       ("Podłącz to do super bejsa.", "Podłącz to do Supabase'a.", ["super bejsa > Supabase"]),
       ("We keep it in super base now.", "We keep it in Supabase now.", ["super base > Supabase"]),
-      ("Backend zwraca dżej dablju ti.", "Backend zwraca JWT.", ["dżej dablju ti > JWT"]),
       ("Look at Nuwen's slides.", "Look at Nguyen's slides.", ["Nuwen > Nguyen"]),
       (
         "The grafauna and promethius alerts.", "The Grafana and Prometheus alerts.",

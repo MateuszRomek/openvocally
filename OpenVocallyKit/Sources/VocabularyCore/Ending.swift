@@ -18,17 +18,10 @@ enum Ending {
   static let afterE: Set<String> = ["ei"]
   /// Jagielski, Jagielskiego.
   static let adjective: Set<String> = ["ego", "emu", "m", "ch", "mi"]
-  /// Jakuszyce, Jakuszycach.
-  static let plural: Set<String> = ["om", "ami", "ach"]
   static let all = masculine.union(feminine).union(afterK).union(afterE).union(adjective)
 
   static func isAdjective(_ term: String) -> Bool {
     ["ski", "cki", "dzki"].contains(where: term.hasSuffix)
-  }
-
-  /// Jakuszyce, Katowice, Pabianice and Kielce, but not device: "na device'ach".
-  static func isPlural(_ term: String) -> Bool {
-    ["zyce", "życe", "wice", "nice", "lce"].contains(where: term.hasSuffix)
   }
 
   /// The `y` of Netlify is a vowel, and the one of deploy is not.
@@ -61,7 +54,6 @@ enum Ending {
       if afterSilentE.contains(ending) { bases.insert(stem + "e") }
       if afterK.contains(ending) { bases.insert(stem + "ka") }
       if afterE.contains(ending) { bases.insert(stem + "ea") }
-      if plural.contains(ending), isPlural(stem + "e") { bases.insert(stem + "e") }
     }
     return bases
   }
@@ -91,8 +83,7 @@ enum Ending {
 
     let losesVowel = name.last.map(finalVowels.contains) ?? false
     let stem = losesVowel ? String(name.dropLast()) : name
-    // Kielce, Kielc and Nvidia, Nvidii.
-    if isPlural(name) { forms.insert(stem) }
+    // Nvidia, Nvidii.
     if name.hasSuffix("ia") { forms.insert(stem + "i") }
     var stems = [changed(stem, by: shortenings)].compactMap(\.self)
     // Riga, Rydze, but PostHog, PostHogu.
