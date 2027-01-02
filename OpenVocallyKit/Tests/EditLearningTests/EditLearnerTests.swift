@@ -311,7 +311,10 @@
       rig.apps.bringToFront(RunningApp(process: getpid(), bundleIdentifier: nil, bundle: nil))
       rig.apps.bringToFront(FakeApps.chat)
       await rig.settle()
-      #expect(rig.drawn.count == 1)
+      // An offer that ended would not move.
+      rig.apps[1].origin.x = 130
+      await rig.wait(EditLearner.follow)
+      await rig.eventually { rig.drawn == ["wersel > Vercel at 240", "move to 270"] }
       rig.apps.bringToFront(FakeApps.mail)
       await rig.eventually { rig.drawn.last == "hide" }
       await expectNothingLeft(rig)

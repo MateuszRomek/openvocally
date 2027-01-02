@@ -44,16 +44,20 @@ def main(argv):
     def shows(step):
         return [f"{e['heard']} > {e['word']}" for e in steps.get(step, []) if e["event"] == "show"]
 
-    def typed(step, word="Vercel"):
-        return any(p["step"] == step and word in p["text"] for p in pages)
+    def dictated(step):
+        return [e["event"] for e in steps.get(step, [])].count("dictated")
+
+    def typed(step):
+        return any(p["step"] == step and "Vercel" in p["text"] for p in pages)
 
     def gives_nothing(name, step):
-        check(name, typed(step) and not shows(step), f"typed {typed(step)}, offers {shows(step)}")
+        ok = dictated(step) and typed(step) and not shows(step)
+        check(name, ok, f"dictated {dictated(step)}, typed {typed(step)}, offers {shows(step)}")
 
     fix = ["wersel > Vercel"]
     check("fix is offered on a new install", shows("fix") == fix, shows("fix"))
     rect = next((e.get("rect") for e in steps.get("fix", []) if e["event"] == "show"), None)
-    page = next((p["places"]["Vercel"] for p in pages if p["places"].get("Vercel")), None)
+    page = next((p["places"]["Vercel"] for p in pages if p["step"] == "fix" and p["places"].get("Vercel")), None)
     off = [round(abs(a - b), 1) for a, b in zip(rect, page)] if rect and page else None
     check("fix is placed", off and max(off) <= SLACK, f"app {rect}, page {page}, off by {off}")
     order = [e["event"] for e in steps.get("again", []) if e["event"] in ("show", "hide", "dictated")]
@@ -80,7 +84,7 @@ def main(argv):
     for name in ["left", "killed"]:
         check(f"no observer after {name}", counts[name][0] == 0 and counts[name][2] > 50, counts[name])
     times = {s: round(e["milliseconds"]) for s, es in steps.items() for e in es if e["event"] == "stopped"}
-    check("it goes off beside a hung app", times.get("hung", 9_999) < 3_000, f"{times} ms")
+    check("it goes off beside a hung app", dictated("hung") and times.get("hung", 9_999) < 3_000, f"{times} ms")
     check("a sleeping app is woken and read", shows("woken") == fix, shows("woken"))
     check("it is put back by off and by quit", woken == ["on", "off", "stopped", "on", "off", "quit"], woken)
     switch = [e["event"] for e in steps.get("switch", [])]
@@ -91,12 +95,12 @@ def main(argv):
     check("no observer and no thread once it is off", counts["off"][:2] == (0, 0) and counts["off"][2] > 50, counts["off"])
     words, _, stored = (folder / "vocabulary.txt").read_text(encoding="utf-8").strip().rpartition("\n")
     check("nothing is saved and the switch is", "Vercel" not in words and stored == "0", (words, stored))
-    check("a fix once it is off gives nothing", typed("off") and len(shows("switch")) == 1, f"typed {typed('off')}")
+    check("a fix once it is off gives nothing", dictated("switch") == 2 and typed("off") and len(shows("switch")) == 1, switch)
     last = {p["step"]: p["text"] for p in pages}
     check("the word of a WAV file is offered", shows("whole") in (["wersela > Vercel"], ["wersela > Vercela"]), shows("whole"))
     check("Add saves it", "check" in [e["event"] for e in steps.get("whole", [])], last.get("whole"))
     right = last.get("right", "")
-    check("the same WAV file comes out right", right and right == last.get("whole"), right)
+    check("the same WAV file comes out right", "Vercela" in right and right == last.get("whole"), right)
     kept = (folder / "quit.txt").read_text(encoding="utf-8")
     check("a word added right before the quit is on disk", "GitHub" in kept and "quit" in woken, kept.split())
     log = (folder / "app.log").read_text(encoding="utf-8")

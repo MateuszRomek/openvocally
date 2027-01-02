@@ -8,7 +8,8 @@ Usage: source scripts/vm/scenarios/learn-edits.sh (from scripts/vm/check.sh)
 Runs the Debug app as a person does, with -learnHarness in place of the voice and the shortcut. The
 settings are those of a new install. The keys and the clicks are real, from the VM's VNC server. In the
 steps with "says", a given text stands in for what the model heard. Each step has a page or an app of its
-own, and turns the learning off and on again:
+own, and the learning is off in between. Only the first step does not turn it on, so it fails when a new
+install has it off:
 
   fix      says a text. A word fixed in a contenteditable is offered at its place, next to the page's own
            getBoundingClientRect
@@ -129,7 +130,8 @@ learn_step() {
   learn_do "step $1"
   learn_wait "step $1"
   [[ -z "${2:-}" ]] || learn_page "$2?$1"
-  learn_do on
+  # The first step has the learner that a new install has.
+  [[ "$1" == fix ]] || learn_do on
 }
 
 learn_page() {
@@ -339,7 +341,7 @@ print(len(json.load(sys.stdin)["text"].partition("wersela")[2]))')" Vercela
   vm_keys "{click:$control}"
   learn_do quit
   sleep 4
-  vm_ssh "cat /tmp/ov/data/vocabulary.json" >"$evidence/quit.txt"
+  vm_ssh "cat /tmp/ov/data/vocabulary.json" >"$evidence/quit.txt" || true
   vm_ssh "pgrep -x OpenVocally >/dev/null || echo quit >>$learn/woken.txt"
 
   learn_collect
