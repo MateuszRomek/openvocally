@@ -11,15 +11,15 @@
 
     /// Offers the words that the person fixes in a pasted dictation. It waits for `isAllowed`.
     func makeLearning() -> LearnerSwitch {
-      let learning = LearnerSwitch(vocabulary: vocabulary.store) { [feedback] in
-        let host = feedback.pill.map(WordOfferHost.init)
-        return { change in
-          guard let host else { return }
-          host.draw(change)
-          #if DEBUG
-            LearnHarness.current?.drew(change, on: host)
-          #endif
-        }
+      // The pill does not exist yet.
+      var host: WordOfferHost?
+      let learning = LearnerSwitch(vocabulary: vocabulary.store) { [feedback] change in
+        host = host ?? feedback.pill.map(WordOfferHost.init)
+        guard let host else { return }
+        host.draw(change)
+        #if DEBUG
+          LearnHarness.current?.drew(change, on: host)
+        #endif
       }
       learning.isOn =
         UserDefaults.standard.object(forKey: Self.learnFromEditsKey) as? Bool ?? Self.learnsFromEditsAtFirst

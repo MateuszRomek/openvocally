@@ -50,7 +50,6 @@
       var field: OpenField?
       var failures = 0
       var retryAt: HostTime?
-      var wasReplaced = false
       /// Set while an offer shows at its word.
       var followAt: HostTime?
     }
@@ -65,8 +64,6 @@
     private var watched: Watched?
     private var fieldObservation: (any Observation)?
     private var frontObservation: (any Observation)?
-    /// The app of the last paste.
-    private var target: RunningApp?
     private var waker = AppWaker()
     private var saving: Task<Void, Never>?
     private var events: [EditWatch.Event] = []
@@ -115,10 +112,7 @@
       guard let target, let app = apps.front, app.bundleIdentifier == target.bundleIdentifier,
         Self.isRead(app)
       else { return }
-      onThread { learner in
-        learner.target = app
-        learner.send(.pasted(text))
-      }
+      onThread { $0.send(.pasted(text, into: app)) }
     }
 
     /// Stops reading, puts the woken apps back and waits until the accepted words are saved. Every later call
@@ -161,7 +155,7 @@
 
     private func perform(_ effect: EditWatch.Effect) {
       switch effect {
-      case .open(let id): open(id)
+      case .open(let id, in: let app): open(id, in: app)
       case .close: close()
       case .judge(let judgement):
         Task { send(.judged(judgement, await words.judge(judgement))) }
@@ -227,14 +221,13 @@
 
     // MARK: The field
 
-    private func open(_ id: RequestID) {
+    private func open(_ id: RequestID, in app: RunningApp) {
       close()
-      guard let target else { return }
       frontObservation = apps.observeFront { [weak self] process in
-        guard process != target.process, process != getpid() else { return }
+        guard process != app.process, process != getpid() else { return }
         self?.onThread { $0.left(id) }
       }
-      watched = Watched(id: id, app: target)
+      watched = Watched(id: id, app: app)
       find()
     }
 
@@ -287,7 +280,7 @@
       guard let watched, watched.id == id, watched.field != nil else { return }
       switch change {
       case .edited: read()
-      case .destroyed: replace()
+      case .destroyed: lose()
       case .focusMoved:
         let isHere = try? apps.focused(in: watched.app) == watched.element
         if isHere == false { send(.focusLeft(id)) }
@@ -303,8 +296,6 @@
       } catch .busy where watched.failures < Self.mostTries {
         self.watched?.failures += 1
         retry(after: Self.readRetry)
-      } catch .gone {
-        replace()
       } catch {
         lose()
       }
@@ -313,17 +304,6 @@
     private func retry(after wait: Duration) {
       watched?.retryAt = clock.now().advanced(by: wait)
       schedule()
-    }
-
-    /// The app may have put a new field in place of a dead one. Reads one other field, once.
-    private func replace() {
-      guard let watched, !watched.wasReplaced, let edit = watch.edit, edit.sent == nil,
-        let element = try? apps.focused(in: watched.app), element != watched.element,
-        let field = try? OpenField(element, in: apps), let text = try? field.read(),
-        text.holdsMost(of: edit.text), (try? take(element)) != nil
-      else { return lose() }
-      self.watched?.wasReplaced = true
-      read()
     }
 
     private func lose() {

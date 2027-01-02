@@ -240,41 +240,6 @@
       await expectOnlyField1(rig)
     }
 
-    // MARK: A field that dies
-
-    private func replace(_ rig: LearnerRig, by field: Int, holding text: String) async {
-      await rig.onThread { apps in
-        for id in 1..<field { apps[id].failure = .gone }
-        apps[field] = FakeApps.Field(text: text)
-        apps.focus(field)
-        apps.tell(.destroyed, of: field - 1)
-      }
-    }
-
-    @Test func `a dead field is replaced once by the field with the same text`() async {
-      let rig = await LearnerRig()
-      await rig.paste()
-      await replace(rig, by: 2, holding: LearnerRig.pasted)
-      await rig.write(LearnerRig.fixed, caretAfter: "Vercel", in: 2)
-      await rig.wait(.seconds(1))
-      await rig.eventually { rig.drawn == ["wersel > Vercel at 240"] }
-      await replace(rig, by: 3, holding: LearnerRig.fixed)
-      #expect(rig.apps.textReads(of: 3) == 0)
-      #expect(rig.apps.observedFields == [])
-    }
-
-    @Test func `a field with another text does not take the place of a dead one`() async {
-      let rig = await LearnerRig()
-      await rig.paste()
-      await replace(rig, by: 2, holding: "Notes about something else entirely")
-      let reads = rig.apps.textReads(of: 2)
-      await rig.write("Notes about something else", in: 2)
-      await rig.wait(.seconds(2))
-      #expect(reads == 1)
-      #expect(rig.apps.textReads(of: 2) == reads)
-      #expect(rig.apps.observers == 0)
-    }
-
     // MARK: What stays behind
 
     @discardableResult private func expectNothingLeft(

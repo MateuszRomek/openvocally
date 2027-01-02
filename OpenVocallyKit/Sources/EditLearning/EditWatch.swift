@@ -58,7 +58,7 @@
     static let checkStay: Duration = .milliseconds(700)
 
     enum Event: Sendable, Wordless {
-      case pasted(String)
+      case pasted(String, into: RunningApp)
       /// A reading of the field that `.open` asked for, after every change of its text or caret.
       case read(RequestID, FieldText)
       /// The field lost the focus, and its app did not.
@@ -82,7 +82,7 @@
 
     enum Effect: Sendable, Equatable, Wordless {
       /// Read the field with the focus, and no other field from now on.
-      case open(RequestID)
+      case open(RequestID, in: RunningApp)
       /// Stop reading the field.
       case close
       case judge(Judgement)
@@ -195,12 +195,12 @@
 
     private mutating func apply(_ event: Event, at now: HostTime) {
       switch event {
-      case .pasted(let text):
+      case .pasted(let text, into: let app):
         judgeSettling()
         pause(at: now)
         let id = nextRequest()
         field = .opening(id, pasted: text, until: now.advanced(by: Self.pasteDelay))
-        effects.append(.open(id))
+        effects.append(.open(id, in: app))
       case .read(let id, let text):
         read(text, of: id, at: now)
       case .focusLeft(let id):

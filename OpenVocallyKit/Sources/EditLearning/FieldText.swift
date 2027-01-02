@@ -79,11 +79,6 @@
     /// The caret stands before the text, as in an empty field where the app shows what to write there.
     var isPlaceholder: Bool { selection?.upperBound == string.startIndex }
 
-    /// Whether this is likely the same text, after an app put another field in place of the one it was in.
-    func holdsMost(of old: FieldText) -> Bool {
-      old.words.intersection(words).count * 2 > old.words.count
-    }
-
     var words: Set<Substring> { Set(string.split { !$0.isPartOfWord }) }
 
     var description: String { "FieldText(\(string.utf16.count))" }

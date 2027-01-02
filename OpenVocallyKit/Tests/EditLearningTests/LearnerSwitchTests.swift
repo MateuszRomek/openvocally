@@ -13,7 +13,7 @@
       let rig = await LearnerRig(learns: false)
       rig.apps.makeChromium()
       self.rig = rig
-      learning = LearnerSwitch(learner: { rig.makeLearner() }, screen: { { rig.draw($0) } })
+      learning = LearnerSwitch(learner: { rig.makeLearner() }, draw: { rig.draw($0) })
     }
 
     private func dictate(_ text: String = LearnerRig.pasted) async {

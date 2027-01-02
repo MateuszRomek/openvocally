@@ -86,7 +86,7 @@
       case 18..<24:
         pasted = Self.pastes.randomElement(using: &random) ?? pasted
         text = Bool.random(using: &random) ? pasted : "\(text) \(pasted)"
-        send(.pasted(pasted))
+        send(.pasted(pasted, into: FakeApps.chat))
         read()
       case 24..<44:
         let (heard, written) = Self.words.randomElement(using: &random) ?? ("", "")
@@ -197,7 +197,7 @@
 
     private mutating func apply(_ effect: EditWatch.Effect) {
       switch effect {
-      case .open(let id): (field, isOpen, openedAt) = (id, false, now)
+      case .open(let id, in: _): (field, isOpen, openedAt) = (id, false, now)
       case .close: (isOpen, openedAt) = (false, nil)
       case .judge(let judgement): judgements.append(judgement)
       case .locate(let id, _, in: _): locations.append(id)
