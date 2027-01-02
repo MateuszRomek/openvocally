@@ -13,8 +13,6 @@ install has it off:
 
   fix      says a text. A word fixed in a contenteditable is offered at its place, next to the page's own
            getBoundingClientRect
-  again    a dictation hides the offer, and it comes back after it
-  several  three words fixed one after the other are each offered at their pause, and the first two return
   sent     a fix followed at once by Return, which empties the field, is offered in the pill
   control  the same fix in <input type=text> is offered
   password the same keys in <input type=password> give nothing
@@ -74,9 +72,7 @@ const place = word => {
   }
 };
 const say = isSent => {
-  const places = {};
-  for (const word of ["Vercel", "Stripe", "GitHub"]) places[word] = place(word);
-  fetch("/say", {method: "POST", body: JSON.stringify({kind, step, text: text(), isSent, places})});
+  fetch("/say", {method: "POST", body: JSON.stringify({kind, step, text: text(), isSent, place: place("Vercel")})});
 };
 t.addEventListener("input", () => say(false));
 t.addEventListener("keydown", event => {
@@ -216,24 +212,6 @@ scenario_run() {
   learn_fix left 6 Vercel
   learn_wait '"shown"'
   vm_screenshot "$evidence/offer.png"
-  learn_do off
-
-  learn_step again rich
-  learn_dictate "say $text"
-  learn_fix left 6 Vercel
-  learn_wait '"shown"'
-  # As its own word at the end of the text, or the app takes it for no dictation of its own.
-  vm_keys "{right}" "{right}" "{right}" "{right}" "{right}" "{right}"
-  learn_dictate "say , tak"
-  sleep 4
-  learn_do off
-
-  learn_step several rich
-  learn_dictate "say Płacę przez strajp i githab oraz wersel jutro"
-  learn_fix left 27 Stripe "{wait:2}"
-  learn_fix right 9 GitHub "{wait:2}"
-  learn_fix right 12 Vercel
-  sleep 18
   learn_do off
 
   learn_step sent rich

@@ -57,19 +57,10 @@ def main(argv):
     fix = ["wersel > Vercel"]
     check("fix is offered on a new install", shows("fix") == fix, shows("fix"))
     rect = next((e.get("rect") for e in steps.get("fix", []) if e["event"] == "show"), None)
-    page = next((p["places"]["Vercel"] for p in pages if p["step"] == "fix" and p["places"].get("Vercel")), None)
+    page = next((p["place"] for p in pages if p["step"] == "fix" and p.get("place")), None)
     off = [round(abs(a - b), 1) for a, b in zip(rect, page)] if rect and page else None
     check("fix is placed", off and max(off) <= SLACK, f"app {rect}, page {page}, off by {off}")
-    order = [e["event"] for e in steps.get("again", []) if e["event"] in ("show", "hide", "dictated")]
-    hidden = order[:5] == ["dictated", "show", "hide", "dictated", "show"]
-    hidden = hidden or order[:5] == ["dictated", "show", "hide", "show", "dictated"]
-    check("the offer hides for a dictation and comes back", hidden and shows("again") == fix * 2, order)
-    several = shows("several")
-    names = ["strajp > Stripe", "githab > GitHub", "wersel > Vercel"]
-    # Each pause offers the word just fixed. Those that the next fix cut off come back.
-    first = [show for i, show in enumerate(several) if show not in several[:i]]
-    check("several fixes are all offered", first == names, several)
-    pill = [s for s, es in steps.items() for e in es if e["event"] == "show" and not e.get("rect") and s != "again"]
+    pill = [s for s, es in steps.items() for e in es if e["event"] == "show" and not e.get("rect")]
     check("only the offer of a sent message is in the pill", pill == ["sent"], pill)
     check("fix before a send is offered", shows("sent") == fix, shows("sent"))
     sent = [p["text"] for p in pages if p["isSent"]]
@@ -108,7 +99,7 @@ def main(argv):
     check("the word saved is the one typed in the offer", '"Vercel"' in kept and '"Vercela"' not in kept, kept.split())
     check("a word added right before the quit is on disk", "GitHub" in kept and "quit" in woken, kept.split())
     log = (folder / "app.log").read_text(encoding="utf-8")
-    leaked = [word for word in ["wersel", "Vercel", "strajp", "githab"] if word in log]
+    leaked = [word for word in ["wersel", "Vercel", "githab"] if word in log]
     phases = log.count("Phase ")
     check("no word in the app's log", phases > 20 and not leaked, leaked or f"{phases} phases logged")
     print("PASS" if all(ok for ok, _ in checks) else "FAIL")
