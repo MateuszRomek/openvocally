@@ -97,12 +97,6 @@
 
     /// The pasted text and the edits to it.
     struct Edit: Sendable {
-      struct Typed: Sendable {
-        let word: Range<String.Index>
-        let request: RequestID
-        var spot: WordSpot?
-      }
-
       let id: RequestID
       let pasted: FieldText
       let paste: Range<String.Index>
@@ -115,8 +109,8 @@
       var partChange: String.Index?
       var changedAt: HostTime
       var isPending = false
-      /// The word typed last in `text`. Its place is asked for at once, because after a send it is too late.
-      var typed: Typed?
+      /// The word typed last in `text`.
+      var typed: Range<String.Index>?
       /// What the field held once the message was sent.
       var sent: FieldText?
       /// The field holds no more than a name. Once it is empty, that is no sure sign of a send: the person may
@@ -231,11 +225,7 @@
         guard judging.remove(judgement.id) != nil else { return }
         offer(words, from: judgement, at: now)
       case .located(let id, let spot):
-        if edit?.typed?.request == id {
-          edit?.typed?.spot = spot
-        } else {
-          located(id, at: spot, now)
-        }
+        located(id, at: spot, now)
       case .answer(let id, let answer):
         if current?.offer.id == id { take(answer, at: now) }
       case .saved(let id, let isSaved):
@@ -315,7 +305,7 @@
     private mutating func readEdit(_ text: FieldText, of old: Edit, at now: HostTime) {
       let change = TextChange(from: old.text, to: text)
       if change.isEmpty {
-        guard let word = old.typed?.word, let caret = text.selection else { return }
+        guard let word = old.typed, let caret = text.selection else { return }
         let isInWord = caret.lowerBound >= word.lowerBound && caret.upperBound <= word.upperBound
         if !isInWord { judgeSettling() }
         return
@@ -353,10 +343,7 @@
       // A fix whose judgement is still under way was never offered, so it gets its turn at the next stop.
       if !isInside, !judging.isEmpty, now < old.endsAt { edit?.isPending = true }
       typeOn(isFixing: isInside)
-      guard isInside, edit?.isPending == true, let word = text.word(around: change.inserted) else { return }
-      let request = nextRequest()
-      edit?.typed = Edit.Typed(word: word, request: request)
-      effects.append(.locate(request, word, in: text))
+      if isInside, edit?.isPending == true { edit?.typed = text.word(around: change.inserted) }
     }
 
     /// No word is left, but a single one may have been replaced by typing over it.

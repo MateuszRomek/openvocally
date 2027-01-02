@@ -54,7 +54,7 @@
         apps.write(WatchRig.fixed, caretAfter: "Vercel")
         apps.write("")
       }
-      await rig.eventually { rig.drawn == ["wersel > Vercel at 240"] }
+      await rig.eventually { rig.drawn == ["wersel > Vercel in the pill"] }
     }
 
     @Test func `an answer to an offer that is gone changes nothing`() async throws {

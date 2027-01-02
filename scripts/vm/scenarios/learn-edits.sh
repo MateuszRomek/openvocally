@@ -15,7 +15,7 @@ install has it off:
            getBoundingClientRect
   again    a dictation hides the offer, and it comes back after it
   several  three words fixed one after the other are each offered at their pause, and the first two return
-  sent     a fix followed at once by Return, which empties the field, is still offered
+  sent     a fix followed at once by Return, which empties the field, is offered in the pill
   control  the same fix in <input type=text> is offered
   password the same keys in <input type=password> give nothing
   front    TextEdit in front takes the offer away

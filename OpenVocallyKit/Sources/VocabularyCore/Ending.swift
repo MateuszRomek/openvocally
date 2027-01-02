@@ -140,18 +140,8 @@ enum Ending {
     /// Whether the two are forms of one name: Zustand and Zustanda, Playwright and Playwrighcie, Gołąbek and
     /// Gołąbka, Zalando and Zalandem.
     static func isSameName(_ word: String, as other: String) -> Bool {
-      if !forms(of: word).isDisjoint(with: forms(of: other)) { return true }
-      let prefix = word.commonPrefix(with: other).count
-      let ends = (String(word.dropFirst(prefix)), String(other.dropFirst(prefix)))
-      return isForm(ends.1, of: ends.0) || isForm(ends.0, of: ends.1)
-    }
-
-    /// Whether a name that ends with `end` can end with `changed` instead.
-    private static func isForm(_ changed: String, of end: String) -> Bool {
-      end.count == 1 && finalVowels.contains(Character(end)) && all.contains(changed)
-        || (softenings + shortenings).contains { stem, other in
-          (end == stem || end == stem + "a") && changed.hasPrefix(other)
-        }
+      !forms(of: word).isDisjoint(with: forms(of: other)) || inflections(of: word).contains(other)
+        || inflections(of: other).contains(word)
     }
 
     static func forms(of word: String) -> Set<String> {

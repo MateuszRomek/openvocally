@@ -66,14 +66,13 @@
       #expect(rig.take() == ["judge Vercel"])
     }
 
-    @Test func `the offer of a message sent 40 ms after the last key shows where the word was`() throws {
+    @Test func `the offer of a message sent 40 ms after the last key shows in the pill`() throws {
       var rig = try WatchRig.watching()
       try rig.read(fixed, caretAfter: "Vercel")
       rig.wait(.milliseconds(40))
-      rig.spot = nil
       try rig.read("")
       try rig.judge("wersel > Vercel")
-      #expect(rig.take() == ["judge \(fixed)", "show wersel > Vercel at the word"])
+      #expect(rig.take() == ["judge \(fixed)", "show wersel > Vercel in the pill"])
       rig.wait(.seconds(5))
       #expect(rig.take() == ["hide", "close"])
     }
@@ -93,7 +92,7 @@
       try rig.read(fixed, caretAfter: "Vercel")
       rig.send(.lost(try #require(rig.field)))
       try rig.judge("wersel > Vercel")
-      #expect(rig.take() == ["judge \(fixed)", "show wersel > Vercel at the word"])
+      #expect(rig.take() == ["judge \(fixed)", "show wersel > Vercel in the pill"])
     }
 
     @Test func `the next message is not a fix of the one before`() throws {
@@ -393,7 +392,7 @@
       #expect(rig.take() == ["hide at once", "close"])
     }
 
-    @Test func `a send before the field said where the word is shows the offer where it was`() throws {
+    @Test func `a send before the field said where the word is shows the offer in the pill`() throws {
       var rig = try WatchRig.watching()
       try rig.read(fixed, caretAfter: "Vercel")
       rig.wait(.seconds(1))
@@ -401,7 +400,7 @@
       try rig.judge("wersel > Vercel")
       #expect(rig.take() == ["judge \(fixed)"])
       try rig.read("")
-      #expect(rig.take() == ["show wersel > Vercel at the word"])
+      #expect(rig.take() == ["show wersel > Vercel in the pill"])
     }
 
     @Test func `typing ends an offer that the pointer held for minutes`() throws {

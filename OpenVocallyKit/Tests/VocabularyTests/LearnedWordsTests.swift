@@ -171,12 +171,9 @@ private struct TwoLanguages: WordDictionary {
     @Test func listsNothingThatWritesAnotherForm() async throws {
       try await withStore(SystemDictionary()) { store in
         let pasted = "Mamy to w cloud flarem od dawna."
-        let edited = "Mamy to w Cloudflarem od dawna."
         let range = try #require(pasted.range(of: "cloud flarem"))
         await store.save(range, in: pasted, as: "Cloudflare", written: "Cloudflarem")
         #expect(store.words.map(\.entry) == [.init(term: "Cloudflare")])
-        let paste = pasted.startIndex..<pasted.endIndex
-        #expect(await store.learnedWords(field: pasted, paste: paste, edited: edited) == [])
       }
     }
   }

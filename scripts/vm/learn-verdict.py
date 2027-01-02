@@ -70,7 +70,7 @@ def main(argv):
     first = [show for i, show in enumerate(several) if show not in several[:i]]
     check("several fixes are all offered", first == names, several)
     pill = [s for s, es in steps.items() for e in es if e["event"] == "show" and not e.get("rect") and s != "again"]
-    check("every offer has its place", not pill, pill)
+    check("only the offer of a sent message is in the pill", pill == ["sent"], pill)
     check("fix before a send is offered", shows("sent") == fix, shows("sent"))
     sent = [p["text"] for p in pages if p["isSent"]]
     check("the field was emptied", sent == [""], sent)

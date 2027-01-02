@@ -134,29 +134,13 @@ public actor VocabularyStep {
       return new
     }
 
-    /// Whether saving the word makes the next dictation write it, or at least adds a name that the corrector
-    /// can find by its sound.
+    /// Whether the vocabulary does not write the word already.
     private nonisolated func isUseful(
       _ word: LearnedWord, in field: String, to vocabulary: Vocabulary
     ) async -> Bool {
-      var entries = vocabulary.entries
-      let position = entries.firstIndex { $0.term == word.term } ?? entries.endIndex
-      if position == entries.endIndex {
-        if word.isBaseCertain { return true }
-        entries.append(Vocabulary.Entry(term: word.term, mayHaveEnding: true))
-      } else {
-        let isListed = entries[position] != entries[position].removing(String(field[word.range]))
-        if isListed { return false }
-        if Self.isWritten(await written(word.range, in: field, with: vocabulary), as: word.written) {
-          return false
-        }
-        if word.isBaseCertain { entries[position].mayHaveEnding = false }
-      }
-      let new = Vocabulary(entries: entries)
-      let spelling = await spelling(
-        for: word.range, in: field, writtenAs: word.written, on: new, at: position)
-      if spelling != nil { return true }
-      return Self.isWritten(await written(word.range, in: field, with: new), as: word.written)
+      guard let entry = vocabulary.entries.first(where: { $0.term == word.term }) else { return true }
+      guard entry == entry.removing(String(field[word.range])) else { return false }
+      return !Self.isWritten(await written(word.range, in: field, with: vocabulary), as: word.written)
     }
   #endif
 
