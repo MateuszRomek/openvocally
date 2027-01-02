@@ -192,8 +192,10 @@ struct SystemDictionaryTests {
     #expect(Set(ordinary.map(\.word)) == ["drzewo", "colour", "color"])
   }
 
-  @Test func doesNotWaitForABusyMainActor() async {
+  @Test func aBusyMainActorHoldsUpOnlyTheNewWords() async {
     let dictionary = SystemDictionary()
+    let known = WordQuestion("wersel")
+    _ = await dictionary.ordinary(among: [known], in: "wersel", patience: .seconds(60))
     let (started, start) = AsyncStream<Void>.makeStream()
     let busy = Task { @MainActor in
       start.finish()
@@ -202,9 +204,10 @@ struct SystemDictionaryTests {
     for await _ in started {}
     var ordinary: Set<WordQuestion> = []
     let wait = await ContinuousClock().measure {
-      ordinary = await dictionary.ordinary(among: [WordQuestion("wersel")], in: "wersel", patience: patience)
+      ordinary = await dictionary.ordinary(
+        among: [known, WordQuestion("strajp")], in: "wersel strajp", patience: patience)
     }
-    #expect(ordinary == [WordQuestion("wersel")])
+    #expect(ordinary == [WordQuestion("strajp")])
     #expect(wait < .milliseconds(400))
     await busy.value
   }
